@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Citronnade – équipements</title>
+<style>
+  body { background:#1d1b2b; color:#f0ead0; font-family: "Courier New", monospace; margin:0; padding:16px; }
+  h2 { margin:8px 0 4px; color:#ffd34e; }
+  p.sub { margin:0 0 12px; color:#b8b2a0; }
+  .row { display:flex; flex-wrap:wrap; gap:14px; margin-bottom:22px; }
+  figure { margin:0; background:#2a2840; padding:8px; border:2px solid #3d3a5c; }
+  figcaption { font-size:13px; margin-top:6px; max-width:384px; }
+  figcaption b { color:#ffd34e; }
+  canvas { image-rendering: pixelated; display:block; }
+</style>
+</head>
+<body>
+<h2>Citronnade – premiers dessins des équipements</h2>
+<p class="sub">Pixel art basse résolution agrandi au pixel près (même principe que cam-anim). Esquisses à commenter, pas des visuels définitifs.</p>
+
+<h3>Camille, jour 1</h3>
+<div class="row" id="hero"></div>
+<h3>Le stand (niveaux 0 à 5)</h3>
+<div class="row" id="stands"></div>
+<h3>Le presse-agrume (niveaux 0 à 3)</h3>
+<div class="row" id="presses"></div>
+<h3>Les verres</h3>
+<div class="row" id="verres"></div>
+
+<script>
+// ---------- primitives ----------
+const P = (g,x,y,w,h,c)=>{ g.fillStyle=c; g.fillRect(x,y,w,h); };
+function line(g,x0,y0,x1,y1,c){ g.fillStyle=c;
+  let dx=Math.abs(x1-x0), sx=x0<x1?1:-1, dy=-Math.abs(y1-y0), sy=y0<y1?1:-1, e=dx+dy;
+  for(;;){ g.fillRect(x0,y0,1,1); if(x0===x1&&y0===y1)break; const e2=2*e;
+    if(e2>=dy){e+=dy;x0+=sx;} if(e2<=dx){e+=dx;y0+=sy;} } }
+function disc(g,cx,cy,r,c){ g.fillStyle=c;
+  for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++) if(x*x+y*y<=r*r+r*0.8) g.fillRect(cx+x,cy+y,1,1); }
+function wheel(g,cx,cy,r,spokes){ disc(g,cx,cy,r,'#1c1c22'); disc(g,cx,cy,r-2,spokes?'#c8c8d0':'#5a5a66');
+  if(spokes){ line(g,cx-r+2,cy,cx+r-2,cy,'#7a7a88'); line(g,cx,cy-r+2,cx,cy+r-2,'#7a7a88');
+    line(g,cx-r+3,cy-r+3,cx+r-3,cy+r-3,'#7a7a88'); line(g,cx-r+3,cy+r-3,cx+r-3,cy-r+3,'#7a7a88'); }
+  P(g,cx-1,cy-1,2,2,'#d4af37'); }
+const FONT = { C:['111','100','100','100','111'], A:['010','101','111','101','101'],
+  M:['10001','11011','10101','10001','10001'], I:['111','010','010','010','111'],
+  L:['100','100','100','100','111'], E:['111','100','110','100','111'] };
+function text(g,s,x,y,c){ for(const ch of s){ const m=FONT[ch]; if(!m){x+=4;continue;}
+  m.forEach((r,j)=>[...r].forEach((b,i)=>{ if(b==='1') P(g,x+i,y+j,1,1,c); })); x+=m[0].length+1; } }
+const NAME='CAMILLE', NAMEW=29;
+function lemon(g,x,y){ P(g,x,y,4,3,'#f5d614'); P(g,x+1,y-1,2,1,'#f5d614'); P(g,x+1,y+3,2,1,'#d1b10c');
+  P(g,x+1,y,1,1,'#fff59a'); P(g,x+4,y+1,1,1,'#b89b0a'); }
+function lemonPile(g,x,y){ lemon(g,x,y); lemon(g,x+5,y); lemon(g,x+10,y); lemon(g,x+2,y-4); lemon(g,x+7,y-4); lemon(g,x+5,y-8); }
+function cupStack(g,x,y,n){ for(let i=0;i<n;i++){ P(g,x,y-i*2-2,4,2,i%2?'#ececec':'#ffffff'); P(g,x,y-i*2-2,1,2,'#c8c8c8'); } }
+function pitcher(g,x,y){ P(g,x,y-8,6,8,'#cfe8f5'); P(g,x+1,y-6,4,5,'#f7e36a'); P(g,x+6,y-6,2,1,'#cfe8f5'); P(g,x+7,y-6,1,4,'#cfe8f5'); P(g,x+6,y-3,2,1,'#cfe8f5'); P(g,x,y-8,6,1,'#9fc4d8'); }
+function awning(g,x,y,w,h,c1,c2,st,scallop,fringe){
+  for(let i=0;i<w;i++) P(g,x+i,y,1,h,(Math.floor(i/st)%2)?c2:c1);
+  P(g,x,y,w,1,'#00000033');
+  if(scallop) for(let s=0;s<w;s+=st){ const c=(Math.floor(s/st)%2)?c2:c1;
+    P(g,x+s,y+h,Math.min(st,w-s),1,c); P(g,x+s+1,y+h+1,Math.max(0,Math.min(st,w-s)-2),1,c);
+    if(st>4) P(g,x+s+2,y+h+2,Math.max(0,Math.min(st,w-s)-4),1,c); }
+  if(fringe) for(let i=0;i<w;i+=2) P(g,x+i,y+h+(scallop?3:0),1,2,'#d4af37'); }
+function scene(g,W,H){ P(g,0,0,W,H,'#8fd3ff'); P(g,0,Math.floor(H*0.35),W,3,'#2f6fb0'); P(g,0,Math.floor(H*0.35)+3,W,2,'#5a9fd8');
+  P(g,0,H-6,W,6,'#cbb98a'); P(g,0,H-6,W,1,'#a8966a'); }
+function bell(g,x,y){ P(g,x+1,y,2,1,'#8a6a1a'); P(g,x,y+1,4,3,'#d4af37'); P(g,x-1,y+4,6,1,'#d4af37'); P(g,x+1,y+5,2,1,'#8a6a1a'); P(g,x+1,y+1,1,2,'#fff2a8'); }
+function flag(g,px,top,poleH){ P(g,px,top,1,poleH,'#555'); P(g,px-1,top-1,3,1,'#d4af37');
+  P(g,px+1,top,NAMEW+4,9,'#1f5ab0'); P(g,px+1,top+8,NAMEW+4,1,'#173f80'); text(g,NAME,px+3,top+2,'#ffffff'); }
+function sign(g,x,y){ P(g,x,y,NAMEW+6,9,'#f0ead0'); P(g,x,y,NAMEW+6,1,'#6b4423'); P(g,x,y+8,NAMEW+6,1,'#6b4423');
+  P(g,x,y,1,9,'#6b4423'); P(g,x+NAMEW+5,y,1,9,'#6b4423'); text(g,NAME,x+3,y+2,'#8a3a1a'); }
+
+function canvas(where,W,H,k,caption,draw){
+  const f=document.createElement('figure'); const c=document.createElement('canvas');
+  c.width=W; c.height=H; c.style.width=W*k+'px'; c.style.height=H*k+'px';
+  const g=c.getContext('2d'); draw(g,W,H);
+  f.appendChild(c); const fc=document.createElement('figcaption'); fc.innerHTML=caption; f.appendChild(fc);
+  document.getElementById(where).appendChild(f); }
+
+// ---------- sprite de Camille (repris de cam-anim, tenue skate) ----------
+const PAL={ H:'#1b2440',h:'#5a6c9e',B:'#8a5a32',b:'#5e3a1e',S:'#f2c7a5',s:'#d9a283',E:'#2a1a10',M:'#b0554a',
+  J:'#25305a',j:'#1a2242',O:'#e0602a',W:'#eeeeee',G:'#151515',P:'#1e1e1e',p:'#4a4a4a',K:'#1d2a6a',R:'#e23b2e',
+  r:'#a8231b',D:'#2b2b2b',d:'#c8a878',L:'#f0ead0' };
+const SKATE=['......HHHHH.......','....HHhhHHHHH.....','...HHhhHHHHHHH....','...HHHHHHHHHHHH...',
+'..BBHHHHHHHHHHBB..','..BBBBBBBBBBBBBB..','..BBbBSSSSSSBbBB..','..BBbSSSSSSSSbBB..','..BBbSESSSSESbBB..',
+'..BBbSSSSSSSSbBB..','..BbbSSSsSSSSbbB..','...BbSSSMMSSSbB...','...BB.SSSSSS.BB...','......jWWWWj......',
+'....JJJJWWJJJJ....','...JJJJJJJJJJJJ...','..JJjJOOJJJJjJJp..','..JJjJOOJJJJjJpp..','..JJjJJJJJJJjGG...',
+'..JJjJJJJJJJGG....','..GG.JJJJJJJJ.....','..GG.JJJJJJJJ.....','..SS.PPPPPPPP.....','.....PPPPPPPP.....',
+'.....PPP..PPP.....','.....ppp..ppp.....','.....ppp..ppp.....','.....PPP..PPP.....','.....KKK..KKK.....',
+'....RRRR..RRRR....','....RrRR..RrRR....','..DDDDDDDDDDDDDD..','.dDDDDDDDDDDDDDDd.','...LL........LL...'];
+function sprite(g,rows,x,y){ rows.forEach((r,j)=>[...r].forEach((ch,i)=>{ if(ch!=='.') P(g,x+i,y+j,1,1,PAL[ch]); })); }
+
+canvas('hero',96,64,4,'<b>Arrivée le 1er juillet</b> : Camille (sprite cam-anim) sur son skate, le matériel attaché derrière.',(g,W,H)=>{
+  scene(g,W,H);
+  // cabines de plage au fond
+  for(let i=0;i<4;i++){ const x=4+i*12; P(g,x,24,9,12,i%2?'#ffffff':'#e8e8e8'); for(let k=0;k<9;k+=2) P(g,x+k,24,1,12,i%2?'#3a7bd5':'#e23b2e'); P(g,x-1,22,11,2,'#6b4423'); }
+  // bateau au loin
+  P(g,74,19,10,2,'#ffffff'); P(g,78,13,1,6,'#555'); P(g,79,13,4,5,'#f0ead0');
+  // charge : table pliée + chaise + cagette
+  P(g,22,46,14,2,'#c9c9c9'); line(g,23,48,34,52,'#888'); line(g,34,48,23,52,'#888');
+  P(g,37,44,8,8,'#b07a45'); lemon(g,38,41); lemon(g,41,40);
+  sprite(g,SKATE,44,H-6-34+0);
+});
+
+// ---------- stands ----------
+const WOOD='#b07a45', WOODD='#6b4423', WOODL='#d8a26a';
+canvas('stands',96,64,4,'<b>0. Table pliante</b> (au départ) : plateau plastique, pieds en X, chaise, citrons, 50 gobelets, presse-agrume manuel.',(g,W,H)=>{
+  scene(g,W,H); const gy=H-6;
+  P(g,20,34,40,3,'#d6d6d6'); P(g,20,36,40,1,'#9a9a9a');
+  line(g,24,37,54,gy-1,'#7a7a88'); line(g,56,37,26,gy-1,'#7a7a88');
+  // chaise
+  P(g,66,44,10,2,'#3a7bd5'); P(g,74,30,2,14,'#3a7bd5'); P(g,66,46,1,gy-46,'#555'); P(g,75,46,1,gy-46,'#555');
+  lemonPile(g,24,30); cupStack(g,44,34,5); P(g,50,31,6,3,'#e8f4fa'); P(g,52,29,2,2,'#e8f4fa');
+});
+canvas('stands',96,64,4,'<b>1. Table avec rallonges</b> : plateau bois plus long (jointures visibles), 4 pieds droits. Plus de place pour exposer.',(g,W,H)=>{
+  scene(g,W,H); const gy=H-6;
+  P(g,8,34,80,3,WOOD); P(g,8,34,80,1,WOODL); P(g,8,36,80,1,WOODD); P(g,26,34,1,3,WOODD); P(g,70,34,1,3,WOODD);
+  [10,28,68,85].forEach(x=>P(g,x,37,2,gy-37,WOODD));
+  lemonPile(g,12,30); pitcher(g,32,34); pitcher(g,40,34); cupStack(g,52,34,6); cupStack(g,58,34,6); lemonPile(g,72,30);
+});
+canvas('stands',96,64,4,'<b>2. Table à roulettes avec auvent</b> : caisson bois, 2 roues, auvent rayé jaune et blanc.',(g,W,H)=>{
+  scene(g,W,H); const gy=H-6;
+  P(g,15,14,2,22,'#777'); P(g,79,14,2,22,'#777');
+  awning(g,10,8,76,6,'#f4d03f','#ffffff',6,false,false);
+  P(g,14,36,68,3,WOOD); P(g,14,36,68,1,WOODL); P(g,16,39,64,13,WOOD); P(g,16,39,64,1,WOODD);
+  for(let x=20;x<80;x+=10) P(g,x,41,1,9,WOODD);
+  wheel(g,22,gy-3,4,false); wheel(g,74,gy-3,4,false);
+  lemonPile(g,18,32); pitcher(g,40,36); cupStack(g,52,36,6); cupStack(g,58,36,6);
+});
+canvas('stands',96,64,4,'<b>3. Table de luxe</b> : auvent à festons vert et blanc, poignées, pancarte au nom de Camille.',(g,W,H)=>{
+  scene(g,W,H); const gy=H-6;
+  P(g,15,14,2,22,'#d4af37'); P(g,79,14,2,22,'#d4af37');
+  awning(g,10,8,76,6,'#2e9d5a','#ffffff',6,true,false);
+  P(g,14,36,68,3,WOOD); P(g,14,36,68,1,WOODL); P(g,16,39,64,13,WOODD);
+  // poignées
+  P(g,6,38,8,1,'#c8c8d0'); P(g,6,38,1,4,'#c8c8d0'); P(g,82,38,8,1,'#c8c8d0'); P(g,89,38,1,4,'#c8c8d0');
+  sign(g,31,41);
+  wheel(g,22,gy-3,4,false); wheel(g,74,gy-3,4,false);
+  lemonPile(g,18,32); pitcher(g,40,36); pitcher(g,47,36); cupStack(g,60,36,6); cupStack(g,66,36,6);
+});
+canvas('stands',128,88,4,'<b>4. Très belle table</b> (version travaillée) : fronton en acajou sculpté avec emblème citron et volutes dorées, montants tournés à bagues dorées, auvent double à festons et franges, guirlande de citrons, cloche sur potence, panneaux moulurés, nappe en dentelle, 4 roues à rayons dorés, rallonges sur consoles ouvragées.',(g,W,H)=>{
+  scene(g,W,H); const gy=H-6;
+  const MAH='#7a3b1e', MAHL='#a0582e', MAHD='#4e2412', GOLD='#d4af37', GOLDL='#fff2a8';
+  // drapeau au sommet du fronton
+  flag(g,63,1,12);
+  // fronton cintré
+  for(let x=28;x<=100;x++){ const t=(x-64)/36, top=24-Math.round(11*Math.sqrt(Math.max(0,1-t*t)));
+    P(g,x,top,1,24-top,MAH); P(g,x,top,1,1,GOLD); }
+  P(g,28,24,73,1,GOLD);
+  disc(g,64,19,3,'#f5d614'); P(g,63,18,1,1,GOLDL); P(g,66,15,2,1,'#2e9d5a'); P(g,67,14,1,1,'#2e9d5a');
+  // volutes dorées
+  [[46,18],[78,18]].forEach(([x,y])=>{ P(g,x,y,4,1,GOLD); P(g,x+3,y-2,1,2,GOLD); P(g,x+1,y-2,2,1,GOLD);
+    P(g,x,y+1,1,2,GOLD); P(g,x,y+3,4,1,GOLD); P(g,x+5,y+1,1,1,GOLDL); });
+  // auvent double : lambrequin vert + toile rayée à festons et franges
+  P(g,22,24,85,1,'#1f6b3e');
+  awning(g,22,25,85,6,'#d8312f','#ffffff',6,true,true);
+  disc(g,23,23,2,GOLD); disc(g,105,23,2,GOLD);
+  // montants tournés
+  [25,101].forEach(x=>{ for(let y=33;y<52;y++){ const k=(y-33)%6;
+    const w = k===2||k===3 ? 4 : 2; P(g,x+1-(w>2?1:0),y,w,1, k===0?GOLD : (k===2?MAHL:MAH)); } });
+  // guirlande de citrons
+  for(let x=28;x<=100;x+=2){ const t=(x-64)/36, y=Math.round(37+5*(1-t*t)); P(g,x,y,1,1,'#2e6b3e');
+    if(x%8===0){ P(g,x-1,y+1,3,2,'#f5d614'); P(g,x,y+3,1,1,'#d1b10c'); } }
+  // cloche sur potence
+  P(g,27,40,6,1,'#2b2b2b'); P(g,32,40,1,2,'#2b2b2b'); bell(g,31,42);
+  // plateau mouluré
+  P(g,22,52,85,3,MAH); P(g,22,52,85,1,MAHL); P(g,22,54,85,1,GOLD);
+  // rallonges sur consoles ouvragées
+  [[4,18],[107,18]].forEach(([x,w])=>{ P(g,x,52,w,2,MAH); P(g,x,52,w,1,MAHL); P(g,x,53,w,1,GOLD);
+    const inner = x<22 ? 22 : 107, outer = x<22 ? x+3 : x+w-4;
+    line(g,inner,64,outer,54,MAHD); disc(g,x<22?inner-3:inner+3,60,1,GOLD);
+    cupStack(g,x+3,52,5); cupStack(g,x+8,52,5); pitcher(g,x+12,52);
+    // cagette en osier au sol
+    P(g,x+1,gy-7,w-2,7,'#c79a52'); for(let i=x+1;i<x+w-1;i+=2) P(g,i,gy-7,1,7,'#a07a3a');
+    lemon(g,x+3,gy-10); lemon(g,x+9,gy-10); });
+  // nappe en dentelle
+  P(g,22,55,85,5,'#ffffff');
+  for(let x=22;x<107;x+=4){ P(g,x+1,60,2,1,'#ffffff'); P(g,x+2,61,1,1,'#ffffff'); P(g,x+1,57,1,1,'#d8e6f0'); P(g,x+3,58,1,1,'#d8e6f0'); }
+  // caisson à panneaux moulurés
+  P(g,24,61,81,11,MAH);
+  [[26,18],[46,37],[86,17]].forEach(([x,w])=>{ P(g,x,62,w,9,MAHD); P(g,x+1,63,w-2,7,MAHL); P(g,x+2,64,w-4,5,MAH);
+    P(g,x,62,1,1,GOLD); P(g,x+w-1,62,1,1,GOLD); P(g,x,70,1,1,GOLD); P(g,x+w-1,70,1,1,GOLD); });
+  lemon(g,33,65); lemon(g,92,65);
+  sign(g,47,62);
+  // socle
+  P(g,22,72,85,2,MAHD); P(g,22,72,85,1,GOLD);
+  // 4 roues à rayons dorés
+  wheel(g,36,gy-4,4,true); wheel(g,92,gy-4,4,true); wheel(g,28,gy-5,5,true); wheel(g,100,gy-5,5,true);
+  // sur le plateau : coupe dorée de citrons, carafes, verres
+  P(g,30,50,16,2,GOLD); P(g,32,52,12,0,GOLD); lemonPile(g,31,46);
+  pitcher(g,52,52); pitcher(g,60,52); cupStack(g,74,52,6); cupStack(g,80,52,6); cupStack(g,86,52,6);
+});
+canvas('stands',120,64,4,'<b>5. Triporteur de luxe</b> : caisson avant avec tous les équipements (auvent, cloche, drapeau, nappe, pancarte), klaxon « pouet-pouet », <b>rallonge rabattable à l\'avant</b> pour les verres et <b>porte-bagages arrière</b> pour les cagettes de citrons. Seul stand qui peut loger la batterie du presse électrique.',(g,W,H)=>{
+  scene(g,W,H); g.save(); g.translate(20,0); const gy=H-6;
+  // rallonge avant rabattable
+  P(g,-18,32,24,2,WOOD); P(g,-18,32,24,1,WOODL); line(g,6,44,-14,34,WOODD);
+  cupStack(g,-16,32,5); cupStack(g,-11,32,5); pitcher(g,-6,32);
+  // porte-bagages arrière au-dessus de la roue, avec cagette
+  P(g,74,40,16,1,'#2b2b2b'); line(g,88,41,84,gy-6,'#2b2b2b');
+  P(g,76,33,12,7,'#b07a45'); P(g,76,33,12,1,WOODD); P(g,76,36,12,1,WOODD); lemon(g,77,30); lemon(g,82,30);
+  // auvent sur le caisson
+  P(g,8,16,1,14,'#d4af37'); P(g,49,16,1,14,'#d4af37');
+  awning(g,4,10,50,5,'#d8312f','#ffffff',5,true,true);
+  flag(g,30,0,10);
+  // caisson
+  P(g,6,30,46,18,'#2e8b8b'); P(g,6,30,46,1,'#d4af37'); P(g,6,47,46,1,'#d4af37'); P(g,6,30,1,18,'#d4af37'); P(g,51,30,1,18,'#d4af37');
+  for(let x=7;x<51;x++) P(g,x,29,1,1,((x>>1)%2)?'#ffffff':'#7fb0e0');
+  sign(g,11,36);
+  lemonPile(g,9,26); cupStack(g,34,29,4); pitcher(g,40,29);
+  // cadre vélo
+  line(g,52,44,82,gy-6,'#2b2b2b'); line(g,70,32,70,gy-6,'#2b2b2b'); line(g,52,40,70,40,'#2b2b2b');
+  P(g,66,30,9,2,'#3a2a1a'); // selle
+  line(g,53,30,57,23,'#2b2b2b'); P(g,55,22,6,1,'#2b2b2b');
+  bell(g,59,18);
+  // pouet-pouet : poire rouge + trompe dorée
+  disc(g,52,21,2,'#d8312f'); P(g,54,21,3,1,'#d4af37'); P(g,56,20,1,3,'#d4af37');
+  wheel(g,14,gy-6,6,true); wheel(g,44,gy-6,6,true); wheel(g,82,gy-6,6,true);
+  g.restore();
+});
+
+// ---------- presse-agrumes ----------
+canvas('presses',48,40,6,'<b>0. Manuel</b> (au départ) : cône en verre sur coupelle.',(g)=>{
+  P(g,0,0,48,40,'#f3ead2'); P(g,0,34,48,6,'#c9a77a');
+  P(g,10,30,28,4,'#cfe8f5'); P(g,10,30,28,1,'#9fc4d8'); P(g,12,31,24,2,'#f7e36a');
+  for(let i=0;i<10;i++) P(g,24-i,20+i,2*i+1,1,i%2?'#e0f0fa':'#bcdcee');
+  P(g,23,18,3,2,'#e0f0fa');
+  P(g,32,22,8,5,'#f5d614'); P(g,32,22,8,1,'#fff59a'); P(g,33,23,6,3,'#fbe86a');
+});
+canvas('presses',48,40,6,'<b>1. À manivelle</b> : corps métal, entonnoir, manivelle à poignée rouge.',(g)=>{
+  P(g,0,0,48,40,'#f3ead2'); P(g,0,34,48,6,'#c9a77a');
+  P(g,10,6,24,4,'#c8c8d0'); P(g,12,10,20,16,'#9a9aa8'); P(g,12,10,3,16,'#c8c8d0'); P(g,20,26,4,3,'#7a7a88');
+  line(g,32,16,40,16,'#555'); line(g,40,16,40,22,'#555'); P(g,39,22,3,3,'#d8312f');
+  P(g,16,29,12,5,'#cfe8f5'); P(g,17,31,10,3,'#f7e36a');
+  P(g,16,4,6,3,'#f5d614');
+});
+canvas('presses',48,40,6,'<b>2. À colonne</b> : levier sur colonne, +10 % de rendement par heure.',(g)=>{
+  P(g,0,0,48,40,'#f3ead2'); P(g,0,34,48,6,'#c9a77a');
+  P(g,6,31,34,3,'#3a3a44'); P(g,32,4,3,28,'#7a7a88'); P(g,32,4,1,28,'#b8b8c8');
+  line(g,33,6,10,13,'#2b2b2b'); line(g,33,7,10,14,'#2b2b2b'); disc(g,9,13,2,'#d8312f');
+  P(g,16,15,12,4,'#b8b8c8'); P(g,20,13,4,2,'#555');
+  P(g,15,22,14,3,'#c8c8d0'); P(g,19,25,6,2,'#9a9aa8');
+  P(g,16,27,12,4,'#cfe8f5'); P(g,17,28,10,3,'#f7e36a');
+});
+canvas('presses',48,40,6,'<b>3. Électrique sur batterie</b> : +25 % de rendement par heure ; batterie lourde, réservée au triporteur.',(g)=>{
+  P(g,0,0,48,40,'#f3ead2'); P(g,0,34,48,6,'#c9a77a');
+  P(g,8,14,22,20,'#ffffff'); P(g,8,14,22,1,'#d0d0d0'); P(g,8,14,1,20,'#d0d0d0');
+  P(g,10,8,18,6,'#cfe8f5'); P(g,12,6,14,2,'#cfe8f5'); P(g,13,9,12,4,'#f5d614');
+  P(g,12,26,3,3,'#2e9d5a'); P(g,24,26,2,2,'#d8312f'); P(g,10,18,18,4,'#f5d614');
+  line(g,30,30,36,30,'#2b2b2b');
+  P(g,36,22,10,12,'#2b2b2b'); P(g,38,20,2,2,'#888'); P(g,42,20,2,2,'#888');
+  line(g,42,24,39,28,'#f5d614'); line(g,39,28,42,28,'#f5d614'); line(g,42,28,39,32,'#f5d614');
+});
+
+// ---------- verres ----------
+canvas('verres',32,32,7,'<b>Gobelet en carton</b> (au départ, 50 unités) : jetable.',(g)=>{
+  P(g,0,0,32,32,'#f3ead2'); P(g,0,28,32,4,'#c9a77a');
+  for(let y=0;y<18;y++){ const w=14-Math.floor(y/4); P(g,16-w/2|0,8+y,w,1,'#ffffff'); P(g,16-w/2|0,8+y,1,1,'#d0d0d0'); }
+  P(g,8,7,16,2,'#e8e8e8'); lemon(g,13,15); P(g,10,12,12,1,'#f5d614');
+});
+canvas('verres',32,32,7,'<b>Verre de luxe</b> : verre réutilisable, rondelle de citron, paille rayée. Fait accepter un prix plus élevé.',(g)=>{
+  P(g,0,0,32,32,'#f3ead2'); P(g,0,28,32,4,'#c9a77a');
+  line(g,20,2,17,14,'#d8312f'); line(g,21,2,18,14,'#ffffff');
+  P(g,9,8,14,19,'#dff1fb'); P(g,9,8,1,19,'#a8cfe6'); P(g,22,8,1,19,'#a8cfe6'); P(g,9,26,14,1,'#a8cfe6');
+  P(g,10,11,12,15,'#f7e36a'); P(g,11,12,2,12,'#fff6b0');
+  P(g,14,15,2,2,'#e8f8ff'); P(g,17,19,2,2,'#e8f8ff');
+  disc(g,9,9,3,'#f5d614'); disc(g,9,9,2,'#fff59a'); P(g,9,9,1,1,'#f5d614');
+});
+</script>
+</body>
+</html>
