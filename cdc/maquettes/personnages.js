@@ -11,11 +11,11 @@ function face(g,cx,cy,o,smile){ const sk=o.skin;
   ell(g,cx-2.55,cy+0.2,0.55,0.75,shade(sk,0.92)); ell(g,cx+2.55,cy+0.2,0.55,0.75,shade(sk,0.92));
   ell(g,cx,cy,2.45,2.65,sk);
   if(o.back) return;
-  ell(g,cx-1.6,cy+1.0,0.55,0.35,'rgba(230,110,110,0.35)'); ell(g,cx+1.6,cy+1.0,0.55,0.35,'rgba(230,110,110,0.35)');
+  if(!o.noBlush){ ell(g,cx-1.6,cy+1.0,0.55,0.35,'rgba(230,110,110,0.35)'); ell(g,cx+1.6,cy+1.0,0.55,0.35,'rgba(230,110,110,0.35)'); }
   if(o.glasses){ rrect(g,cx-2.0,cy-0.55,1.6,1.0,0.3,'#1a1a1a'); rrect(g,cx+0.4,cy-0.55,1.6,1.0,0.3,'#1a1a1a'); P(g,cx-0.4,cy-0.25,0.8,0.25,'#1a1a1a'); }
   else { ell(g,cx-1.0,cy-0.05,0.5,0.42,'#ffffff'); ell(g,cx+1.0,cy-0.05,0.5,0.42,'#ffffff');
     ell(g,cx-0.95,cy,0.3,0.32,'#3a2414'); ell(g,cx+1.05,cy,0.3,0.32,'#3a2414');
-    P(g,cx-1.5,cy-0.85,1.0,0.25,shade(o.hair,0.9)); P(g,cx+0.5,cy-0.85,1.0,0.25,shade(o.hair,0.9)); }
+    const eb=o.thickBrows?0.4:0.25; P(g,cx-1.55,cy-0.9,1.1,eb,shade(o.hair,0.8)); P(g,cx+0.45,cy-0.9,1.1,eb,shade(o.hair,0.8)); }
   P(g,cx-0.15,cy+0.45,0.35,0.55,shade(sk,0.85));
   if(smile){ g.strokeStyle='#8a3a2a'; g.lineWidth=0.3; g.beginPath(); g.arc(cx,cy+0.9,0.75,0.2,Math.PI-0.2); g.stroke(); }
   else P(g,cx-0.55,cy+1.45,1.1,0.3,'#9a4a3a'); }
@@ -52,7 +52,8 @@ function person(g,x,by,o){ const h=o.h, y0=by-h, sk=o.skin, cx=x+5, hy=y0+3.1;
   if(o.umbrella){ P(g,x+9.2,y0-5,0.4,tH+9,'#2b2b2b'); g.fillStyle='#2b3046'; g.beginPath(); g.arc(cx+1,y0-4,6.5,Math.PI,0); g.fill();
     g.fillStyle='#3a4466'; g.beginPath(); g.arc(cx+1,y0-4,6.5,Math.PI*1.33,Math.PI*1.66); g.lineTo(cx+1,y0-4); g.fill(); } }
 
-// Camille : cheveux châtains ondulés mi-longs, t-shirt jaune à logo rouge, short en jean, baskets rouges.
+// Camille, un garçon de 8 ans : cheveux châtains ondulés mi-longs (à hauteur de la mâchoire), t-shirt jaune à logo rouge,
+// short en jean, baskets rouges.
 function camille(g,cx,by){ const h=31, y0=by-h, sk='#f2c7a5', hair='#8a5a32', hy=y0+4.4, x=cx-5;
   const y1=y0+8.6, y2=y1+8, y3=y2+4;
   // jambes, chaussettes, baskets
@@ -68,11 +69,11 @@ function camille(g,cx,by){ const h=31, y0=by-h, sk='#f2c7a5', hair='#8a5a32', hy
   poly(g,[[x+1.6,y1+0.3],[x+8.4,y1+0.3],[x+8.0,y2+0.2],[x+2.0,y2+0.2]],'#f2c230');
   rrect(g,x+0.5,y1+0.2,2.1,2.6,0.8,'#f2c230'); rrect(g,x+7.4,y1+0.2,2.1,2.6,0.8,'#f2c230');
   poly(g,[[x+7.1,y1+0.5],[x+8.4,y1+0.3],[x+8.0,y2+0.2],[x+6.8,y2+0.2]],'#d9a81a');
-  ell(g,x+5,y1+0.5,1.3,0.7,'#ffffff'); rrect(g,x+3.4,y1+2.6,1.8,1.6,0.3,'#e23b2e'); P(g,x+3.8,y1+3.1,1.0,0.5,'#ffffff');
+  P(g,x+3.9,y1+0.2,2.2,0.5,'#d9a81a'); rrect(g,x+3.4,y1+2.6,1.8,1.6,0.3,'#e23b2e'); P(g,x+3.8,y1+3.1,1.0,0.5,'#ffffff');
   // cou, cheveux de derrière, visage, mèches ondulées
   P(g,cx-0.7,y0+7.2,1.4,1.6,shade(sk,0.9));
-  ell(g,cx,hy-0.2,3.7,3.4,hair); rrect(g,cx-4.0,hy-1,2.2,6.4,1.0,hair); rrect(g,cx+1.8,hy-1,2.2,6.4,1.0,hair);
-  for(let k=0;k<4;k++){ ell(g,cx-3.4,hy+1+k*1.4,0.9,0.8,shade(hair,0.85)); ell(g,cx+3.4,hy+1.6+k*1.4,0.9,0.8,shade(hair,0.85)); }
-  face(g,cx,hy+0.6,{skin:sk,hair,glasses:false},true);
+  ell(g,cx,hy-0.3,3.4,3.2,hair); rrect(g,cx-3.5,hy-0.8,1.5,2.8,0.7,hair); rrect(g,cx+2.0,hy-0.8,1.5,2.8,0.7,hair);
+  ell(g,cx-3.0,hy+1.4,0.75,0.65,shade(hair,0.85)); ell(g,cx+3.0,hy+1.6,0.75,0.65,shade(hair,0.85));
+  face(g,cx,hy+0.6,{skin:sk,hair,glasses:false,noBlush:true,thickBrows:true},true);
   poly(g,[[cx-3.2,hy],[cx-2.8,hy-2.6],[cx-0.5,hy-3.4],[cx+2.6,hy-2.8],[cx+3.3,hy-0.2],[cx+1.8,hy-1.5],[cx+0.4,hy-0.8],[cx-1.2,hy-1.6]],hair);
   ell(g,cx-1.2,hy-2.6,1.2,0.7,shade(hair,1.15)); }

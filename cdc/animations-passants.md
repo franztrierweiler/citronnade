@@ -125,6 +125,7 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | 86 | Un voilier tire un bord très près de la plage, l'équipage fait coucou. | mer belle | ambiance |
 | 87 | Une fanfare passe sur la digue. | 14 juillet, 15 août | demande + |
 | 88 | Un bateau des sauveteurs passe à toute allure. | mer agitée | indice (mer) |
+| 204 | Un hélicoptère de la gendarmerie arrive au-dessus de la mer pour secourir un véliplanchiste en difficulté ; treuillage, toute la digue regarde puis applaudit. | vent fort, rare | ambiance, demande + pendant l'événement (badauds) |
 | 89 | Un passant trébuche sur le skate de Camille. | jour 1 | ambiance |
 | 90 | Une pluie de confettis lors d'un mariage sur la digue. | samedi | ambiance |
 | 91 | Le petit chien du n° 36 revient seul et attend devant le stand ; Camille lui donne de l'eau. | rare | ambiance |
@@ -270,10 +271,12 @@ Les animations de plage se voient surtout pendant la vue drone, quand la caméra
 | N° | Animation | Quand | Effet |
 |---|---|---|---|
 | 182 | La Patrouille de France fait un second passage, en dessinant un cœur de fumée. | 14 juillet | demande + |
+| 203 | Vue depuis le cockpit d'un avion de la Patrouille de France : la plage de Villers défile ; à la radio, le pilote dit « C'est le petit garçon qui vend des citronnades ! » et l'ailier salue militairement tout en pilotant. | 14 juillet, pendant le passage | ambiance |
 | 183 | Averse soudaine : tout le monde se réfugie sous l'auvent de Camille. | averse courte, auvent | réputation + |
 | 184 | Un coup de vent emporte des gobelets de la table ; Camille court après. | rafales | stock −1 à −3 |
 | 185 | Un brouillard épais tombe ; seules des silhouettes passent. | brume | demande − |
 | 186 | Un orage éclate ; Camille rentre le stand en catastrophe. | orage | fermeture anticipée |
+| 205 | Un feu de poubelle se déclare sur la digue ; fumée noire, les passants s'écartent, les pompiers arrivent sirène hurlante, éteignent le feu et repartent. | rare | demande − pendant l'incident, puis normale |
 | 187 | Le thermomètre de la pharmacie affiche 34 °C. | plus de 32 °C | indice (température) |
 | 188 | Une montgolfière publicitaire passe lentement dans le ciel. | rare | ambiance |
 | 189 | La camionnette de colis (logo inventé) livre une grosse boîte : le nouvel équipement. | achat d'équipement | ambiance |
