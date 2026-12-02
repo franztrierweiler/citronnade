@@ -271,6 +271,7 @@ Les animations de plage se voient surtout pendant la vue drone, quand la caméra
 | N° | Animation | Quand | Effet |
 |---|---|---|---|
 | 182 | La Patrouille de France fait un second passage, en dessinant un cœur de fumée. | 14 juillet | demande + |
+| 206 | Les Alpha Jet arrivent de face depuis la mer, puis passent au-dessus de la digue ; vue depuis Camille, de dos, qui lève la main au front pour saluer la patrouille (« Bravo la patrouille ! »). | 14 juillet | ambiance |
 | 203 | Vue depuis le cockpit d'un avion de la Patrouille de France : la plage de Villers défile ; à la radio, le pilote dit « C'est le petit garçon qui vend des citronnades ! » et l'ailier salue militairement tout en pilotant. | 14 juillet, pendant le passage | ambiance |
 | 183 | Averse soudaine : tout le monde se réfugie sous l'auvent de Camille. | averse courte, auvent | réputation + |
 | 184 | Un coup de vent emporte des gobelets de la table ; Camille court après. | rafales | stock −1 à −3 |

@@ -53,8 +53,8 @@ function placeJet(pos,dir,o){ o=o||{}; const ry=Math.atan2(-dir[2],dir[0]);
   const opt={ry,rz:o.pitch||0,rx:o.roll||0,t:pos};
   return {mesh:T.transform(ALPHA,opt), at:(p)=>T.transform({verts:[p],faces:[]},opt).verts[0]}; }
 // Traînée de fumée : sprites ronds qui grossissent vers l'arrière.
-function smokeSprites(start,dir,len,color,step){ const S=[]; for(let d=0;d<len;d+=(step||2.2)){ const r=0.35+d*0.012, p=[start[0]-dir[0]*d,start[1]-dir[1]*d+Math.sin(d/18)*0.3,start[2]-dir[2]*d];
-  S.push({pos:p,h:r*2,px:10,draw:g=>{ g.globalAlpha=0.55; g.fillStyle=color; g.beginPath(); g.arc(0,-5,5,0,Math.PI*2); g.fill(); g.globalAlpha=1; }}); } return S; }
+function smokeSprites(start,dir,len,color,step){ const S=[]; for(let d=0;d<len;){ const r=0.6+d*0.012, p=[start[0]-dir[0]*d,start[1]-dir[1]*d,start[2]-dir[2]*d]; // traînée continue : disques qui se recouvrent
+  S.push({pos:p,h:r*2,px:10,draw:g=>{ g.globalAlpha=0.85; g.fillStyle=color; g.beginPath(); g.arc(0,-5,5,0,Math.PI*2); g.fill(); g.globalAlpha=1; }}); d+=r*0.55; } return S; }
 // Pilote qui salue, en sprite, à placer dans la verrière avant.
 function saluteSprite(pos){ return {pos,h:0.75,px:16,bias:2,draw:g=>{ g.fillStyle='#f4f4f4'; g.beginPath(); g.arc(0,-10,4.5,0,7); g.fill(); g.fillStyle='#2b2f40'; g.fillRect(-1,-12,5,2.6);
   g.fillStyle='#5a6a40'; g.fillRect(0.5,-8,3,2.4); g.strokeStyle='#3a4a2a'; g.lineWidth=2.4; g.beginPath(); g.moveTo(-4,0); g.lineTo(-7,-8); g.lineTo(-2,-12); g.stroke();
