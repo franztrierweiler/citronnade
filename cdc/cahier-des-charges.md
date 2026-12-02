@@ -1,0 +1,258 @@
+# Citronnade — cahier des charges
+
+Date : 2026-12-02 · Statut : à valider
+
+Légende : sans mention, la règle a été décidée par le commanditaire (l'oncle Franz). **[Proposition]** = proposée par le rédacteur et non contestée, à vérifier. **[Hypothèse]** = chiffre provisoire, à ajuster après simulation.
+
+Annexes :
+- [`animations-passants.md`](animations-passants.md) — 100 animations de passants et séquence du drone de livraison.
+- [`maquettes/scenes.html`](maquettes/scenes.html) et [`maquettes/equipements.html`](maquettes/equipements.html) — maquettes pixel art (ouvrir dans un navigateur).
+
+---
+
+## 1. Intention
+
+Jeu de gestion 100 % JavaScript : Camille, 8 ans, tient un stand de citronnade sur la digue de Villers-sur-Mer pendant l'été.
+
+Le jeu s'inspire de *Citronnade*, publié dans Hebdogiciel en 1985 (Exelvision EXL100), dont il reprend la boucle : acheter, deviner la demande d'après la météo, fixer le prix, produire, faire le bilan. Il la rend plus riche : météo à décoder, équipement à faire évoluer, publicité, moyens de paiement, drone de livraison, réputation, animations nombreuses.
+
+Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habite à Nantes et passe l'été à Villers-sur-Mer chez ses grands-parents. L'oncle Franz, à Paris, suit son commerce à distance et le conseille par messages.
+
+## 2. Objectifs, non-objectifs, anti-objectifs
+
+**Objectifs**
+- Un jeu agréable à regarder, très animé, au rendu pixel art 2D « un peu moins pixelisé » que cam-anim.
+- Une gestion lisible : le joueur voit en permanence ses ventes, ses coûts et son point mort.
+- Un défi de lecture : décoder un bulletin météo marine technique pour anticiper la demande.
+- Jouable dans un navigateur sur ordinateur, tablette et téléphone, en paysage.
+
+**Non-objectifs**
+- Pas de musique (bruitages seulement, plus un jingle de début de journée).
+- Pas de serveur ni de compte : tout se passe dans le navigateur.
+- Pas de multijoueur, pas de classement en ligne.
+- Un seul niveau de difficulté.
+
+**Anti-objectifs (échec même si le jeu fonctionne)**
+- Reproduire un jeu existant (nom, personnages, décors, musique reconnaissables).
+- Afficher de vraies marques (Amazon, WhatsApp, Challenges, Citroën) : le jeu est public, les logos sont remplacés par des équivalents inventés et reconnaissables.
+- Une demande qui devient infinie ou négative (défaut de la formule de 1985).
+
+## 3. Contraintes
+
+- Publication sur GitHub Pages, depuis un dépôt public.
+- JavaScript sans bibliothèque ni outil de build (approche retenue, § 17).
+- Navigateurs récents sur PC, tablette et téléphone ; jeu en paysage, commandes à la souris et au doigt.
+- Sauvegarde dans `localStorage` (pas de cookie : non enregistré en `file://` par Chrome et limité à 4 Ko).
+- Durée d'une journée de jeu : environ 5 minutes en accéléré.
+
+## 4. Cadre temporel
+
+- Période : du jeudi 1er juillet au mardi 31 août, soit 62 journées. Année calendaire : 2027 **[Hypothèse]** (l'été des 8 ans de Camille).
+- Journée de vente : 9 h – 21 h **[Proposition]**. Avec 5 minutes par journée, une heure de jeu dure 25 secondes.
+- Pause automatique pendant le bulletin météo et la commande du soir **[Proposition]**.
+- Bouton d'avance rapide, utile les jours de pluie **[Proposition]**.
+
+### Déroulement d'une journée
+
+| Heure | Événement |
+|---|---|
+| 9 h | Le primeur livre la commande de la veille avec son camion type Citroën Type H (logo inventé). Le matériel spécial arrive par une camionnette de livraison (logo inventé). Camille ouvre le stand. |
+| 9 h – 21 h | Vente en temps accéléré, en 3 tranches météo de 4 heures. |
+| en journée | Le joueur peut préparer la commande du lendemain. **[Proposition]** il peut aussi changer le prix, presser des verres d'avance, lancer une publicité du jour, consulter le carnet météo, fermer plus tôt. |
+| 17 h | Bulletin météo marine pour le lendemain, sur la petite radio posée sur le stand **[Proposition : heure et lieu]** ; la vente continue. La maquette 4 (radio chez les grands-parents) est à reprendre dans ce sens. |
+| avant 18 h | Commande au primeur pour le lendemain (citrons, sucre, gobelets, glace). **[Proposition]** les achats d'équipement se font aussi le soir et arrivent le lendemain. |
+| soir | Bilan de la journée, remarques des clients, Camille plie le stand et rentre en skate. Le 14 juillet, la vente se prolonge jusqu'à 23 h pour le feu d'artifice **[Proposition]**. |
+
+### Calendrier
+
+- Week-end : +20 % de population.
+- 14 juillet et 15 août : +45 % sur deux jours si le calendrier s'y prête. Selon le jour du férié :
+  - mardi : lundi et mardi ;
+  - jeudi : jeudi et vendredi ;
+  - lundi ou vendredi : le férié et le week-end attenant ;
+  - mercredi : le férié seul ;
+  - samedi ou dimanche : seul le bonus week-end s'applique.
+- En 2027 : 14 juillet un mercredi (bonus le 14 seul) ; 15 août un dimanche (bonus week-end seul).
+
+## 5. Décor et rendu
+
+- Vue depuis la digue, face à la mer. De l'avant vers le fond : promenade pavée (environ 40 % de la hauteur d'écran) avec lampadaires et bancs, balustrade, rangée de cabines de plage, sable, mer avec bateaux (porte-conteneurs, voiliers, ferry). À l'horizon : côte du Havre à droite ; falaises des Vaches Noires à gauche.
+- Résolution logique 320×180 ; rendu à finesse double (640×360) pour adoucir les courbes, dégradés continus pour le ciel et la mer ; affichage agrandi au pixel près.
+- Le ciel, la lumière et la mer suivent la météo et l'heure (matin, grosse chaleur, pluie, coucher de soleil, nuit du 14 juillet).
+- Camille : sprite de cam-anim (environ 18×34 px), tenue d'été.
+- Les personnages restent dessinés sur la grille 320×180 (sprites de cam-anim réutilisés tels quels) ; la finesse double sert aux décors, courbes, roues et dégradés. **[Proposition]**
+- Repères locaux possibles : ligne du méridien de Greenwich sur la digue, clin d'œil au Paléospace.
+- Référence visuelle : `maquettes/scenes.html`.
+
+## 6. Situation de départ
+
+- Argent : 50 €, donnés par les grands-parents.
+- Matériel : table pliante, chaise, presse-agrume manuel, 50 gobelets en carton.
+- Stock : 5 kg de citrons, 1 kg de sucre.
+- Le 1er juillet, Camille arrive sur la digue en skateboard avec son matériel.
+
+## 7. Production
+
+- Un verre demande 10 g de sucre (règle de 1985).
+- Un citron fait 5 verres (règle de 1985). Avec environ 8 citrons au kilo, 1 kg de citrons ≈ 40 verres **[Hypothèse]**.
+- Un verre consomme un gobelet (jetable) ou un verre de luxe (réutilisable).
+- Le presse-agrume limite le nombre de verres pressés par heure **[Proposition]**. Le rendement de base du presse manuel est laissé au constructeur, à caler par simulation.
+- Une citronnade doit être refroidie (§ 10).
+- Pressage et service sont automatiques : le joueur ne fait pas de geste pour presser ; il règle le prix, le stock, la publicité et les commandes. **[Proposition]**
+- Conservation des stocks **[Proposition]** : les citrons se gardent 3 jours, puis s'abîment ; le sucre, les gobelets et les verres de luxe se gardent ; les verres pressés non vendus sont perdus le soir ; la glace ne se garde pas (§ 10). Les coûts du jour comptent les marchandises consommées ou perdues dans la journée.
+
+## 8. Météo et bulletin
+
+- La météo évolue par tranches de 4 heures.
+- Demande selon la tranche :
+
+| Conditions | Demande |
+|---|---|
+| Pluie, ou moins de 18 °C | nulle |
+| 18 à 26 °C | modérée |
+| 26 à 32 °C | importante |
+| Plus de 32 °C | exceptionnelle |
+
+- Chaque soir, Camille écoute la météo marine sur une petite radio. La prévision du lendemain est exacte, mais exprimée en données à décoder : pression et tendance, vent (direction, force Beaufort), état de la mer, visibilité, hygrométrie, types de nuages, température de la mer, point de rosée. Le bulletin ne dit jamais « il fera beau ».
+- **[Proposition]** Un carnet de bord garde chaque bulletin à côté du temps réellement observé, pour apprendre les corrélations.
+- Le constructeur définit la table de correspondance entre données du bulletin et météo réelle, cohérente avec la météorologie (anticyclone, cumulus de beau temps, cirrus annonçant une dégradation, etc.).
+
+## 9. Demande et clients
+
+### Nombre de clients potentiels
+
+Population de base × facteur météo de la tranche × calendrier (week-end, fériés) × bonus d'équipement × publicité × réputation × hasard. Les bonus sont détaillés aux § 11 à 13.
+
+### Décision d'achat (modèle validé)
+
+- Chaque client a un prix maximal, tiré au hasard autour d'un prix de référence ; il achète si le prix affiché est inférieur ou égal, sinon il repart.
+- Prix de référence : 1,50 € au départ, augmenté par la chaleur, le niveau du stand, les verres de luxe, la caisse enregistreuse et la réputation. Exemples visés : table pliante, gobelet, 22 °C → 1,50 € ; table de luxe, gobelet, 28 °C → 2,50 € ; très belle table, verre de luxe, 33 °C → 4,00 €.
+- Clients étrangers (bulles en anglais, allemand, néerlandais) : ils achètent plus. **[Proposition]** prix maximal +20 %, parfois deux verres ; 15 % des clients en juillet, 25 % en août.
+- Citronnade tiède (plus de glace) : prix maximal −30 %.
+
+### Réputation
+
+- Un client non servi (rupture, file trop lente, pas le moyen de paiement voulu) repart et nuit à la réputation.
+- Les clients félicitent ou font des reproches, en bulles. **[Proposition]** Chaque remarque est un indice lié à une cause : « Trop cher ! » (prix), « Elle est tiède… » (glace), « J'ai attendu longtemps ! » (pressage), « Plus de verres ? » (rupture) ; « Super stand ! », « Bien fraîche ! » (compliments).
+- **[Proposition]** Jauge de réputation qui joue sur la demande des jours suivants.
+
+## 10. Glace et froid
+
+- Glace : 10 € les 10 kg (1 € le kg), livrée par le primeur.
+- 1 kg refroidit 10 verres.
+- Fonte : 10 % de perte par tranche de 4 heures au-dessus de 26 °C, 20 % au-dessus de 32 °C. La glace ne se garde pas au lendemain.
+- Sans glace : citronnade tiède, prix maximal −30 %, reproches.
+- Le triporteur a un frigo : plus besoin de glace.
+
+## 11. Le stand
+
+| Niveau | Stand | Prix | Verres prêts max | Citrons stockés | Clients | Prix de référence | Spécificités |
+|---|---|---|---|---|---|---|---|
+| 0 | Table pliante | départ | 30 | 5 kg | — | — | chaise |
+| 1 | Table avec rallonges | 40 € | 50 | 8 kg | +5 % | +0,10 € | — |
+| 2 | Table à roulettes et auvent | 150 € | 80 | 12 kg | +10 % | +0,30 € | auvent : plus de clients par forte chaleur, aspect plus qualitatif |
+| 3 | Table de luxe | 400 € | 120 | 18 kg | +20 % | +0,60 € | auvent, poignées, pancarte au nom du vendeur ; batterie pour la base du drone |
+| 4 | Très belle table | 900 € | 180 | 25 kg | +30 % | +1,00 € | 4 roues, grand auvent, cloche, drapeau au nom du vendeur, belle nappe, ornements, rallonges supplémentaires ; batterie pour le drone |
+| 5 | Triporteur de luxe | 2 500 € | 250 | 35 kg | +40 % | +1,50 € | équipements précédents, klaxon « pouet-pouet », rallonges ; frigo ; batterie pour le presse électrique et le frigo |
+
+Les colonnes Prix à Prix de référence sont validées comme ordre de grandeur et seront ajustées après simulation. La batterie des niveaux 3 et 4 ne recharge que le drone : elle ne permet ni frigo ni presse électrique.
+
+## 12. Autres équipements
+
+| Équipement | Prix | Effet |
+|---|---|---|
+| Presse à manivelle | 30 € **[Hypothèse]** | +5 % de rendement par heure **[Proposition]** |
+| Presse à colonne | 120 € **[Hypothèse]** | +10 % de rendement par heure |
+| Presse électrique | 400 € **[Hypothèse]** | +25 % de rendement par heure ; triporteur seulement (batterie lourde) |
+| Verres de luxe | 60 € les 50 **[Hypothèse]** | réutilisables, +0,50 € sur le prix de référence, 2 % de casse par jour **[Proposition]** |
+| Gobelets en carton | 5 € les 100 **[Hypothèse]** | jetables |
+| Caisse enregistreuse | 250 € | rassure les clients **[Proposition : +prix de référence, comme l'auvent]** |
+| Terminal de paiement (TPE) | 450 € | +30 % de clients (la carte est le moyen préféré) ; 1 % de frais sur la recette par carte. **[Proposition]** 60 % de la recette passe alors par carte |
+| Paiement par téléphone | gratuit | +15 % de clients, surtout des jeunes ; 2 % de frais par transaction |
+
+Les bonus du TPE et du paiement par téléphone sont des clients nouveaux : sans ces équipements, ces clients ne viennent pas, et aucune réputation n'est perdue. **[Proposition]**
+| Drone de livraison | 1 200 € | § 14 |
+
+## 13. Publicité
+
+| Support | Prix | Durée d'effet |
+|---|---|---|
+| Tracts | 10 € les 100, 30 € les 600 | le jour de la distribution |
+| Affiches | 100 € les 10 | 5 jours, effet décroissant |
+| Homme-sandwich | 200 € | la journée |
+| Voiture à haut-parleur | 600 € | 8 heures de passage en ville |
+| Avion à banderole | 1 000 € | 5 passages en 4 heures |
+
+Le prix d'une campagne suit son impact. Chaque achat supplémentaire du même support rapporte un peu moins que le précédent (comme en 1985).
+
+## 14. Drone de livraison
+
+- Prix : 1 200 €. Entièrement automatique.
+- Une petite base de décollage se fixe sur la table ; le drone s'y recharge. Coût : 10 € d'électricité par jour.
+- Le client commande par téléphone ; la commande géolocalise l'acheteur sur la plage. **[Proposition]** Le drone nécessite l'abonnement paiement par téléphone.
+- Service premium : 1 € de supplément par verre livré.
+- Sans batterie d'appoint (stand de niveau 0 à 2), le drone s'arrête après 10 livraisons dans la journée.
+- **[Proposition]** Le drone touche une clientèle de plage, en plus de celle du stand ; il reste au sol par vent fort (donnée du bulletin) ; son débit dépend de la durée d'un aller-retour (laissé au constructeur).
+- Animations à soigner : séquence détaillée en annexe.
+
+## 15. Fournisseurs et commandes
+
+- Le primeur de Villers livre vers 9 h. Commande à passer avant 18 h la veille.
+- Les prix varient d'un jour à l'autre. **[Proposition]** ±20 % autour de prix moyens : citrons 3 €/kg, sucre 1,50 €/kg, glace 1 €/kg, gobelets 5 € les 100 ; légère hausse en août et par forte chaleur.
+- Certains jours, le camion est en retard. **[Proposition]** Il arrive entre 10 h et 12 h ; Camille vend jusque-là le stock de la veille.
+- Le primeur prévient par message sur le téléphone de Camille (prix, retards).
+- Les cinq premiers jours, la commande est assistée : le jeu propose des quantités que le joueur ajuste.
+
+## 16. Interface
+
+- **Tableau de bord** (haut droite), mis à jour à chaque transaction. **[Proposition : contenu]** recette, verres vendus, clients perdus, citrons, sucre, gobelets et glace restants, paiements carte / téléphone / espèces, pourboires, état du drone (au sol, en vol, en retour). Se replie en icône sur petit écran.
+- **Coûts du jour** : marchandises, publicité, électricité du drone, frais de carte et de téléphone, casse. Les achats d'équipement sont des investissements, suivis à part.
+- **Point mort** : nombre de verres à vendre au prix du jour pour couvrir les coûts du jour ; barre qui se remplit et change de couleur une fois franchie.
+- **Voyant d'alerte** : manque de citrons, de sucre, de gobelets, de glace, batterie du drone.
+- **Téléphone de Camille** : messagerie inventée (équivalent de WhatsApp) — primeur, conseiller, dons, commandes drone.
+- **Bandeau de messages** (bas d'écran) **[Proposition]** : événements brefs (pourboire, don, retour du drone).
+- **Bouton vue drone** : la caméra survole la digue et montre Camille au travail ; la vue se déclenche aussi seule, assez souvent.
+- **Bandeau d'état** (haut gauche) : jour, date, température, argent.
+- En portrait, invitation à tourner l'appareil **[Proposition]**.
+
+### Argent reçu
+
+- Pourboires des clients.
+- Dons de temps en temps : grands-parents, oncle Franz (exemple : 20 € pour la cagnotte d'achats). Chaque don est annoncé par un message.
+
+## 17. Approche technique
+
+| Approche | Retenue | Raison |
+|---|---|---|
+| **A. JavaScript sans bibliothèque**, canvas 2D, modules, sans build | **oui** | Moteur pixel art de cam-anim réutilisable, publication directe sur GitHub Pages, aucune dépendance |
+| B. Moteur Phaser | non | Dépendance lourde, moteur de cam-anim non réutilisable |
+| C. TypeScript + Vite | non | Étape de build et action de publication en plus |
+
+- Sauvegarde automatique dans `localStorage` ; export et import de la partie dans un fichier.
+- Son : bruitages générés par Web Audio (vagues, mouettes, presse-agrume, caisse, bip du TPE, hélices du drone, klaxon) ; jingle de 2 secondes au début de chaque journée ; bouton pour couper le son. Le son s'active au premier toucher (écran titre).
+
+## 18. Début de partie et aide
+
+1. Écran titre avec la digue en fond ; « Touche pour commencer » active le son.
+2. Introduction : Camille arrive en skate le 1er juillet ; les grands-parents lui remettent 50 €.
+3. Les cinq premiers jours sont guidés. **[Proposition]** Assistance dégressive : jours 1-2 explications et quantités proposées ; jours 3-4 conseils ; jour 5 alertes seulement.
+4. Premier bulletin commenté (par le grand-père **[Proposition]**), puis le joueur décode seul.
+5. Le conseiller, l'oncle Franz depuis Paris, envoie des messages tout l'été.
+
+Un seul niveau de difficulté.
+
+## 19. Fin de partie
+
+- Le 31 août, un journaliste d'un magazine économique (titre inventé, équivalent de Challenges) vient récompenser Camille.
+- L'évaluation porte sur le chiffre d'affaires, le bénéfice et la rentabilité. **[Proposition : définitions]**
+  - chiffre d'affaires : ventes de l'été, pourboires et suppléments de livraison compris ;
+  - bénéfice : argent final + 50 % de la valeur d'achat du matériel − 50 € de départ − dons reçus ;
+  - rentabilité : bénéfice ÷ chiffre d'affaires.
+- **[Proposition]** Couverture de magazine avec le portrait de Camille et un titre selon le palier atteint (« Jeune pousse de la digue », « Commerçant prometteur », « Entrepreneur de l'été », « Le roi de la citronnade normande ») ; seuils fixés après simulation. L'article reprend les chiffres de l'été.
+
+## 20. Laissé au constructeur
+
+- Population de base, rendement du presse manuel, formules exactes de la demande et des bonus, dans le respect des ordres de grandeur ci-dessus ; une simulation d'un été complet doit vérifier que le triporteur est atteignable vers la mi-août par un joueur qui gère bien.
+- Table de correspondance bulletin → météo réelle, et générateur de météo des 62 jours.
+- Découpage du code, format de sauvegarde, dessin des sprites et décors, bruitages.
+- Fréquence et choix des animations de passants (annexe), dans la limite d'un rendu fluide sur téléphone.
