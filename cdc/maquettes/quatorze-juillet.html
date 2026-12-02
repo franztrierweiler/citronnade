@@ -22,6 +22,7 @@
 <script src="personnages.js"></script>
 <script src="poly3d.js"></script>
 <script src="monde3d.js"></script>
+<script src="jet3d.js"></script>
 <script>
 // ---------- décor de fête : guirlandes de fanions tricolores au-dessus de la promenade ----------
 const FETE=[]; const TRI=['#2f5fd0','#ffffff','#d8312f'];
@@ -67,11 +68,11 @@ function bubbleAt(g,cam,pos,s){ const q=T.project(pos,cam); if(!q) return; g.sav
 
 // 3. Après-midi : la Patrouille de France vue depuis la digue
 { const r=rng(143); const cam={pos:[3,2.2,-3],target:[-6,7,30],fov:64};
-  const S=[camilleS(1.6,1.6)].concat(crowd(r,16,-10,10,3,9,{back:true}),BEACH_S);
-  frame('3. La Patrouille de France passe au-dessus de la plage.','Huit avions en formation, fumées bleu-blanc-rouge ; tout le monde lève la tête, Camille montre le ciel du doigt.',cam,WORLD,S,
-    {sky:DAY,hud:'JOUR 14 - MER 14 JUIL - 15:00',after:(g)=>{ const jets=[[480,90],[440,110],[520,110],[400,130],[560,130],[360,150],[600,150],[480,125]];
-      jets.forEach(([x,y],i)=>{ g.save(); g.globalAlpha=0.7; for(let k=0;k<520;k+=6){ g.fillStyle=TRI[i%3]; g.beginPath(); g.arc(x-12-k,y+k*0.05,4+k*0.012,0,7); g.fill(); } g.restore();
-        g.fillStyle='#2a3a6e'; g.beginPath(); g.moveTo(x-14,y); g.lineTo(x+14,y-2); g.lineTo(x+18,y); g.lineTo(x+14,y+2); g.closePath(); g.fill(); g.beginPath(); g.moveTo(x-2,y); g.lineTo(x-10,y+9); g.lineTo(x-6,y+9); g.lineTo(x+3,y); g.closePath(); g.fill(); });
+  const S=[camilleS(1.6,1.6)].concat(crowd(r,16,-10,10,3,9,{back:true}),BEACH_S), JM=[];
+  [[0,0],[-16,12],[-16,-12],[-32,24],[-32,-24],[-48,36],[-48,-36],[-34,0]].forEach(([dx,dz],i)=>{ const pos=[-30+dx,120+(i===7?-4:0),300+dz];
+    const J=placeJet(pos,[1,0,0],{roll:0}); JM.push(J.mesh); S.push(...smokeSprites(J.at([-1.8,-0.95,0]),[1,0,0],420,TRI[i%3],6)); });
+  frame('3. La Patrouille de France passe au-dessus de la plage.','Huit Alpha Jet en formation (modèles 3D), fumées bleu-blanc-rouge ; tout le monde lève la tête, Camille montre le ciel du doigt.',cam,WORLD.concat(JM),S,
+    {sky:DAY,fogFar:2500,hud:'JOUR 14 - MER 14 JUIL - 15:00',after:(g)=>{
       const q=T.project([1.6,1.4,1.6],T.camera(cam.pos,cam.target,cam.fov)); if(q){ g.save(); g.translate(q[0],q[1]); g.scale(3,3); const s='LA PATROUILLE DE FRANCE !'; const w=textW(norm(s))+6; P(g,-w/2,-12,w,9,'#ffffff'); text(g,s,-w/2+3,-10,'#1a1a1a'); g.restore(); } }}); }
 
 // 4. Soirée : retraite aux flambeaux avec des lampions

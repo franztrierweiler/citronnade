@@ -22,6 +22,7 @@
 <script src="personnages.js"></script>
 <script src="poly3d.js"></script>
 <script src="monde3d.js"></script>
+<script src="jet3d.js"></script>
 <script>
 function view(title,caption,cam,opts){
   const off=document.createElement('canvas'); off.width=RW; off.height=RH; const g=off.getContext('2d');
@@ -141,11 +142,14 @@ function gauge(g,x,y,r,kind){ g.fillStyle='#0b0d11'; g.beginPath(); g.arc(x,y,r+
   const a=kind==='alt'?0.4:kind==='spd'?-0.3:kind==='rpm'?0.9:-1.0; g.strokeStyle='#ffffff'; g.lineWidth=2.5; g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*r*0.75,y+Math.sin(a)*r*0.75); g.stroke();
   g.fillStyle='#e8e8e8'; g.font='bold '+Math.round(r*0.32)+'px Arial'; g.textAlign='center'; g.fillText({alt:'ALT',spd:'KT',rpm:'RPM',vsi:'VS',hsi:'CAP'}[kind]||'',x,y+r*0.5); }
 { const off=document.createElement('canvas'); off.width=RW; off.height=RH; const g=off.getContext('2d');
-  const CAMP={pos:[-260,320,330],target:[20,0,0],fov:62};
-  render3d(g,CAMP,M.concat(STAND_M),promenadeSprites(rng(13)).concat(BEACH_S,[SIGN]),{fogFar:4000});
-  // ailiers en formation serrée, fumées tricolores
-  smokeTrail(g,640,214,620,'#2f5fd0',6); smokeTrail(g,700,286,640,'#d8312f',6); smokeTrail(g,760,150,600,'#ffffff',5);
-  alphaJet(g,780,146,0.9); alphaJet(g,720,282,1.25); alphaJet(g,660,210,1.05);
+  const CAMP={pos:[-330,190,380],target:[60,0,0],fov:62};
+  // ailiers en formation serrée (Alpha Jet en 3D), fumées tricolores
+  const AX=camAxes(CAMP), JM=[], JS=[]; const pitch=Math.asin(AX.f[1]);
+  [[24,-9,0.5,'#ffffff'],[40,-16,3.0,'#2f5fd0'],[56,-23,-0.5,'#d8312f']].forEach(([d,s,u,col],i)=>{
+    const pos=[CAMP.pos[0]+AX.f[0]*d+AX.r[0]*s, CAMP.pos[1]+AX.f[1]*d+u, CAMP.pos[2]+AX.f[2]*d+AX.r[2]*s];
+    const J=placeJet(pos,[AX.f[0],0,AX.f[2]],{pitch,roll:-0.05}); JM.push(J.mesh);
+    JS.push(...smokeSprites(J.at([-1.8,-0.95,0]),AX.f,d-6,col,1.2)); if(i===0) JS.push(saluteSprite(J.at([3.25,0.95,0]))); });
+  render3d(g,CAMP,M.concat(STAND_M,JM),promenadeSprites(rng(13)).concat(BEACH_S,[SIGN],JS),{fogFar:4000});
   // verrière monobloc : arceau de pare-brise épais, montants latéraux, rétroviseurs
   g.strokeStyle='#2a2e35'; g.lineWidth=30; g.beginPath(); g.moveTo(140,RH-150); g.lineTo(330,40); g.stroke(); g.beginPath(); g.moveTo(RW-140,RH-150); g.lineTo(RW-330,40); g.stroke();
   g.lineWidth=22; g.beginPath(); g.moveTo(320,46); g.quadraticCurveTo(RW/2,10,RW-320,46); g.stroke();
