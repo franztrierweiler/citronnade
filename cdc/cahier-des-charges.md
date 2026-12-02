@@ -18,6 +18,8 @@ Le jeu s'inspire de *Citronnade*, publié dans Hebdogiciel en 1985 (Exelvision E
 
 Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habite à Nantes et passe l'été à Villers-sur-Mer chez ses grands-parents. L'oncle Franz, à Paris, suit son commerce à distance et le conseille par messages.
 
+**Joueur visé** : un enfant de 8 ans, Camille. Tout le jeu en découle : textes courts, mots simples, pictogrammes, guidage présent.
+
 ## 2. Objectifs, non-objectifs, anti-objectifs
 
 **Objectifs**
@@ -99,7 +101,7 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 - Le presse-agrume limite le nombre de verres pressés par heure **[Proposition]**. Le rendement de base du presse manuel est laissé au constructeur, à caler par simulation.
 - Une citronnade doit être refroidie (§ 10).
 - Pressage et service sont automatiques : le joueur ne fait pas de geste pour presser ; il règle le prix, le stock, la publicité et les commandes. **[Proposition]**
-- Conservation des stocks **[Proposition]** : les citrons se gardent 3 jours, puis s'abîment ; le sucre, les gobelets et les verres de luxe se gardent ; les verres pressés non vendus sont perdus le soir ; la glace ne se garde pas (§ 10). Les coûts du jour comptent les marchandises consommées ou perdues dans la journée.
+- Conservation des stocks **[Proposition]** : les citrons se gardent 3 jours, puis s'abîment ; le sucre, les gobelets et les verres de luxe se gardent ; un verre pressé non vendu est perdu au bout de 30 minutes de jeu, car il n'est plus frais (décidé) ; la glace ne se garde pas (§ 10). Les coûts du jour comptent les marchandises consommées ou perdues dans la journée.
 
 ## 8. Météo et bulletin
 
@@ -113,7 +115,8 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 | 26 à 32 °C | importante |
 | Plus de 32 °C | exceptionnelle |
 
-- Chaque soir, Camille écoute la météo marine sur une petite radio. La prévision du lendemain est exacte, mais exprimée en données à décoder : pression et tendance, vent (direction, force Beaufort), état de la mer, visibilité, hygrométrie, types de nuages, température de la mer, point de rosée. Le bulletin ne dit jamais « il fera beau ».
+- Le bulletin doit être simple à décoder pour un enfant de 8 ans (décidé). **[Proposition]** Il se limite à quatre indices, chacun affiché aussi en pictogramme : pression (flèche qui monte ou descend), vent (drapeau plus ou moins tendu), nuages (dessin du type de nuage), mer (vagues calmes ou agitées). Le carnet contient un aide-mémoire illustré, donné par le grand-père, du type « pression qui monte + petits nuages ronds = beau et chaud ». Les règles sont fiables environ 9 fois sur 10, pour garder une petite part de surprise.
+- Chaque soir, Camille écoute la météo marine sur une petite radio. La prévision du lendemain est exprimée en données à décoder (les quatre indices ci-dessus), avec le ton de la météo marine. Le bulletin ne dit jamais « il fera beau ».
 - **[Proposition]** Un carnet de bord garde chaque bulletin à côté du temps réellement observé, pour apprendre les corrélations.
 - Le constructeur définit la table de correspondance entre données du bulletin et météo réelle, cohérente avec la météorologie (anticyclone, cumulus de beau temps, cirrus annonçant une dégradation, etc.).
 
@@ -249,6 +252,12 @@ Un seul niveau de difficulté.
   - bénéfice : argent final + 50 % de la valeur d'achat du matériel − 50 € de départ − dons reçus ;
   - rentabilité : bénéfice ÷ chiffre d'affaires.
 - **[Proposition]** Couverture de magazine avec le portrait de Camille et un titre selon le palier atteint (« Jeune pousse de la digue », « Commerçant prometteur », « Entrepreneur de l'été », « Le roi de la citronnade normande ») ; seuils fixés après simulation. L'article reprend les chiffres de l'été.
+
+### Faillite
+
+- En cas de faillite, le jeu s'arrête et la raison est expliquée (décidé).
+- **[Proposition]** Faillite : le soir, Camille n'a plus de quoi vendre le lendemain (stock insuffisant pour un verre complet : citron, sucre, gobelet ou verre) et pas assez d'argent pour le racheter.
+- **[Proposition]** L'écran de faillite donne les causes principales, tirées de l'historique : stock perdu (verres non frais, citrons abîmés, glace fondue), prix trop bas ou trop élevé, publicité non rentable, investissement trop tôt. Il propose de recommencer l'été ou de reprendre la sauvegarde d'un jour précédent.
 
 ## 20. Laissé au constructeur
 
