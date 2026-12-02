@@ -1,6 +1,6 @@
 # Citronnade — cahier des charges
 
-Date : 2026-12-02 · Statut : à valider
+Date : 2026-12-02 · Statut : validé
 
 Légende : sans mention, la règle a été décidée par le commanditaire (l'oncle Franz). **[Proposition]** = proposée par le rédacteur et non contestée, à vérifier. **[Hypothèse]** = chiffre provisoire, à ajuster après simulation.
 
@@ -145,7 +145,8 @@ Population de base × facteur météo de la tranche × calendrier (week-end, fé
 - 1 kg refroidit 10 verres.
 - Fonte : 10 % de perte par tranche de 4 heures au-dessus de 26 °C, 20 % au-dessus de 32 °C. La glace ne se garde pas au lendemain.
 - Sans glace : citronnade tiède, prix maximal −30 %, reproches.
-- Le triporteur a un frigo : plus besoin de glace.
+- Le triporteur a un frigo : il permet d'acheter beaucoup moins de glace (décidé). **[Proposition]** Avec le frigo, 1 kg de glace refroidit 50 verres au lieu de 10, et la glace ne fond plus.
+- Le frigo ne prolonge pas la fraîcheur d'un verre pressé : elle reste de 30 minutes (décidé).
 
 ## 11. Le stand
 
@@ -156,7 +157,7 @@ Population de base × facteur météo de la tranche × calendrier (week-end, fé
 | 2 | Table à roulettes et auvent | 150 € | 80 | 12 kg | +10 % | +0,30 € | auvent : plus de clients par forte chaleur, aspect plus qualitatif |
 | 3 | Table de luxe | 400 € | 120 | 18 kg | +20 % | +0,60 € | auvent, poignées, pancarte au nom du vendeur ; batterie pour la base du drone |
 | 4 | Très belle table | 900 € | 180 | 25 kg | +30 % | +1,00 € | 4 roues, grand auvent, cloche, drapeau au nom du vendeur, belle nappe, ornements, rallonges supplémentaires ; batterie pour le drone |
-| 5 | Triporteur de luxe | 2 500 € | 250 | 35 kg | +40 % | +1,50 € | équipements précédents, klaxon « pouet-pouet », rallonges ; frigo ; batterie pour le presse électrique et le frigo |
+| 5 | Triporteur de luxe | 2 500 € | 250 | 35 kg | +40 % | +1,50 € | équipements précédents, klaxon « pouet-pouet », rallonges ; frigo (beaucoup moins de glace à acheter) ; batterie pour le presse électrique et le frigo |
 
 Les colonnes Prix à Prix de référence sont validées comme ordre de grandeur et seront ajustées après simulation. La batterie des niveaux 3 et 4 ne recharge que le drone : elle ne permet ni frigo ni presse électrique.
 
