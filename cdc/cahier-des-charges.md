@@ -80,7 +80,8 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 
 - Décor en 3D à facettes, personnages en sprites 2D placés dans la scène et mis à l'échelle selon la distance (décidé). La caméra peut bouger : vue de jeu de trois quarts, vue drone en survol, vue au ras de la promenade.
 - Décor d'après la digue réelle (photos) : large promenade pavée de briques rouges, muret blanc arrondi côté plage, digue surélevée d'environ 2,5 m au-dessus de la plage, cabines blanches alignées en contrebas (dos à la promenade, toits au niveau du muret), grands lampadaires blancs à deux bras, mâts à drapeaux, jardinières, bancs, villas normandes à colombages côté ville, plage, mer avec bateaux. Falaises des Vaches Noires au loin à l'ouest ; côte du Havre au nord-est.
-- Rendu 3D en basse résolution (480×270), agrandi au pixel près.
+- Le stand de Camille est sur la digue côté casino, à environ 1 km à l'est des Vaches Noires (décidé). La vue drone peut partir des falaises et longer la plage jusqu'au stand.
+- Rendu 3D en 960×540 ; personnages dessinés en formes arrondies (moins pixelisés).
 - Le ciel, la lumière et la mer suivent la météo et l'heure (matin, grosse chaleur, pluie, coucher de soleil, nuit du 14 juillet).
 - Camille : sprite de cam-anim (environ 18×34 px), tenue d'été.
 - Les sprites des personnages gardent leur dessin pixel art (sprites de cam-anim réutilisés tels quels). **[Proposition]**
