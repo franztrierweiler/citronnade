@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Citronnade – galerie des animations</title>
+<style>
+  body { background:#1d1b2b; color:#f0ead0; font-family:"Courier New",monospace; margin:0; padding:16px; }
+  h1 { margin:4px 0; color:#ffd34e; font-size:22px; }
+  p.sub { margin:0 0 14px; color:#b8b2a0; max-width:900px; }
+  #galerie { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; }
+  figure { margin:0; background:#2a2840; padding:6px; border:2px solid #3d3a5c; }
+  canvas { image-rendering:pixelated; display:block; width:100%; height:auto; }
+  figcaption { font-size:13px; margin-top:5px; }
+  figcaption b { color:#ffd34e; }
+</style>
+</head>
+<body>
+<h1>Citronnade – les 100 animations de passants</h1>
+<p class="sub">Une vignette par animation du catalogue <code>cdc/animations-passants.md</code>, dessinée avec le moteur des maquettes. Ce sont des images fixes : dans le jeu, chacune est une courte séquence animée.</p>
+<div id="galerie"></div>
+<script src="moteur.js"></script>
+<script src="galerie.js"></script>
+</body>
+</html>

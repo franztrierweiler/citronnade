@@ -78,13 +78,14 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 
 ## 5. Décor et rendu
 
-- Vue depuis la digue, face à la mer. De l'avant vers le fond : promenade pavée (environ 40 % de la hauteur d'écran) avec lampadaires et bancs, balustrade, rangée de cabines de plage, sable, mer avec bateaux (porte-conteneurs, voiliers, ferry). À l'horizon : côte du Havre à droite ; falaises des Vaches Noires à gauche.
-- Résolution logique 320×180 ; rendu à finesse double (640×360) pour adoucir les courbes, dégradés continus pour le ciel et la mer ; affichage agrandi au pixel près.
+- Décor en 3D à facettes, personnages en sprites 2D placés dans la scène et mis à l'échelle selon la distance (décidé). La caméra peut bouger : vue de jeu de trois quarts, vue drone en survol, vue au ras de la promenade.
+- Décor d'après la digue réelle (photos) : large promenade pavée de briques rouges, muret blanc arrondi côté plage, digue surélevée d'environ 2,5 m au-dessus de la plage, cabines blanches alignées en contrebas (dos à la promenade, toits au niveau du muret), grands lampadaires blancs à deux bras, mâts à drapeaux, jardinières, bancs, villas normandes à colombages côté ville, plage, mer avec bateaux. Falaises des Vaches Noires au loin à l'ouest ; côte du Havre au nord-est.
+- Rendu 3D en basse résolution (480×270), agrandi au pixel près.
 - Le ciel, la lumière et la mer suivent la météo et l'heure (matin, grosse chaleur, pluie, coucher de soleil, nuit du 14 juillet).
 - Camille : sprite de cam-anim (environ 18×34 px), tenue d'été.
-- Les personnages restent dessinés sur la grille 320×180 (sprites de cam-anim réutilisés tels quels) ; la finesse double sert aux décors, courbes, roues et dégradés. **[Proposition]**
+- Les sprites des personnages gardent leur dessin pixel art (sprites de cam-anim réutilisés tels quels). **[Proposition]**
 - Repères locaux possibles : ligne du méridien de Greenwich sur la digue, clin d'œil au Paléospace.
-- Référence visuelle : `maquettes/scenes.html`.
+- Référence visuelle : `maquettes/digue3d.html` (approche 3D retenue) ; `maquettes/scenes.html` et `maquettes/galerie.html` pour l'ambiance et les animations (dessinées avant le choix de la 3D).
 
 ## 6. Situation de départ
 
@@ -231,6 +232,14 @@ Le prix d'une campagne suit son impact. Chaque achat supplémentaire du même su
 | **A. JavaScript sans bibliothèque**, canvas 2D, modules, sans build | **oui** | Moteur pixel art de cam-anim réutilisable, publication directe sur GitHub Pages, aucune dépendance |
 | B. Moteur Phaser | non | Dépendance lourde, moteur de cam-anim non réutilisable |
 | C. TypeScript + Vite | non | Étape de build et action de publication en plus |
+
+Rendu du décor :
+
+| Approche | Retenue | Raison |
+|---|---|---|
+| Perspective dessinée en 2D | non | Caméra fixe, impression de mur |
+| **Décor 3D à facettes + sprites 2D**, moteur `poly3d.js` repris de cam-anim (sans bibliothèque), étendu aux sprites triés avec les faces | **oui** | Vraie profondeur, caméra mobile (vue drone réelle), aucune dépendance |
+| Three.js (WebGL) | non | Ajoute une bibliothèque, s'éloigne du pixel art |
 
 - Sauvegarde automatique dans `localStorage` ; export et import de la partie dans un fichier.
 - Son : bruitages générés par Web Audio (vagues, mouettes, presse-agrume, caisse, bip du TPE, hélices du drone, klaxon) ; jingle de 2 secondes au début de chaque journée ; bouton pour couper le son. Le son s'active au premier toucher (écran titre).

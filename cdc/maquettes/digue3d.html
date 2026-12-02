@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Citronnade – digue en 3D</title>
+<style>
+  body { background:#1d1b2b; color:#f0ead0; font-family:"Courier New",monospace; margin:0; padding:16px; }
+  h1 { margin:4px 0; color:#ffd34e; font-size:22px; }
+  p.sub { margin:0 0 14px; color:#b8b2a0; max-width:960px; }
+  figure { margin:0 0 24px; max-width:960px; }
+  canvas { image-rendering:pixelated; display:block; width:100%; height:auto; border:2px solid #3d3a5c; }
+  figcaption { font-size:14px; margin-top:6px; line-height:1.4; }
+  figcaption b { color:#ffd34e; }
+</style>
+</head>
+<body>
+<h1>Citronnade – la digue en 3D, personnages en 2D</h1>
+<p class="sub">Maquette de l'approche B, d'après des photos de la digue de Villers-sur-Mer : promenade pavée rouge, muret blanc arrondi, cabines blanches en contrebas sur la plage (la digue domine la plage d'environ 2,5 m), grands lampadaires blancs, villas côté ville, falaises des Vaches Noires au loin à gauche. Le décor est en volumes à facettes (moteur 3D de cam-anim) ; Camille et les passants sont les sprites 2D, placés dans la scène et mis à l'échelle selon la distance. La même scène est vue par trois caméras.</p>
+<div id="vues"></div>
+<script src="moteur.js"></script>
+<script src="poly3d.js"></script>
+<script src="monde3d.js"></script>
+<script>
+function view(title,caption,cam,opts){
+  const off=document.createElement('canvas'); off.width=RW; off.height=RH; const g=off.getContext('2d');
+  render3d(g,cam,M.concat(STAND_M),promenadeSprites(rng(11)).concat(BEACH_S,[SIGN]));
+  if(opts&&opts.hud) hud(g,opts.hud);
+  const f=document.createElement('figure'), out=document.createElement('canvas'); out.width=RW*2; out.height=RH*2;
+  const o=out.getContext('2d'); o.imageSmoothingEnabled=false; o.drawImage(off,0,0,RW*2,RH*2);
+  f.appendChild(out); const fc=document.createElement('figcaption'); fc.innerHTML='<b>'+title+'</b> '+caption; f.appendChild(fc);
+  document.getElementById('vues').appendChild(f); }
+
+view('1. Vue de jeu.','Caméra à hauteur de premier étage, de trois quarts : la promenade fuit vers la gauche, le muret et les cabines montrent que la digue domine la plage.',
+  {pos:[9,6.5,-3],target:[-8,0.3,12],fov:58},{hud:'JOUR 1 - JEU 1 JUIL - 24°C - 50,00 €'});
+view('2. Vue drone.','La même scène survolée : la caméra monte au-dessus du stand. Dans le jeu, le bouton « vue drone » animerait ce mouvement.',
+  {pos:[4,32,-8],target:[-2,0,9],fov:60},{hud:'VUE DRONE'});
+view('3. Au ras de la promenade.','Point de vue d\'un passant, comme sur les photos : la digue s\'étire jusqu\'aux falaises.',
+  {pos:[8,1.7,2],target:[-40,1.2,9],fov:62});
+
+</script>
+</body>
+</html>
