@@ -153,11 +153,16 @@ function burst(g,cx,cy,rad,c1,c2){ for(let k=0;k<22;k++){ const a=k/22*Math.PI*2
 function trail(g,x,y0,y1,c){ for(let y=y0;y>y1;y-=3) P(g,x+((y>>2)%2),y,1,1,c); }
 
 // ================= stands (coordonnées locales, sol à gy) =================
+// sacs de matières premières posés au sol (tables basiques)
+function sacks(g,x,gy){ // citrons en filet, sucre, gobelets
+  P(g,x,gy-8,9,8,'#e0a020'); for(let i=0;i<9;i+=2) P(g,x+i,gy-8,0.6,8,'#b07810'); for(let k=0;k<4;k++) P(g,x+1+k*2,gy-6+(k%2)*2,1.5,1.5,'#f5d614'); P(g,x+3,gy-10,3,2,'#b07810');
+  P(g,x+11,gy-9,10,9,'#f4efe0'); P(g,x+11,gy-9,10,1,'#d8d0bc'); P(g,x+14,gy-11,4,2,'#d8d0bc'); text(g,'SUCRE',x+11.5,gy-6,'#5a4a30');
+  P(g,x+23,gy-7,6,7,'#cfe3ee'); for(let k=0;k<3;k++) P(g,x+23.5,gy-6.5+k*2,5,1,'#ffffff'); }
 function stand0(g){ P(g,4,40,40,3,'#d6d6d6'); P(g,4,42,40,1,'#9a9a9a');
   line(g,8,43,38,57,'#7a7a88'); line(g,40,43,10,57,'#7a7a88');
   P(g,50,46,10,2,'#3a7bd5'); P(g,58,34,2,12,'#3a7bd5'); P(g,50,48,1,10,'#555'); P(g,59,48,1,10,'#555');
   lemonPile(g,7,36); cupStack(g,26,40,5); P(g,32,37,6,3,'#e8f4fa'); P(g,34,35,2,2,'#e8f4fa');
-  P(g,10,44,30,9,'#c9a26a'); P(g,10,44,30,1,'#a8824a'); text(g,'CITRON',13,46,'#3a2a1a'); }
+  sacks(g,9,58); P(g,10,44,30,9,'#c9a26a'); P(g,10,44,30,1,'#a8824a'); text(g,'CITRON',13,46,'#3a2a1a'); }
 function stand2(g){ P(g,5,14,2,22,'#777'); P(g,69,14,2,22,'#777');
   awning(g,0,8,76,6,'#f4d03f','#ffffff',6,false,false);
   P(g,4,36,68,3,WOOD); P(g,4,36,68,1,WOODL); P(g,6,39,64,13,WOOD); P(g,6,39,64,1,WOODD);

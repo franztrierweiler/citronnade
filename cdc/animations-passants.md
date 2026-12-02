@@ -131,6 +131,7 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | 92 | Un client célèbre en lunettes noires (incognito) achète un verre et signe un autographe. | rare | réputation ++ |
 | 93 | Un orage éclate au loin sur Le Havre, les gens regardent l'horizon. | orage annoncé | indice (météo) |
 | 94 | Un cerf-volant se prend dans l'auvent ; Camille le décroche. | vent, auvent | ambiance |
+| 101 | La Patrouille de France passe au-dessus de la plage en formation, fumées bleu-blanc-rouge ; tout le monde lève la tête. | 14 juillet, après-midi | demande + pendant le passage |
 
 ## H. Vues spéciales
 
@@ -142,6 +143,7 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | 98 | Le drone de livraison décolle de la table, survole les serviettes et dépose un verre. Animation à soigner (voir ci-dessous). | drone acheté | client premium |
 | 99 | Vue depuis la mer : le stand de Camille au milieu de la digue, l'auvent qui ressort. | stand niveau 4 et plus | ambiance |
 | 100 | Fin de journée : la caméra recule, Camille plie le stand et rentre en skate. | chaque soir | ambiance |
+| 202 | Plan rapproché du drone : le drone quitte le survol, s'approche du stand et filme Camille au travail (cadre de caméra, voyant « REC »). | de temps en temps, pendant la vue drone | ambiance |
 
 ## Drone de livraison — séquence détaillée (à soigner)
 
@@ -155,3 +157,135 @@ Proposition de découpage, à valider :
 6. Livraison : le client tend la main, prend le verre, fait coucou au drone ; petit son de validation du paiement par téléphone.
 7. Retour : le drone remonte, revient vers la table et se pose sur sa base ; un voyant de batterie passe au vert.
 8. Gags possibles : un goéland suit le drone ; un enfant court sous le drone en criant ; par vent fort, le drone refuse de décoller (voyant rouge).
+
+
+---
+
+# Deuxième série : 100 animations supplémentaires (102 à 201)
+
+## I. Camille au travail
+
+| N° | Animation | Quand | Effet |
+|---|---|---|---|
+| 102 | Camille presse un citron, le jus lui gicle sur le nez ; Camille rit. | pressage | ambiance |
+| 103 | Camille essuie la table avec un chiffon entre deux clients. | file vide | ambiance |
+| 104 | Camille compte la caisse, les pièces s'empilent en petites tours. | fin de tranche | ambiance |
+| 105 | Camille goûte sa citronnade, grimace, rajoute du sucre. | premier verre du jour | ambiance |
+| 106 | Camille aligne les verres en pyramide sur la table. | ouverture | ambiance |
+| 107 | Camille bâille, s'étire, puis se remet au travail. | creux d'après-midi | ambiance |
+| 108 | Camille met sa casquette à l'envers et s'éponge le front. | plus de 30 °C | ambiance |
+| 109 | Camille vide la glace dans la glacière, une vapeur froide monte. | livraison de glace | ambiance |
+| 110 | Camille écrit le prix du jour à la craie sur une ardoise. | changement de prix | indice (prix) |
+| 111 | Camille consulte son téléphone, une bulle de messagerie apparaît. | message reçu | ambiance |
+| 112 | Camille secoue le pichet vide, l'air embêté. | rupture de stock | alerte |
+| 113 | Camille fait tourner la manivelle du presse-agrume à toute vitesse. | presse à manivelle | ambiance |
+| 114 | Camille tire le levier du presse à colonne, d'un geste fier. | presse à colonne | ambiance |
+| 115 | Le presse électrique ronronne ; une petite lumière verte s'allume. | presse électrique | ambiance |
+| 116 | Camille range les sacs sous la table et resserre le filet de citrons. | tables basiques, matin | ambiance |
+| 117 | Camille plie soigneusement la nappe à carreaux le soir. | très belle table, soir | ambiance |
+| 118 | Camille fait sonner la cloche du stand pour attirer les passants. | file vide, très belle table | demande + |
+| 119 | Camille klaxonne « pouet-pouet » au guidon du triporteur. | triporteur | demande + |
+| 120 | Camille pédale avec le triporteur jusqu'à sa place le matin. | triporteur, ouverture | ambiance |
+| 121 | Camille met un verre de côté pour son grand-père. | jour de visite du grand-père | ambiance |
+
+## J. Clients et commerce
+
+| N° | Animation | Quand | Effet |
+|---|---|---|---|
+| 122 | Une cliente demande une paille ; Camille en sort une rayée. | verres de luxe | réputation + |
+| 123 | Un client lâche une pièce qui roule jusqu'au garde-corps. | aléatoire | ambiance |
+| 124 | Une famille de six commande « une pour chacun ! ». | week-end | client ×6 |
+| 125 | Un adolescent filme Camille pour ses réseaux sociaux, pouce levé. | réputation haute | demande + le lendemain |
+| 126 | Un client allemand compte ses pièces en allemand (« eins, zwei… »). | août | client |
+| 127 | Une Néerlandaise à vélo s'arrête et béquille son vélo d'un coup de pied. | août | client |
+| 128 | Un client tend un billet de 50 € ; Camille fouille pour rendre la monnaie. | pas de TPE | ambiance |
+| 129 | Un livreur à vélo commande « deux à emporter » pour ses collègues. | midi | client ×2 |
+| 130 | Un client trouve la citronnade trop acide et le dit fort. | sucre insuffisant | réputation − |
+| 131 | Un client revient rendre son verre de luxe. | verres de luxe | ambiance |
+| 132 | Une mamie paie avec des pièces de 10 centimes, une par une. | aléatoire | ambiance |
+| 133 | Un client demande « c'est fait maison ? » ; Camille montre le presse-agrume. | aléatoire | réputation + |
+| 134 | Un groupe de scouts se cotise pour un pichet. | semaine | client (grande commande) |
+| 135 | Un client repart à cause du prix, puis revient, assoiffé. | prix élevé, forte chaleur | client |
+| 136 | Une commande par drone tombe pendant que la file attend ; tout le monde regarde le drone partir. | drone acheté | ambiance |
+| 137 | Le terminal affiche « Refusé » ; le client paie en pièces. | TPE | ambiance |
+| 138 | Un client sans casquette demande s'il peut rester à l'ombre de l'auvent. | plus de 30 °C, auvent | client |
+| 139 | Une cliente laisse un mot gentil sur une serviette en papier. | réputation haute | ambiance |
+| 140 | Un client commande « la même chose que lui » en montrant un autre client. | file longue | client |
+| 141 | Une file se forme d'un coup après le passage d'une célébrité locale. | rare | demande ++ |
+
+## K. Plage et mer
+
+Les animations de plage se voient surtout pendant la vue drone, quand la caméra survole le sable (décidé).
+
+| N° | Animation | Quand | Effet |
+|---|---|---|---|
+| 142 | Le tracteur cribleur nettoie le sable tôt le matin. | 7 h – 9 h | ambiance |
+| 143 | Le maître-nageur hisse le drapeau vert sur le poste de secours. | mer belle | indice (mer) |
+| 144 | Le drapeau passe à l'orange, les baigneurs sortent de l'eau. | vent qui forcit | indice (météo) |
+| 145 | Drapeau rouge : baignade interdite, la plage se vide. | mer agitée | demande − |
+| 146 | Un concours de châteaux de sable, avec un jury en chapeaux. | août, week-end | demande + |
+| 147 | Un phoque montre la tête au large ; tout le monde le montre du doigt. | rare | ambiance |
+| 148 | Des méduses échouées ; un enfant les observe avec un bâton. | après un coup de vent | ambiance |
+| 149 | Un kitesurfeur fait un saut spectaculaire. | vent soutenu | indice (vent) |
+| 150 | Un char à voile file sur le sable à marée basse. | marée basse, vent | indice (marée) |
+| 151 | Un club de natation en bonnets rouges entre dans l'eau en courant. | matin | ambiance |
+| 152 | Une famille creuse un trou géant ; la marée le remplit. | marée montante | indice (marée) |
+| 153 | Un ferry passe à l'horizon vers Le Havre. | aléatoire | ambiance |
+| 154 | Un bateau de pêche rentre, suivi par des goélands. | fin de matinée | ambiance |
+| 155 | Des enfants font voler un cerf-volant géant en forme de poisson. | vent modéré | ambiance |
+| 156 | Un photographe immortalise le coucher de soleil sur son trépied. | soir | ambiance |
+| 157 | Un nageur sort de l'eau en grelottant et court acheter un verre. | beau temps | client |
+| 158 | La plage se couvre de parasols en quelques minutes. | grosse chaleur | demande + |
+| 159 | Une bouée canard s'envole et roule sur le sable. | rafales | indice (vent) |
+| 160 | Un chien rapporte un bâton dans les vagues. | matin | ambiance |
+| 161 | Une famille ouvre sa cabine et sort chaises et glacière. | matin | ambiance |
+
+## L. Villers-sur-Mer et ses repères
+
+| N° | Animation | Quand | Effet |
+|---|---|---|---|
+| 162 | Un chercheur de fossiles revient des Vaches Noires avec une ammonite. | marée basse | ambiance |
+| 163 | Une sortie géologique guidée part vers les falaises, en file. | matin | client ×3 possible |
+| 164 | Un enfant montre une dent de crocodile fossile trouvée au pied des falaises jurassiques. | rare | ambiance |
+| 165 | Jour de marché : des passants reviennent avec des paniers pleins. | jour de marché | demande + |
+| 166 | La fanfare municipale répète au kiosque. | fin d'après-midi | ambiance |
+| 167 | Un cinéma en plein air s'installe sur la plage. | août, soir, beau temps | vente du soir possible |
+| 168 | Les enfants du club de plage défilent avec leurs bracelets. | matin | ambiance |
+| 169 | Un cortège de mariage passe derrière la digue en klaxonnant. | samedi | ambiance |
+| 170 | Une course à pied sur la digue ; les coureurs arrivent assoiffés. | un dimanche matin | demande ++ |
+| 171 | Une braderie s'installe derrière la promenade. | un week-end d'août | demande + |
+| 172 | Le petit circuit de karts pour enfants vrombit à côté. | après-midi | ambiance |
+| 173 | Un concert au casino : la musique arrive jusqu'au stand. | soir | ambiance |
+| 174 | Les drapeaux du front de mer claquent, tous tendus dans le même sens. | vent fort | indice (vent) |
+| 175 | Un groupe de touristes pose devant le panneau « Villers-sur-Mer ». | aléatoire | ambiance |
+| 176 | Sur la ligne du méridien, un enfant saute d'un hémisphère à l'autre. | aléatoire | ambiance |
+| 177 | Un passant explique que Villers est sur le méridien 0° ; son ami ne le croit pas. | aléatoire | ambiance |
+| 178 | Les villas Belle Époque s'éclairent fenêtre par fenêtre. | soir | ambiance |
+| 179 | Un jardinier municipal arrose les jardinières fleuries. | matin | ambiance |
+| 180 | La balayeuse de la ville passe ; Camille soulève ses sacs pour la laisser passer. | 8 h | ambiance |
+| 181 | Le 15 août, une procession dépose des fleurs sur la mer. | 15 août | demande + |
+
+## M. Événements, météo, gags
+
+| N° | Animation | Quand | Effet |
+|---|---|---|---|
+| 182 | La Patrouille de France fait un second passage, en dessinant un cœur de fumée. | 14 juillet | demande + |
+| 183 | Averse soudaine : tout le monde se réfugie sous l'auvent de Camille. | averse courte, auvent | réputation + |
+| 184 | Un coup de vent emporte des gobelets de la table ; Camille court après. | rafales | stock −1 à −3 |
+| 185 | Un brouillard épais tombe ; seules des silhouettes passent. | brume | demande − |
+| 186 | Un orage éclate ; Camille rentre le stand en catastrophe. | orage | fermeture anticipée |
+| 187 | Le thermomètre de la pharmacie affiche 34 °C. | plus de 32 °C | indice (température) |
+| 188 | Une montgolfière publicitaire passe lentement dans le ciel. | rare | ambiance |
+| 189 | La camionnette de colis (logo inventé) livre une grosse boîte : le nouvel équipement. | achat d'équipement | ambiance |
+| 190 | Camille déballe le nouveau presse-agrume, les yeux brillants. | achat d'un presse | ambiance |
+| 191 | Le drone se pose de travers sur sa base, puis se redresse tout seul. | drone | ambiance |
+| 192 | Un goéland poursuit le drone de livraison. | drone en vol | ambiance |
+| 193 | Le drone refuse de décoller, voyant rouge : trop de vent. | vent fort | livraisons arrêtées |
+| 194 | La batterie du drone clignote ; il rentre à sa base. | 10 livraisons sans batterie d'appoint | alerte |
+| 195 | Le primeur arrive en retard et s'excuse d'un coup de klaxon. | jour de retard | stock en retard |
+| 196 | Le primeur offre un citron « tout tordu » en cadeau. | aléatoire | ambiance |
+| 197 | Les grands-parents passent avec un pique-nique et une enveloppe. | don | argent + |
+| 198 | L'oncle Franz envoie un message depuis Paris, avec un cœur en forme de citron. | don ou conseil | ambiance |
+| 199 | Des clients fidèles brandissent une pancarte « Bravo Camille ! ». | réputation maximale | réputation + |
+| 200 | Le journaliste du magazine économique (titre inventé) photographie Camille. | 31 août | fin de partie |
+| 201 | Dernier soir : Camille regarde la mer, le stand plié à côté, et sourit. | 31 août, soir | fin de partie |

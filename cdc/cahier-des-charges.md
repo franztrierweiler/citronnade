@@ -153,8 +153,8 @@ Population de base × facteur météo de la tranche × calendrier (week-end, fé
 
 | Niveau | Stand | Prix | Verres prêts max | Citrons stockés | Clients | Prix de référence | Spécificités |
 |---|---|---|---|---|---|---|---|
-| 0 | Table pliante | départ | 30 | 5 kg | — | — | chaise |
-| 1 | Table avec rallonges | 40 € | 50 | 8 kg | +5 % | +0,10 € | — |
+| 0 | Table pliante | départ | 30 | 5 kg | — | — | chaise ; matières premières dans des sacs posés au sol, sous la table |
+| 1 | Table avec rallonges | 40 € | 50 | 8 kg | +5 % | +0,10 € | matières premières dans des sacs posés au sol, sous la table |
 | 2 | Table à roulettes et auvent | 150 € | 80 | 12 kg | +10 % | +0,30 € | auvent : plus de clients par forte chaleur, aspect plus qualitatif |
 | 3 | Table de luxe | 400 € | 120 | 18 kg | +20 % | +0,60 € | auvent, poignées, pancarte au nom du vendeur ; batterie pour la base du drone |
 | 4 | Très belle table | 900 € | 180 | 25 kg | +30 % | +1,00 € | 4 roues, grand auvent, cloche, drapeau au nom du vendeur, belle nappe, ornements, rallonges supplémentaires ; batterie pour le drone |
@@ -216,7 +216,7 @@ Le prix d'une campagne suit son impact. Chaque achat supplémentaire du même su
 - **Voyant d'alerte** : manque de citrons, de sucre, de gobelets, de glace, batterie du drone.
 - **Téléphone de Camille** : messagerie inventée (équivalent de WhatsApp) — primeur, conseiller, dons, commandes drone.
 - **Bandeau de messages** (bas d'écran) **[Proposition]** : événements brefs (pourboire, don, retour du drone).
-- **Bouton vue drone** : la caméra survole la digue et montre Camille au travail ; la vue se déclenche aussi seule, assez souvent.
+- **Bouton vue drone** : la caméra survole la digue et montre Camille au travail ; la vue se déclenche aussi seule, assez souvent. Les animations de plage (baignade, jeux, drapeaux du poste de secours, marée) se voient surtout pendant cette vue. De temps en temps, le drone s'approche du stand et filme Camille au travail en plan rapproché.
 - **Bandeau d'état** (haut gauche) : jour, date, température, argent.
 - En portrait, invitation à tourner l'appareil **[Proposition]**.
 

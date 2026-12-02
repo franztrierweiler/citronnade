@@ -16,14 +16,15 @@
 </style>
 </head>
 <body>
-<h1>Citronnade – les 100 animations sur la digue en 3D</h1>
+<h1>Citronnade – les 101 animations sur la digue en 3D</h1>
 <p class="sub">Même catalogue que <code>galerie.html</code>, refait sur le décor 3D de <code>digue3d.html</code> (promenade, muret, cabines, bancs, escaliers, panneau « Villers-sur-Mer »). Personnages, bulles et stands restent en sprites 2D ; les vues spéciales (drone, depuis la mer) utilisent de vraies caméras 3D.</p>
 <div id="galerie"></div>
 <script src="moteur.js"></script>
+<script src="personnages.js"></script>
 <script src="poly3d.js"></script>
 <script src="monde3d.js"></script>
 <script>
-// Caméra de face, à 4 m de haut, inclinée de 7,8° : l'horizon et le muret tombent là où les vignettes 2D les attendent (×1,5).
+// Caméra de face, à 4 m de haut, inclinée de 7,8° : l'horizon et le muret tombent là où les vignettes 2D les attendent (×3).
 const CAM_FACE={pos:[-4,4,-8.3],target:[-4,1.26,11.7],fov:60};
 const TINT={soir:'rgba(70,30,90,0.28)',pluie:'rgba(70,80,95,0.35)',gris:'rgba(110,120,135,0.2)',matin:'rgba(255,200,150,0.10)'};
 function overlay2d(g,r,o,p){ const I={p,gy:172}, lv=o.stand===undefined?2:o.stand;
@@ -31,24 +32,24 @@ function overlay2d(g,r,o,p){ const I={p,gy:172}, lv=o.stand===undefined?2:o.stan
     at(g,fn,x0,172,lg); if(o.cam!==false) camille(g,I.cam,172); }
   return I; }
 const SPECIAL={
-  95:g=>{ render3d(g,{pos:[-2,30,-6],target:[-2,0,8]},M.concat(STAND_M),promenadeSprites(rng(5)).concat(BEACH_S,[SIGN])); hud(g,'VUE DRONE'); },
+  95:g=>{ render3d(g,{pos:[-2,30,-6],target:[-2,0,8]},M.concat(STAND_M),promenadeSprites(rng(5)).concat(BEACH_S,[SIGN])); hud3(g,'VUE DRONE'); },
   96:g=>{ render3d(g,{pos:[-2,30,-6],target:[-2,0,8]},M.concat(STAND_M),promenadeSprites(rng(6)).concat(BEACH_S,[SIGN]));
-    g.globalAlpha=0.6; P(g,0,0,RW,RH,'#080c2c'); g.globalAlpha=1; burst(g,120,40,26,'#ffd34e','#ff8a2a'); burst(g,330,60,30,'#ff5a7a','#ffffff');
-    for(let x=150;x<190;x+=4) P(g,x,150,1.5,1.5,['#ff5050','#ffe050','#50ff80','#50a0ff'][(x/4|0)%4]); hud(g,'VUE DRONE - 14 JUILLET'); },
-  99:g=>{ render3d(g,{pos:[-60,7,110],target:[-60,3,0],fov:55},M.concat(STAND_M),promenadeSprites(rng(9)).concat(BEACH_S,[SIGN])); hud(g,'VUE DEPUIS LA MER'); },
+    g.globalAlpha=0.6; P(g,0,0,RW,RH,'#080c2c'); g.globalAlpha=1; g.save(); g.scale(RW/480,RW/480); burst(g,120,40,26,'#ffd34e','#ff8a2a'); burst(g,330,60,30,'#ff5a7a','#ffffff');
+    for(let x=150;x<190;x+=4) P(g,x,150,1.5,1.5,['#ff5050','#ffe050','#50ff80','#50a0ff'][(x/4|0)%4]); g.restore(); hud3(g,'VUE DRONE - 14 JUILLET'); },
+  99:g=>{ render3d(g,{pos:[-60,7,110],target:[-60,3,0],fov:55},M.concat(STAND_M),promenadeSprites(rng(9)).concat(BEACH_S,[SIGN])); hud3(g,'VUE DEPUIS LA MER'); },
 };
 window.RENDER3D=function(g,r,e){ const o=e.o, p=PRE[o.p||'jour'];
   if(SPECIAL[e.n]) return SPECIAL[e.n](g,r);
-  if(o.custom){ g.save(); g.scale(1.5,1.5); o.custom(g,r); g.restore(); return; }
-  const sk=g.createLinearGradient(0,0,0,80); p.sky.forEach((c,i)=>sk.addColorStop(i/(p.sky.length-1),c)); g.fillStyle=sk; g.fillRect(0,0,RW,RH);
-  g.save(); g.scale(1.5,1.5);
+  if(o.custom){ g.save(); g.scale(3,3); o.custom(g,r); g.restore(); return; }
+  const sk=g.createLinearGradient(0,0,0,160); p.sky.forEach((c,i)=>sk.addColorStop(i/(p.sky.length-1),c)); g.fillStyle=sk; g.fillRect(0,0,RW,RH);
+  g.save(); g.scale(3,3);
   if(p.sun) sun(g,p.sun[0],p.sun[1],7); if(p.set) disc(g,250,HZ+1,9,'#ffd27a');
   if(p.over) overcast(g,r,p.over); else if(o.clouds!==0){ cumulus(g,20+Math.floor(r()*60),14+Math.floor(r()*12),4); cumulus(g,150+Math.floor(r()*60),12+Math.floor(r()*14),3); }
   if(o.sky) o.sky(g,r);
   g.restore();
   render3d(g,CAM_FACE,M,BEACH_S.concat([SIGN]),{noSky:true,fog:p.sky[p.sky.length-1]});
   if(TINT[o.p]){ g.fillStyle=TINT[o.p]; g.fillRect(0,0,RW,RH); }
-  g.save(); g.scale(1.5,1.5);
+  g.save(); g.scale(3,3);
   if(o.preCab) o.preCab(g,r);
   const I=overlay2d(g,r,o,p); if(e.d) e.d(g,r,I); if(p.rain) rain(g,r,260); if(o.fog) fog(g);
   g.restore(); };

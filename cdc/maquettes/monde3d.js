@@ -1,5 +1,5 @@
 // Monde 3D de la digue de Villers-sur-Mer, partagé par digue3d.html et galerie3d.html.
-const RW=480, RH=270; CAM.W=RW; CAM.H=RH;
+const RW=960, RH=540; CAM.W=RW; CAM.H=RH;
 const T=CAM.P3, R=rng(11);
 const quad=(a,b,c,d,col)=>({verts:[a,b,c,d],faces:[{i:[0,1,2,3],c:col}]});
 const boxM=(a,b,c)=>T.box(a,b,c);
@@ -8,26 +8,27 @@ function extrudeX(prof,x0,x1,c){ const n=prof.length, verts=[]; prof.forEach(([z
 
 // ---------------- décor ----------------
 const M=[];
-// promenade pavée (z de -2 à 10), briques rouges en rangées décalées
-{ const parts=[]; const reds=['#a65a46','#9a5040','#b06450','#94503e'];
-  for(let z=-2;z<10;z+=0.5) for(let x=-160+((z*2)%2?0.5:0);x<40;x+=1) parts.push(quad([x,0,z],[x+1,0,z],[x+1,0,z+0.5],[x,0,z+0.5],reds[Math.floor(R()*4)]));
-  M.push(T.merge(...parts)); }
+// promenade en enrobé rouge (z de -2 à 10), légères variations de teinte
+M.push(gridM(steps(-160,40,2),steps(-2,10,2),0,()=>['#9c4f46','#984b43','#a05349'][Math.floor(R()*3)]));
 // rue et trottoir côté ville
-M.push(gridM(steps(-200,60,10),[-40,-25,-12,-2.4],0,(i,j)=>(i+j)%2?'#7b7f86':'#777b82'));
+M.push(gridM(steps(-200,60,10),[-14,-8,-2.4],0,(i,j)=>(i+j)%2?'#7b7f86':'#777b82'));
 // bordure de la promenade côté ville
 M.push(boxM([-160,0,-2.4],[40,0.15,-2],'#c9c3b3'));
 // muret blanc arrondi et mur de la digue jusqu'à la plage
 // escaliers vers la plage tous les 30 m, avec garde-corps ; le muret s'interrompt à chaque escalier
 const STAIRS=[-135,-105,-75,-45,-15,15], SW=1.2;
-{ let a=-160; const PAR=[[10,0],[10,0.85],[10.1,0.97],[10.4,0.97],[10.55,0.85],[10.55,-2.5],[10,-2.5]];
-  const seg=(x0,x1)=>{ for(let x=x0;x<x1;x+=2) M.push(extrudeX(PAR,x,Math.min(x+2,x1),'#ece9e0')); }; // tronçons courts : tri du peintre correct
+{ let a=-160; const PAR=[[10,0],[10,0.15],[10.55,0.15],[10.55,-2.5],[10,-2.5]];
+  const seg=(x0,x1)=>{ for(let x=x0;x<x1;x+=2){ const x2=Math.min(x+2,x1); // tronçons courts : tri du peintre correct
+    M.push(extrudeX(PAR,x,x2,'#c9c1b1'));
+    M.push(boxM([x,0.15,10.15],[x+0.24,1.05,10.39],'#f6f6f2')); M.push(boxM([x+0.02,1.05,10.17],[x+0.22,1.09,10.37],'#ffffff'));
+    [0.55,0.95].forEach(y=>M.push(boxM([x+0.24,y,10.24],[x2,y+0.06,10.3],'#f6f6f2'))); } };
   for(const xs of STAIRS){ seg(a,xs-SW-0.2); a=xs+SW+0.2; } seg(a,40);
   for(const xs of STAIRS){
     for(let i=0;i<12;i++) M.push(boxM([xs-SW,-2.5,10+i*0.32],[xs+SW,-0.2*(i+1),10+(i+1)*0.32],i%2?'#dedbd2':'#e6e3da'));
     [xs-SW-0.2, xs+SW].forEach(x=>{
-      M.push(extrudeX([[10,0.97],[10,-2.5],[13.84,-2.5],[13.84,-1.6]],x,x+0.2,'#ece9e0'));
-      const rx=x+0.07; M.push(extrudeX([[10,1.9],[10,1.83],[13.84,-0.73],[13.84,-0.66]],rx,rx+0.06,'#9aa0a6'));
-      [[10.15,0.87],[12,-0.37],[13.7,-1.5]].forEach(([z,y])=>M.push(boxM([rx,y,z-0.03],[rx+0.06,y+0.95,z+0.03],'#9aa0a6'))); }); } }
+      M.push(extrudeX([[10,0.15],[10,-2.5],[13.84,-2.5],[13.84,-2.3]],x,x+0.2,'#c9c1b1'));
+      const rx=x+0.07; M.push(extrudeX([[10,1.05],[10,0.98],[13.84,-1.42],[13.84,-1.35]],rx,rx+0.06,'#f6f6f2'));
+      [[10.15,0.1],[12,-1.15],[13.7,-2.3]].forEach(([z,y])=>M.push(boxM([rx,y,z-0.03],[rx+0.06,y+0.95,z+0.03],'#f6f6f2'))); }); } }
 // plage, sable mouillé, écume, mer (découpées en dalles : une face dont un sommet est derrière la caméra n'est pas dessinée)
 function gridM(xs,zs,y,col){ const parts=[]; for(let i=0;i<xs.length-1;i++) for(let j=0;j<zs.length-1;j++) parts.push(quad([xs[i],y,zs[j]],[xs[i+1],y,zs[j]],[xs[i+1],y,zs[j+1]],[xs[i],y,zs[j+1]],typeof col==='function'?col(i,j):col)); return T.merge(...parts); }
 function steps(a,b,s){ const r=[]; for(let v=a;v<b;v+=s) r.push(v); r.push(b); return r; }
@@ -51,15 +52,59 @@ for(let x=-150;x<36;x+=10){ if(STAIRS.some(xs=>Math.abs(x+1-xs)<3)) continue;
   for(let k=0;k<3;k++) M.push(boxM([x,0.42,8.55+k*0.15],[x+2,0.46,8.67+k*0.15],'#8a5a32'));
   for(let k=0;k<3;k++) M.push(boxM([x,0.55+k*0.13,8.47],[x+2,0.64+k*0.13,8.52],'#8a5a32'));
   [x+0.15,x+1.75].forEach(lx=>{ M.push(boxM([lx,0,8.5],[lx+0.1,0.42,8.56],'#2b3a33')); M.push(boxM([lx,0,8.92],[lx+0.1,0.42,8.98],'#2b3a33')); M.push(boxM([lx,0.42,8.45],[lx+0.1,0.95,8.5],'#2b3a33')); }); }
-// villas normandes côté ville
-for(let x=-150;x<-40;x+=13){ const h=9+Math.floor(R()*5), d0=-4, d1=-12;
-  M.push(boxM([x,0,d1],[x+11,h,d0],'#efe6d2'));
-  M.push(T.prism([[x-0.4,h],[x+5.5,h+5],[x+11.4,h]],d1-0.4,d0+0.4,'#4a4a58'));
-  for(let k=0;k<5;k++) M.push(boxM([x+1+k*2.2,0.5,d0-0.01],[x+1.25+k*2.2,h,d0+0.05],'#6b4423'));
-  M.push(boxM([x,h*0.5,d0-0.01],[x+11,h*0.5+0.25,d0+0.05],'#6b4423'));
-  for(let k=0;k<3;k++){ M.push(boxM([x+1.8+k*3.4,1.6,d0-0.02],[x+3+k*3.4,3.2,d0+0.06],'#3a5a7a')); M.push(boxM([x+1.8+k*3.4,h*0.5+1,d0-0.02],[x+3+k*3.4,h*0.5+2.6,d0+0.06],'#3a5a7a')); } }
+// poubelles vertes le long du muret, entre les bancs (sauf devant les escaliers)
+for(let x=-145;x<36;x+=10){ if(STAIRS.some(xs=>Math.abs(x-xs)<2.5)) continue;
+  M.push(boxM([x-0.25,0.05,8.75],[x+0.25,0.85,9.2],'#2e5e3e')); M.push(boxM([x-0.29,0.85,8.71],[x+0.29,0.93,9.24],'#24492f'));
+  M.push(boxM([x-0.05,0,8.92],[x+0.05,0.05,9.02],'#555')); M.push(boxM([x-0.12,0.5,8.74],[x+0.12,0.6,8.75],'#e8e8e8')); }
+// colline boisée derrière la ville, et villas Belle Époque (brique, ardoise, balcons blancs)
+M.push(extrudeX([[-14,0],[-14,4],[-40,26],[-90,34],[-90,0]],-400,60,'#5f8a4a'));
+for(let i=0;i<60;i++){ const x=-380+R()*430, z=-18-R()*60, y=4+(-(z+14))*0.85; M.push(boxM([x,y-1,z],[x+3+R()*3,y+2+R()*3,z-3],R()<0.5?'#4f7a3a':'#456c34')); }
+// Villas de Villers-sur-Mer : style balnéaire anglo-normand et Belle Époque —
+// colombages dans les pignons, brique et pierre en bandes, toits d'ardoise raides, lucarnes, tourelles, balcons blancs.
+function hillY(z){ return z>=-14?0:Math.min(26,4+(-14-z)*22/26); }
+function pyramid(x0,z0,x1,z1,yb,yt,c){ const cx=(x0+x1)/2, cz=(z0+z1)/2;
+  return {verts:[[x0,yb,z0],[x1,yb,z0],[x1,yb,z1],[x0,yb,z1],[cx,yt,cz]],faces:[{i:[0,1,4],c},{i:[1,2,4],c},{i:[2,3,4],c},{i:[3,0,4],c}]}; }
+const V={brick:'#a8583a',brick2:'#b8643f',stone:'#e8dcc4',render:'#f2ece0',tim:'#5a3a22',slate:'#3e4450',win:'#2f4a62'};
+function gable(x,w,yb,zf,zb,r,fill){ M.push(T.prism([[x-0.4,yb],[x+w/2,yb+r],[x+w+0.4,yb]],zb-0.4,zf+0.6,V.slate));
+  M.push(T.prism([[x+0.1,yb],[x+w/2,yb+r-0.4],[x+w-0.1,yb]],zf+0.55,zf+0.62,fill));
+  M.push(boxM([x+w/2-0.1,yb,zf+0.6],[x+w/2+0.1,yb+r-0.5,zf+0.66],V.tim)); M.push(boxM([x+0.3,yb+0.1,zf+0.6],[x+w-0.3,yb+0.3,zf+0.66],V.tim));
+  M.push(T.prism([[x+w/2-0.12,yb+0.3],[x+w/2+0.12,yb+0.3],[x+w-0.6,yb+r*0.45],[x+w-0.85,yb+r*0.45]],zf+0.6,zf+0.66,V.tim));
+  M.push(T.prism([[x+w/2-0.12,yb+0.3],[x+w/2+0.12,yb+0.3],[x+0.85,yb+r*0.45],[x+0.6,yb+r*0.45]],zf+0.6,zf+0.66,V.tim));
+  M.push(T.prism([[x-0.5,yb-0.1],[x+w/2,yb+r+0.15],[x+w+0.5,yb-0.1],[x+w+0.2,yb-0.1],[x+w/2,yb+r-0.2],[x-0.2,yb-0.1]],zf+0.62,zf+0.7,'#ffffff')); }
+function villa(x,zf,type,w,h){ const zb=zf-9, y0=hillY(zf)-(zf<-14?2:0);
+  if(type===0){ // anglo-normande : rez en brique, étages enduits à colombages, grand pignon sur rue
+    M.push(boxM([x,y0,zb],[x+w,y0+3.5,zf],V.brick)); M.push(boxM([x,y0+3.5,zb],[x+w,y0+h,zf],V.render));
+    for(let k=0;k<=4;k++) M.push(boxM([x+k*w/4-0.12,y0+3.5,zf],[x+k*w/4+0.12,y0+h,zf+0.06],V.tim));
+    M.push(boxM([x,y0+3.4,zf],[x+w,y0+3.65,zf+0.06],V.tim)); M.push(boxM([x,y0+h*0.68,zf],[x+w,y0+h*0.68+0.2,zf+0.06],V.tim));
+    for(let k=0;k<4;k++){ const a=x+k*w/4, b=a+w/4, ya=y0+h*0.68+0.2, yb=y0+h; M.push(T.prism([[a+0.15,ya],[a+0.35,ya],[b-0.15,yb],[b-0.35,yb]],zf,zf+0.05,V.tim)); }
+    gable(x,w,y0+h,zf,zb,w*0.45,V.render);
+  } else if(type===1){ // brique et pierre, toit à la Mansart et lucarnes
+    M.push(boxM([x,y0,zb],[x+w,y0+h,zf],V.brick2));
+    for(let y=y0+1.2;y<y0+h;y+=2.2) M.push(boxM([x,y,zf],[x+w,y+0.25,zf+0.05],V.stone));
+    [x,x+w-0.6].forEach(cx=>M.push(boxM([cx,y0,zf],[cx+0.6,y0+h,zf+0.07],V.stone)));
+    M.push(extrudeX([[zf+0.3,y0+h],[zf-1.2,y0+h+3.4],[zb+1.2,y0+h+3.4],[zb-0.3,y0+h]],x-0.2,x+w+0.2,V.slate));
+    for(let k=0;k<3;k++){ const dx=x+1.2+k*(w-2.4)/2-0.6;
+      M.push(boxM([dx,y0+h+0.6,zf-1.0],[dx+1.2,y0+h+2.2,zf-0.4],'#ffffff')); M.push(boxM([dx+0.2,y0+h+0.8,zf-0.42],[dx+1.0,y0+h+1.9,zf-0.36],V.win));
+      M.push(T.prism([[dx-0.1,y0+h+2.2],[dx+0.6,y0+h+2.9],[dx+1.3,y0+h+2.2]],zf-1.7,zf-0.35,V.slate)); }
+  } else { // pierre et brique en bandes, tourelle d'angle à toit pointu
+    M.push(boxM([x,y0,zb],[x+w,y0+h,zf],V.stone));
+    for(let y=y0+0.6;y<y0+h;y+=1.2) M.push(boxM([x,y,zf],[x+w,y+0.45,zf+0.04],V.brick));
+    gable(x+3,w-3,y0+h,zf,zb,(w-3)*0.5,V.render);
+    const tx=x-0.6, tw=3.6; M.push(boxM([tx,y0,zf-3.4],[tx+tw,y0+h+2.5,zf+0.6],V.brick));
+    for(let y=y0+1;y<y0+h+2.5;y+=1.6) M.push(boxM([tx-0.02,y,zf-3.4],[tx+tw+0.02,y+0.25,zf+0.64],V.stone));
+    M.push(pyramid(tx-0.25,zf-3.65,tx+tw+0.25,zf+0.85,y0+h+2.5,y0+h+7.5,V.slate));
+    M.push(boxM([tx+1.2,y0+h-1,zf+0.6],[tx+2.4,y0+h+1,zf+0.68],V.win)); }
+  const levels=Math.floor((h-1)/3);
+  for(let lv=0;lv<levels;lv++){ const y=y0+1+lv*3, x0=type===2?x+3.2:x, ww=type===2?w-3.2:w, n=Math.max(2,Math.floor(ww/3.2));
+    for(let k=0;k<n;k++){ const wx=x0+0.8+k*(ww-1.6)/n; M.push(boxM([wx,y,zf],[wx+1.1,y+1.8,zf+0.08],'#ffffff')); M.push(boxM([wx+0.12,y+0.12,zf+0.05],[wx+0.98,y+1.68,zf+0.1],V.win)); }
+    if(lv===1){ M.push(boxM([x0+0.4,y-0.3,zf],[x0+ww-0.4,y-0.15,zf+0.9],'#ffffff')); M.push(boxM([x0+0.4,y-0.15,zf+0.82],[x0+ww-0.4,y+0.8,zf+0.9],'#f4f4f4'));
+      for(let bx=x0+0.6;bx<x0+ww-0.4;bx+=0.5) M.push(boxM([bx,y-0.15,zf+0.83],[bx+0.08,y+0.8,zf+0.91],'#e6e6e6')); } }
+  M.push(boxM([x+w-2,y0+h+1,zb+2],[x+w-1.2,y0+h+5.8,zb+3],V.brick)); }
+// première rangée le long de la rue, seconde rangée sur la colline
+for(let x=-152,i=0;x<-28;x+=13,i++) villa(x,-15,i%3,10.5+(i%2),9+((i*5)%4));
+for(let x=-146,i=0;x<-20;x+=15,i++) villa(x,-27,(i+1)%3,11,10+((i*3)%3));
 // falaises des Vaches Noires au loin (ouest)
-for(let k=0;k<6;k++){ const x0=-3000+k*320, hh=24+((k*7)%5)*4; M.push(extrudeX([[220,-2.5],[220,hh*0.7],[280,hh],[420,hh+4],[420,-2.5]],x0,x0+330,k%2?'#5b5146':'#554b40')); M.push(extrudeX([[280,hh],[420,hh+4],[420,hh+6],[280,hh+2]],x0,x0+330,'#4f7a3a')); }
+for(let k=0;k<6;k++){ const x0=-3000+k*320, hh=24+((k*7)%5)*4; M.push(extrudeX([[220,-2.5],[220,hh*0.7],[280,hh],[420,hh+4],[420,-2.5]],x0,x0+330,k%2?'#3f3b37':'#47423c')); M.push(extrudeX([[280,hh],[420,hh+4],[420,hh+6],[280,hh+2]],x0,x0+330,'#4f7a3a')); }
 // porte-conteneurs et voilier au large
 M.push(boxM([-60,-2.55,700],[20,6,712],'#1c1c22')); for(let k=0;k<8;k++) M.push(boxM([-56+k*8,6,701],[-49+k*8,11,711],['#c0392b','#2e86c1','#f1c40f','#27ae60'][k%4])); M.push(boxM([10,6,700],[18,18,712],'#f4f4f4'));
 M.push(boxM([-20,-2.55,240],[-14,-1.8,242],'#ffffff')); M.push(T.prism([[-17,-1.8],[-17,6],[-13,-1.8]],240.9,241.1,'#ffffff'));
@@ -83,7 +128,7 @@ const PX=0.04; // mètres par pixel de sprite
 function dog3d(g,x,by,c){ P(g,x,by-6,10,4,c); P(g,x+8,by-9,4,4,c); P(g,x+8,by-10,1.5,2.5,'#5e3a1e'); [1,3.5,6.5,8.5].forEach(k=>P(g,x+k,by-2,1.5,2,c)); P(g,x+12,by-7.5,1.5,1.5,c); }
 function personSprite(r,x,z,ex,y){ const o=rndPerson(r,ex||{}); return {pos:[x,y||0,z],h:o.h*PX,px:o.h,draw:g=>person(g,-5,0,o)}; }
 // panneau « Villers-sur-Mer » au bord de la promenade
-const SIGN={pos:[-8.6,0,3.0],h:2.4,px:56,draw:g=>{ const s='VILLERS-SUR-MER', w=textW(s)+12;
+const SIGN={pos:[-8.6,0,3.0],h:1.5,px:56,draw:g=>{ const s='VILLERS-SUR-MER', w=textW(s)+12;
   P(g,-w/2+4,-56,2,56,'#9aa0a6'); P(g,w/2-6,-56,2,56,'#9aa0a6');
   P(g,-w/2,-60,w,15,'#ffffff'); P(g,-w/2+1,-59,w-2,13,'#1f5ab0'); text(g,s,-w/2+6,-55,'#ffffff'); }};
 // vacanciers et parasols sur la plage
@@ -99,3 +144,6 @@ function promenadeSprites(r){ const S=[{pos:[-1.3,0,4.3],h:31*PX,px:31,draw:g=>c
 function render3d(g,cam,meshes,sprites,o){ o=o||{};
   if(!o.noSky){ const sk=g.createLinearGradient(0,0,0,RH*0.6); sk.addColorStop(0,'#3f8fd8'); sk.addColorStop(1,'#cfe5f2'); g.fillStyle=sk; g.fillRect(0,0,RW,RH); }
   T.render(g,meshes,T.camera(cam.pos,cam.target,cam.fov||60),{fog:o.fog||'#cfe5f2',fogFar:900,ambient:0.68,light:[-0.3,0.9,-0.4],sprites}); }
+
+// bandeau d'état à l'échelle de l'image 3D
+function hud3(g,s){ g.save(); g.scale(RW/320,RW/320); hud(g,s); g.restore(); }

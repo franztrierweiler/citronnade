@@ -4,7 +4,7 @@ F['?'] = '110001010000010';
 
 // ---------- stands manquants (niveaux 1 et 3), sol local à 58 ----------
 function stand1(g){ P(g,2,38,88,3,WOOD); P(g,2,38,88,1,WOODL); P(g,2,40,88,1,WOODD); P(g,22,38,1,3,WOODD); P(g,68,38,1,3,WOODD);
-  [4,24,66,86].forEach(x=>P(g,x,41,2,17,WOODD)); lemonPile(g,6,34); pitcher(g,26,38); pitcher(g,34,38); cupStack(g,46,38,6); cupStack(g,52,38,6); lemonPile(g,70,34); }
+  [4,24,66,86].forEach(x=>P(g,x,41,2,17,WOODD)); sacks(g,30,58); lemonPile(g,6,34); pitcher(g,26,38); pitcher(g,34,38); cupStack(g,46,38,6); cupStack(g,52,38,6); lemonPile(g,70,34); }
 function stand3(g){ P(g,11,14,2,22,GOLD); P(g,75,14,2,22,GOLD); awning(g,6,8,76,6,'#2e9d5a','#ffffff',6,true,false);
   P(g,10,36,68,3,WOOD); P(g,10,36,68,1,WOODL); P(g,12,39,64,13,WOODD);
   P(g,2,38,8,1,'#c8c8d0'); P(g,2,38,1,4,'#c8c8d0'); P(g,78,38,8,1,'#c8c8d0'); P(g,85,38,1,4,'#c8c8d0');
@@ -270,6 +270,12 @@ A(91,'Le petit chien revient seul',{},(g,r,I)=>{ dog(g,I.front-4,175,'#d9b15a');
 A(92,'Un client célèbre incognito',{stand:3},(g,r,I)=>{ const a=Q(g,r,I.front,175,{glasses:true,hat:false,shirt:'#1a1a1a',pants:'#1a1a1a'}); P(g,a.x+1,a.top-1,8,2.5,'#1a1a1a'); P(g,a.hx,a.hy-4,4,5,'#ffffff'); sayCam(g,I,'UN AUTOGRAPHE ?'); });
 A(93,'Un orage éclate sur Le Havre',{p:'gris',sky:(g,r)=>{ darkCloud(g,248,28,6); lightning(g,262,36); }},(g,r,I)=>{ say(g,Q(g,r,20,175,{back:true}),'ORAGE SUR LE HAVRE !'); Q(g,r,40,175,{back:true}); });
 A(94,'Un cerf-volant pris dans l\'auvent',{p:'gris'},(g,r,I)=>{ kite(g,I.x0+52,114,'#e23b2e'); say(g,Q(g,r,I.front,175,{h:28}),'MON CERF-VOLANT !'); sayCam(g,I,'JE LE DECROCHE !'); });
+A(101,'Le 14 juillet, la Patrouille de France passe au-dessus de la plage',{p:'chaud',sky:(g,r)=>{
+    const jets=[[200,14],[188,19],[212,19],[176,24],[224,24],[164,29],[236,29],[200,26]];
+    const cs=['#2f5fd0','#ffffff','#d8312f'];
+    jets.forEach(([x,y],i)=>{ g.globalAlpha=0.75; for(let k=0;k<90;k++) P(g,x+6+k*1.6,y+1+Math.sin(k/9)*0.6,1.8,1.6,cs[i%3]); g.globalAlpha=1;
+      P(g,x,y,7,1.5,'#5a6a80'); P(g,x+2,y-1,3,1,'#5a6a80'); P(g,x+3,y+1.5,3,1,'#3f4c60'); P(g,x+6,y-1.5,1,1.5,'#5a6a80'); P(g,x,y+0.5,1,0.5,'#d8312f'); }); }},
+  (g,r,I)=>{ for(let i=0;i<5;i++) Q(g,r,6+i*18,175,{back:true}); armUp(g,Q(g,r,I.cam+16,175,{h:28})); bubble(g,40,128,'LA PATROUILLE DE FRANCE !'); });
 // H. Vues spéciales
 A(95,'Vue drone : Camille au travail',{custom:(g,r)=>topView(g,r,false)},null);
 A(96,'Vue drone de nuit, le 14 juillet',{custom:(g,r)=>{ topView(g,r,true); burst(g,90,24,18,'#ffd34e','#ff8a2a'); burst(g,200,30,22,'#ff5a7a','#ffffff'); }},null);
@@ -284,8 +290,8 @@ let k=0;
 function next(){ if(k>=E.length) return; const e=E[k++];
   const f=document.createElement('figure'), c=document.createElement('canvas'); c.width=W*2; c.height=H*2;
   const g=c.getContext('2d'); const r=rng(e.n*97+13);
-  try{ if(window.RENDER3D){ c.width=960; c.height=540; const off=document.createElement('canvas'); off.width=480; off.height=270;
-      window.RENDER3D(off.getContext('2d'),r,e); g.imageSmoothingEnabled=false; g.drawImage(off,0,0,960,540); }
+  try{ if(window.RENDER3D){ const ow=typeof RW!=='undefined'?RW:480, oh=typeof RH!=='undefined'?RH:270; c.width=ow; c.height=oh; const off=document.createElement('canvas'); off.width=ow; off.height=oh;
+      window.RENDER3D(off.getContext('2d'),r,e); g.imageSmoothingEnabled=false; g.drawImage(off,0,0,c.width,c.height); }
     else { g.scale(2,2); let I=null; if(e.o.custom) e.o.custom(g,r); else I=base(g,r,e.o); if(e.d) e.d(g,r,I); if(I&&I.p.rain) rain(g,r,260); if(e.o.fog) fog(g); } }
   catch(err){ g.setTransform(1,0,0,1,0,0); P(g,0,0,200,20,'#d8312f'); g.fillStyle='#fff'; g.fillText('ERREUR '+e.n,4,14); console.error(e.n,err); }
   f.appendChild(c); const fc=document.createElement('figcaption'); fc.innerHTML='<b>'+e.n+'.</b> '+e.t; f.appendChild(fc); grid.appendChild(f);
