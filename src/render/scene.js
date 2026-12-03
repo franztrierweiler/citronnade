@@ -106,6 +106,7 @@ export function buildClients(events) {
     else if ((e.type === 'buy' || e.type === 'leave') && byId.has(e.clientId)) {
       const c = byId.get(e.clientId); if (c.end !== Infinity) continue;
       c.end = e.t; c.outcome = e.type; c.reason = e.reason || null;
+      if (e.say !== undefined) c.say = e.say; // réplique imposée par une animation ('' = muet)
     }
   }
   return [...byId.values()].sort((a, b) => a.arrive - b.arrive || a.id - b.id);
@@ -143,7 +144,7 @@ export function clientPos(cs, c, m) {
   const target = [queueX(cs, c, c.arrive), QUEUE_Z], pin = [[target[0] + c.side * 40, c.lane], [target[0], c.lane], target];
   const t0 = c.arrive - lenOf(pin) / SPEED;
   const res = (p, state, d) => ({x:p[0], z:p[1], state, cup:state === 'leave' && c.outcome === 'buy',
-    bubble:state === 'leave' && c.outcome === 'leave' && m - c.end < 6 ? REASONS[c.reason] || null : null, step:Math.floor(d / 0.6) % 2});
+    bubble:state === 'leave' && c.outcome === 'leave' && m - c.end < 6 ? (c.say !== undefined ? c.say : REASONS[c.reason]) || null : null, step:Math.floor(d / 0.6) % 2});
   if (m < t0) return res(pin[0], 'hidden', 0);
   if (m < c.arrive) { const d = (m - t0) * SPEED; return res(along(pin, d), 'walk', d); }
   if (m < c.end) return res([queueX(cs, c, m), QUEUE_Z], 'queue', 0);
@@ -155,7 +156,7 @@ export function clientPos(cs, c, m) {
 // ---------- scène ----------
 
 const SUNNY = {slots:[{temp:27, rain:false}, {temp:27, rain:false}, {temp:27, rain:false}]};
-const LAMPS_X = [8, 28], LAMP_Z = 9.5; // réverbères côté mer, dans le champ de la caméra de jeu
+export const LAMPS_X = [8, 28], LAMP_Z = 9.5; // réverbères côté mer, dans le champ de la caméra de jeu
 
 export function createScene(canvas) {
   const g = canvas.getContext('2d');
@@ -169,7 +170,7 @@ export function createScene(canvas) {
     lampMeshes.push(T.box([x - 0.08, 0, z0], [x + 0.08, 7.5, z1], '#f2f2f2'), T.box([x - 1.1, 7.4, z0], [x + 1.1, 7.5, z1], '#f2f2f2'));
     for (const hx of [x - 1.05, x + 1.05]) { const h = T.box([hx - 0.2, 7.1, z0 - 0.05], [hx + 0.2, 7.4, z1 + 0.05], '#ffffff'); lampMeshes.push(h); lampHeads.push({mesh:h, pos:[hx, 7.2, LAMP_Z + 0.08]}); }
   }
-  const extern = new Set(), camille_ = {pos:[-1.3, 0, 4.3], h:31 * PX, px:31, draw:(gg) => camille(gg, 0, 0)};
+  const extern = new Set(), overlays = new Set(), camille_ = {pos:[-1.3, 0, 4.3], h:31 * PX, px:31, draw:(gg) => camille(gg, 0, 0)};
   let weather = SUNNY, level = 0, day = 1, clients = [], people = new Map(), walkers = [], stand = [], standSpr = [], standBox = null;
   let bgKey = null, shadowOn = false;
   const stats = {fps:0, drawMs:0, bgMs:0, slow:false};
@@ -278,6 +279,7 @@ export function createScene(canvas) {
     if (L.lamps) glows();
     if (L.kind === 'rain') rain(now);
     for (const [p, h, text] of bubbles) { const q = T.project([p.x, h + 0.35, p.z], cam); if (q) bubbleHD(g, q[0], q[1], text, 18); }
+    for (const f of overlays) f(g, (pt) => T.project(pt, cam)); // calques externes (bulles des animations, plan rapproché)
     // mesure : images par seconde ; appareil lent si moins de 25 images/s sur les 3 premières secondes
     const dt = performance.now() - now; drawAcc += dt; fpsFrames++; frames++;
     if (!tStart) { tStart = now; tFps = now; }
@@ -286,5 +288,6 @@ export function createScene(canvas) {
   }
 
   setDay(SUNNY, 0, 1);
-  return {setDay, setTimeline, draw, sprites:{add:(s) => extern.add(s), remove:(s) => extern.delete(s)}, stats};
+  return {setDay, setTimeline, draw, sprites:{add:(s) => extern.add(s), remove:(s) => extern.delete(s)},
+    overlays:{add:(f) => overlays.add(f), remove:(f) => overlays.delete(f)}, camille:camille_, stats};
 }
