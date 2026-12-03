@@ -5,7 +5,7 @@ import { glassesPerKg, icePerGlass } from './stock.js';
 
 const dry = (t) => ({ temp: t, rain: false });
 const wet = (t) => ({ temp: t, rain: true });
-const ESTIMATES = {
+export const ESTIMATES = {
   chaud: [dry(28), dry(28), dry(28)],
   doux: [dry(22), dry(22), dry(22)],
   frais: [dry(19), wet(17), dry(19)],
@@ -30,7 +30,7 @@ function categoryOf({ pressure: p, wind: w, clouds: c, sea }) {
 }
 
 // Fonction de répartition de la loi normale (Abramowitz-Stegun 7.1.26).
-function phi(x) {
+export function phi(x) {
   const z = Math.abs(x) / Math.SQRT2;
   const t = 1 / (1 + 0.3275911 * z);
   const poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));

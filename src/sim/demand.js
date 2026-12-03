@@ -5,7 +5,7 @@ import { demandClass } from './weather.js';
 import { equipmentBonus, refBonus, adMultiplier } from './catalog.js';
 
 export const CLASS_FACTOR = [0, 1, 2, 3];
-export const BASE_POTENTIAL_PER_HOUR = 4; // Hypothèse, calée en Task 12
+export const BASE_POTENTIAL_PER_HOUR = 6.8; // Calée en Task 12 (tools/simulate-summer.js)
 
 // Clients potentiels par heure, sans aléa.
 export function potentialPerHour(slot, day, slotIndex, state) {
