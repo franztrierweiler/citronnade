@@ -196,13 +196,7 @@ Statut : brouillon. Toutes les répliques du jeu, existantes et nouvelles, class
 | Vieux pêcheur | Goélands à terre, tempête en mer. | veille de mauvais temps (indice) |
 | Facteur | Bonjour Camille ! | n° 64 |
 | Habitué, M. Lucien | Comme d'habitude ! | n° 20 |
-| Paléontologue | Vous voyez ces falaises sombres ? Ce sont les Vaches Noires. | n° 254 |
-| Paléontologue | Elles ont plus de 150 millions d'années, du temps des dinosaures ! | n° 254 |
-| Paléontologue | On y trouve des ammonites, des coquillages en spirale tout ronds. | n° 254 |
-| Paléontologue | Il y avait même des crocodiles marins, ici, à Villers ! | n° 254 |
-| Paléontologue | Les blocs tombés au pied des falaises ressemblent à des vaches couchées : d'où leur nom. | n° 254 |
-| Enfant du groupe | Des crocodiles ? Pour de vrai ? | n° 254 |
-| Enfant du groupe | Moi j'ai trouvé un fossile l'an dernier ! | n° 254 |
+| Paléontologue | Un thème différent chaque semaine : voir § 11. | n° 254 |
 
 ## 8. Messages sur le téléphone de Camille
 
@@ -232,8 +226,17 @@ Statut : brouillon. Toutes les répliques du jeu, existantes et nouvelles, class
 | Voisins de cabine | Bonne pioche ! | 7 familles |
 | Voisins de cabine | Pas de chance, pioche ! | 7 familles |
 | Camille | Famille complète ! | 7 familles |
+| Enfant sous l'auvent | On fait un morpion en attendant que la pluie s'arrête ? | jour gris (n° 266) |
+| Enfant sous l'auvent | Trois ronds ! J'ai gagné ! | morpion, l'enfant gagne une manche |
+| Camille | Trois croix, je gagne la manche ! | morpion |
+| Enfant sous l'auvent | Match nul… on en refait une ! | morpion, manche nulle |
+| Parent | Merci de l'avoir occupé ! Deux citronnades, s'il te plaît. | fin du morpion |
 | Mamie | Rentre avant la pluie, mon grand ! | veille ou jour de pluie |
 | Club Dickey | Demain, trampolines sur la plage pour les enfants ! | n° 214 (indice) |
+| Dickey (mascotte) | Salut Camille ! Tope là ! | n° 267 |
+| Dickey (mascotte) | Une citronnade pour Dickey, et une pour tous mes copains ! | n° 267 |
+| Enfant | Maman, c'est Dickey ! Je peux faire une photo ? | n° 267 |
+| Camille | Merci Dickey, à demain aux trampolines ! | n° 267 |
 
 ## 9. Annonces et voix
 
@@ -243,6 +246,7 @@ Statut : brouillon. Toutes les répliques du jeu, existantes et nouvelles, class
 | Camionnette du cirque | Ce soir, sous le chapiteau, le cirque Ringer ! | n° 211 |
 | Marchand de journaux | L'aéronavale s'entraîne en Normandie, beau spectacle en vue depuis la plage de Villers ! | n° 222 (veille) |
 | Marchand de journaux | Demandez le journal ! Grève du train demain ! | veille de n° 207 |
+| Titre de presse | Bientôt une IA dans un citron ? Un jeune entrepreneur montre le chemin ! | journal local, le lendemain du reportage (n° 246), si Camille a le drone ou utilise la Business Intelligence ; aussi possible en titre de l'article de fin d'été |
 | Haut-parleur du poste de secours | Baignade interdite, drapeau rouge ! | mer agitée |
 | Haut-parleur de la course | Attention, passage des coureurs ! | n° 170, 245 |
 | Dinosaure | Roar ! Visitez le musée ! | n° 85 |
