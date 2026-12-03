@@ -82,6 +82,7 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 - Décor en 3D à facettes, personnages en sprites 2D placés dans la scène et mis à l'échelle selon la distance (décidé). La caméra peut bouger : vue de jeu de trois quarts, vue drone en survol, vue au ras de la promenade.
 - Décor d'après la digue réelle (photos) : large promenade pavée de briques rouges, muret blanc arrondi côté plage, digue surélevée d'environ 2,5 m au-dessus de la plage, cabines blanches alignées en contrebas (dos à la promenade, toits au niveau du muret), grands lampadaires blancs à deux bras, mâts à drapeaux, jardinières, bancs, villas normandes à colombages côté ville, plage, mer avec bateaux. Falaises des Vaches Noires au loin à l'ouest ; côte du Havre au nord-est.
 - Le stand de Camille est sur la digue côté casino, à environ 1 km à l'est des Vaches Noires (décidé). La vue drone peut partir des falaises et longer la plage jusqu'au stand.
+- À Villers, une rangée de mâts porte les drapeaux des 27 pays membres de l'Union européenne (décidé) ; on ne les montre qu'en vue drone, pas dans la vue de jeu. **[Proposition]** Mâts alignés le long de la digue côté casino, avec le drapeau européen et le drapeau français au centre, flottant selon le vent du jour.
 - Rendu 3D en 960×540 ; personnages dessinés en formes arrondies (moins pixelisés).
 - Le ciel, la lumière et la mer suivent la météo et l'heure (matin, grosse chaleur, pluie, coucher de soleil, nuit du 14 juillet).
 - Le matin, la plage est très belle et la lumière magnifique (décidé ; rendu validé sur `maquettes/matin.html`). Soleil bas à l'est (à droite de la vue de jeu), lumière dorée et douce, longues ombres des passants et des cabines vers l'ouest, mer calme qui scintille, sable mouillé qui reflète le ciel, plage presque vide. À midi, lumière blanche et ombres courtes ; le soir, soleil couchant au nord-ouest, côté Vaches Noires.
@@ -164,6 +165,7 @@ Calendrier de référence **[Proposition]** (numéros du catalogue `animations-p
 |---|---|---|
 | 1 | J1 jeu 1 juil. | Arrivée de Camille en skate (date fixe) |
 | | J3 sam 3 | Grands départs du week-end (223) |
+| | J4 dim 4 | 4 juillet : grand concours de châteaux de sable, drapeau américain hissé (255, date fixe) |
 | 2 | J6 mar 6 | Groupe de joggeurs (213) |
 | | J8 jeu 8 | Marchand de glaces concurrent (68) |
 | | J10 sam 10 | Tournoi de beach-volley (224) |

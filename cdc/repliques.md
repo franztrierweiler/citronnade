@@ -314,3 +314,21 @@ Règle (décidé) : le dialogue de livraison change chaque jour. **[Proposition]
 | 44 | Tu sais où on trouve les meilleurs fossiles ? Aux Vaches Noires ! | J'irai voir ! |
 | 45 | Il y a des embouteillages à Deauville, je suis passé par la petite route. | Malin ! |
 | 46 | Ton skate, tu le laisses toujours là ? Attention qu'on ne te le prenne pas ! | Je le surveille ! |
+
+## 11. La paléontologue : un thème différent chaque semaine (n° 254)
+
+Règle (décidé) : les explications changent d'une semaine à l'autre. Chaque sortie dure quelques minutes de jeu ; la paléontologue dit trois ou quatre répliques, un enfant du groupe réagit.
+
+| Semaine | Thème | Paléontologue | Enfant du groupe |
+|---|---|---|---|
+| 1 | Les falaises | Vous voyez ces falaises sombres ? Ce sont les Vaches Noires. · Elles s'étendent sur six kilomètres, jusqu'à Houlgate. · Les blocs tombés au pied ressemblent à des vaches couchées : d'où leur nom. | On dirait vraiment des vaches ! |
+| 2 | L'âge des roches | Ces roches ont environ 160 millions d'années. · À l'époque, ici, c'était une mer chaude et peu profonde. · La boue du fond est devenue l'argile grise que vous voyez. | La mer était chaude, ici ? En Normandie ? |
+| 3 | Les ammonites | Les ammonites étaient des cousines des pieuvres, avec une coquille en spirale. · On les retrouve dans les blocs tombés de la falaise. · Certaines brillent comme de la nacre ! | J'en ai une à la maison ! |
+| 4 | Les bélemnites | Vous connaissez les bélemnites ? Ça ressemble à des balles de fusil en pierre. · C'est le reste d'un animal proche du calmar. · Les anciens les appelaient des « pierres de foudre ». | Des pierres de foudre ! |
+| 5 | Les crocodiles marins | Il y avait des crocodiles qui vivaient en pleine mer, ici même. · Ils avaient un museau très long et fin, pour attraper les poissons. · On a retrouvé leurs os dans ces falaises. | Des crocodiles ? Pour de vrai ? |
+| 6 | Les reptiles marins géants | Dans cette mer nageaient aussi des ichtyosaures, qui ressemblaient à des dauphins. · Et des plésiosaures, avec un long cou et quatre nageoires. · Ce ne sont pas des dinosaures, mais des reptiles marins. | Comme le monstre du Loch Ness ! |
+| 7 | Les dinosaures | Des dinosaures ont aussi laissé quelques os, emportés par les rivières jusqu'à la mer. · Ils sont très rares : chaque découverte est une fête ! · Les plus beaux fossiles sont exposés au Paléospace, ici à Villers. | On peut aller au Paléospace demain ? |
+| 8 | L'érosion | La mer ronge la falaise un peu plus chaque hiver. · Des pans entiers s'effondrent : il ne faut jamais marcher au pied quand il pleut. · C'est en tombant que la falaise nous livre ses fossiles. | Alors la falaise va disparaître ? |
+| 9 | Chercher des fossiles | Le site est protégé : on ne creuse pas la falaise, on regarde les blocs tombés sur la plage. · Allez-y à marée basse, toujours avec un adulte. · Et si vous trouvez quelque chose d'extraordinaire, montrez-le au Paléospace ! | Moi j'ai trouvé un fossile l'an dernier ! |
+
+Remarque : les chiffres (160 millions d'années, six kilomètres) sont des ordres de grandeur à faire relire avant la publication du jeu.
