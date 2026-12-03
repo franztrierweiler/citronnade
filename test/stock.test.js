@@ -61,3 +61,14 @@ test('livraison', () => {
   assert.equal(s.cups, 250);
   assert.equal(addDelivery(START_STOCK, { lemonsKg: 0, sugarKg: 0, iceKg: 0, cups100: 0 }, 5).lemons.length, 1);
 });
+test('un lot de citrons sert exactement le nombre de verres du pressoir', () => {
+  const expected = { main: 40, manivelle: 44, colonne: 48, electrique: 52 };
+  for (const [press, perKg] of Object.entries(expected)) {
+    for (const kg of [1, 2, 5]) {
+      let s = { lemons: [{ kg, day: 1 }], sugarKg: 100, iceKg: 0, cups: 9999, luxe: 0 };
+      let served = 0;
+      while (glassesPossible(s, press) > 0) { s = consumeGlass(s, press, false, false); served++; }
+      assert.equal(served, kg * perKg, `${press} ${kg} kg`);
+    }
+  }
+});

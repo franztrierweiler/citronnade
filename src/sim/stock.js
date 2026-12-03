@@ -27,8 +27,8 @@ export function consumeGlass(stock, press, iced, frigo) {
   for (const lot of stock.lemons) {
     const taken = Math.min(lot.kg, need);
     need -= taken;
-    const kg = r6(lot.kg - taken);
-    if (kg > 0) lemons.push({ ...lot, kg });
+    const kg = lot.kg - taken; // pas d'arrondi : il fausserait le dernier verre
+    if (kg > EPS) lemons.push({ ...lot, kg });
   }
   const ice = iced ? (frigo ? ICE_PER_GLASS_FRIGO : ICE_PER_GLASS) : 0;
   return {
