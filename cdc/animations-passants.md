@@ -98,7 +98,7 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | 69 | Un camarade de classe de Camille passe en vacances (bulle « T'es là tout l'été ? »). | aléatoire | client |
 | 70 | Un journaliste du journal local interviewe Camille. | réputation très haute | réputation +, demande + les jours suivants |
 | 71 | L'oncle Franz passe un jour d'août, achète un verre et laisse un gros pourboire. | une fois en août | recette + |
-| 72 | Le primeur de Villers livre la commande vers 9 h avec son Citroën Type H. | chaque matin | ambiance |
+| 72 | Le primeur de Villers, M. Ranvel, livre la commande vers 9 h avec son camion à tôle ondulée, qui ressemble à un Citroën Type H (sans logo de marque). | chaque matin | ambiance |
 
 ## F. Météo et heure du jour
 
@@ -110,6 +110,8 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | 76 | Des gens s'éventent avec un chapeau, la file s'allonge. | plus de 32 °C | demande + |
 | 77 | La brume de mer cache les bateaux le matin, puis se lève. | matin humide | indice (météo) |
 | 78 | Les cabines de plage s'ouvrent une à une le matin. | ouverture | ambiance |
+| 212 | Tout au début de la journée, un joggeur passe sur la digue encore vide, salue Camille d'un signe de tête et continue sa course. | chaque matin, à l'ouverture | ambiance |
+| 213 | Un matin, c'est tout un groupe de joggeurs qui passe à l'ouverture, en rang, au rythme d'un coach qui compte les foulées ; deux d'entre eux reviennent plus tard acheter une citronnade. | un matin dans l'été | client ×2 en fin de matinée |
 | 79 | La marée monte et les serviettes reculent vers la digue. | marée haute | ambiance |
 | 80 | Coucher de soleil : les promeneurs s'arrêtent face à la mer. | soir | ambiance |
 | 81 | Les lampadaires s'allument un à un. | soir | ambiance |
@@ -221,6 +223,14 @@ Les animations de plage se voient surtout pendant la vue drone, quand la caméra
 | N° | Animation | Quand | Effet |
 |---|---|---|---|
 | 142 | Le tracteur cribleur nettoie le sable tôt le matin. | 7 h – 9 h | ambiance |
+| 215 | Le plagiste installe une dizaine de parasols alignés sur une petite zone de location, les ouvre un à un et dispose les transats. | chaque matin, sauf pluie | ambiance ; visible en vue drone |
+| 216 | Une personne passe le sable au détecteur de métaux, casque sur les oreilles ; parfois elle s'arrête, creuse et brandit une pièce ou une capsule. | matin tôt ou soir, marée basse | ambiance ; visible en vue drone |
+| 217 | À marée basse le matin, des pêcheurs marchent loin sur l'estran pour relever leurs filets fixes posés au sol, et reviennent avec des seaux de poissons et de crevettes. | matin, si la marée est basse | ambiance ; visible en vue drone |
+| 218 | À marée basse, de petites rivières serpentent sur le sable mouillé vers la mer, avec des flaques qui reflètent le ciel ; des enfants y pataugent. | marée basse | décor ; visible en vue drone |
+| 219 | Un matin, un voilier est échoué sur la plage ; la police installe un périmètre et ferme une partie de la plage pendant l'intervention, qui dure ; les curieux s'attroupent sur la digue. À la marée montante, un tracteur tire le voilier et le remet à l'eau, sous les applaudissements. | un matin dans l'été (événement rare, sur une journée) | demande + (curieux) pendant l'intervention ; plage partiellement fermée ; visible en vue drone |
+| 220 | Un matin, la police ferme la plage. Un hélicoptère de l'armée française arrive (il doit ressembler fidèlement à un NH90 : modèle 3D d'après photos, rotor et souffle animés), se met en vol stationnaire, et des commandos descendent le long d'une corde pour un exercice sur la plage ; puis ils remontent et l'hélicoptère repart. Toute la digue regarde. | un matin dans l'été (rare) ; annoncé la veille par un arrêté de la mairie affiché sur la digue et par la radio | plage fermée pendant l'exercice ; demande + (curieux) ; visible en vue drone |
+| 221 | Un jour, le porte-avions Charles de Gaulle est visible au loin. Un Rafale est catapulté, décolle, fait un virage au niveau du Havre et passe à basse altitude au-dessus de la plage dans un grand bruit. Un petit garçon dit « Regardez, c'est un Rafale, ça fait du bruit ! » ; un autre répond « Je crois qu'il vient de Toulon, c'est là où j'habite ». (Porte-avions et Rafale à modéliser fidèlement d'après photos.) | un jour dans l'été (rare) | ambiance, demande + (curieux) |
+| 222 | La veille du passage du Rafale (n° 221), un marchand de journaux passe sur la digue en criant : « L'aéronavale s'entraîne en Normandie, beau spectacle en vue depuis la plage de Villers ! » ; des passants achètent le journal et lèvent les yeux vers la mer. | la veille de l'événement n° 221 | indice : annonce l'événement du lendemain, pour commander davantage avant 18 h |
 | 143 | Le maître-nageur hisse le drapeau vert sur le poste de secours. | mer belle | indice (mer) |
 | 144 | Le drapeau passe à l'orange, les baigneurs sortent de l'eau. | vent qui forcit | indice (météo) |
 | 145 | Drapeau rouge : baignade interdite, la plage se vide. | mer agitée | demande − |
@@ -252,6 +262,7 @@ Les animations de plage se voient surtout pendant la vue drone, quand la caméra
 | 166 | La fanfare municipale répète au kiosque. | fin d'après-midi | ambiance |
 | 167 | Un cinéma en plein air s'installe sur la plage. | août, soir, beau temps | vente du soir possible |
 | 168 | Les enfants du club de plage défilent avec leurs bracelets. | matin | ambiance |
+| 214 | Le club de vacances pour enfants « Dickey » installe des trampolines sur la plage pendant plusieurs jours : enfants qui sautent, cris de joie, parents qui attendent sur la digue. | plusieurs jours consécutifs en juillet-août ; annoncé la veille par une affiche du club | demande + (familles) pendant ces jours ; bien visible en vue drone |
 | 169 | Un cortège de mariage passe derrière la digue en klaxonnant. | samedi | ambiance |
 | 170 | Une course à pied sur la digue ; les coureurs arrivent assoiffés. | un dimanche matin | demande ++ |
 | 171 | Une braderie s'installe derrière la promenade. | un week-end d'août | demande + |
@@ -278,6 +289,8 @@ Les animations de plage se voient surtout pendant la vue drone, quand la caméra
 | 185 | Un brouillard épais tombe ; seules des silhouettes passent. | brume | demande − |
 | 186 | Un orage éclate ; Camille rentre le stand en catastrophe. | orage | fermeture anticipée |
 | 205 | Un feu de poubelle se déclare sur la digue ; fumée noire, les passants s'écartent, les pompiers arrivent sirène hurlante, éteignent le feu et repartent. | rare | demande − pendant l'incident, puis normale |
+| 210 | Un rappeur s'installe sur la plage avec un gros radiocassette et met la musique à fond ; les vacanciers se plaignent, la police municipale arrive et l'emmène. | rare, après-midi | demande − pendant le bruit, puis normale |
+| 211 | Une camionnette rouge et jaune du cirque Ringer passe dans la rue derrière la promenade, haut-parleur sur le toit : « Ce soir, sous le chapiteau, le cirque Ringer ! » ; des enfants courent derrière. | quelques jours en août | ambiance |
 | 187 | Le thermomètre de la pharmacie affiche 34 °C. | plus de 32 °C | indice (température) |
 | 188 | Une montgolfière publicitaire passe lentement dans le ciel. | rare | ambiance |
 | 189 | La camionnette de colis (logo inventé) livre une grosse boîte : le nouvel équipement. | achat d'équipement | ambiance |
@@ -287,9 +300,52 @@ Les animations de plage se voient surtout pendant la vue drone, quand la caméra
 | 193 | Le drone refuse de décoller, voyant rouge : trop de vent. | vent fort | livraisons arrêtées |
 | 194 | La batterie du drone clignote ; il rentre à sa base. | 10 livraisons sans batterie d'appoint | alerte |
 | 195 | Le primeur arrive en retard et s'excuse d'un coup de klaxon. | jour de retard | stock en retard |
+| 207 | Grève du train Paris – Deauville : la radio l'annonce la veille ; le lendemain, un passant dit « Pas de train ce matin, mes cousins de Paris ne viendront pas ! » ; la digue est un peu moins fréquentée. | un jour dans l'été | demande − (faible) |
+| 208 | Le train Deauville – Villers est en panne : une famille arrive avec ses sacs de plage, un peu énervée (« On a pris le bus depuis Deauville ! »). | un jour dans l'été | demande − (très faible) |
 | 196 | Le primeur offre un citron « tout tordu » en cadeau. | aléatoire | ambiance |
+| 209 | Le primeur ne peut pas livrer : un autre livreur arrive en camionnette blanche, descend les cagettes (« Je remplace le primeur aujourd'hui ! »). | jour sans primeur | livraison de dépannage |
 | 197 | Les grands-parents passent avec un pique-nique et une enveloppe. | don | argent + |
 | 198 | L'oncle Franz envoie un message depuis Paris, avec un cœur en forme de citron. | don ou conseil | ambiance |
 | 199 | Des clients fidèles brandissent une pancarte « Bravo Camille ! ». | réputation maximale | réputation + |
 | 200 | Le journaliste du magazine économique (titre inventé) photographie Camille. | 31 août | fin de partie |
 | 201 | Dernier soir : Camille regarde la mer, le stand plié à côté, et sourit. | 31 août, soir | fin de partie |
+
+
+## N. Indices de la veille
+
+Ces animations se produisent la veille, avant 18 h, pour que Camille puisse en tenir compte dans sa commande.
+
+| N° | Animation (la veille) | Ce qu'elle annonce pour le lendemain | Effet le lendemain |
+|---|---|---|---|
+| 223 | Le vendredi soir, des camping-cars et des voitures chargées de vélos arrivent dans la rue derrière la promenade. | Week-end de grands départs, plage pleine | demande + |
+| 224 | Des affiches d'un tournoi de beach-volley sont collées sur les lampadaires de la digue. | Tournoi sur la plage, joueurs et spectateurs | demande ++ l'après-midi |
+| 225 | Le maître-nageur dit à Camille : « Demain, drapeau rouge, ça va souffler. » | Vent fort, baignade interdite | demande − |
+| 226 | Le soir, les goélands se posent en masse sur la plage. | Mauvais temps qui arrive | demande − |
+| 227 | Coucher de soleil rouge dans un ciel dégagé. | Belle journée chaude | demande + |
+| 228 | Message du primeur sur le téléphone : « Les citrons vont augmenter demain. » | Prix du primeur en hausse | commander davantage ce soir |
+| 229 | Message du primeur : « Demain, livraison en retard. » | Pas de citrons avant midi | garder du stock de la veille |
+| 230 | Le camion du marché s'installe derrière la promenade en fin de journée. | Jour de marché, beaucoup de passage | demande + le matin |
+| 231 | Un car de colonie de vacances arrive à l'hôtel voisin. | Groupe d'enfants le lendemain | client ×10 en fin de matinée |
+| 232 | Les employés de la mairie montent une scène près du casino. | Concert gratuit le lendemain soir | demande ++ en soirée |
+| 233 | La radio annonce une canicule pour le lendemain. | Plus de 32 °C | demande ++, glace à prévoir |
+| 234 | L'oncle Franz écrit depuis Paris : « Il paraît qu'il y a un marathon demain sur la digue. » | Coureurs assoiffés le matin | demande ++ le matin |
+| 235 | Le panneau des horaires de marée annonce une grande marée. | Estran découvert très loin, beaucoup de pêcheurs à pied | demande + tôt le matin |
+
+
+## O. Grands événements supplémentaires
+
+Chacun est annoncé la veille (dernière colonne), sauf mention contraire.
+
+| N° | Animation | Quand | Effet | Annonce la veille |
+|---|---|---|---|---|
+| 236 | Régates devant la plage : voiliers colorés, bouées, bateau du comité ; les spectateurs se massent sur la digue. | un jour de vent modéré | demande + (spectateurs) | affiche du club nautique |
+| 237 | Festival de cerfs-volants : le ciel se remplit de cerfs-volants géants (poisson, dragon, pieuvre). Reporté s'il n'y a pas de vent. | un samedi | demande ++ | affiches sur la digue |
+| 238 | Concours de pêche en surfcasting : une rangée de cannes plantées dans le sable, pesée des poissons à midi. | un matin | demande + tôt le matin | radio |
+| 239 | Rallye de voitures anciennes dans la rue derrière la promenade (dont des camions à tôle ondulée comme celui du primeur, sans logos de marque) ; klaxons et applaudissements. | un samedi | demande + | journal local |
+| 240 | Tournage d'un film sur la digue : caméras, clap, figurants ; une partie de la promenade est fermée une heure. | un jour de beau temps | demande + (curieux), mais promenade partiellement fermée pendant une heure | arrêté de la mairie affiché |
+| 241 | Visite du maire sur la digue : il goûte la citronnade de Camille et le félicite devant les passants. | un jour, si la réputation est bonne | réputation + | journal local |
+| 242 | Nettoyage citoyen de la plage : des bénévoles avec gants et sacs ramassent les déchets ; ils viennent ensuite se désaltérer. | un matin | demande + en fin de matinée | affiche de l'association |
+| 243 | Coupure d'électricité dans le quartier du casino en soirée : lampadaires éteints, casino dans le noir. | un soir | demande − en soirée (sauf triporteur, qui a sa batterie) | affichette de coupure programmée |
+| 244 | Marée exceptionnelle : la mer monte jusqu'au pied de la digue, les cabines ont les pieds dans l'eau, la plage disparaît à marée haute. | un jour de grand coefficient | demande − à marée haute, + à marée basse (pêcheurs à pied) | panneau des horaires de marée |
+| 245 | Course cycliste : les coureurs passent en peloton dans la rue derrière la promenade, voiture suiveuse et motos. | un dimanche | demande + au passage | journal local |
+| 246 | Un journaliste de la presse locale photographie le stand de Camille et prend quelques notes pour un reportage ; le lendemain, un passant montre le journal avec la photo (« C'est toi dans le journal ! ») ; un enfant tire la main de sa mère : « Regarde, c'est le petit garçon qu'on a vu dans le journal ! ». | un jour, si la réputation est bonne | réputation + ; demande + les deux jours suivants (l'article sert d'annonce) | (l'article paraît le lendemain) |

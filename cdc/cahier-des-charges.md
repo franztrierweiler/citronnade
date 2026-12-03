@@ -6,6 +6,7 @@ Légende : sans mention, la règle a été décidée par le commanditaire (l'onc
 
 Annexes :
 - [`animations-passants.md`](animations-passants.md) — 100 animations de passants et séquence du drone de livraison.
+- [`repliques.md`](repliques.md) — répliques des personnages, messages du téléphone et annonces.
 - Maquettes (ouvrir dans un navigateur) : [`maquettes/digue3d.html`](maquettes/digue3d.html) (digue en 3D, livraison, drone, cockpit), [`maquettes/galerie3d.html`](maquettes/galerie3d.html) (animations), [`maquettes/quatorze-juillet.html`](maquettes/quatorze-juillet.html), [`maquettes/objets.html`](maquettes/objets.html), [`maquettes/alphajet.html`](maquettes/alphajet.html).
 
 ---
@@ -58,7 +59,7 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 
 | Heure | Événement |
 |---|---|
-| 9 h | Le primeur livre la commande de la veille avec son camion type Citroën Type H (logo inventé). Le matériel spécial arrive par une camionnette de livraison (logo inventé). Camille ouvre le stand. |
+| 9 h | Le primeur livre la commande de la veille avec son camion à tôle ondulée, qui doit bien ressembler à un Citroën Type H (silhouette fidèle, sans logo de marque), portant l'inscription « Primeur Ranvel – Villers-sur-Mer ». Le matériel spécial arrive par une camionnette de livraison (logo inventé). Camille ouvre le stand. |
 | 9 h – 21 h | Vente en temps accéléré, en 3 tranches météo de 4 heures. |
 | en journée | Le joueur peut préparer la commande du lendemain. **[Proposition]** il peut aussi changer le prix, presser des verres d'avance, lancer une publicité du jour, consulter le carnet météo, fermer plus tôt. |
 | 17 h | Bulletin météo marine pour le lendemain, sur la petite radio posée sur le stand **[Proposition : heure et lieu]** ; la vente continue. La maquette 4 (radio chez les grands-parents) est à reprendre dans ce sens. |
@@ -83,10 +84,22 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 - Le stand de Camille est sur la digue côté casino, à environ 1 km à l'est des Vaches Noires (décidé). La vue drone peut partir des falaises et longer la plage jusqu'au stand.
 - Rendu 3D en 960×540 ; personnages dessinés en formes arrondies (moins pixelisés).
 - Le ciel, la lumière et la mer suivent la météo et l'heure (matin, grosse chaleur, pluie, coucher de soleil, nuit du 14 juillet).
+- Le matin, la plage est très belle et la lumière magnifique (décidé). **[Proposition]** Soleil bas à l'est (à droite de la vue de jeu), lumière dorée et douce, longues ombres des passants et des cabines vers l'ouest, mer calme qui scintille, sable mouillé qui reflète le ciel, plage presque vide. À midi, lumière blanche et ombres courtes ; le soir, soleil couchant au nord-ouest, côté Vaches Noires.
 - Camille : sprite de cam-anim (environ 18×34 px), tenue d'été.
 - Les sprites des personnages gardent leur dessin pixel art (sprites de cam-anim réutilisés tels quels). **[Proposition]**
 - Repères locaux possibles : ligne du méridien de Greenwich sur la digue, clin d'œil au Paléospace.
+- Marée : la plage change avec la marée. À marée basse, l'estran se découvre loin, avec de petites rivières et des flaques sur le sable mouillé (décidé). **[Proposition]** Deux marées basses par jour, décalées d'environ 50 minutes d'un jour à l'autre ; elles déclenchent les animations d'estran (pêcheurs aux filets, détecteur de métaux, crabes, char à voile).
 - Référence visuelle : `maquettes/digue3d.html` (approche 3D retenue) et `maquettes/galerie3d.html` pour les animations.
+
+### Données sur Villers-sur-Mer
+
+| Donnée | Valeur | Source |
+|---|---|---|
+| Population permanente (hiver) | environ 2 440 habitants (population municipale ; 2 470 en population totale) ; en baisse d'environ 1,3 % par an | INSEE, base Banatic du ministère de l'Intérieur |
+| Population en été | environ 25 000 personnes, soit près de dix fois plus | estimation de presse (revue Conflits), non officielle |
+| Résidences secondaires | plus de 80 % des logements | revue Conflits |
+
+**[Proposition]** La population de l'été module l'affluence sur la digue : environ 15 000 personnes début juillet, 25 000 du 14 juillet au 15 août, puis une baisse jusqu'à environ 12 000 fin août. Ce facteur s'ajoute à ceux de la météo, du week-end et des fériés.
 
 ## 6. Situation de départ
 
@@ -127,6 +140,64 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 ### Nombre de clients potentiels
 
 Population de base × facteur météo de la tranche × calendrier (week-end, fériés) × bonus d'équipement × publicité × réputation × hasard. Les bonus sont détaillés aux § 11 à 13.
+
+### Événements qui modifient l'affluence
+
+- Grève ou panne du train Paris – Deauville, un jour dans l'été (décidé) : moins de Parisiens sur la côte, mais l'impact reste faible car la plupart des vacanciers viennent à Villers en voiture. **[Proposition]** −5 % de clients ce jour-là (−8 % un samedi, jour d'arrivée), annoncé la veille par la radio et par un message du conseiller.
+- Incident sur le petit train Deauville – Villers (décidé) : il peut aussi être en panne ou supprimé un jour, avec peu d'impact. **[Proposition]** −2 % de clients ce jour-là ; les deux incidents peuvent se cumuler.
+
+### Calendrier des événements
+
+Règles (décidé) :
+- Environ un grand événement tous les deux jours sur les 62 journées, en plus de l'ambiance quotidienne.
+- Tout événement qui modifie la demande est annoncé la veille (radio, journal, affiche, message), avant la commande de 18 h ; seuls les incidents imprévisibles (voilier échoué, feu de poubelle, hélicoptère de secours) arrivent sans annonce.
+
+Règles **[Proposition]** :
+- Jamais deux grands événements le même jour, au moins un par semaine.
+- Les événements à date fixe restent à leur date ; les autres sont mélangés à l'intérieur de leur semaine selon la graine de la partie, pour qu'une deuxième partie ne soit pas identique.
+- Une même animation d'ambiance ne revient pas avant 3 jours.
+
+Calendrier de référence **[Proposition]** (numéros du catalogue `animations-passants.md`) :
+
+| Semaine | Jour | Événement |
+|---|---|---|
+| 1 | J1 jeu 1 juil. | Arrivée de Camille en skate (date fixe) |
+| | J3 sam 3 | Grands départs du week-end (223) |
+| 2 | J6 mar 6 | Groupe de joggeurs (213) |
+| | J8 jeu 8 | Marchand de glaces concurrent (68) |
+| | J10 sam 10 | Tournoi de beach-volley (224) |
+| 3 | J12 lun 12 | Colonie de vacances (231) |
+| | J14 mer 14 | Fête nationale : digue pavoisée, fanfare, Patrouille de France, retraite aux flambeaux, feu d'artifice (date fixe) |
+| | J16 ven 16 | Voilier échoué (219, sans annonce) |
+| | J18 dim 18 | Course à pied sur la digue (170, 234) |
+| 4 | J20 mar 20 | Grève du train Paris – Deauville (207) |
+| | J22 jeu 22 | Régates (236) |
+| | J23 ven 23 | Reportage photo de la presse locale (246) ; l'article paraît le lendemain |
+| | J24 sam 24 | Festival de cerfs-volants (237) |
+| 5 | J26 lun 26 | Primeur absent, livraison de dépannage (209) |
+| | J27 mar 27 | Exercice des commandos en NH90 (220) |
+| | J29 jeu 29 | Rappeur bruyant (210) |
+| | J31 sam 31 | Rallye de voitures anciennes (239) |
+| 6 | J33 – J36 lun 2 – jeu 5 août | Trampolines du club Dickey (214) |
+| | J35 mer 4 | Tournage d'un film (240) |
+| | J37 ven 6 | Porte-avions et Rafale (221, annoncé par le marchand de journaux 222) |
+| | J39 dim 8 | Braderie (171) |
+| 7 | J41 mar 10 | Hélicoptère de secours d'un véliplanchiste (204, sans annonce) |
+| | J43 jeu 12 | Concert près du casino (232) |
+| | J45 sam 14 | Visite de l'oncle Franz (71) |
+| | J46 dim 15 | 15 août : procession et fleurs sur la mer (181, date fixe) |
+| 8 | J47 – J50 lun 16 – jeu 19 | Camionnette du cirque Ringer (211) |
+| | J48 mar 17 | Client célèbre incognito (92, 141) |
+| | J50 jeu 19 | Concours de pêche (238) |
+| | J52 sam 21 | Grande marée (235) puis marée exceptionnelle (244) |
+| 9 | J54 lun 23 | Panne du train Deauville – Villers (208) |
+| | J55 mar 24 | Nettoyage citoyen de la plage (242) |
+| | J57 jeu 26 | Feu de poubelle, pompiers (205, sans annonce) |
+| | J59 sam 28 | Visite du maire (241) |
+| 10 | J60 dim 29 | Course cycliste (245) |
+| | J62 mar 31 | Dernier jour : le journaliste du magazine (200, 201, date fixe) |
+
+Événements qui restent tirés au hasard dans l'été, en dehors de ce calendrier : retard du primeur (195, 229), coupure d'électricité (243), hausse annoncée du prix des citrons (228), jour de marché (230).
 
 ### Décision d'achat (modèle validé)
 
@@ -203,9 +274,10 @@ Le prix d'une campagne suit son impact. Chaque achat supplémentaire du même su
 
 ## 15. Fournisseurs et commandes
 
-- Le primeur de Villers livre vers 9 h. Commande à passer avant 18 h la veille.
+- Le primeur de Villers, M. Ranvel, livre vers 9 h. Commande à passer avant 18 h la veille.
 - Les prix varient d'un jour à l'autre. **[Proposition]** ±20 % autour de prix moyens : citrons 3 €/kg, sucre 1,50 €/kg, glace 1 €/kg, gobelets 5 € les 100 ; légère hausse en août et par forte chaleur.
 - Certains jours, le camion est en retard. **[Proposition]** Il arrive entre 10 h et 12 h ; Camille vend jusque-là le stock de la veille.
+- Certains jours, le primeur ne peut pas livrer du tout : un autre livreur dépanne Camille et apporte la commande en camionnette (décidé). **[Proposition]** Livraison entre 9 h 30 et 10 h 30, sans surcoût ; la camionnette est blanche, avec un logo inventé de grossiste.
 - Le primeur prévient par message sur le téléphone de Camille (prix, retards).
 - Les cinq premiers jours, la commande est assistée : le jeu propose des quantités que le joueur ajuste.
 

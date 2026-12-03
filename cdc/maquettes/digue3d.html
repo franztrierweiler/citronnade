@@ -42,45 +42,66 @@ view('3. Au ras de la promenade.','Point de vue d\'un passant, comme sur les pho
 
 // ---------------- livraison du matin : le primeur et son camion à tôle ondulée ----------------
 function oct(cx,cy,r,z0,z1,c){ const prof=[]; for(let k=0;k<10;k++){ const a=k/10*Math.PI*2; prof.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r]); } return T.prism(prof,z0,z1,c); }
-// Camion de marché à tôle ondulée, d'après la silhouette du Citroën Type H (sans logo) :
-// flancs à nervures verticales, toit à nervures longitudinales, capot court bombé et nervuré, calandre verticale,
-// ailes avant, phares ronds, pare-brise en deux parties, volet latéral relevé en étal.
-function vanH3d(x,z0){ const z1=z0+2, G='#a3abb2', D='#8a9299', DK='#2b2f33', GL='#a8cfe4', out=[];
-  out.push(boxM([x,0.45,z0],[x+3.1,2.35,z1],G));
-  for(let xi=x+0.12;xi<x+3.05;xi+=0.22){ out.push(boxM([xi,0.7,z0-0.05],[xi+0.09,2.2,z0],D)); if(xi<x+0.25||xi>x+2.85) out.push(boxM([xi,0.7,z1],[xi+0.09,2.2,z1+0.05],D)); }
-  for(let zi=z0+0.12;zi<z1-0.05;zi+=0.22) out.push(boxM([x+0.05,2.35,zi],[x+3.95,2.39,zi+0.09],D));
-  out.push(boxM([x+3.1,0.45,z0],[x+4.0,2.35,z1],G)); out.push(boxM([x+3.12,0.6,z1],[x+3.15,2.25,z1+0.03],DK)); out.push(boxM([x+3.12,0.6,z0-0.03],[x+3.15,2.25,z0],DK));
-  [[z0+0.12,z0+0.95],[z1-0.95,z1-0.12]].forEach(([a,b])=>out.push(boxM([x+4.0,1.5,a],[x+4.04,2.2,b],GL)));
-  out.push(boxM([x+3.25,1.5,z1],[x+3.9,2.15,z1+0.03],GL)); out.push(boxM([x+3.25,1.5,z0-0.03],[x+3.9,2.15,z0],GL));
-  out.push(T.prism([[x+4.0,0.45],[x+4.0,1.45],[x+4.35,1.4],[x+4.6,1.25],[x+4.72,1.0],[x+4.72,0.45]],z0+0.25,z1-0.25,G));
-  for(let zi=z0+0.35;zi<z1-0.3;zi+=0.18) out.push(T.prism([[x+4.0,1.45],[x+4.35,1.41],[x+4.6,1.26],[x+4.6,1.2],[x+4.35,1.36],[x+4.0,1.4]],zi,zi+0.07,D));
-  for(let zi=z0+0.55;zi<z1-0.5;zi+=0.12) out.push(boxM([x+4.72,0.55,zi],[x+4.75,1.0,zi+0.06],DK));
-  [z0,z1-0.3].forEach(zz=>out.push(T.prism([[x+3.6,0.45],[x+3.7,0.95],[x+4.4,0.95],[x+4.75,0.6],[x+4.75,0.45]],zz,zz+0.3,G)));
-  [z0+0.15,z1-0.15].forEach(zz=>{ out.push(oct(x+4.6,1.08,0.15,zz-0.08,zz+0.08,'#d8dce0')); out.push(boxM([x+4.73,0.98,zz-0.07],[x+4.76,1.17,zz+0.07],'#fff6c8')); });
-  out.push(boxM([x+4.72,0.33,z0-0.05],[x+4.86,0.47,z1+0.05],'#cfd4d8'));
-  [x+0.7,x+3.95].forEach(wx=>[z0-0.08,z1-0.2].forEach(wz=>{ out.push(oct(wx,0.38,0.38,wz,wz+0.28,'#1c1c22')); out.push(oct(wx,0.38,0.2,wz-0.01,wz+0.29,'#c8ccd0')); }));
-  out.push(boxM([x+0.25,1.95,z0-0.08],[x+2.85,2.25,z0-0.05],'#2e9d5a'));
-  out.push(boxM([x+0.25,1.0,z1],[x+2.85,2.25,z1+0.02],'#3a2a1a'));
-  out.push(boxM([x+0.2,0.95,z1],[x+2.9,1.0,z1+0.6],'#8a6a2a'));
-  out.push(quad([x+0.2,2.3,z1+0.02],[x+2.9,2.3,z1+0.02],[x+2.9,2.62,z1+1.1],[x+0.2,2.62,z1+1.1],'#2e9d5a'));
-  for(let k=0;k<4;k++){ const cx=x+0.35+k*0.62; out.push(boxM([cx,1.0,z1+0.05],[cx+0.5,1.25,z1+0.5],'#c79a52'));
+// Camion de marché d'après le Citroën Type H (sans logo de marque), à partir de photos :
+// caisse haute et carrée, nervures HORIZONTALES sur le bas des flancs et des portes, panneau lisse en haut des flancs,
+// toit aux bords arrondis avec visière au-dessus du pare-brise, pare-brise plat en deux parties, capot très court et
+// incliné à nervures horizontales, calandre à lames verticales, phares ronds aux angles de la face avant,
+// clignotants orange, ailes avant galbées, grandes roues, pare-chocs fin ; côté promenade, volet relevé en étal.
+function vanH3d(x,z0){ const z1=z0+2, G='#a9ada8', D='#959993', DK='#2b2f33', GL='#9fbfd2', out=[];
+  const xc=x+2.75, xw=x+3.75, xn=x+4.35;   // fin de la caisse, pare-brise, nez
+  // caisse et cabine : flancs
+  out.push(boxM([x,0.42,z0],[xw,2.2,z1],G));
+  // toit arrondi (chanfreins) avec visière avant
+  out.push(extrudeX([[z0,2.2],[z0+0.18,2.38],[z1-0.18,2.38],[z1,2.2]],x,xw+0.18,G));
+  // nervures horizontales sur le bas des flancs (côté rue entier, côté promenade hors ouverture de l'étal)
+  for(let y=0.55;y<1.3;y+=0.12){ out.push(boxM([x+0.05,y,z0-0.04],[xw-0.05,y+0.05,z0],D)); out.push(boxM([x+0.05,y,z1],[x+0.2,y+0.05,z1+0.04],D)); out.push(boxM([xc+0.05,y,z1],[xw-0.05,y+0.05,z1+0.04],D)); }
+  for(let y=2.0;y<2.2;y+=0.1){ out.push(boxM([x+0.05,y,z0-0.04],[xw-0.05,y+0.04,z0],D)); }
+  // panneau lisse du haut des flancs, porte coulissante et porte de cabine (joints)
+  out.push(boxM([x+0.15,1.38,z0-0.03],[xc-0.1,1.95,z0-0.01],'#b1b5b0'));
+  [x+1.6,xc,x+3.05].forEach(jx=>{ out.push(boxM([jx,0.5,z0-0.05],[jx+0.03,2.15,z0],DK)); out.push(boxM([jx,0.5,z1],[jx+0.03,2.15,z1+0.05],DK)); });
+  // vitres de cabine (portières) et rétroviseurs
+  [[z0-0.03,z0],[z1,z1+0.03]].forEach(([a,b])=>out.push(boxM([xc+0.12,1.4,a],[xw-0.12,2.05,b],GL)));
+  [z0-0.25,z1+0.05].forEach(zz=>{ out.push(boxM([xw-0.05,1.85,zz],[xw+0.05,1.95,zz+0.2],DK)); out.push(boxM([xw-0.02,1.7,zz+0.05],[xw+0.03,1.95,zz+0.15],'#d8dcd6')); });
+  // pare-brise plat en deux parties sous la visière
+  out.push(boxM([xw,1.42,z0+0.1],[xw+0.03,2.15,z1-0.1],DK));
+  [[z0+0.14,z0+0.97],[z1-0.97,z1-0.14]].forEach(([a,b])=>out.push(boxM([xw+0.02,1.46,a],[xw+0.05,2.12,b],GL)));
+  // capot court et incliné, nervures horizontales ; face avant verticale
+  out.push(T.prism([[xw,0.42],[xw,1.42],[xn-0.12,1.12],[xn,1.0],[xn,0.42]],z0+0.06,z1-0.06,G));
+  for(let k=0;k<5;k++){ const t0=k/5, ya=1.4-t0*0.3, xa=xw+t0*(xn-0.12-xw); out.push(T.prism([[xa,ya],[xa+0.12,ya-0.03],[xa+0.12,ya-0.06],[xa,ya-0.03]],z0+0.1,z1-0.1,D)); }
+  for(let y=0.55;y<0.98;y+=0.1){ out.push(boxM([xw+0.05,y,z0+0.02],[xn-0.05,y+0.04,z0+0.06],D)); out.push(boxM([xw+0.05,y,z1-0.06],[xn-0.05,y+0.04,z1-0.02],D)); }
+  // calandre à lames verticales au centre de la face avant (sans chevrons)
+  out.push(boxM([xn,0.5,z0+0.65],[xn+0.02,0.98,z1-0.65],DK)); for(let zi=z0+0.68;zi<z1-0.66;zi+=0.07) out.push(boxM([xn+0.01,0.52,zi],[xn+0.04,0.96,zi+0.03],'#c8ccc6'));
+  // phares ronds aux angles de la face avant, clignotants orange
+  [z0+0.3,z1-0.3].forEach(zz=>{ out.push(oct(xn+0.02,0.86,0.13,zz-0.07,zz+0.07,'#d8dcd6')); out.push(boxM([xn+0.08,0.78,zz-0.07],[xn+0.1,0.94,zz+0.07],'#fff6c8')); out.push(boxM([xn+0.01,0.58,zz-0.08],[xn+0.05,0.66,zz+0.08],'#f08a24')); });
+  // ailes avant galbées et roues (grandes, enjoliveur), pare-chocs fin
+  [z0-0.06,z1-0.24].forEach(zz=>out.push(T.prism([[xw-0.35,0.42],[xw-0.25,0.92],[xw+0.35,0.95],[xn,0.75],[xn,0.42]],zz,zz+0.3,G)));
+  [x+0.75,xw+0.05].forEach(wx=>[z0-0.08,z1-0.2].forEach(wz=>{ out.push(oct(wx,0.36,0.36,wz,wz+0.28,'#1c1c22')); out.push(oct(wx,0.36,0.2,wz-0.01,wz+0.29,'#d8dcd6')); out.push(oct(wx,0.36,0.08,wz-0.02,wz+0.3,'#8a8f8a')); }));
+  out.push(boxM([xn+0.02,0.3,z0-0.02],[xn+0.12,0.38,z1+0.02],'#c8ccc6')); out.push(boxM([x-0.1,0.3,z0],[x+0.02,0.38,z1],'#c8ccc6'));
+  // portes arrière avec petite vitre
+  out.push(boxM([x-0.02,0.5,z0+0.08],[x,2.1,z1-0.08],G)); out.push(boxM([x-0.03,0.5,z0+0.99],[x-0.01,2.1,z0+1.01],DK)); out.push(boxM([x-0.04,1.45,z0+0.3],[x-0.02,1.9,z0+0.8],GL));
+  for(let y=0.6;y<1.35;y+=0.12) out.push(boxM([x-0.05,y,z0+0.1],[x-0.02,y+0.05,z1-0.1],D));
+  // côté promenade : ouverture de l'étal, volet relevé vert et cagettes
+  out.push(boxM([x+0.25,1.0,z1],[xc-0.1,2.1,z1+0.02],'#3a2a1a'));
+  out.push(boxM([x+0.2,0.95,z1],[xc-0.05,1.0,z1+0.6],'#8a6a2a'));
+  out.push(quad([x+0.2,2.15,z1+0.02],[xc-0.05,2.15,z1+0.02],[xc-0.05,2.5,z1+1.1],[x+0.2,2.5,z1+1.1],'#2e9d5a'));
+  for(let k=0;k<4;k++){ const cx=x+0.32+k*0.6; out.push(boxM([cx,1.0,z1+0.05],[cx+0.5,1.25,z1+0.5],'#c79a52'));
     for(let j=0;j<3;j++) out.push(boxM([cx+0.05+j*0.15,1.25,z1+0.15],[cx+0.15+j*0.15,1.33,z1+0.3],k===2?'#e8a020':'#f5d614')); }
   return out; }
-function bubbleSprite(pos,s){ const w=textW(norm(s))+6; return {pos,h:0.9,px:18,bias:50,draw:g=>{ P(g,-w/2-0.5,-18.5,w+1,10,'#2b2b2b'); P(g,-w/2,-18,w,9,'#ffffff'); P(g,-1,-9,2,2,'#ffffff'); text(g,s,-w/2+3,-16,'#1a1a1a'); }}; }
+function bubbleSprite(pos,s){ const w=textW(norm(s))+6; return {pos,h:0.45,px:18,bias:50,draw:g=>{ P(g,-w/2-0.5,-18.5,w+1,10,'#2b2b2b'); P(g,-w/2,-18,w,9,'#ffffff'); P(g,-1,-9,2,2,'#ffffff'); text(g,s,-w/2+3,-16,'#1a1a1a'); }}; }
 const VAN=vanH3d(-2.5,-6.6);
 const CRATES=[]; [[-0.2,1.2,0],[0.45,1.2,0],[0.1,1.25,0.3]].forEach(([x,z,y])=>{ CRATES.push(boxM([x,y,z],[x+0.55,y+0.3,z+0.4],'#c79a52'));
   for(let k=0;k<4;k++) CRATES.push(boxM([x+0.05+k*0.12,y+0.3,z+0.1],[x+0.14+k*0.12,y+0.38,z+0.2],'#f5d614')); });
 function livraison(){ const r=rng(31), sp=BEACH_S.concat([SIGN]);
   const pr=rndPerson(r,{shirt:'#2e9d5a',pants:'#2b3046',hat:true,h:44});
   sp.push({pos:[1.6,0,-3.7],h:44*PX,px:44,draw:g=>{ person(g,-5,0,pr); P(g,-6,-30,12,7,'#c79a52'); P(g,-6,-30,12,1,'#8a6a2a'); lemon(g,-4,-33); lemon(g,0,-33); }});
-  sp.push({pos:[3.4,0,-2.9],h:31*PX,px:31,draw:g=>camille(g,0,0)});
+  sp.push({pos:[3.0,0,-2.6],h:31*PX,px:31,draw:g=>camille(g,0,0)});
   sp.push({pos:[2.5,0,-0.8],h:31*PX*0.5,px:16,draw:g=>skateboard(g,-9,0)});
-  sp.push(bubbleSprite([1.6,2.0,-3.7],'BONJOUR CAMILLE ! TES CITRONS'));
-  sp.push({pos:[-0.95,2.3,-3.9],h:0.55,px:13,bias:1,draw:g=>{ text(g,'PRIMEUR',-14,-13,'#ffffff'); text(g,'VILLERS-SUR-MER',-30,-6,'#ffe9a0'); }});
+  sp.push(bubbleSprite([2.3,1.7,-3.3],'BONJOUR CAMILLE ! TES CITRONS'));
+  sp.push({pos:[-1.1,2.0,-3.95],h:0.4,px:13,bias:1,draw:g=>{ text(g,'PRIMEUR RANVEL',-28,-13,'#ffffff'); text(g,'VILLERS-SUR-MER',-30,-6,'#ffe9a0'); }});
   for(let i=0;i<5;i++) sp.push(personSprite(r,-40+r()*30,1+r()*7,{walk:true}));
   return sp; }
 { const off=document.createElement('canvas'); off.width=RW; off.height=RH; const g=off.getContext('2d');
-  render3d(g,{pos:[7.2,2.9,1.2],target:[-0.6,1.35,-5.4],fov:56},M.concat(STAND_M,VAN,CRATES),livraison());
+  render3d(g,{pos:[6.2,2.1,-0.2],target:[-0.2,1.25,-5.0],fov:56},M.concat(STAND_M,VAN,CRATES),livraison());
   g.fillStyle='rgba(255,200,150,0.10)'; g.fillRect(0,0,RW,RH); hud3(g,'JOUR 3 - SAM 3 JUIL - 9:00 - LIVRAISON');
   const f=document.createElement('figure'), out=document.createElement('canvas'); out.width=RW; out.height=RH;
   const o=out.getContext('2d'); o.imageSmoothingEnabled=false; o.drawImage(off,0,0,RW,RH); f.appendChild(out);

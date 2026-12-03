@@ -64,7 +64,7 @@ function vanH(g,x,by){ const c='#9aa3aa'; P(g,x,by-24,40,18,c); for(let i=x+1;i<
   P(g,x+40,by-21,9,15,c); for(let i=0;i<4;i++) P(g,x+40+i*0.5,by-24+i,9-i,1,c); P(g,x+41,by-20,7,5,'#bfe0f5');
   P(g,x+44,by-12,5,4,'#7f878e'); for(let i=x+44.5;i<x+49;i+=1) P(g,i,by-12,0.4,4,'#555'); disc(g,x+47,by-14,1.3,'#fff6c8');
   P(g,x,by-6,49,2,'#5a6066'); [9,40].forEach(k=>{ disc(g,x+k,by-4,4,'#1c1c22'); disc(g,x+k,by-4,2,'#c8c8d0'); });
-  P(g,x+2,by-23,36,12,'#2e9d5a'); text(g,'PRIMEUR',x+6,by-22,'#ffffff'); g.save(); g.translate(x+3,by-16); g.scale(0.55,0.55); text(g,'VILLERS-SUR-MER',0,0,'#ffe9a0'); g.restore(); }
+  P(g,x+2,by-23,36,12,'#2e9d5a'); g.save(); g.translate(x+4,by-22); g.scale(0.62,1); text(g,'PRIMEUR RANVEL',0,0,'#ffffff'); g.restore(); g.save(); g.translate(x+3,by-16); g.scale(0.55,0.55); text(g,'VILLERS-SUR-MER',0,0,'#ffe9a0'); g.restore(); }
 function crates(g,x,by,n){ for(let i=0;i<n;i++){ const cx=x+i*11; P(g,cx,by-6,10,6,'#c79a52'); P(g,cx,by-6,10,1,'#8a6a2a'); lemon(g,cx+1,by-9); lemon(g,cx+5,by-9); } }
 function drone(g,x,y,cup){ P(g,x-3,y-1,6,2,'#2b2b2b'); thin(g,x-3,y-1,x-7,y-3,'#555'); thin(g,x+3,y-1,x+7,y-3,'#555');
   g.globalAlpha=0.7; P(g,x-10,y-3.5,6,0.8,'#e0e0e0'); P(g,x+4,y-3.5,6,0.8,'#e0e0e0'); g.globalAlpha=1;

@@ -1,0 +1,309 @@
+# Citronnade — répliques des personnages
+
+Statut : brouillon. Toutes les répliques du jeu, existantes et nouvelles, classées par personnage et par situation. Phrases courtes et simples (joueur visé : 8 ans) ; Camille est un garçon. La colonne « Quand » indique la situation qui déclenche la réplique ; les numéros renvoient à `animations-passants.md`.
+
+## 1. Camille
+
+| Réplique | Quand |
+|---|---|
+| C'est parti ! | ouverture du stand |
+| Citronnade fraîche ! Qui veut une citronnade ? | file vide |
+| Merci ! Bonne journée ! | après une vente |
+| Merci beaucoup ! | pourboire |
+| Désolé, il n'y en a plus ! | rupture de stock |
+| Encore une minute, je presse ! | file qui s'allonge |
+| Ouf, quelle matinée ! | fin de la tranche du matin |
+| Il pleut… tant pis, je range. | début de pluie |
+| Vive le 14 juillet ! | 14 juillet |
+| Bravo la patrouille ! | n° 206 |
+| Hé ! Mon citron ! | n° 38 |
+| Ouste, la guêpe ! | n° 47 |
+| Oh, un papillon ! | n° 44 |
+| Oh non, un concurrent ! | n° 68 |
+| Tu es perdu, toi ? | n° 91 |
+| Je le décroche ! | n° 94 |
+| Un autographe ? | n° 92 |
+| Livraison en cours ! | drone en vol |
+| Oups ! Je t'en offre un. | n° 13 |
+| Ça va ? | n° 26 |
+| Bonjour M. Lucien ! | n° 20 |
+| Bonjour M. Ranvel ! | livraison du matin |
+| Merci Mamie ! / Merci Papi ! | don ou visite des grands-parents |
+| Merci Franz ! | don de l'oncle |
+| Le drone revient ! | retour du drone |
+| Pression en hausse, petits nuages ronds… demain il fera chaud ! | lecture du bulletin (aide des premiers jours) |
+| Je vais commander plus de glace. | veille d'une journée chaude |
+| À demain ! | fermeture |
+
+## 2. Clients — remarques qui servent d'indices
+
+| Réplique | Cause |
+|---|---|
+| Trop cher ! | prix au-dessus du prix maximal |
+| C'est cher, quand même… | prix proche du maximum |
+| Elle est tiède… | pas de glace |
+| Elle n'est pas très fraîche. | glace presque épuisée |
+| J'ai attendu longtemps ! | file trop lente |
+| J'ai assez attendu, je m'en vais ! | client qui abandonne |
+| Plus de verres ? | rupture de stock |
+| Un peu trop acide ! | sucre insuffisant |
+| Super stand ! | stand de niveau élevé |
+| Bien fraîche ! | glace ou frigo |
+| Mmm, délicieux ! | verre de luxe |
+| Le meilleur citron de la côte ! | réputation haute |
+| Pas cher du tout ! | prix bas |
+| Quel beau stand ! | très belle table ou triporteur |
+| Enfin de l'ombre ! | auvent, plus de 30 °C |
+
+## 3. Clients — autres répliques
+
+| Réplique | Quand |
+|---|---|
+| Une citronnade, s'il te plaît ! | commande simple |
+| Deux citronnades ! | commande double |
+| Une pour chacun ! | famille (n° 124) |
+| Deux à emporter. | n° 129 |
+| La même chose que lui. | n° 140 |
+| C'est fait maison ? | n° 133 |
+| Sans sucre ? | n° 11 |
+| Je t'avais dit, elle est super ! | n° 4 |
+| Comme d'habitude ! | n° 20 |
+| Un verre, vite ! | n° 32, 48 |
+| 5 citronnades ! | cyclistes (n° 10) |
+| 6 verres pour le casino ! | n° 12 |
+| Bip ! Payé par carte. | TPE |
+| Je paye avec mon téléphone. | paiement par téléphone |
+| Zut, pas de monnaie… | pas de TPE |
+| Je peux payer par carte ? | pas de TPE |
+| Garde la monnaie ! | pourboire |
+| Quelle chaleur ! | plus de 30 °C |
+| Il fait un temps magnifique ! | beau temps |
+| Ça fait du bien ! | après avoir bu, par forte chaleur |
+| Tu travailles tout l'été ? | client curieux |
+| Tu as quel âge ? — 8 ans ! | client curieux, réponse de Camille |
+| C'est toi qui as tout installé ? | stand de niveau élevé |
+| Tu es courageux ! | client âgé |
+
+## 4. Touristes étrangers
+
+| Réplique | Langue |
+|---|---|
+| One lemonade, please! | anglais |
+| Two lemonades, please! | anglais |
+| Lovely, thank you! | anglais |
+| Is it homemade? | anglais |
+| Eine Limonade, bitte! | allemand |
+| Eins, zwei… | allemand |
+| Danke schön! | allemand |
+| Sehr gut! | allemand |
+| Een limonade, alstublieft! | néerlandais |
+| Dank je wel! | néerlandais |
+| Lekker! | néerlandais |
+
+## 5. Enfants
+
+| Réplique | Quand |
+|---|---|
+| Salut Camille ! | n° 21 |
+| Je veux une citronnade ! | n° 23 |
+| Maman, j'ai soif ! | famille devant le stand |
+| Papa, tu m'en achètes une ? | famille devant le stand |
+| Mon ballon ! | n° 22 |
+| Regarde mon crabe ! | n° 28 |
+| On échange ? | n° 30 |
+| Ouiiin ! | n° 24 |
+| Aïe ! | n° 26 |
+| Areu ! | bébé (n° 29) |
+| Deux, pareilles ! | jumelles (n° 34) |
+| Un, deux, trois… | n° 35 |
+| T'es là tout l'été ? | n° 69 |
+| Mon cerf-volant ! | n° 94 |
+| Waouh, des commandos ! | n° 220 |
+| Regardez, c'est un Rafale, ça fait du bruit ! | n° 221 |
+| Je crois qu'il vient de Toulon, c'est là où j'habite. | n° 221 |
+| La Patrouille de France ! | 14 juillet |
+| C'est toi dans le journal ! | n° 246 |
+| Regarde, c'est le petit garçon qu'on a vu dans le journal ! | n° 246 |
+| Moi aussi je veux faire un stand ! | réputation haute |
+| Tu me prêtes ton skate ? | skate posé à côté du stand |
+| On fait la course jusqu'aux cabines ? | enfants qui passent |
+| J'ai trouvé un coquillage ! | marée basse |
+| Il y a une méduse ! | n° 148 |
+| Le drone ! Le drone ! | drone en vol |
+
+## 6. Parents et passants
+
+| Réplique | Quand |
+|---|---|
+| Lucas, reviens ! | n° 33 |
+| Rex ! Reviens ! | n° 37 |
+| On reste en file ! | animatrice (n° 27) |
+| Souriez ! | photographe (n° 60) |
+| Un pied dans chaque monde ! | méridien (n° 84) |
+| Orage sur Le Havre ! | n° 93 |
+| Coucou ! | équipage du voilier (n° 86) |
+| Pas de train ce matin, mes cousins de Paris ne viendront pas ! | n° 207 |
+| On a pris le bus depuis Deauville ! | n° 208 |
+| Ne cours pas sur la digue ! | parent à un enfant |
+| Mets ta casquette ! | parent, plus de 30 °C |
+| Quel vent aujourd'hui ! | vent fort |
+| Il paraît que demain il fera encore plus chaud. | veille de canicule (indice) |
+| Tu as vu le voilier sur la plage ? | n° 219 |
+| C'est le tournage d'un film ! | n° 240 |
+
+## 7. Personnages récurrents
+
+| Personnage | Réplique | Quand |
+|---|---|---|
+| Grand-père | Pas mal, mon grand ! | n° 61 |
+| Grand-père | Tu as regardé le baromètre ? | veille d'un changement de temps (aide) |
+| Grand-père | Quand la pression monte, le beau temps arrive. | aide des premiers jours |
+| Grand-mère | Et ta casquette ? | n° 62 |
+| Grand-mère | Je t'ai apporté un goûter. | visite |
+| Grand-mère | Voilà 20 € pour ta cagnotte. | don |
+| Boulanger | Pour bien commencer la journée ! | n° 65 |
+| Boulanger | Un croissant pour le petit commerçant ! | n° 65 |
+| Primeur, M. Ranvel | Ah, c'est toi Camille qui as lancé ton commerce ! | jour 1, il passe devant le stand avec son camion |
+| Primeur, M. Ranvel | Commande avant 18 h, je livre à 9 h ! | jour 1, juste après |
+| Primeur, M. Ranvel | Bonjour Camille ! Tes citrons. | livraison |
+| Primeur, M. Ranvel | Livraison du jour ! | livraison |
+| Primeur, M. Ranvel | Désolé pour le retard, mon camion a fait des siennes ! | livraison tardive |
+| Primeur, M. Ranvel | Tiens, un citron tout tordu, cadeau ! | n° 196 |
+| Livreur de remplacement | Je remplace le primeur aujourd'hui ! | n° 209 |
+| Maître-nageur | Une pause bien méritée. | n° 63 |
+| Maître-nageur | Demain, drapeau rouge, ça va souffler. | n° 225 (indice) |
+| Policier municipal | Tout est en ordre ! | n° 67 |
+| Policier municipal | La plage est fermée pour l'exercice, merci de rester sur la digue. | n° 220 |
+| Journaliste | Camille, votre secret ? | n° 70 |
+| Journaliste | Une photo pour le journal ? Souris ! | n° 246 |
+| Oncle Franz | Un gros pourboire pour ta cagnotte ! | n° 71 |
+| Vieux pêcheur | Ciel pommelé, femme fardée… | n° 66 |
+| Vieux pêcheur | Goélands à terre, tempête en mer. | veille de mauvais temps (indice) |
+| Facteur | Bonjour Camille ! | n° 64 |
+| Habitué, M. Lucien | Comme d'habitude ! | n° 20 |
+
+## 8. Messages sur le téléphone de Camille
+
+| Expéditeur | Message | Quand |
+|---|---|---|
+| Primeur | Les citrons vont augmenter demain. | n° 228 (indice) |
+| Primeur | Demain, livraison en retard. | n° 229 (indice) |
+| Primeur | Commande bien reçue, à demain 9 h ! | après la commande |
+| Primeur | Il me reste de la glace, tu en veux ? | journée chaude annoncée |
+| Oncle Franz (conseiller) | Bonjour depuis Paris ! Tu as bien regardé le bulletin ? | chaque soir des cinq premiers jours |
+| Oncle Franz | Pense à la glace, il va faire chaud ! | veille de journée chaude, si pas de glace commandée |
+| Oncle Franz | Ton prix est peut-être un peu haut, beaucoup de clients repartent. | après une journée de refus de prix |
+| Oncle Franz | Bravo, tu as dépassé ton point mort ! | point mort franchi |
+| Oncle Franz | Il paraît qu'il y a un marathon demain sur la digue. | n° 234 (indice) |
+| Oncle Franz | Voilà 20 € pour ta cagnotte ! | don |
+| Mamie | Rentre avant la pluie, mon grand ! | veille ou jour de pluie |
+| Club Dickey | Demain, trampolines sur la plage pour les enfants ! | n° 214 (indice) |
+
+## 9. Annonces et voix
+
+| Voix | Texte | Quand |
+|---|---|---|
+| Vendeur de chichis | Chichis, beignets ! | n° 56 |
+| Camionnette du cirque | Ce soir, sous le chapiteau, le cirque Ringer ! | n° 211 |
+| Marchand de journaux | L'aéronavale s'entraîne en Normandie, beau spectacle en vue depuis la plage de Villers ! | n° 222 (veille) |
+| Marchand de journaux | Demandez le journal ! Grève du train demain ! | veille de n° 207 |
+| Haut-parleur du poste de secours | Baignade interdite, drapeau rouge ! | mer agitée |
+| Haut-parleur de la course | Attention, passage des coureurs ! | n° 170, 245 |
+| Dinosaure | Roar ! Visitez le musée ! | n° 85 |
+| Perroquet | Citron ! Citron ! | n° 45 |
+| Pancarte des clients fidèles | Bravo Camille ! | n° 199 |
+| Pilote de la Patrouille de France | C'est le petit garçon qui vend des citronnades ! | n° 203 |
+| Radio, bulletin marine | Pression : en hausse. Vent : force 1. Nuages : petits nuages ronds. Mer : calme. | chaque soir à 17 h |
+| Radio | Canicule annoncée demain sur la côte normande. | n° 233 (veille) |
+| Radio | Mouvement de grève demain sur la ligne Paris – Deauville. | veille de n° 207 |
+
+## 10. Livraisons de M. Ranvel : un dialogue différent chaque jour
+
+Règle (décidé) : le dialogue de livraison change chaque jour. **[Proposition]** Chaque matin, le jeu choisit d'abord une réplique liée à la situation (retard, météo, événement du calendrier), sinon la réplique du jour dans la liste ci-dessous ; aucune réplique ne revient pendant l'été. Les jours de dépannage (n° 209), c'est le livreur de remplacement qui parle.
+
+### Répliques liées à la situation (prioritaires)
+
+| Situation | M. Ranvel | Camille |
+|---|---|---|
+| Livraison en retard | Désolé pour le retard, mon camion a fait des siennes ! | Pas grave, merci ! |
+| Livraison en retard (2e fois) | Encore en retard… Je t'ai mis un citron de plus pour me faire pardonner. | Merci M. Ranvel ! |
+| Journée de pluie annoncée | Avec cette pluie, tu vas avoir du mal aujourd'hui… Courage ! | Je vais attendre que ça se lève. |
+| Journée très chaude annoncée | Il va faire une chaleur ! Tu as bien pris de la glace ? | Oui, dix kilos ! |
+| Hausse de prix (n° 228) | Je te l'avais dit, les citrons ont augmenté. Heureusement que tu as commandé hier ! | Bien vu ! |
+| Grosse commande | Dis donc, tu as vu grand aujourd'hui ! | Il va y avoir du monde ! |
+| Toute petite commande | Seulement ça ? Tu es prudent, toi. | On verra demain ! |
+| Rien commandé | Pas de commande hier ? Je passe juste te dire bonjour ! | Bonjour M. Ranvel ! |
+| Après une faillite évitée de justesse | Ça va mieux, le commerce ? Accroche-toi ! | Oui, ça repart ! |
+| Nouveau stand acheté | Oh, le beau stand ! Tu deviens un vrai commerçant. | Merci ! |
+| Triporteur acheté | Un triporteur ! Bientôt tu auras un camion comme le mien ! | Pas tout de suite ! |
+
+### Répliques liées au calendrier
+
+| Jour | M. Ranvel | Camille |
+|---|---|---|
+| J1 jeu 1 juil. | Ah, c'est toi Camille qui as lancé ton commerce ! … Commande avant 18 h, je livre à 9 h ! | D'accord, merci ! |
+| J3 sam 3 | C'est le grand week-end des départs, la plage va être pleine ! | Super ! |
+| J14 mer 14 | Bonne fête nationale ! Ce soir, feu d'artifice, tu vas vendre jusqu'à la nuit. | J'ai hâte ! |
+| J16 ven 16 | Tu as vu ? Un voilier s'est échoué cette nuit, il y a déjà du monde sur la digue ! | Je vais avoir des clients ! |
+| J18 dim 18 | Les coureurs vont passer devant toi, prépare des verres d'avance ! | Bonne idée ! |
+| J20 mar 20 | Pas de train de Paris aujourd'hui, il y aura un peu moins de monde. | Tant pis ! |
+| J24 sam 24 | Les cerfs-volants sont déjà là, regarde le ciel ! | Il y a un dragon ! |
+| J27 mar 27 | La plage est fermée ce matin, il paraît que l'armée vient s'entraîner ! | Des commandos ? |
+| J31 sam 31 | Il y a un rallye de vieilles voitures cet après-midi. Mon camion devrait y participer ! | Il est beau, votre camion ! |
+| J37 ven 6 | Le porte-avions est au large, il paraît qu'un Rafale va passer ! | Trop bien ! |
+| J39 dim 8 | Braderie aujourd'hui, les gens vont avoir soif à force de marchander ! | Je suis prêt ! |
+| J45 sam 14 | Il paraît que ton oncle vient te voir aujourd'hui ? | Oui, il arrive de Paris ! |
+| J46 dim 15 | Bonne fête du 15 août ! La procession passe ce matin. | Merci, bonne fête ! |
+| J52 sam 21 | Grande marée ! Les pêcheurs à pied sont partis à l'aube. | Il y aura des crevettes ? |
+| J62 mar 31 | Dernier jour de l'été… Tu as fait du bon travail, Camille. À l'été prochain ? | Promis, je reviens ! |
+
+### Répliques des autres jours (une par jour, sans répétition)
+
+| N° | M. Ranvel | Camille |
+|---|---|---|
+| 1 | Bonjour Camille ! Tes citrons du jour. | Merci M. Ranvel ! |
+| 2 | Ils sont beaux, mes citrons, hein ? Ils viennent d'Espagne. | Ils sentent bon ! |
+| 3 | Ça marche, les affaires ? | Ça commence bien ! |
+| 4 | J'ai pris ton sucre au moulin… non, je plaisante, au supermarché ! | Ha ha ! |
+| 5 | Tu te lèves tôt pour un garçon de 8 ans ! | C'est pour la plage ! |
+| 6 | Ma fille faisait de la citronnade, elle aussi, quand elle était petite. | Elle était bonne ? |
+| 7 | Attention, mes cagettes sont lourdes ce matin ! | Je vais y arriver ! |
+| 8 | Tu as goûté ma tarte aux pommes ? Ma femme en fait le dimanche. | Pas encore ! |
+| 9 | Il paraît que ta citronnade est la meilleure de la digue. | C'est vrai ? |
+| 10 | Le camion a encore toussé en montant la côte. Il a cinquante ans, tu sais ! | Il est solide ! |
+| 11 | Tes grands-parents vont bien ? | Très bien, merci ! |
+| 12 | Je t'ai mis les citrons les plus jaunes. | Merci ! |
+| 13 | Les goélands m'ont suivi tout le long de la route ! | Ils ont faim ! |
+| 14 | Tu comptes ta recette tous les soirs ? | Oui, dans mon carnet ! |
+| 15 | Un citron, c'est plein de vitamine C, tu savais ? | Oui ! |
+| 16 | J'ai livré le casino avant toi, ils adorent mes fraises. | Moi je préfère les citrons ! |
+| 17 | Dis, tu me gardes un verre pour ce midi ? | Bien sûr ! |
+| 18 | Ça sent bon la mer ce matin. | Et les citrons ! |
+| 19 | J'ai croisé le boulanger, il dit que tu es très sérieux. | C'est gentil ! |
+| 20 | Tu as écouté la météo marine hier soir ? | Oui, avec Papi ! |
+| 21 | Quand j'avais ton âge, je vendais des moules sur le marché. | Des moules ? |
+| 22 | Tes clients sont contents ? | Presque tous ! |
+| 23 | Je repasse ce soir si tu as besoin de quelque chose. | D'accord ! |
+| 24 | Garde bien tes citrons à l'ombre, ils n'aiment pas le soleil. | Sous la table ! |
+| 25 | On m'a parlé de toi au marché de Dives ! | Déjà ? |
+| 26 | Le sucre, ne le laisse pas prendre l'humidité. | D'accord ! |
+| 27 | Tu sais que mon grand-père livrait déjà à Villers avec une charrette ? | Avec un cheval ? |
+| 28 | Belle journée pour toi, mon garçon. | Pour vous aussi ! |
+| 29 | Tu as un beau sourire ce matin ! | Il fait beau ! |
+| 30 | Attention à ne pas presser trop d'avance, la citronnade n'aime pas attendre. | Trente minutes, pas plus ! |
+| 31 | J'ai vu ton stand depuis la route, il se voit de loin ! | Tant mieux ! |
+| 32 | Les vacanciers parisiens sont arrivés, ça va bouger ! | Super ! |
+| 33 | Mes clients me demandent si tu fais aussi de l'orangeade. | Peut-être un jour ! |
+| 34 | Un petit conseil : souris toujours, même quand c'est dur. | Promis ! |
+| 35 | J'ai crevé un pneu hier, mais me voilà ! | Ouf ! |
+| 36 | Ça te dirait de visiter mon entrepôt un jour ? | Oh oui ! |
+| 37 | La citronnade, c'est comme le commerce : il faut le bon dosage. | Pas trop de sucre ! |
+| 38 | Ta glace ne fond pas trop vite ? | Un peu, quand il fait chaud. |
+| 39 | Tu es devenu un habitué de la digue ! | Tout le monde me connaît ! |
+| 40 | J'ai écouté la radio : il paraît que la saison est bonne cette année. | Tant mieux ! |
+| 41 | Tu me rappelles moi, à ton âge. | C'est vrai ? |
+| 42 | Je t'ai mis un petit bouquet de menthe, essaie avec ta citronnade ! | Merci ! |
+| 43 | Fin du mois, il va falloir faire tes comptes ! | Je fais ça ce soir ! |
+| 44 | Tu sais où on trouve les meilleurs fossiles ? Aux Vaches Noires ! | J'irai voir ! |
+| 45 | Il y a des embouteillages à Deauville, je suis passé par la petite route. | Malin ! |
+| 46 | Ton skate, tu le laisses toujours là ? Attention qu'on ne te le prenne pas ! | Je le surveille ! |
