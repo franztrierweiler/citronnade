@@ -1,0 +1,68 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { sunsetHour, nightLevel, skyKind, lightAt, buildClients, clientPos, queueSlot, SPEED } from '../src/render/scene.js';
+
+const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≉ ${b}`);
+
+test('coucher du soleil : 22 h le jour 1, 20 h 45 le jour 62, linéaire', () => {
+  near(sunsetHour(1), 22); near(sunsetHour(62), 20.75); near(sunsetHour(31.5), 21.375);
+});
+
+test('crépuscule de 45 minutes avant la nuit complète', () => {
+  // jour 62 : coucher 20 h 45 = minute 705 depuis 9 h
+  near(nightLevel(62, 704), 0); near(nightLevel(62, 705), 0); near(nightLevel(62, 727.5), 0.5); near(nightLevel(62, 750), 1); near(nightLevel(62, 800), 1);
+});
+
+test('ciel de la tranche : pluie, nuageux sous 20 °C, soleil', () => {
+  assert.equal(skyKind({temp:24, rain:true}), 'rain'); assert.equal(skyKind({temp:17, rain:false}), 'cloud'); assert.equal(skyKind({temp:27, rain:false}), 'sun');
+});
+
+const W = {slots:[{temp:27, rain:false}, {temp:30, rain:false}, {temp:17, rain:true}]};
+
+test('lumière : matin doré à 9 h, midi, pluie de la tranche, nuit fin août', () => {
+  const m = lightAt(1, W, 0), n = lightAt(1, W, 240), r = lightAt(1, W, 500), night = lightAt(62, W, 750);
+  assert.equal(m.phase, 'day'); assert.ok(m.sun && m.glitter); assert.ok(m.shadow < -1); assert.ok(m.ambient < n.ambient);
+  assert.equal(n.sun, null); assert.ok(Math.abs(n.shadow) < 0.3);
+  assert.equal(r.kind, 'rain'); assert.equal(r.shadow, 0); assert.equal(r.windows, true); assert.equal(r.lamps, false);
+  assert.equal(night.phase, 'night'); assert.equal(night.windows, true); assert.equal(night.lamps, true); assert.ok(night.ambient < 0.3);
+  assert.equal(lightAt(62, W, 720).phase, 'dusk'); assert.equal(lightAt(1, W, 750).phase, 'day');
+});
+
+test('lumière : la clé change au plus une fois par heure de jeu', () => {
+  for (const day of [1, 20, 45, 62]) {
+    let key = lightAt(day, W, 0).key, last = 0;
+    for (let m = 1; m <= 840; m++) {
+      const k = lightAt(day, W, m).key;
+      if (k !== key) { assert.ok(m - last >= 45, `jour ${day} : changement à ${m} après ${last}`); key = k; last = m; }
+    }
+  }
+});
+
+const EV = [
+  {t:100, type:'arrive', clientId:1}, {t:102, type:'arrive', clientId:2}, {t:104, type:'buy', clientId:1, qty:1},
+  {t:105, type:'arrive', clientId:3}, {t:107, type:'leave', clientId:3, reason:'price'}, {t:109, type:'buy', clientId:2, qty:1},
+  {t:300, type:'press', qty:5},
+];
+
+test('clients tirés de la chronologie', () => {
+  const cs = buildClients(EV);
+  assert.equal(cs.length, 3);
+  assert.deepEqual(cs.map((c) => [c.id, c.arrive, c.end, c.outcome]), [[1, 100, 104, 'buy'], [2, 102, 109, 'buy'], [3, 105, 107, 'leave']]);
+  assert.equal(cs[2].reason, 'price');
+});
+
+test('file : x = −1,8 − 1,2 × rang, z = 1,8', () => { assert.deepEqual(queueSlot(0), [-1.8, 1.8]); near(queueSlot(2)[0], -4.2); });
+
+test('client : arrive de ±40 m à 1,2 m/s, attend, avance dans la file, repart avec un gobelet', () => {
+  const cs = buildClients(EV), [c1, c2, c3] = cs;
+  near(SPEED, 0.5); // 1,2 m/s, une heure de jeu = 25 s
+  const a = clientPos(cs, c1, 100); near(a.x, -1.8); near(a.z, 1.8); assert.equal(a.state, 'queue');
+  const start = clientPos(cs, c1, 100 - 79.9); assert.equal(start.state, 'walk'); assert.ok(Math.abs(Math.abs(start.x - -1.8) - 40) < 1);
+  assert.equal(clientPos(cs, c1, 100 - 85).state, 'hidden');
+  near(clientPos(cs, c2, 103).x, -3.0); // rang 1 derrière le client 1
+  near(clientPos(cs, c2, 104 + 2.4).x, -1.8); // a avancé d'une place en 2,4 min
+  const mid = clientPos(cs, c2, 104 + 1.2).x; assert.ok(mid > -3.0 && mid < -1.8);
+  const out = clientPos(cs, c1, 110); assert.equal(out.state, 'leave'); assert.equal(out.cup, true); near(Math.hypot(out.x - -1.8, out.z - 1.8), 3, 1e-6);
+  assert.equal(clientPos(cs, c3, 108).cup, false); assert.equal(clientPos(cs, c3, 108).bubble, 'Trop cher !');
+  assert.equal(clientPos(cs, c1, 104 + 200).state, 'hidden');
+});
