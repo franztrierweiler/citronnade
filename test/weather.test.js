@@ -11,20 +11,20 @@ test('été équilibré', () => { for(let s=1;s<=30;s++){ const w=generateSummer
 test('bulletin juste environ 9 fois sur 10', () => { let ok=0,n=0; for(let s=1;s<=20;s++) generateSummer(s).forEach(d=>{ n++; if(JSON.stringify(d.bulletin)===JSON.stringify(truthOf(d))) ok++; }); assert.ok(ok/n>0.82 && ok/n<0.97); });
 test('jamais « beau »', () => S.forEach(d=>bulletinText(d.bulletin).forEach(l=>assert.ok(!/beau/i.test(l)))));
 test('bulletinText : 4 lignes', () => {
-  assert.deepEqual(bulletinText({pression:'hausse',vent:1,nuages:'cumulus',mer:'calme'}),
+  assert.deepEqual(bulletinText({pressure:'hausse',wind:1,clouds:'cumulus',sea:'calme'}),
     ['PRESSION : EN HAUSSE','VENT : FORCE 1','NUAGES : PETITS NUAGES RONDS (CUMULUS)','MER : CALME']);
 });
 
 const jour = (t, rain = false) => ({ slots: [{ temp: t, rain }, { temp: t, rain }, { temp: t, rain }] });
 test('demandClass à 32 °C exactement', () => assert.equal(demandClass({temp:32,rain:false}),2));
 test('truthOf : catégories', () => {
-  assert.deepEqual(truthOf(jour(28)), {pression:'hausse',vent:1,nuages:'cumulus',mer:'calme'});
-  assert.deepEqual(truthOf(jour(22)), {pression:'stable',vent:2,nuages:'cumulus',mer:'peu agitée'});
-  assert.deepEqual(truthOf(jour(19)), {pression:'baisse',vent:3,nuages:'cirrus',mer:'peu agitée'});
+  assert.deepEqual(truthOf(jour(28)), {pressure:'hausse',wind:1,clouds:'cumulus',sea:'calme'});
+  assert.deepEqual(truthOf(jour(22)), {pressure:'stable',wind:2,clouds:'cumulus',sea:'peu agitée'});
+  assert.deepEqual(truthOf(jour(19)), {pressure:'baisse',wind:3,clouds:'cirrus',sea:'peu agitée'});
   const ondee = { slots: [{temp:22,rain:true},{temp:22,rain:false},{temp:22,rain:false}] };
-  assert.deepEqual(truthOf(ondee), {pression:'baisse',vent:3,nuages:'cirrus',mer:'peu agitée'});
-  assert.deepEqual(truthOf(jour(25, true)), {pression:'baisse',vent:4,nuages:'cumulonimbus',mer:'agitée'});
-  assert.deepEqual(truthOf(jour(20, true)), {pression:'baisse',vent:4,nuages:'stratus',mer:'agitée'});
+  assert.deepEqual(truthOf(ondee), {pressure:'baisse',wind:3,clouds:'cirrus',sea:'peu agitée'});
+  assert.deepEqual(truthOf(jour(25, true)), {pressure:'baisse',wind:4,clouds:'cumulonimbus',sea:'agitée'});
+  assert.deepEqual(truthOf(jour(20, true)), {pressure:'baisse',wind:4,clouds:'stratus',sea:'agitée'});
 });
 // Été de référence équilibré : 4 jours chauds (12 tranches importantes), le reste modéré.
 const base = () => Array.from({ length: 62 }, (_, i) => jour(i >= 9 && i <= 12 ? 28 : 22));

@@ -47,3 +47,10 @@ test('liste du soir', () => {
   assert.deepEqual(l.map((x) => x.label), ['Écouter la météo de 17 h', 'Vérifier les stocks', 'Passer la commande avant 18 h', 'Choisir la publicité de demain']);
   assert.deepEqual(l.map((x) => x.done), [true, false, true, false]);
 });
+
+test('été généré : les bulletins réels donnent plusieurs catégories', () => {
+  const s = initialState(1);
+  const headlines = new Set();
+  for (let day = 1; day < 62; day++) headlines.add(adviseOrder({ ...s, day }).text[0]);
+  assert.ok(headlines.size >= 2, [...headlines].join(' / '));
+});

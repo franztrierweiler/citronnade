@@ -159,3 +159,14 @@ test('prix : NaN ramené à 1,50 €, delta par son signe', () => {
   assert.equal(stepPrice(initialState(1), 5).price, 1.6);
   assert.equal(stepPrice(initialState(1), NaN).price, 1.5);
 });
+
+test('commande : +5 % chez le primeur si le bulletin généré de demain annonce la hausse', () => {
+  const base = initialState(1);
+  const day = base.weather.findIndex((w, i) => i >= 1 && w.bulletin.pressure === 'hausse');
+  assert.ok(day >= 1, 'aucun bulletin en hausse dans l\'été');
+  const s = { ...base, day, money: 500 };
+  const o = { lemonsKg: 20, sugarKg: 0, iceKg: 0, cups100: 0 };
+  const a = placeOrder(s, o);
+  assert.ok(Math.abs(a.state.money - (500 - orderCost(o, supplierPrices(1, day + 1, true)))) < 1e-9);
+  assert.notEqual(orderCost(o, supplierPrices(1, day + 1, true)), orderCost(o, supplierPrices(1, day + 1, false)));
+});

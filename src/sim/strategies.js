@@ -3,7 +3,7 @@ import {
   initialState, startDay, deliveryMinuteFor, ZERO_ORDER, placeOrder, buy, buyAd, stepPrice, endDay, checkBankruptcy,
 } from './game.js';
 import { simulateDay } from './day.js';
-import { adviseOrder, ESTIMATES, phi } from './advisor.js';
+import { adviseOrder, categoryOf, ESTIMATES, phi } from './advisor.js';
 import { potentialPerHour, referencePrice } from './demand.js';
 import { supplierPrices } from './economy.js';
 import { glassesPerKg, icePerGlass, glassesPossible, addDelivery } from './stock.js';
@@ -16,7 +16,7 @@ export const EXPERT_PURCHASES = ['phone', 'stand1', 'luxe', 'manivelle', 'stand2
 const ALL_ITEMS = ['phone', 'stand1', 'stand2', 'stand3', 'stand4', 'stand5', 'manivelle', 'colonne', 'electrique',
   'luxe', 'caisse', 'tpe'];
 const CATEGORIES = ['chaud', 'doux', 'frais', 'pluie'];
-// Bulletins types, lus par adviseOrder
+// Bulletins types, pour une lecture erronée de l'appliqué
 const BULLETINS = {
   chaud: { pressure: 'hausse', wind: 1, clouds: 'cumulus', sea: 'calme' },
   doux: { pressure: 'stable', wind: 2, clouds: 'cumulus', sea: 'peu agitée' },
@@ -24,15 +24,8 @@ const BULLETINS = {
   pluie: { pressure: 'baisse', wind: 4, clouds: 'stratus', sea: 'agitée' },
 };
 
-// Catégorie du bulletin de demain ; accepte les clés françaises (weather.js) et anglaises.
-function categoryOf(b) {
-  if (!b) return 'doux';
-  const p = b.pressure ?? b.pression;
-  const w = b.wind ?? b.vent;
-  if (p === 'hausse') return 'chaud';
-  if (p === 'stable') return 'doux';
-  return w === 4 ? 'pluie' : 'frais';
-}
+// Catégorie du bulletin de demain (bulletin par défaut d'adviseOrder après le dernier jour).
+const tomorrow = (s) => categoryOf(s.weather[s.day]?.bulletin ?? BULLETINS.doux);
 
 // Copie de l'état où le bulletin de demain est celui de la catégorie donnée.
 function withBulletin(s, cat) {
@@ -138,22 +131,24 @@ function expertAds(s, cat, reserve) {
 }
 
 function expert(s) {
-  const cat = categoryOf(s.weather[s.day]?.bulletin);
+  const cat = tomorrow(s);
   let out = setPrice(s, bestPrice(s, cat));
-  out = order(out, adviseOrder(withBulletin(out, cat)).order);
+  out = order(out, adviseOrder(out).order);
   out = buyInOrder(out, EXPERT_PURCHASES, 80);
   return expertAds(out, cat, 80);
 }
 
 function applique(s, rng) {
-  let cat = categoryOf(s.weather[s.day]?.bulletin);
+  let cat = tomorrow(s);
+  let view = s;
   if (rng() < 0.3) { // bulletin mal lu : catégorie voisine
     const i = CATEGORIES.indexOf(cat);
     const near = [CATEGORIES[i - 1], CATEGORIES[i + 1]].filter(Boolean);
     cat = near[Math.floor(rng() * near.length)];
+    view = withBulletin(s, cat);
   }
   let out = setPrice(s, 1.5 + 0.2 * s.equipment.stand + (cat === 'chaud' ? 0.5 : 0));
-  const advice = adviseOrder(withBulletin(out, cat)).order;
+  const advice = adviseOrder({ ...view, price: out.price }).order;
   const noisy = Object.fromEntries(Object.entries(advice).map(([k, v]) => [k, Math.max(0, Math.round(v * (1 + 0.25 * gauss(rng))))]));
   out = order(out, noisy);
   out = buyInOrder(out, EXPERT_PURCHASES, 40);
@@ -168,9 +163,9 @@ function negligent(s) {
 }
 
 function depensier(s) {
-  const cat = categoryOf(s.weather[s.day]?.bulletin);
+  const cat = tomorrow(s);
   let out = setPrice(s, 1.5 + 0.2 * s.equipment.stand + (cat === 'chaud' ? 0.5 : 0));
-  out = order(out, adviseOrder(withBulletin(out, cat)).order);
+  out = order(out, adviseOrder(out).order);
   // Tout ce qui est achetable, sans réserve
   for (const item of ALL_ITEMS) {
     if (hasItem(out, item)) continue;

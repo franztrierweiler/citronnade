@@ -61,11 +61,11 @@ function categorie(day) {
 
 function bulletinDe(cat, day) {
   const max = Math.max(...day.slots.map((s) => s.temp));
-  if (cat === 'chaud') return { pression: 'hausse', vent: 1, nuages: 'cumulus', mer: 'calme' };
-  if (cat === 'doux') return { pression: 'stable', vent: 2, nuages: 'cumulus', mer: 'peu agitée' };
-  if (cat === 'frais') return { pression: 'baisse', vent: 3, nuages: 'cirrus', mer: 'peu agitée' };
-  const nuages = max >= 24 ? 'cumulonimbus' : 'stratus';
-  return { pression: 'baisse', vent: 4, nuages, mer: 'agitée' };
+  if (cat === 'chaud') return { pressure: 'hausse', wind: 1, clouds: 'cumulus', sea: 'calme' };
+  if (cat === 'doux') return { pressure: 'stable', wind: 2, clouds: 'cumulus', sea: 'peu agitée' };
+  if (cat === 'frais') return { pressure: 'baisse', wind: 3, clouds: 'cirrus', sea: 'peu agitée' };
+  const clouds = max >= 24 ? 'cumulonimbus' : 'stratus';
+  return { pressure: 'baisse', wind: 4, clouds, sea: 'agitée' };
 }
 
 export function truthOf(day) {
@@ -98,9 +98,9 @@ const NUAGES = {
 
 export function bulletinText(b) {
   return [
-    `PRESSION : ${PRESSION[b.pression]}`,
-    `VENT : FORCE ${b.vent}`,
-    `NUAGES : ${NUAGES[b.nuages]}`,
-    `MER : ${b.mer.toUpperCase()}`,
+    `PRESSION : ${PRESSION[b.pressure]}`,
+    `VENT : FORCE ${b.wind}`,
+    `NUAGES : ${NUAGES[b.clouds]}`,
+    `MER : ${b.sea.toUpperCase()}`,
   ];
 }

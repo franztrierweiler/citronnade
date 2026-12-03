@@ -19,7 +19,7 @@ const HEADLINES = {
 };
 
 // Catégorie du bulletin ; combinaison inconnue : la pression décide.
-function categoryOf({ pressure: p, wind: w, clouds: c, sea }) {
+export function categoryOf({ pressure: p, wind: w, clouds: c, sea }) {
   if (p === 'hausse' && w === 1 && c === 'cumulus' && sea === 'calme') return 'chaud';
   if (p === 'stable' && w === 2 && c === 'cumulus' && sea === 'peu agitée') return 'doux';
   if (p === 'baisse' && w === 3 && c === 'cirrus' && sea === 'peu agitée') return 'frais';
