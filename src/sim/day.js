@@ -22,8 +22,8 @@ const clamp = (x) => Math.min(100, Math.max(0, Math.round(x * 1e6) / 1e6));
 // Réputation du soir : taux de service visé 90 %, tiède pénalisée ; les refus de prix ne comptent pas.
 function reputationAfter(rep, c, served) {
   const lost = c.wait + c.stock;
-  const rate = served + lost > 0 ? served / (served + lost) : 1;
-  return clamp(rep + 8 * (rate - 0.9) - (c.lukewarm > 0 ? 2 : 0));
+  if (served + lost === 0) return rep; // personne n'a été servi ni perdu
+  return clamp(rep + 8 * (served / (served + lost) - 0.9) - (c.lukewarm > 0 ? 2 : 0));
 }
 
 // Loi de Poisson (Knuth), adaptée aux petites intensités.
@@ -36,23 +36,31 @@ function poisson(rng, lambda) {
 }
 
 function payMethod(rng, eq) {
-  if (eq.tpe) return rng() < 0.6 ? 'card' : 'cash';
+  if (eq.tpe && rng() < 0.6) return 'card';
   if (eq.phone && rng() < 0.12) return 'phone';
   return 'cash';
 }
 
-// Remarques des clients : reproches selon la cause, sinon compliments (3 au plus).
-function remarksOf(c, stand) {
-  const out = [];
-  if (c.arrivals > 0 && c.price / c.arrivals > 0.3) out.push({ kind: 'reproche', text: 'Trop cher !' });
-  if (c.lukewarm > 0) out.push({ kind: 'reproche', text: 'Elle est tiède…' });
-  if (c.wait >= 3) out.push({ kind: 'reproche', text: "J'ai attendu longtemps !" });
-  if (c.stock >= 1) out.push({ kind: 'reproche', text: 'Plus de verres ?' });
+// Remarques des clients : reproches selon la cause, sinon compliments ; 3 au plus, la cause la plus lourde d'abord.
+function remarksOf(c, stand, served) {
+  let out = [];
+  if (c.arrivals > 0 && c.price / c.arrivals > 0.3) out.push({ kind: 'reproche', text: 'Trop cher !', w: c.price });
+  if (c.lukewarm > 0) out.push({ kind: 'reproche', text: 'Elle est tiède…', w: c.lukewarm });
+  if (c.wait >= 3) out.push({ kind: 'reproche', text: "J'ai attendu longtemps !", w: c.wait });
+  if (c.stock >= 1) out.push({ kind: 'reproche', text: 'Plus de verres ?', w: c.stock });
   if (out.length === 0) {
-    if (c.iced > 0) out.push({ kind: 'compliment', text: 'Bien fraîche !' });
-    if (stand >= 2) out.push({ kind: 'compliment', text: 'Super stand !' });
+    if (c.iced > 0) out.push({ kind: 'compliment', text: 'Bien fraîche !', w: c.iced });
+    if (stand >= 2) out.push({ kind: 'compliment', text: 'Super stand !', w: served });
   }
-  return out.slice(0, 3);
+  out = out.sort((a, b) => b.w - a.w).slice(0, 3); // tri stable : ordre de la liste à égalité
+  return out.map(({ kind, text }) => ({ kind, text }));
+}
+
+// Glace d'une vente : glacée si la glace couvre un verre ; on prend au plus ce qui reste.
+export function iceForSale(iceKg, qty, frigo) {
+  const perGlass = icePerGlass(frigo);
+  if (iceKg + EPS < perGlass) return { iced: false, kg: 0 };
+  return { iced: true, kg: Math.min(iceKg, perGlass * qty) };
 }
 
 /** @returns {{stock, money:number, reputation:number, report:DayReport, timeline:TimelineEvent[]}} */
@@ -85,11 +93,11 @@ export function simulateDay(state, opts) {
 
   const sell = (t, c) => {
     const qty = Math.min(c.qty, ready.length);
-    const iced = stock.iceKg + EPS >= iceGlass * qty;
+    const { iced, kg } = iceForSale(stock.iceKg, qty, frigo);
     if (!iced && !buys(c, price, false)) return leave(t, c, 'price');
     if (iced) {
       const before = stock.iceKg;
-      stock = { ...stock, iceKg: Math.max(0, Math.round((stock.iceKg - iceGlass * qty) * 1e6) / 1e6) };
+      stock = { ...stock, iceKg: Math.max(0, Math.round((stock.iceKg - kg) * 1e6) / 1e6) };
       used.iceKg += before - stock.iceKg;
       count.iced++;
     } else count.lukewarm++;
@@ -112,14 +120,15 @@ export function simulateDay(state, opts) {
   for (let t = 0; t < DAY_MINUTES; t++) {
     const slotIndex = Math.floor(t / SLOT_MINUTES);
     const slot = slots[slotIndex];
+    // Livraison avant la fonte : la glace livrée en début de tranche fond dès cette tranche
+    if (t === opts.deliveryMinute) {
+      stock = addDelivery(stock, state.order, day);
+      timeline.push({ t, type: 'delivery' });
+    }
     if (t % SLOT_MINUTES === 0) {
       const melt = meltIce(stock, slot.temp, frigo);
       stock = melt.stock;
       meltedKg += melt.lostKg;
-    }
-    if (t === opts.deliveryMinute) {
-      stock = addDelivery(stock, state.order, day);
-      timeline.push({ t, type: 'delivery' });
     }
     // Verres trop vieux
     while (ready.length > 0 && ready[0] + GLASS_LIFE <= t) {
@@ -172,7 +181,8 @@ export function simulateDay(state, opts) {
       if (done) queue.splice(i--, 1);
     }
   }
-  // Fin de journée : verres prêts perdus
+  // Fin de journée : clients encore en attente partis, verres prêts perdus
+  for (const c of queue) leave(DAY_MINUTES, c, 'wait');
   for (; ready.length > 0; ready.pop()) {
     wastedGlasses++;
     timeline.push({ t: DAY_MINUTES, type: 'waste' });
@@ -197,7 +207,7 @@ export function simulateDay(state, opts) {
     breakEvenGlasses: Math.ceil(total / price - EPS),
     wasted: { glasses: wastedGlasses, lemonsKg: 0, iceKg: Math.round(meltedKg * 1e6) / 1e6, luxe: 0 },
     reputationEnd: reputation,
-    remarks: remarksOf(count, eq.stand),
+    remarks: remarksOf(count, eq.stand, served),
     deliveryMinute: opts.deliveryMinute,
     perHour,
   };

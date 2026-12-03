@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { initialState } from '../src/sim/game.js';
-import { simulateDay } from '../src/sim/day.js';
+import { simulateDay, iceForSale } from '../src/sim/day.js';
 import { STANDS } from '../src/sim/catalog.js';
 
 const hot = { slots: [{ temp: 28, rain: false }, { temp: 31, rain: false }, { temp: 27, rain: false }], bulletin: null };
@@ -70,4 +70,39 @@ test('jour 1 chaud sans ardoise : vente après la minute 0 et question du prix',
   const r = simulateDay({ ...initialState(5), weather: Array(62).fill(hot) }, { deliveryMinute: 0 });
   assert.ok(r.timeline.some((e) => e.type === 'ask'));
   assert.ok(r.timeline.some((e) => e.type === 'buy' && e.t > 0));
+});
+test('glace livrée à 9 h : fond dès la première tranche', () => {
+  const w = { slots: [{ temp: 28, rain: true }, { temp: 20, rain: true }, { temp: 20, rain: true }], bulletin: null };
+  const s = base({ weather: Array(62).fill(w), stock: { ...initialState(5).stock, iceKg: 0 }, order: { lemonsKg: 0, sugarKg: 0, iceKg: 10, cups100: 0 } });
+  const r = simulateDay(s, { deliveryMinute: 0 });
+  assert.equal(r.report.wasted.iceKg, 1);
+  assert.equal(r.stock.iceKg, 9);
+});
+test('glace livrée en cours de tranche : pas de fonte avant la tranche suivante', () => {
+  const w = { slots: [{ temp: 28, rain: true }, { temp: 20, rain: true }, { temp: 20, rain: true }], bulletin: null };
+  const s = base({ weather: Array(62).fill(w), stock: { ...initialState(5).stock, iceKg: 0 }, order: { lemonsKg: 0, sugarKg: 0, iceKg: 10, cups100: 0 } });
+  assert.equal(simulateDay(s, { deliveryMinute: 60 }).report.wasted.iceKg, 0);
+});
+test('deux verres et glace pour un seul : vente glacée', () => {
+  assert.deepEqual(iceForSale(0.1, 2, false), { iced: true, kg: 0.1 });
+  assert.deepEqual(iceForSale(0.05, 1, false), { iced: false, kg: 0 });
+  assert.deepEqual(iceForSale(1, 2, true), { iced: true, kg: 0.04 });
+});
+test('TPE et téléphone : les paiements par téléphone existent', () => {
+  const s = base({ weather: Array(62).fill(hot), price: 0.5, equipment: { ...initialState(5).equipment, tpe: true, phone: true },
+    stock: { lemons: [{ kg: 20, day: 6 }], sugarKg: 10, iceKg: 20, cups: 1000, luxe: 0 } });
+  const pays = simulateDay(s, { deliveryMinute: 0 }).timeline.filter((e) => e.type === 'buy').map((e) => e.pay);
+  assert.ok(pays.includes('card') && pays.includes('phone') && pays.includes('cash'));
+});
+test('pluie : réputation inchangée', () => {
+  const s = base({ weather: Array(62).fill(rainy) });
+  assert.equal(simulateDay(s, { deliveryMinute: 0 }).report.reputationEnd, s.reputation);
+});
+test('chaque client arrivé est servi ou perdu', () => {
+  for (const price of [0.5, 1.5, 3]) {
+    const r = simulateDay(base({ weather: Array(62).fill(hot), price }), { deliveryMinute: 0 });
+    const n = (type) => r.timeline.filter((e) => e.type === type).length;
+    assert.equal(n('arrive'), n('buy') + n('leave'));
+    assert.equal(n('buy') + r.report.clientsLost, n('arrive'));
+  }
 });
