@@ -9,5 +9,15 @@ Inspiré du programme « Citronnade » publié dans la revue Hebdogiciel en 1985
 
 ## État du dépôt
 
-Le dépôt ne contient encore que `README.md` : aucun code, aucun outillage de build, de lint ou de test.
-Mettre à jour ce fichier (commandes, architecture) dès que la stack et la structure sont posées.
+Squelette posé : JavaScript sans bibliothèque ni build, modules ES chargés par `index.html`, tests avec `node --test`.
+
+- `src/sim/` : simulation (sans DOM, testée) ; `src/engine/` : moteurs de rendu copiés de `cdc/maquettes/` (scripts classiques) ; `src/main.js` : point d'entrée.
+- `test/` : tests `*.test.js` important `../src/sim/<module>.js`.
+- `cdc/` : cahier des charges et maquettes.
+
+## Commandes
+
+- `npm test` : tous les tests.
+- `node --test test/<fichier>.test.js` : un seul fichier de test.
+- Ouvrir `index.html` (ou `python -m http.server` si le navigateur bloque les modules en `file://`).
+- `node tools/simulate-summer.js` : simulation d'un été complet (à venir).
