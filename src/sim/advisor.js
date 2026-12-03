@@ -1,0 +1,108 @@
+// Conseil du soir de l'oncle Franz et aide des premiers jours (CDC § 18).
+import { potentialPerHour, referencePrice } from './demand.js';
+import { PRESSES } from './catalog.js';
+import { glassesPerKg, icePerGlass } from './stock.js';
+
+const dry = (t) => ({ temp: t, rain: false });
+const wet = (t) => ({ temp: t, rain: true });
+const ESTIMATES = {
+  chaud: [dry(28), dry(28), dry(28)],
+  doux: [dry(22), dry(22), dry(22)],
+  frais: [dry(19), wet(17), dry(19)],
+  pluie: [wet(15), wet(15), wet(15)],
+};
+const HEADLINES = {
+  chaud: 'Demain, la pression monte : chaud !',
+  doux: 'Demain, temps stable : plutôt doux.',
+  frais: 'Demain, la pression baisse : frais.',
+  pluie: 'Demain, pluie et vent : pas de glace.',
+};
+
+// Catégorie du bulletin ; combinaison inconnue : la pression décide.
+function categoryOf({ pressure: p, wind: w, clouds: c, sea }) {
+  if (p === 'hausse' && w === 1 && c === 'cumulus' && sea === 'calme') return 'chaud';
+  if (p === 'stable' && w === 2 && c === 'cumulus' && sea === 'peu agitée') return 'doux';
+  if (p === 'baisse' && w === 3 && c === 'cirrus' && sea === 'peu agitée') return 'frais';
+  if (p === 'baisse' && w === 4 && (c === 'stratus' || c === 'cumulonimbus') && sea === 'agitée') return 'pluie';
+  if (p === 'hausse') return 'chaud';
+  if (p === 'stable') return 'doux';
+  return c === 'stratus' || c === 'cumulonimbus' ? 'pluie' : 'frais';
+}
+
+// Fonction de répartition de la loi normale (Abramowitz-Stegun 7.1.26).
+function phi(x) {
+  const z = Math.abs(x) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * z);
+  const poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+  const erf = 1 - poly * Math.exp(-z * z);
+  return 0.5 * (1 + (x < 0 ? -erf : erf));
+}
+
+// Lignes de quantités (40 caractères au plus) ; coupe entre articles.
+function itemLines(order) {
+  for (const de of [' de', '']) {
+    const items = [];
+    if (order.lemonsKg) items.push(`${order.lemonsKg} kg${de} citrons`);
+    if (order.sugarKg) items.push(`${order.sugarKg} kg${de} sucre`);
+    if (order.iceKg) items.push(`${order.iceKg} kg${de} glace`);
+    if (order.cups100) items.push(`${order.cups100 * 100} gobelets`);
+    if (!items.length) return ['Rien à commander, ça ira.'];
+    const last = items.length - 1;
+    const pieces = items.map((it, i) => (i === last ? (i ? 'et ' : '') + it + '.' : it + ','));
+    pieces[0] = 'Je prendrais ' + pieces[0];
+    const lines = [];
+    for (const p of pieces) {
+      const cur = lines[lines.length - 1];
+      if (cur !== undefined && (cur + ' ' + p).length <= 40) lines[lines.length - 1] = cur + ' ' + p;
+      else lines.push(p);
+    }
+    if (lines.length <= 2) return lines;
+  }
+  return ['Je te laisse composer la commande.'];
+}
+
+/** Conseil de commande pour demain, tiré du bulletin. @returns {{order:import('./game.js').Order, text:string[]}} */
+export function adviseOrder(state) {
+  const d = state.day;
+  const bulletin = state.weather[d]?.bulletin ?? { pressure: 'stable', wind: 2, clouds: 'cumulus', sea: 'peu agitée' };
+  const cat = categoryOf(bulletin);
+  const slots = ESTIMATES[cat];
+  const press = state.equipment.press;
+  let e = 0;
+  slots.forEach((slot, k) => {
+    const ref = referencePrice(slot, state);
+    const pBuy = 1 - phi(Math.log(state.price / ref) / 0.25);
+    e += Math.min(PRESSES[press].perHour * 4, 4 * potentialPerHour(slot, d + 1, k, state) * pBuy);
+  });
+  e *= 1.1;
+  const usable = state.stock.lemons.filter((l) => l.day >= d - 1).reduce((s, l) => s + l.kg, 0);
+  const iced = slots.some((s) => !s.rain && s.temp >= 18);
+  const order = {
+    lemonsKg: Math.max(0, Math.ceil(e / glassesPerKg(press) - usable)),
+    sugarKg: Math.max(0, Math.ceil(e * 0.01 - state.stock.sugarKg)),
+    iceKg: iced ? Math.ceil(e * icePerGlass(state.equipment.stand === 5) * 1.1) : 0,
+    cups100: state.stock.luxe >= 1 ? 0 : Math.max(0, Math.ceil((e - state.stock.cups) / 100)),
+  };
+  return { order, text: [HEADLINES[cat], ...itemLines(order)] };
+}
+
+/** Niveau d'aide selon le jour : jours 1-2, 3-4, 5, puis rien. */
+export function helpLevel(day) {
+  if (day <= 2) return 'explications';
+  if (day <= 4) return 'conseils';
+  return day === 5 ? 'alertes' : null;
+}
+
+export function eveningChecklist(state, flags) {
+  return [
+    { label: 'Écouter la météo de 17 h', done: !!flags.heardBulletin },
+    { label: 'Vérifier les stocks', done: !!flags.checkedStock },
+    { label: 'Passer la commande avant 18 h', done: !!flags.ordered },
+    { label: 'Choisir la publicité de demain', done: !!flags.choseAd },
+  ];
+}
+
+/** Vrai à partir de 17 h 45 (minute 525) si la commande n'est pas passée. */
+export function orderReminderDue(minute, ordered) {
+  return minute >= 525 && !ordered;
+}
