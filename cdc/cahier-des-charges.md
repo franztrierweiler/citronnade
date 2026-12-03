@@ -412,8 +412,8 @@ Le jeu est livré en trois versions, chacune jouable :
 
 | Version | Contenu |
 |---|---|
-| V1 | Boucle de jeu complète (bulletin, commande, prix, vente, bilan), digue en 3D, environ 30 animations, ardoise, barre de suivi, conseil du soir, rappel du soir, tombée de la nuit, sauvegarde, parcours rapide |
-| V2 | Événements du calendrier et annonces de la veille, Jour spécial, jours gris et mini-jeux (Scrooble, 7 familles, morpion), Business Intelligence, défis de fin d'été |
+| V1 | Boucle de jeu complète (bulletin, commande, prix, vente, bilan), équipements (tables 1 à 5, presses, verres de luxe, caisse), paiements (TPE, téléphone), publicité, digue en 3D, environ 30 animations, ardoise, barre de suivi, conseil du soir, rappel du soir, tombée de la nuit, quelques bruitages (jingle, vagues, mouettes, caisse, bouton pour couper le son), sauvegarde, faillite, couverture du magazine et rejouer l'été, parcours rapide |
+| V2 | Actions suggérées en journée, événements du calendrier et annonces de la veille, Jour spécial, jours gris et mini-jeux (Scrooble, 7 familles, morpion), Business Intelligence, défis de fin d'été, autres bruitages |
 | V3 | Drone de livraison, aéronavale (Charles de Gaulle, Rafale, NH90), Patrouille de France, grands événements, catalogue complet des animations |
 
 Animations de la V1 (32), numéros du catalogue : 1, 2, 3, 4, 5, 8, 9, 15, 20, 21, 36, 39, 42, 48, 61, 62, 65, 66, 72, 73, 76, 78, 80, 81, 100, 103, 104, 106, 109, 110, 112, 256. Elles couvrent la vente et ses indices (prix, file, rupture, glace), les personnages récurrents, la livraison, l'ardoise, les signes du temps du lendemain et la tombée de la nuit.
