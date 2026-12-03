@@ -126,3 +126,36 @@ test('titres par palier', () => {
   assert.equal(t(5050), 'Le roi de la citronnade normande');
   assert.equal(finalScore({ ...initialState(1), history: [] }).profitability, 0);
 });
+
+test('achats du soir : le matériel en attente compte', () => {
+  const s = { ...initialState(1), money: 5000 };
+  const a = buy(s, 'stand1');
+  assert.equal(buy(a.state, 'stand1').ok, false);
+  assert.equal(buy(a.state, 'stand2').ok, true);
+  const top = { ...s, equipment: { ...s.equipment, stand: 5 } };
+  const e = buy(top, 'electrique');
+  assert.equal(e.ok, true);
+  assert.equal(buy(e.state, 'manivelle').ok, false);
+  assert.equal(buy(buy(s, 'luxe').state, 'luxe').ok, true);
+});
+
+test('faillite : seuls les éléments manquants sont à racheter', () => {
+  const noCups = { ...initialState(1), money: 6, stock: { lemons: [{ kg: 2, day: 1 }], sugarKg: 1, iceKg: 0, cups: 0, luxe: 0 } };
+  assert.equal(checkBankruptcy(noCups).bankrupt, false);
+  assert.equal(checkBankruptcy({ ...noCups, money: 2 }).bankrupt, true);
+});
+
+test('commande : quantités entières et positives seulement', () => {
+  const s = initialState(1);
+  const neg = placeOrder(s, { lemonsKg: -1, sugarKg: 0, iceKg: 0, cups100: 0 });
+  assert.equal(neg.ok, false); assert.equal(neg.reason, 'quantite'); assert.equal(neg.state, s);
+  const nan = placeOrder(s, { lemonsKg: 1, sugarKg: NaN, iceKg: 0, cups100: 0 });
+  assert.equal(nan.ok, false); assert.equal(nan.reason, 'quantite');
+  assert.equal(placeOrder(s, { lemonsKg: 1.5, sugarKg: 0, iceKg: 0, cups100: 0 }).reason, 'quantite');
+});
+
+test('prix : NaN ramené à 1,50 €, delta par son signe', () => {
+  assert.equal(stepPrice({ ...initialState(1), price: NaN }, +1).price, 1.6);
+  assert.equal(stepPrice(initialState(1), 5).price, 1.6);
+  assert.equal(stepPrice(initialState(1), NaN).price, 1.5);
+});

@@ -1,5 +1,5 @@
 // État de la partie.
-import { START_STOCK, glassesPossible, spoilLemons, breakLuxe, addDelivery } from './stock.js';
+import { START_STOCK, glassesPossible, glassesPerKg, spoilLemons, breakLuxe, addDelivery } from './stock.js';
 import { generateSummer } from './weather.js';
 import { createRng, randInt } from './rng.js';
 import { supplierPrices, orderCost, SUPPLY_MEAN } from './economy.js';
@@ -45,6 +45,8 @@ const sum = (list, f) => list.reduce((s, x) => s + f(x), 0);
 
 // Commande du soir pour le lendemain ; une seule par soirée, remplaçable (l'ancienne est remboursée).
 export function placeOrder(state, order) {
+  const valid = ['lemonsKg', 'sugarKg', 'iceKg', 'cups100'].every((k) => Number.isInteger(order[k]) && order[k] >= 0);
+  if (!valid) return { state, ok: false, reason: 'quantite' };
   const prices = supplierPrices(state.seed, state.day + 1, hotDay(state, state.day + 1));
   const available = round2(state.money + orderCost(state.order, prices));
   const cost = orderCost(order, prices);
@@ -58,9 +60,9 @@ function itemCost(item) {
   return ITEMS[item].cost;
 }
 
-// Achat d'équipement : payé le soir, livré au matin suivant (startDay).
+// Achat d'équipement : payé le soir, livré au matin suivant (startDay) ; les achats en attente comptent.
 export function buy(state, item) {
-  const check = canBuy(state, item);
+  const check = canBuy({ ...state, equipment: startDay(state).equipment }, item);
   if (!check.ok) return { state, ok: false, reason: check.reason };
   const cost = itemCost(item);
   return {
@@ -80,7 +82,9 @@ export function buyAd(state, type) {
 
 // Prix de l'ardoise, en centimes entiers : pas de 10, de 50 à 600.
 export function stepPrice(state, delta) {
-  const cents = Math.min(600, Math.max(50, Math.round(state.price * 100) + 10 * delta));
+  const base = Number.isFinite(state.price) ? Math.round(state.price * 100) : 150;
+  const step = Math.sign(delta) || 0; // NaN -> 0
+  const cents = Math.min(600, Math.max(50, base + 10 * step));
   return { ...state, price: cents / 100 };
 }
 
@@ -188,7 +192,14 @@ export function checkBankruptcy(state) {
   const stock = { ...delivered, luxe: delivered.luxe + luxe };
   if (glassesPossible(stock, state.equipment.press) >= 1) return { bankrupt: false, reasons: [] };
   const prices = supplierPrices(state.seed, state.day, hotDay(state, state.day));
-  const restock = orderCost({ lemonsKg: 1, sugarKg: 1, iceKg: 0, cups100: 1 }, prices);
+  // Seuls les éléments manquants pour un verre sont à racheter
+  const lemonsKg = sum(stock.lemons, (l) => l.kg);
+  const restock = orderCost({
+    lemonsKg: lemonsKg * glassesPerKg(state.equipment.press) < 1 ? 1 : 0,
+    sugarKg: stock.sugarKg < 0.01 ? 1 : 0,
+    iceKg: 0,
+    cups100: stock.cups < 1 && stock.luxe < 1 ? 1 : 0,
+  }, prices);
   if (state.money >= restock) return { bankrupt: false, reasons: [] };
   return { bankrupt: true, reasons: bankruptcyReasons(state) };
 }
