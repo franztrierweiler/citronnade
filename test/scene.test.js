@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sunsetHour, nightLevel, skyKind, lightAt, buildClients, clientPos, queueSlot, SPEED } from '../src/render/scene.js';
+import { sunsetHour, nightLevel, skyKind, lightAt, buildClients, clientPos, queueSlot, SPEED, placeBubbles, bubbleLines } from '../src/render/scene.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≉ ${b}`);
 
@@ -66,4 +66,19 @@ test('client : arrive de ±40 m à 1,2 m/s, attend, avance dans la file, repart 
   const out = clientPos(cs, c1, 110); assert.equal(out.state, 'leave'); assert.equal(out.cup, true); near(Math.abs(out.x - 1.5) + Math.abs(out.z - 3.4), 3, 1e-6); // recule vers l'allée puis longe la promenade
   assert.equal(clientPos(cs, c3, 108).cup, false); assert.equal(clientPos(cs, c3, 108).bubble, 'Trop cher !');
   assert.equal(clientPos(cs, c1, 104 + 200).state, 'hidden');
+});
+
+test('bulles : celles qui se chevauchent montent l\'une au-dessus de l\'autre', () => {
+  const out = placeBubbles([{x:500, y:300, text:'Trop cher !'}, {x:520, y:305, text:'J\'ai assez attendu, je m\'en vais !'}, {x:900, y:300, text:'Loin'}]);
+  assert.equal(out[0].y, 300);
+  assert.ok(out[1].y <= 300 - (bubbleLines('Trop cher !').length * 22.5 + 22) - 4, `y = ${out[1].y}`);
+  assert.equal(out[2].y, 300); // assez loin : ne bouge pas
+  // les bulles d'une même rangée ne se recouvrent plus
+  const many = placeBubbles([0, 1, 2, 3].map((k) => ({x:400 + k * 10, y:300, text:'Quelle chaleur !'})));
+  for (let i = 1; i < many.length; i++) assert.ok(many[i].y < many[i - 1].y - 40);
+});
+
+test('départ : la réplique imposée (say) remplace celle de la raison', () => {
+  const cs = buildClients([{t:0, type:'arrive', clientId:1}, {t:2, type:'leave', clientId:1, reason:'wait', say:'Autre !'}]);
+  assert.equal(clientPos(cs, cs[0], 3).bubble, 'Autre !');
 });

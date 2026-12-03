@@ -91,6 +91,31 @@ export function tintAt(day, weather, minute) {
   return morning >= evening ? [255, 180, 100, morning] : [255, 150, 80, evening];
 }
 
+// ---------- bulles ----------
+
+// Coupure d'une bulle, identique à splitBubble (src/engine/monde3d.js) : au-delà de 26 caractères, deux lignes.
+export function bubbleLines(s) {
+  if (s.length <= 26) return [s];
+  const mid = s.length / 2; let best = -1;
+  for (let i = 0; i < s.length; i++) if (s[i] === ' ' && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
+  return best < 0 ? [s] : [s.slice(0, best), s.slice(best + 1)];
+}
+// Place les bulles [{x, y, text}] (pointe en x, y, taille 18) : une bulle qui en chevauche une autre déjà placée
+// monte au-dessus d'elle. Renvoie de nouveaux objets avec y corrigé.
+export function placeBubbles(list) {
+  const placed = [];
+  for (const b of list) {
+    const lines = bubbleLines(b.text), w = Math.max(...lines.map((l) => l.length)) * 9 + 22, h = lines.length * 22.5 + 22;
+    let y = b.y;
+    for (let k = 0; k < placed.length; k++) {
+      const o = placed[k];
+      if (Math.abs(o.x - b.x) < (o.w + w) / 2 && y > o.y - o.h - 4 && y - h - 4 < o.y) { y = o.y - o.h - 4; k = -1; }
+    }
+    placed.push({...b, y, w, h});
+  }
+  return placed.map(({x, y, text}) => ({x, y, text}));
+}
+
 // ---------- clients ----------
 
 // Une place dans la file : à droite du stand, le long de la promenade (x = 1,5 + 1,1 × rang, z = 3,4).
@@ -170,8 +195,8 @@ export function createScene(canvas) {
     lampMeshes.push(T.box([x - 0.08, 0, z0], [x + 0.08, 7.5, z1], '#f2f2f2'), T.box([x - 1.1, 7.4, z0], [x + 1.1, 7.5, z1], '#f2f2f2'));
     for (const hx of [x - 1.05, x + 1.05]) { const h = T.box([hx - 0.2, 7.1, z0 - 0.05], [hx + 0.2, 7.4, z1 + 0.05], '#ffffff'); lampMeshes.push(h); lampHeads.push({mesh:h, pos:[hx, 7.2, LAMP_Z + 0.08]}); }
   }
-  const extern = new Set(), overlays = new Set(), camille_ = {pos:[-1.3, 0, 4.3], h:31 * PX, px:31, draw:(gg) => camille(gg, 0, 0)};
-  let weather = SUNNY, level = 0, day = 1, clients = [], people = new Map(), walkers = [], stand = [], standSpr = [], standBox = null;
+  const extern = new Set(), overlays = new Set(), tops = new Set(), said = [], camille_ = {pos:[-1.3, 0, 4.3], h:31 * PX, px:31, draw:(gg) => camille(gg, 0, 0)};
+  let weather = SUNNY, level = 0, day = 1, clients = [], people = new Map(), walkers = [], stand = [], standSpr = [], standBox = null, standMode = 'open', folded = null;
   let bgKey = null, shadowOn = false;
   const stats = {fps:0, drawMs:0, bgMs:0, slow:false};
   let frames = 0, tStart = 0, tFps = 0, fpsFrames = 0, drawAcc = 0;
@@ -184,7 +209,7 @@ export function createScene(canvas) {
 
   function setDay(w, standLevel, d) {
     weather = w || SUNNY; level = standLevel | 0; day = d || 1; bgKey = null;
-    stand = standMeshes(level); standSpr = standSprites(level);
+    stand = standMeshes(level); standSpr = standSprites(level); folded = null; standMode = 'open';
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (const m of stand) for (const v of m.verts) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); }
     standBox = {lo, hi};
@@ -193,6 +218,14 @@ export function createScene(canvas) {
     for (let i = 0; i < 12; i++) walkers.push({x0:-45 + r() * 90, dir:r() < 0.5 ? -1 : 1, lane:4.9 + r() * 3.3, v:SPEED * (0.8 + r() * 0.4), spr:personSprite_(rndPerson(r, {}))});
     people = new Map();
   }
+  // stand plié pour la nuit : table pliée contre la chaise (niveaux 0 et 1), sinon bâche sur le stand
+  function foldedMeshes() {
+    if (level <= 1) return [T.box([-2.0, 0, 4.75], [-0.6, 0.85, 4.81], '#d6d6d6'), T.box([-0.3, 0, 4.75], [0.1, 0.82, 4.8], '#2e6b9e')];
+    const {lo, hi} = standBox, top = Math.min(hi[1], 1.4);
+    return [T.box([lo[0] + 0.05, 0, lo[2] + 0.05], [hi[0] - 0.05, top, hi[2] - 0.05], '#3f5f7f'),
+      T.box([lo[0] + 0.3, top, lo[2]], [lo[0] + 0.36, top + 0.02, hi[2]], '#d8c890'), T.box([hi[0] - 0.36, top, lo[2]], [hi[0] - 0.3, top + 0.02, hi[2]], '#d8c890')];
+  }
+  function setStandMode(mode) { standMode = mode === 'folded' ? 'folded' : 'open'; if (standMode === 'folded' && !folded) folded = foldedMeshes(); }
   function setTimeline(events) { clients = buildClients(events || []); people = new Map(); }
 
   // ombres portées au sol (beau temps) : décor proche et stand ; dx = décalage par mètre de hauteur
@@ -256,7 +289,7 @@ export function createScene(canvas) {
     const L = lightAt(day, weather, minute);
     if (L.key !== bgKey) { renderBackground(L); bgKey = L.key; }
     g.drawImage(bg, 0, 0);
-    const spr = [camille_, SIGN, ...standSpr];
+    const spr = [camille_, SIGN, ...(standMode === 'open' ? standSpr : [])];
     // promeneurs d'ambiance (moitié moins sur un appareil lent)
     const nW = Math.min(walkers.length, stats.slow ? Math.ceil(L.walkers / 2) : L.walkers);
     for (let i = 0; i < nW; i++) {
@@ -273,13 +306,20 @@ export function createScene(canvas) {
       spr.push(s); if (p.bubble) bubbles.push([p, s.h, p.bubble]);
     }
     for (const s of extern) spr.push(s);
-    T.render(g, stand, cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:spr});
+    T.render(g, standMode === 'open' ? stand : folded, cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:spr});
     const tint = tintAt(day, weather, minute);
     if (tint[3] > 0) { g.fillStyle = 'rgba(' + tint.slice(0, 3).map(Math.round).join(',') + ',' + tint[3].toFixed(3) + ')'; g.fillRect(0, 0, RW, RH); }
     if (L.lamps) glows();
     if (L.kind === 'rain') rain(now);
-    for (const [p, h, text] of bubbles) { const q = T.project([p.x, h + 0.35, p.z], cam); if (q) bubbleHD(g, q[0], q[1], text, 18); }
-    for (const f of overlays) f(g, (pt) => T.project(pt, cam)); // calques externes (bulles des animations, plan rapproché)
+    // calques externes sous les bulles, puis toutes les bulles (clients et animations) placées ensemble, puis calques du dessus
+    const project = (pt) => T.project(pt, cam);
+    for (const f of overlays) f(g, project);
+    const list = [];
+    for (const [p, h, text] of bubbles) { const q = project([p.x, h + 0.35, p.z]); if (q) list.push({x:q[0], y:q[1], text}); }
+    for (const [pt, text] of said) { const q = project(pt); if (q) list.push({x:q[0], y:q[1], text}); }
+    said.length = 0;
+    for (const b of placeBubbles(list)) bubbleHD(g, b.x, b.y, b.text, 18);
+    for (const f of tops) f(g, project);
     // mesure : images par seconde ; appareil lent si moins de 25 images/s sur les 3 premières secondes
     const dt = performance.now() - now; drawAcc += dt; fpsFrames++; frames++;
     if (!tStart) { tStart = now; tFps = now; }
@@ -289,5 +329,6 @@ export function createScene(canvas) {
 
   setDay(SUNNY, 0, 1);
   return {setDay, setTimeline, draw, sprites:{add:(s) => extern.add(s), remove:(s) => extern.delete(s)},
-    overlays:{add:(f) => overlays.add(f), remove:(f) => overlays.delete(f)}, camille:camille_, stats};
+    overlays:{add:(f, top) => (top ? tops : overlays).add(f), remove:(f) => { overlays.delete(f); tops.delete(f); }},
+    bubbles:{add:(pt, text) => said.push([pt, text])}, setStandMode, camille:camille_, stats};
 }

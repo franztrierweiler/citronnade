@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ANIM_NUMBERS, AMBIENT, allTexts, bubbleLines, BUBBLE_MAX, ranvelLines, planDay, priceText } from '../src/render/anims.js';
+import { ANIM_NUMBERS, AMBIENT, allTexts, bubbleLines, BUBBLE_MAX, ranvelLines, RANVEL_PLAIN, orderKind, planDay, priceText } from '../src/render/anims.js';
 import { initialState } from '../src/sim/game.js';
 import { simulateDay } from '../src/sim/day.js';
 import { createRng } from '../src/sim/rng.js';
@@ -41,15 +41,37 @@ test('M. Ranvel : jour 1, puis une réplique différente chaque jour pendant 62 
   assert.match(lines[20].say[0], /^Encore en retard/);
   assert.match(lines[6].say[0], /^Avec cette pluie/);
   assert.match(lines[9].say[0], /^Il va faire une chaleur/);
-  assert.equal(lines[13].say[0], 'Bonne fête nationale ! Ce soir, feu d\'artifice, tu vas vendre jusqu\'à la nuit.');
+  assert.match(lines[2].say[0], /^C'est le grand week-end des départs/);
   assert.match(lines[61].say[0], /^Dernier jour de l'été/);
   // les répliques de situation reviennent quand la situation revient ; les autres ne reviennent jamais
   assert.match(lines[7].say[0], /^Avec cette pluie/); assert.match(lines[11].say[0], /^Il va faire une chaleur/);
   assert.match(lines[30].say[0], /^Encore en retard/);
   const seen = new Set();
-  lines.forEach((l, i) => { if (infos[i].late || infos[i].rain || infos[i].hot) return; const k = l.say.join(' '); assert.ok(!seen.has(k), `jour ${i + 1} : ${k}`); seen.add(k); });
+  lines.forEach((l, i) => { if (infos[i].late || infos[i].rain || infos[i].hot || !RANVEL_PLAIN.includes(l.say[0])) return; const k = l.say.join(' '); assert.ok(!seen.has(k), `jour ${i + 1} : ${k}`); seen.add(k); });
   // Camille répond toujours
   for (const l of lines) assert.ok(l.reply.length > 0);
+});
+
+test('M. Ranvel : aucune réplique du jour ne revient en 62 jours, même sans situation', () => {
+  for (const seed of [1, 2, 3, 99]) {
+    const lines = ranvelLines(seed, plain(62));
+    const plainSaid = lines.map((l) => l.say[0]).filter((s) => RANVEL_PLAIN.includes(s));
+    assert.equal(new Set(plainSaid).size, plainSaid.length);
+    assert.equal(plainSaid.length, RANVEL_PLAIN.length);          // la liste entière sert
+    assert.ok(lines.every((l) => l.say.length > 0 && l.reply));     // liste épuisée : répliques de livraison du § 7
+  }
+});
+
+test('M. Ranvel : commande (rien, grosse, petite), stand neuf, triporteur', () => {
+  assert.equal(orderKind({lemonsKg:0, sugarKg:0, iceKg:0, cups100:0}), 'none');
+  assert.equal(orderKind({lemonsKg:10, sugarKg:2, iceKg:5, cups100:2}), 'big');
+  assert.equal(orderKind({lemonsKg:1, sugarKg:0, iceKg:1, cups100:1}), 'tiny');
+  assert.equal(orderKind({lemonsKg:3, sugarKg:1, iceKg:4, cups100:1}), null);
+  const infos = plain(10);
+  infos[3].order = 'none'; infos[4].order = 'big'; infos[5].order = 'tiny'; infos[6].stand = 'new'; infos[7].stand = 'tri';
+  const l = ranvelLines(5, infos);
+  assert.match(l[3].say[0], /^Pas de commande hier/); assert.match(l[4].say[0], /^Dis donc, tu as vu grand/);
+  assert.match(l[5].say[0], /^Seulement ça/); assert.match(l[6].say[0], /^Oh, le beau stand/); assert.match(l[7].say[0], /^Un triporteur/);
 });
 
 test('M. Ranvel : même graine, mêmes répliques ; autre graine, autre ordre', () => {
@@ -151,4 +173,47 @@ test('animations planifiées dans la journée, durées positives', () => {
     assert.ok(Number.isFinite(i.t) && i.t >= 0 && i.t <= 840, `n° ${i.n} t=${i.t}`);
     assert.ok(i.dur > 0, `n° ${i.n}`);
   }
+});
+
+test('jour sans commande : réplique « pas de commande », pas de cagettes', () => {
+  const {base} = summer10();
+  const ctx = {rand:createRng(1), last:new Map(), slateText:null};
+  const st = (day, order) => ({...base, day, price:1.5, history:[], slate:true, stock:{lemons:[{kg:10, day}], sugarKg:5, iceKg:5, cups:300, luxe:0}, order});
+  planDay(1, st(1, {lemonsKg:0, sugarKg:0, iceKg:0, cups100:0}), null, [], ctx);
+  const s2 = st(2, {lemonsKg:0, sugarKg:0, iceKg:0, cups100:0});
+  const r72 = planDay(2, s2, null, simulateDay(s2, {deliveryMinute:0}).timeline, ctx).items.find((i) => i.n === 72);
+  assert.match(r72.say[0], /^Pas de commande hier/); assert.equal(r72.crates, false);
+  const s3 = st(3, {lemonsKg:3, sugarKg:1, iceKg:4, cups100:1});
+  assert.equal(planDay(3, s3, null, [], ctx).items.find((i) => i.n === 72).crates, true);
+});
+
+test('stand neuf : M. Ranvel le remarque', () => {
+  const {base} = summer10();
+  const ctx = {rand:createRng(1), last:new Map(), slateText:null};
+  const st = (day, stand) => ({...base, day, price:1.5, history:[], slate:true, equipment:{...base.equipment, stand}, order:{lemonsKg:3, sugarKg:1, iceKg:4, cups100:1}});
+  for (const d of [1, 2, 3]) planDay(d, st(d, 0), null, [], ctx); // jour 3 : réplique du calendrier
+  assert.match(planDay(4, st(4, 2), null, [], ctx).items.find((i) => i.n === 72).say[0], /^Oh, le beau stand/);
+  assert.match(planDay(5, st(5, 5), null, [], ctx).items.find((i) => i.n === 72).say[0], /^Un triporteur/);
+  assert.doesNotMatch(planDay(6, st(6, 5), null, [], ctx).items.find((i) => i.n === 72).say[0], /triporteur/);
+});
+
+test('n° 110 : replanifier le jour ou recharger la partie garde le changement de prix', () => {
+  const {base} = summer10();
+  const ctx = {rand:createRng(1), last:new Map(), slateText:null};
+  const st = (day, price, history = []) => ({...base, day, price, history, slate:true});
+  planDay(1, st(1, 1.5), null, [], ctx);
+  assert.ok(planDay(2, st(2, 2), null, [], ctx).items.some((i) => i.n === 110));
+  assert.ok(planDay(2, st(2, 2), null, [], ctx).items.some((i) => i.n === 110), 'replanification');
+  // rechargement : ctx neuf, prix de la veille tiré du bilan (recette / verres vendus)
+  const fresh = {rand:createRng(1), last:new Map(), slateText:null};
+  const hist = [{day:1, revenue:45, glassesSold:30, deliveryMinute:0}];
+  assert.ok(planDay(2, st(2, 2, hist), null, [], fresh).items.some((i) => i.n === 110));
+  assert.ok(!planDay(2, st(2, 1.5, hist), null, [], {rand:createRng(1), last:new Map(), slateText:null}).items.some((i) => i.n === 110));
+});
+
+test('plans rapprochés : minute de déclenchement connue (maire, n° 110)', () => {
+  const [d1] = runSummer(1);
+  const maire = d1.items.find((i) => i.kind === 'maire');
+  assert.ok(maire.zoomAt > maire.t && maire.zoomAt < maire.t + maire.dur);
+  for (const d of runSummer(6)) for (const i of d.items.filter((x) => x.n === 110)) assert.equal(i.zoomAt, i.t);
 });

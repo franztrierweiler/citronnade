@@ -1,6 +1,6 @@
 // Les 32 animations de la V1 (cdc/animations-passants.md, répliques de cdc/repliques.md).
 // planDay et ranvelLines sont pures (testées sous Node) ; createAnims les joue dans la scène (navigateur).
-import { buildClients, clientPos, sunsetHour, LAMPS_X, LAMP_Z } from './scene.js';
+import { buildClients, clientPos, sunsetHour, bubbleLines, LAMPS_X, LAMP_Z } from './scene.js';
 import { createRng } from '../sim/rng.js';
 import * as A from './anims-art.js';
 
@@ -10,6 +10,7 @@ export const AMBIENT = [21, 36, 39, 48, 61, 62, 65, 78, 80, 81, 103, 104, 106, 1
 const CHANCE = {21:0.6, 36:0.6, 39:0.6, 48:0.5, 61:0.25, 62:0.8, 65:0.35, 78:0.7, 80:0.6, 81:0.7, 103:0.7, 104:0.6, 106:0.7, 109:0.7};
 const COOLDOWN = 3, FORCE_GAP = 6, NEVER = -2;
 const BUB = 6;          // durée d'une bulle (minutes de jeu, environ 2,5 s)
+const FOLD = 6;         // n° 100 : temps pour plier le stand
 const CLOSE = 720;      // fermeture du stand (21 h)
 const EVENING_END = 840;
 
@@ -35,12 +36,14 @@ const R_LATE1 = ['Désolé pour le retard, mon camion a fait des siennes !', 'Pa
 const R_LATE2 = ['Encore en retard… Je t\'ai mis un citron de plus pour me faire pardonner.', 'Merci M. Ranvel !'];
 const R_RAIN = ['Avec cette pluie, tu vas avoir du mal aujourd\'hui… Courage !', 'Je vais attendre que ça se lève.'];
 const R_HOT = ['Il va faire une chaleur ! Tu as bien pris de la glace ?', 'Oui, dix kilos !'];
-// calendrier : seulement les jours sans événement absent de la V1
+const R_NONE = ['Pas de commande hier ? Je passe juste te dire bonjour !', 'Bonjour M. Ranvel !'];
+const R_BIG = ['Dis donc, tu as vu grand aujourd\'hui !', 'Il va y avoir du monde !'];
+const R_TINY = ['Seulement ça ? Tu es prudent, toi.', 'On verra demain !'];
+const R_STAND = ['Oh, le beau stand ! Tu deviens un vrai commerçant.', 'Merci !'];
+const R_TRI = ['Un triporteur ! Bientôt tu auras un camion comme le mien !', 'Pas tout de suite !'];
+// calendrier : seulement les jours dont la V1 montre ce que M. Ranvel annonce
 const R_CAL = {
   3:['C\'est le grand week-end des départs, la plage va être pleine !', 'Super !'],
-  14:['Bonne fête nationale ! Ce soir, feu d\'artifice, tu vas vendre jusqu\'à la nuit.', 'J\'ai hâte !'],
-  46:['Bonne fête du 15 août ! La procession passe ce matin.', 'Merci, bonne fête !'],
-  52:['Grande marée ! Les pêcheurs à pied sont partis à l\'aube.', 'Il y aura des crevettes ?'],
   62:['Dernier jour de l\'été… Tu as fait du bon travail, Camille. À l\'été prochain ?', 'Promis, je reviens !'],
 };
 const R_DAYS = [
@@ -94,36 +97,49 @@ const R_DAYS = [
 // liste épuisée : répliques de livraison du § 7
 const R_SPARE = [['Bonjour Camille ! Tes citrons.', 'Bonjour M. Ranvel !'], ['Livraison du jour !', 'Merci !'], ['Tiens, un citron tout tordu, cadeau !', 'Merci M. Ranvel !']];
 
-// Répliques de M. Ranvel des jours 1 à infos.length. infos[i] = {late, rain, hot} du jour i + 1.
-// Priorité : jour 1, retard, calendrier, pluie, chaleur ; sinon la réplique du jour, tirée sans remise.
+export const RANVEL_PLAIN = R_DAYS.map((r) => r[0]);
+// Commande : 'none' (rien), 'big' (au moins 10 kg de citrons ou 15 kg de glace),
+// 'tiny' (au plus 2 kg en tout, citrons, sucre et glace, et au plus 100 gobelets), sinon null.
+export function orderKind(o) {
+  if (!o) return null;
+  const kg = o.lemonsKg + o.sugarKg + o.iceKg;
+  if (kg === 0 && o.cups100 === 0) return 'none';
+  if (o.lemonsKg >= 10 || o.iceKg >= 15) return 'big';
+  if (kg <= 2 && o.cups100 <= 1) return 'tiny';
+  return null;
+}
+// Répliques de M. Ranvel des jours 1 à infos.length. infos[i] = {late, rain, hot, order, stand} du jour i + 1
+// (order : orderKind ; stand : 'new' stand neuf, 'tri' triporteur).
+// Priorité : jour 1, retard, calendrier, triporteur, stand neuf, sans commande, pluie, chaleur, grosse ou petite commande ;
+// sinon la réplique du jour, tirée sans remise : aucune ne revient. Liste épuisée : répliques de livraison du § 7.
 export function ranvelLines(seed, infos) {
   const r = createRng((seed * 7 + 72) >>> 0), order = R_DAYS.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-  const pool = [...order.map((i) => R_DAYS[i]), ...R_SPARE];
-  let lates = 0, k = 0;
+  let lates = 0, k = 0, spare = 0;
   return infos.map((info, i) => {
-    const day = i + 1, one = ([s, reply]) => ({say:[s], reply});
-    if (day === 1) return {say:[...R_J1[0]], reply:R_J1[1]};
-    if (info.late) return one(++lates === 1 ? R_LATE1 : R_LATE2);
-    if (R_CAL[day]) return one(R_CAL[day]);
-    if (info.rain) return one(R_RAIN);
-    if (info.hot) return one(R_HOT);
-    return one(pool[k++ % pool.length]);
+    const day = i + 1, one = ([s, reply], situation) => ({say:[s], reply, situation});
+    if (day === 1) return {say:[...R_J1[0]], reply:R_J1[1], situation:'j1'};
+    if (info.late) return one(++lates === 1 ? R_LATE1 : R_LATE2, 'late');
+    if (R_CAL[day]) return one(R_CAL[day], 'calendar');
+    if (info.stand === 'tri') return one(R_TRI, 'tri');
+    if (info.stand === 'new') return one(R_STAND, 'stand');
+    if (info.order === 'none') return one(R_NONE, 'none');
+    if (info.rain) return one(R_RAIN, 'rain');
+    if (info.hot) return one(R_HOT, 'hot');
+    if (info.order === 'big') return one(R_BIG, 'big');
+    if (info.order === 'tiny') return one(R_TINY, 'tiny');
+    if (k < order.length) return one(R_DAYS[order[k++]], null);
+    return one(R_SPARE[spare++ % R_SPARE.length], 'spare');
   });
 }
 
-// Coupure d'une bulle, identique à splitBubble (src/engine/monde3d.js) : au-delà de 26 caractères, deux lignes.
+// Une ligne de bulle (bubbleLines, scene.js) tient en 42 caractères au plus.
+export { bubbleLines };
 export const BUBBLE_MAX = 42;
-export function bubbleLines(s) {
-  if (s.length <= 26) return [s];
-  const mid = s.length / 2; let best = -1;
-  for (let i = 0; i < s.length; i++) if (s[i] === ' ' && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
-  return best < 0 ? [s] : [s.slice(0, best), s.slice(best + 1)];
-}
 export function allTexts() {
   const out = [];
   const walk = (v) => { if (typeof v === 'string') out.push(v); else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
-  walk([TX, R_J1, R_LATE1, R_LATE2, R_RAIN, R_HOT, R_CAL, R_DAYS, R_SPARE]);
+  walk([TX, R_J1, R_LATE1, R_LATE2, R_RAIN, R_HOT, R_NONE, R_BIG, R_TINY, R_STAND, R_TRI, R_CAL, R_DAYS, R_SPARE]);
   return out;
 }
 export const priceText = (p) => p.toFixed(2).replace('.', ',') + ' €';
@@ -174,8 +190,7 @@ export function planDay(day, state, report, timeline, ctx) {
     add({n:256, kind:'skate', t:0, dur:10});
     visit(256, 'police', 60, [{who:'v', text:TX.police[0]}, {who:'c', text:TX.police[1]}, {who:'v', text:TX.police[2]}]);
     visit(256, 'maire', 300, [{who:'v', text:TX.maire[0]}, {who:'v', text:TX.maire[1]}, {who:'c', text:TX.maire[2]}, {zoom:true}, {who:'v', text:TX.maire[3]}],
-      {zoom:true, text:priceText(state.price)});
-    ctx.slateText = priceText(state.price);
+      {zoom:true, zoomAt:300 + VISIT + 3 * BUB, text:priceText(state.price)});
     let lastAsk = -Infinity; // « C'est combien ? » avant l'ardoise, un toutes les 15 minutes au plus
     for (const e of timeline) if (e.type === 'ask' && e.t < 300 && e.t - lastAsk >= 15 && !used.has(e.clientId)) { lastAsk = e.t; add({n:256, kind:'ask', clientId:e.clientId, t:e.t, dur:4}); }
   }
@@ -183,13 +198,17 @@ export function planDay(day, state, report, timeline, ctx) {
   // n° 72 : livraison de M. Ranvel, une réplique différente chaque jour
   const delivery = timeline.find((e) => e.type === 'delivery');
   const tR = first ? 10 : delivery ? delivery.t : 0;
+  // niveau du stand de chaque jour, gardé par ctx (inconnu des jours précédant un rechargement)
+  ctx.stands = ctx.stands || new Map(); ctx.stands.set(day, state.equipment?.stand ?? 0);
+  const standInfo = (d) => { const a = ctx.stands.get(d - 1), b = ctx.stands.get(d); return a === undefined || b === undefined || b <= a ? null : b === 5 ? 'tri' : 'new'; };
+  const orderToday = first ? null : orderKind(state.order); // la commande d'hier, livrée ce matin (avant sa remise à zéro)
   const infos = [];
   for (let d = 1; d <= day; d++) {
     const w = state.weather[d - 1].slots, late = d === day ? tR > 0 && !first : (state.history?.[d - 1]?.deliveryMinute || 0) > 0;
-    infos.push({late, rain:w.some((s) => s.rain), hot:Math.max(...w.map((s) => s.temp)) >= 30});
+    infos.push({late, rain:w.some((s) => s.rain), hot:Math.max(...w.map((s) => s.temp)) >= 30, order:d === day ? orderToday : null, stand:standInfo(d)});
   }
   const line = ranvelLines(state.seed, infos)[day - 1];
-  const r72 = add({n:72, t:tR, dur:2 * VISIT + BUB * (line.say.length + 1), say:line.say, reply:line.reply, ice:first});
+  const r72 = add({n:72, t:tR, dur:2 * VISIT + BUB * (line.say.length + 1), say:line.say, reply:line.reply, ice:first, crates:first || orderToday !== 'none'});
   // n° 109 : glace livrée (le jour 1, M. Ranvel offre 3 kg)
   if ((first || state.order?.iceKg > 0) && ambient(109)) add({n:109, t:r72.t + r72.dur - VISIT, dur:12});
 
@@ -237,12 +256,17 @@ export function planDay(day, state, report, timeline, ctx) {
     add({n:42, t:560, dur:40});
     add({n:66, t:610, dur:dialogueDur([{}]), text:tomorrow.slots.some((s) => s.rain) ? TX.fisherRain : TX.fisherSky});
   }
-  // n° 110 : le prix a changé depuis la dernière ardoise
+  // n° 110 : le prix a changé depuis l'ardoise de la veille (gardée par jour ; après un rechargement,
+  // prix de la veille tiré du bilan : recette / verres vendus)
+  ctx.slates = ctx.slates || new Map();
+  const txt = priceText(state.price);
   if (!first) {
-    const txt = priceText(state.price);
-    if (ctx.slateText === null || ctx.slateText === undefined) ctx.slateText = txt;
-    else if (ctx.slateText !== txt) { add({n:110, t:1, dur:2, zoom:true, text:txt}); ctx.slateText = txt; }
+    const prev = state.history?.[day - 2], derived = prev && prev.glassesSold > 0 ? priceText(Math.round(prev.revenue / prev.glassesSold * 10) / 10) : null;
+    const before = ctx.slates.get(day - 1) ?? derived;
+    if (before && before !== txt) add({n:110, t:1, dur:2, zoom:true, zoomAt:1, text:txt});
   }
+  ctx.slates.set(day, txt);
+  ctx.slateText = txt;
 
   // ---------- animations de clients (chronologie) ----------
   const buyers = clients.filter((c) => c.outcome === 'buy' && !used.has(c.id));
@@ -284,8 +308,9 @@ export function planDay(day, state, report, timeline, ctx) {
 const CAM_POS = [-1.3, 0, 4.3];                 // Camille derrière la table
 const SPOT = [0.55, 3.15];                      // visiteur au bout de la table, côté file
 const LANE = 5.8, LEFT = -12;                  // allée derrière le stand, entrée hors champ à gauche
-const SLATE_POS = [-2.65, 0, 2.95];
+const SLATE_POS = [-3.2, 0, 3.4];
 const TABLE_Y = 0.9;
+const CRATES_POS = [-0.05, 0, 3.75];           // cagettes posées au bout de la table, côté file
 
 // point à la distance d le long d'une ligne brisée de points [x, z]
 function along(pts, d) {
@@ -350,8 +375,7 @@ export function createAnims(scene, rng) {
     if (it.n === 256 && k === 'ask') { const c = clients.find((x) => x.id === it.clientId); if (c) { const p = clientPos(clients, c, it.t + m); if (p.state !== 'hidden') say([p.x, clientH(c.id) + 0.35, p.z], TX.ask, c.id); } return; }
     if (it.n === 256 && (k === 'police' || k === 'maire')) {
       const spr = actor(it, () => A.personSprite(k === 'police' ? A.POLICE : A.MAIRE, k));
-      const {step} = visitor(it, m, spr, it.steps);
-      if (step && step.zoom && !it.zoomed) { it.zoomed = true; return zoom('slate', it.text); }
+      visitor(it, m, spr, it.steps);
       return;
     }
     if (it.steps) { // visiteurs : grand-père, grand-mère, boulanger
@@ -361,15 +385,17 @@ export function createAnims(scene, rng) {
     }
     switch (it.n) {
       case 72: return ranvel(it, m);
-      case 109: { extras.push(A.cooler([-3.35, 0, 3.75], m)); return; }
+      case 109: { extras.push(A.cooler([-0.7, TABLE_Y, 3.3], m)); return; }
       case 78: { const n = Math.min(A.CABINS.length, Math.floor(m / 2) + 1); for (let i = 0; i < n; i++) extras.push(A.cabinTowel(i)); if (m < BUB) say(camHead(), TX.open, 'camille'); return; }
       case 106: { extras.push(A.cupPyramid([-1.05, TABLE_Y, 3.25], Math.min(6, 1 + Math.floor(m / 2)))); return; }
       case 104: { extras.push(A.coinTowers([-1.95, TABLE_Y, 3.25], Math.min(5, 1 + Math.floor(m / 2)))); if (m < BUB) say(camHead(), TX.morning, 'camille'); return; }
       case 103: { extras.push(A.cloth([-1.9 + 0.55 * (1 + Math.sin(m * 1.6)), TABLE_Y, 3.3])); if (m < BUB) say(camHead(), TX.call, 'camille'); return; }
       case 112: { extras.push(A.pitcher([-0.95 + 0.06 * Math.sin(m * 9), TABLE_Y + 0.25, 3.95])); say(camHead(), TX.empty, 'camille'); return; }
-      case 100: {
+      case 100: { // « À demain ! », Camille plie le stand, puis rentre en skate
         if (m < BUB) { say(camHead(), TX.bye, 'camille'); return; }
-        const path = [[CAM_POS[0], CAM_POS[2]], [CAM_POS[0], LANE], [LEFT - 4, LANE]], d = (m - BUB) * 3;
+        if (m >= BUB + FOLD / 2) scene.setStandMode('folded');
+        if (m < BUB + FOLD) { cam.pos = [CAM_POS[0] + 0.3 * Math.sin(m * 2), 0, CAM_POS[2]]; return; }
+        const path = [[CAM_POS[0], CAM_POS[2]], [CAM_POS[0], LANE], [LEFT - 4, LANE]], d = (m - BUB - FOLD) * 3;
         const p = along(path, d); cam.pos = [p[0], 0, p[1]]; cam.draw = A.camilleSkate; return;
       }
       case 48: return jogger(it, m);
@@ -398,11 +424,16 @@ export function createAnims(scene, rng) {
         if (m < BUB) say(camHead(), TX.rain, 'camille');
         return;
       }
-      case 76: { // forte chaleur : on s'évente dans la file
+      case 76: { // forte chaleur : on s'évente dans la file, sinon des passants s'éventent
         let firstQ = null;
         for (const c of clients) { if (c.arrive > it.t + m || c.end <= it.t + m) continue; const p = clientPos(clients, c, it.t + m); if (p.state !== 'queue') continue;
           const h = clientH(c.id); extras.push(A.fan([p.x + 0.12, h * 0.72, p.z - 0.05], m + c.id)); if (!firstQ) firstQ = [p.x, h + 0.35, p.z]; }
-        if (firstQ && m < BUB + 2) say(firstQ, TX.hot, 76);
+        if (!firstQ) for (let i = 0; i < 3; i++) {
+          const spr = actor(it.n * 10 + i, () => A.personSprite({}, 'fan' + i)), x = 1.5 + i * 1.7 + m * 0.3, z = 5.3 + i * 0.5;
+          spr.pos = [x, 0, z]; spr.o.walk = Math.floor(m * 2) % 2 === 0; extras.push(spr);
+          extras.push(A.fan([x + 0.12, spr.h * 0.72, z - 0.05], m + i)); if (!firstQ) firstQ = [x, spr.h + 0.35, z];
+        }
+        if (m < BUB + 2) say(firstQ, TX.hot, 76);
         return;
       }
       case 80: { // coucher de soleil : des promeneurs s'arrêtent face à la mer
@@ -414,7 +445,6 @@ export function createAnims(scene, rng) {
         return;
       }
       case 81: { glows = []; LAMPS_X.forEach((x) => [x - 1.05, x + 1.05].forEach((hx) => glows.push([hx, 7.2, LAMP_Z + 0.08]))); glowCount = Math.min(glows.length, Math.floor(m / 1.2) + 1); return; }
-      case 110: { if (!it.zoomed) { it.zoomed = true; return zoom('slate', it.text); } return; }
       default: return clientAnim(it, m);
     }
   }
@@ -428,8 +458,8 @@ export function createAnims(scene, rng) {
       const man = actor('ranvel', () => A.personSprite(A.RANVEL, 'ranvel')); man.pos = [0.7, 0, 5.3]; extras.push(man);
       const k = Math.floor((m - tIn) / BUB);
       if (k < it.say.length) say([0.7, man.h + 0.35, 5.3], it.say[k], 72); else say(camHead(), it.reply, 'camille');
-      if (k >= it.say.length) extras.push(A.crates([-0.35, 0, 4.55], it.ice));
-    } else if (m >= tIn + talk) extras.push(A.crates([-0.35, 0, 4.55], it.ice));
+      if (k >= it.say.length && it.crates) extras.push(A.crates(CRATES_POS, it.ice));
+    } else if (m >= tIn + talk && it.crates) extras.push(A.crates(CRATES_POS, it.ice));
   }
   function jogger(it, m) {
     const spr = actor(it, () => A.personSprite(A.JOGGER, 'jog')), path = [[LEFT, 5.3], [10, 5.3], [SPOT[0], 5.3], SPOT], L = pathLen(path), tRun = L / 4;
@@ -480,11 +510,12 @@ export function createAnims(scene, rng) {
     if (zoomState) minute = zoomState.minute; // temps de jeu suspendu pendant le plan rapproché
     lastMinute = minute;
     clearSprites(); bubbles = []; extras = []; leash = null; glowCount = 0;
-    cam.pos = [...CAM_POS]; cam.draw = camDraw;
-    let promise;
+    cam.pos = [...CAM_POS]; cam.draw = camDraw; scene.setStandMode('open');
+    // plans rapprochés : dès que la minute est atteinte, une seule fois
+    for (const it of items) if (it.zoom && !it.zoomed && minute >= it.zoomAt) { it.zoomed = true; zoom('slate', it.text); }
     for (const it of items) {
       if (minute < it.t || minute >= it.t + it.dur) continue;
-      const r = render(it, minute - it.t); if (r) promise = r;
+      render(it, minute - it.t);
     }
     const maire = items.find((x) => x.kind === 'maire'); // jour 1 : l'ardoise existe dès que Camille l'a écrite
     if (maire && minute >= maire.t + VISIT + 3 * BUB) slateOn = true;
@@ -492,25 +523,16 @@ export function createAnims(scene, rng) {
     // une seule bulle à la fois par personnage : la plus récente
     const byWho = new Map(); for (const b of bubbles) byWho.set(b.who, b); bubbles = [...byWho.values()];
     for (const s of extras) { scene.sprites.add(s); sprites.push(s); }
-    return promise;
+    for (const b of bubbles) scene.bubbles.add(b.pos, b.text);
+    return zoomState ? zoomState.promise : undefined; // tant que dure le plan rapproché
   }
 
-  // calque : laisse, halos des lampadaires, bulles, plan rapproché
-  function overlay(g, project) {
+  // calques : laisse et halos sous les bulles (placées par la scène), plan rapproché par-dessus
+  scene.overlays.add((g, project) => {
     if (leash) { const a = project(leash[0]), b = project(leash[1]); if (a && b) { g.save(); g.strokeStyle = '#d8312f'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.restore(); } }
     for (let i = 0; i < glowCount; i++) A.lampGlow(g, project(glows[i]));
-    // bulles proches : la suivante monte au-dessus de la précédente
-    const placed = [];
-    for (const b of bubbles) {
-      const q = project(b.pos); if (!q) continue;
-      const lines = bubbleLines(b.text), w = Math.max(...lines.map((l) => l.length)) * 9 + 22, h = lines.length * 22.5 + 22;
-      let y = q[1];
-      for (let k = 0; k < placed.length; k++) { const o = placed[k]; if (Math.abs(o.x - q[0]) < (o.w + w) / 2 && y > o.y - h && y - h < o.y) { y = o.y - o.h - 4; k = -1; } }
-      placed.push({x:q[0], y, w, h}); bubbleHD(g, q[0], y, b.text, 18);
-    }
-    if (zoomState) A.closeUp(g, zoomState.lines, Math.min(1, (performance.now() - zoomState.start) / 2500));
-  }
-  scene.overlays.add(overlay);
+  });
+  scene.overlays.add((g) => { if (zoomState) A.closeUp(g, zoomState.lines, Math.min(1, (performance.now() - zoomState.start) / 2500)); }, true);
 
   // plan rapproché sur l'ardoise : 2,5 s ou un toucher ; le temps de jeu ne s'écoule pas
   function zoom(kind, text) {
@@ -518,7 +540,7 @@ export function createAnims(scene, rng) {
     let resolve; const promise = new Promise((r) => { resolve = r; });
     const lines = String(text).split('\n');
     zoomState = {kind, lines, start:performance.now(), minute:lastMinute, promise};
-    ctx.slateText = String(text);
+    ctx.slateText = String(text); ctx.slates?.set(day, ctx.slateText);
     const end = () => { if (!zoomState) return; clearTimeout(timer); removeEventListener('pointerdown', end); removeEventListener('keydown', end); zoomState = null; resolve(); };
     const timer = setTimeout(end, 2500);
     addEventListener('pointerdown', end); addEventListener('keydown', end);

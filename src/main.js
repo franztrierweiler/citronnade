@@ -1,7 +1,7 @@
 // Démonstration temporaire de la scène (remplacée par la boucle de jeu, tâche 16).
 // Paramètres d'adresse : ?h=21.5 (heure figée), &stand=0..5, &day=1..62, &w=sun|cloud|rain, &fps=1 (mesures), &bench=1 (banc d'essai), &clients=0 (sans file).
 // Animations : &seed=N (journée simulée par le moteur, avec ses animations), &anim=N (force l'animation N et fige l'heure sur elle),
-// &at=M (minute dans l'animation forcée).
+// &at=M (minute dans l'animation forcée), &order=0 (rien commandé la veille).
 import { createScene } from './render/scene.js';
 import { createAnims } from './render/anims.js';
 import { initialState } from './sim/game.js';
@@ -52,7 +52,7 @@ if (q.has('anim') || q.has('seed')) {
   const history = Array.from({length:day - 1}, (_, i) => ({day:i + 1, glassesSold:30, deliveryMinute:0, reputationEnd:sc.rep || 60}));
   const state = {...base, day, history, price:sc.price || 1.5, reputation:sc.rep || 60, slate:day > 1, prepareTarget:sc.prepare ?? 10,
     stock:sc.stockOut ? {lemons:[{kg:0.4, day}], sugarKg:1, iceKg:1, cups:40, luxe:0} : {lemons:[{kg:20, day}], sugarKg:10, iceKg:10, cups:500, luxe:sc.luxe ? 30 : 0},
-    order:{lemonsKg:sc.stockOut ? 0 : 3, sugarKg:1, iceKg:4, cups100:1}, equipment:{...base.equipment, stand},
+    order:q.get('order') === '0' ? {lemonsKg:0, sugarKg:0, iceKg:0, cups100:0} : {lemonsKg:sc.stockOut ? 0 : 3, sugarKg:1, iceKg:4, cups100:1}, equipment:{...base.equipment, stand},
     ads:sc.busy ? [{type:'avion', day, eff:1}, {type:'voiture', day, eff:1}] : []};
   weather = base.weather[day - 1];
   const {timeline} = simulateDay(state, {deliveryMinute:0});
