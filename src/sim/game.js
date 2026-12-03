@@ -1,6 +1,10 @@
 // État de la partie.
-import { START_STOCK } from './stock.js';
+import { START_STOCK, glassesPossible, spoilLemons, breakLuxe, addDelivery } from './stock.js';
 import { generateSummer } from './weather.js';
+import { createRng, randInt } from './rng.js';
+import { supplierPrices, orderCost, SUPPLY_MEAN } from './economy.js';
+import { STANDS, PRESSES, ITEMS, ADS, canBuy } from './catalog.js';
+import { DAYS } from './calendar.js';
 
 /** @typedef {{temp:number, rain:boolean}} Slot */
 /** @typedef {{pressure:'hausse'|'stable'|'baisse', wind:0|1|2|3|4, clouds:'cumulus'|'cirrus'|'stratus'|'cumulonimbus', sea:'calme'|'peu agitée'|'agitée'}} Bulletin */
@@ -30,4 +34,178 @@ export function initialState(seed) {
     weather: generateSummer(seed),
     history: [], messages: [], over: null,
   };
+}
+
+export const ZERO_ORDER = Object.freeze({ lemonsKg: 0, sugarKg: 0, iceKg: 0, cups100: 0 });
+
+const round2 = (x) => Math.round(x * 100) / 100;
+const round6 = (x) => Math.round(x * 1e6) / 1e6;
+const hotDay = (state, day) => state.weather[day - 1]?.bulletin?.pressure === 'hausse';
+const sum = (list, f) => list.reduce((s, x) => s + f(x), 0);
+
+// Commande du soir pour le lendemain ; une seule par soirée, remplaçable (l'ancienne est remboursée).
+export function placeOrder(state, order) {
+  const prices = supplierPrices(state.seed, state.day + 1, hotDay(state, state.day + 1));
+  const available = round2(state.money + orderCost(state.order, prices));
+  const cost = orderCost(order, prices);
+  if (cost > available) return { state, ok: false, reason: 'argent' };
+  return { state: { ...state, money: round2(available - cost), order: { ...order } }, ok: true };
+}
+
+function itemCost(item) {
+  if (/^stand[1-5]$/.test(item)) return STANDS[Number(item.slice(5))].cost;
+  if (Object.hasOwn(PRESSES, item)) return PRESSES[item].cost;
+  return ITEMS[item].cost;
+}
+
+// Achat d'équipement : payé le soir, livré au matin suivant (startDay).
+export function buy(state, item) {
+  const check = canBuy(state, item);
+  if (!check.ok) return { state, ok: false, reason: check.reason };
+  const cost = itemCost(item);
+  return {
+    state: { ...state, money: round2(state.money - cost), pending: [...state.pending, item], equipmentValue: round2(state.equipmentValue + cost) },
+    ok: true,
+  };
+}
+
+// Publicité pour le lendemain ; chaque exemplaire de plus du même type rend 0,7 fois moins.
+export function buyAd(state, type) {
+  const cost = ADS[type].cost;
+  if (state.money < cost) return { state, ok: false, reason: 'argent' };
+  const day = state.day + 1;
+  const rank = state.ads.filter((a) => a.type === type && a.day === day).length;
+  return { state: { ...state, money: round2(state.money - cost), ads: [...state.ads, { type, day, eff: 0.7 ** rank }] }, ok: true };
+}
+
+// Prix de l'ardoise, en centimes entiers : pas de 10, de 50 à 600.
+export function stepPrice(state, delta) {
+  const cents = Math.min(600, Math.max(50, Math.round(state.price * 100) + 10 * delta));
+  return { ...state, price: cents / 100 };
+}
+
+// Retard du camion : 5 % des jours, entre 10 h et 12 h.
+export function deliveryMinuteFor(state) {
+  const rng = createRng(state.seed * 1000 + state.day + 500);
+  return rng() < 0.05 ? randInt(rng, 60, 180) : 0;
+}
+
+/**
+ * Matin : installe les achats de la veille. La commande reste dans state.order pour simulateDay ;
+ * la boucle de jeu la remet à ZERO_ORDER juste après la simulation du matin.
+ */
+export function startDay(state) {
+  const equipment = { ...state.equipment };
+  let stock = state.stock;
+  for (const item of state.pending) {
+    if (item.startsWith('stand')) equipment.stand = Number(item.slice(5));
+    else if (Object.hasOwn(PRESSES, item)) equipment.press = item;
+    else if (item === 'luxe') stock = { ...stock, luxe: stock.luxe + ITEMS.luxe.qty };
+    else equipment[item] = true;
+  }
+  return { ...state, equipment, stock, pending: [] };
+}
+
+// Dons de l'été, tirés une fois par graine : jour -> {from, amount}.
+function giftPlan(seed) {
+  const rng = createRng(seed * 7919);
+  const count = randInt(rng, 4, 6);
+  const days = new Set();
+  while (days.size < count) days.add(randInt(rng, 2, DAYS - 1));
+  const givers = ['Mamie', 'Papi', 'Oncle Franz'];
+  const plan = new Map();
+  [...days].sort((a, b) => a - b).forEach((day, i) => plan.set(day, { from: givers[i % 3], amount: 5 * randInt(rng, 2, 6) }));
+  return plan;
+}
+
+/**
+ * Soir, après la vente : applique le résultat de simulateDay. L'argent part de state.money
+ * (dépenses de la soirée déjà débitées) ; state.order (commande du lendemain) est conservée.
+ */
+export function endDay(state, result) {
+  const report = { ...result.report, wasted: { ...result.report.wasted } };
+  const spoiled = spoilLemons(result.stock, state.day + 1);
+  const broken = breakLuxe(spoiled.stock);
+  report.wasted.lemonsKg = round6(report.wasted.lemonsKg + spoiled.lostKg);
+  report.wasted.iceKg = round6(report.wasted.iceKg + broken.stock.iceKg); // glace perdue le soir
+  report.wasted.luxe += broken.lost;
+  let money = round2(state.money + report.revenue + report.tips - report.fees);
+  let gifts = state.gifts;
+  const messages = [...state.messages];
+  const gift = giftPlan(state.seed).get(state.day);
+  if (gift) {
+    money = round2(money + gift.amount);
+    gifts += gift.amount;
+    messages.push({ day: state.day, from: gift.from, text: `Voilà ${gift.amount} € pour ta cagnotte !` });
+  }
+  const last = state.day >= DAYS;
+  return {
+    ...state,
+    stock: { ...broken.stock, iceKg: 0 },
+    money, gifts, messages,
+    reputation: result.reputation,
+    slate: true,
+    history: [...state.history, report],
+    day: last ? state.day : state.day + 1,
+    over: last ? 'finished' : state.over,
+  };
+}
+
+// Valeur d'achat moyenne des pertes d'une journée.
+function wastedValue(r) {
+  const glass = SUPPLY_MEAN.lemonsKg / 40 + 0.01 * SUPPLY_MEAN.sugarKg + SUPPLY_MEAN.cups100 / 100;
+  return r.wasted.glasses * glass + r.wasted.lemonsKg * SUPPLY_MEAN.lemonsKg
+    + r.wasted.iceKg * SUPPLY_MEAN.iceKg + r.wasted.luxe * ITEMS.luxe.cost / ITEMS.luxe.qty;
+}
+
+// Causes de la faillite, 3 au plus, tirées de l'historique.
+function bankruptcyReasons(state) {
+  const h = state.history;
+  const l3 = h.slice(-3);
+  const l5 = h.slice(-5);
+  const reasons = [];
+  if (l3.length > 0 && sum(l3, wastedValue) > sum(l3, (r) => r.revenue) / 2) {
+    reasons.push('Du stock perdu : verres pas frais, citrons abîmés, glace fondue');
+  }
+  if (h.length >= 2 && h.slice(-2).every((r) => r.glassesSold < r.breakEvenGlasses)) {
+    reasons.push("Prix trop bas : le point mort n'était pas atteint");
+  }
+  const arrivals = sum(l3, (r) => r.glassesSold + r.clientsLost); // estimation : verres vendus + clients perdus
+  if (arrivals > 0 && sum(l3, (r) => r.lostReasons.price) > 0.4 * arrivals) {
+    reasons.push('Prix trop élevé : beaucoup de clients sont repartis');
+  }
+  const adCost = sum(l5, (r) => r.costs.ads);
+  if (adCost > 0 && adCost > 0.5 * sum(l5, (r) => r.revenue)) reasons.push('Publicité pas rentable');
+  if (state.equipmentValue > sum(h, (r) => r.revenue)) reasons.push('Achats trop tôt');
+  return reasons.length > 0 ? reasons.slice(0, 3) : ['La caisse est vide'];
+}
+
+/** Après endDay : state.day est le jour à venir ; state.order est la commande déjà payée. */
+export function checkBankruptcy(state) {
+  if (state.over === 'finished') return { bankrupt: false, reasons: [] };
+  const delivered = addDelivery(state.stock, state.order, state.day);
+  const luxe = state.pending.filter((i) => i === 'luxe').length * ITEMS.luxe.qty;
+  const stock = { ...delivered, luxe: delivered.luxe + luxe };
+  if (glassesPossible(stock, state.equipment.press) >= 1) return { bankrupt: false, reasons: [] };
+  const prices = supplierPrices(state.seed, state.day, hotDay(state, state.day));
+  const restock = orderCost({ lemonsKg: 1, sugarKg: 1, iceKg: 0, cups100: 1 }, prices);
+  if (state.money >= restock) return { bankrupt: false, reasons: [] };
+  return { bankrupt: true, reasons: bankruptcyReasons(state) };
+}
+
+// Bilan de l'été pour le magazine.
+export function finalScore(state) {
+  const revenue = round2(sum(state.history, (r) => r.revenue + (r.tips ?? 0)));
+  const profit = round2(state.money + 0.5 * state.equipmentValue - 50 - state.gifts);
+  const profitability = revenue > 0 ? profit / revenue : 0;
+  let title = 'Le roi de la citronnade normande';
+  if (profit < 2000) title = 'Jeune pousse de la digue';
+  else if (profit < 3700) title = 'Commerçant prometteur';
+  else if (profit < 5000) title = "Entrepreneur de l'été";
+  return { revenue, profit, profitability, title };
+}
+
+// Rejouer l'été : nouvelle graine.
+export function newSummer(previous) {
+  return initialState(previous.seed + 1);
 }
