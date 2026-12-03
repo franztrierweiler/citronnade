@@ -39,7 +39,7 @@ test('jour 1 sans ardoise : les clients demandent le prix', () => {
   assert.ok(r.timeline.some((e) => e.type === 'ask'));
 });
 test('verres prêts bornés par le stand', () => {
-  // Presse électrique (35 verres en 30 min) et gros stock : seul le stand borne.
+  // Presse électrique et gros stock : le stand reste la borne haute.
   const s = base({ weather: Array(62).fill(hot), prepareTarget: 999,
     equipment: { ...initialState(5).equipment, press: 'electrique' },
     stock: { lemons: [{ kg: 20, day: 6 }], sugarKg: 10, iceKg: 0, cups: 1000, luxe: 0 } });
@@ -51,6 +51,23 @@ test('verres prêts bornés par le stand', () => {
     else if (e.type === 'waste') ready -= 1;
     max = Math.max(max, ready);
   }
-  assert.equal(max, STANDS[s.equipment.stand].readyMax);
+  assert.ok(max >= 1 && max <= STANDS[s.equipment.stand].readyMax);
   assert.equal(ready, 0);
+});
+test('demande faible : peu de verres perdus', () => {
+  const cool = { slots: [{ temp: 16, rain: true }, { temp: 22, rain: false }, { temp: 16, rain: true }], bulletin: null };
+  const r = simulateDay(base({ weather: Array(62).fill(cool) }), { deliveryMinute: 0 });
+  assert.ok(r.report.wasted.glasses < 10, `perdus : ${r.report.wasted.glasses}`);
+});
+test('réputation : les refus de prix ne comptent pas', () => {
+  const s = base({ weather: Array(62).fill(hot), price: 6 });
+  const r = simulateDay(s, { deliveryMinute: 0 });
+  assert.equal(r.report.lostReasons.stock + r.report.lostReasons.wait, 0);
+  assert.ok(r.report.lostReasons.price > 0);
+  assert.ok(r.report.reputationEnd >= s.reputation);
+});
+test('jour 1 chaud sans ardoise : vente après la minute 0 et question du prix', () => {
+  const r = simulateDay({ ...initialState(5), weather: Array(62).fill(hot) }, { deliveryMinute: 0 });
+  assert.ok(r.timeline.some((e) => e.type === 'ask'));
+  assert.ok(r.timeline.some((e) => e.type === 'buy' && e.t > 0));
 });

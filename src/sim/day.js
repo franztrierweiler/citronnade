@@ -5,17 +5,26 @@ import { supplierPrices } from './economy.js';
 import { glassesPossible, consumeGlass, meltIce, addDelivery, icePerGlass } from './stock.js';
 import { STANDS, PRESSES, ADS } from './catalog.js';
 import { potentialPerHour, referencePrice, drawClient, buys } from './demand.js';
+import { demandClass } from './weather.js';
 
 const DAY_MINUTES = 720;
 const SLOT_MINUTES = 240;
 const GLASS_LIFE = 30; // minutes avant qu'un verre pressé soit perdu
 const MAX_WAIT = 3;
+const TREND_MINUTES = 30; // fenêtre des acheteurs récents pour presser d'avance
 const ASK_UNTIL = 300; // jour 1 sans ardoise : « C'est combien ? » avant 14 h
 const FEE_RATE = { cash: 0, card: 0.01, phone: 0.02 };
 const EPS = 1e-9;
 const round2 = (x) => Math.round(x * 100) / 100;
 const lemonKg = (stock) => stock.lemons.reduce((s, l) => s + l.kg, 0);
 const clamp = (x) => Math.min(100, Math.max(0, Math.round(x * 1e6) / 1e6));
+
+// Réputation du soir : taux de service visé 90 %, tiède pénalisée ; les refus de prix ne comptent pas.
+function reputationAfter(rep, c, served) {
+  const lost = c.wait + c.stock;
+  const rate = served + lost > 0 ? served / (served + lost) : 1;
+  return clamp(rep + 8 * (rate - 0.9) - (c.lukewarm > 0 ? 2 : 0));
+}
 
 // Loi de Poisson (Knuth), adaptée aux petites intensités.
 function poisson(rng, lambda) {
@@ -55,23 +64,23 @@ export function simulateDay(state, opts) {
   const frigo = eq.stand === 5;
   const iceGlass = icePerGlass(frigo);
   const pressEvery = 60 / PRESSES[eq.press].perHour;
-  const readyCap = Math.min(state.prepareTarget, STANDS[eq.stand].readyMax);
+  const readyMax = STANDS[eq.stand].readyMax;
+  const aheadMax = Math.min(state.prepareTarget, readyMax);
   const asking = day === 1 && !state.slate;
 
   let stock = state.stock;
-  let reputation = state.reputation;
   const timeline = [];
   const ready = []; // minutes de pressage des verres prêts, du plus ancien au plus récent
   const queue = []; // clients en attente
+  const buyTimes = []; // minutes des achats, pour suivre la demande
   const used = { lemonsKg: 0, sugarKg: 0, iceKg: 0, cups: 0 };
   const count = { arrivals: 0, price: 0, stock: 0, wait: 0, lukewarm: 0, iced: 0 };
   const perHour = Array(12).fill(0);
-  let pressClock = 0, clientId = 0, sold = 0, revenue = 0, tips = 0, fees = 0, wastedGlasses = 0, meltedKg = 0;
+  let pressClock = 0, clientId = 0, sold = 0, served = 0, revenue = 0, tips = 0, fees = 0, wastedGlasses = 0, meltedKg = 0;
 
   const leave = (t, c, reason) => {
     timeline.push({ t, type: 'leave', clientId: c.id, reason });
     count[reason]++;
-    reputation = clamp(reputation + (reason === 'price' ? -0.3 : -1));
   };
 
   const sell = (t, c) => {
@@ -91,7 +100,8 @@ export function simulateDay(state, opts) {
     perHour[Math.floor(t / 60)] += qty;
     revenue += qty * price;
     fees += qty * price * FEE_RATE[pay];
-    reputation = clamp(reputation + 0.2);
+    served++;
+    buyTimes.push(t);
     if (rng() < 0.1) {
       const tip = randInt(rng, 2, 10) / 10;
       tips += tip;
@@ -117,9 +127,14 @@ export function simulateDay(state, opts) {
       wastedGlasses++;
       timeline.push({ t, type: 'waste' });
     }
-    // Pressage automatique (temps fractionnaire accumulé)
+    // Pressage d'avance selon les acheteurs récents, plus les verres des clients qui attendent
+    while (buyTimes.length > 0 && buyTimes[0] <= t - TREND_MINUTES) buyTimes.shift();
+    const floor = demandClass(slot) > 0 ? 1 : 0;
+    const ahead = Math.min(aheadMax, Math.max(floor, Math.ceil(buyTimes.length / 2)));
+    const waiting = queue.reduce((s, c) => s + (c.decided ? c.qty : 0), 0);
+    const cap = Math.min(readyMax, ahead + waiting);
     pressClock = Math.min(pressClock + 1, pressEvery + 1);
-    while (pressClock >= pressEvery && ready.length < readyCap && glassesPossible(stock, eq.press) >= 1) {
+    while (pressClock >= pressEvery && ready.length < cap && glassesPossible(stock, eq.press) >= 1) {
       const before = stock;
       stock = consumeGlass(stock, eq.press, false, frigo);
       used.lemonsKg += lemonKg(before) - lemonKg(stock);
@@ -172,6 +187,7 @@ export function simulateDay(state, opts) {
   fees = round2(fees);
   const total = round2(goods + ads + fees);
 
+  const reputation = reputationAfter(state.reputation, count, served);
   const report = {
     day, revenue, glassesSold: sold,
     clientsLost: count.price + count.stock + count.wait,
