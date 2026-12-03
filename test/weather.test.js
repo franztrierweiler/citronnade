@@ -14,3 +14,28 @@ test('bulletinText : 4 lignes', () => {
   assert.deepEqual(bulletinText({pression:'hausse',vent:1,nuages:'cumulus',mer:'calme'}),
     ['PRESSION : EN HAUSSE','VENT : FORCE 1','NUAGES : PETITS NUAGES RONDS (CUMULUS)','MER : CALME']);
 });
+
+const jour = (t, rain = false) => ({ slots: [{ temp: t, rain }, { temp: t, rain }, { temp: t, rain }] });
+test('demandClass à 32 °C exactement', () => assert.equal(demandClass({temp:32,rain:false}),2));
+test('truthOf : catégories', () => {
+  assert.deepEqual(truthOf(jour(28)), {pression:'hausse',vent:1,nuages:'cumulus',mer:'calme'});
+  assert.deepEqual(truthOf(jour(22)), {pression:'stable',vent:2,nuages:'cumulus',mer:'peu agitée'});
+  assert.deepEqual(truthOf(jour(19)), {pression:'baisse',vent:3,nuages:'cirrus',mer:'peu agitée'});
+  const ondee = { slots: [{temp:22,rain:true},{temp:22,rain:false},{temp:22,rain:false}] };
+  assert.deepEqual(truthOf(ondee), {pression:'baisse',vent:3,nuages:'cirrus',mer:'peu agitée'});
+  assert.deepEqual(truthOf(jour(25, true)), {pression:'baisse',vent:4,nuages:'cumulonimbus',mer:'agitée'});
+  assert.deepEqual(truthOf(jour(20, true)), {pression:'baisse',vent:4,nuages:'stratus',mer:'agitée'});
+});
+// Été de référence équilibré : 4 jours chauds (12 tranches importantes), le reste modéré.
+const base = () => Array.from({ length: 62 }, (_, i) => jour(i >= 9 && i <= 12 ? 28 : 22));
+test('isBalanced : cas positif et négatifs', () => {
+  assert.equal(isBalanced(base()), true);
+  const pluie = base(); for (let i = 19; i < 24; i++) pluie[i] = jour(22, true);
+  assert.equal(isBalanced(pluie), false, '5 jours de pluie');
+  const semaine = base(); [0,1,2,3,5,6].forEach(i => { semaine[i] = jour(22, true); });
+  assert.equal(isBalanced(semaine), false, 'semaine à 1 beau jour');
+  const peu = base(); peu[9] = jour(22);
+  assert.equal(isBalanced(peu), false, '9 tranches importantes');
+  const trop = base(); [20,21,22].forEach(i => { trop[i] = jour(28); });
+  assert.equal(isBalanced(trop), false, '21 tranches importantes');
+});

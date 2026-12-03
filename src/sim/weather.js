@@ -28,8 +28,7 @@ function draw(rng) {
       const rain = jourPluie ? rng() < 0.65 : rng() < 0.06;
       return { temp, rain };
     });
-    const orage = rng() < 0.5;
-    days.push({ day, slots, orage });
+    days.push({ slots });
   }
   return days;
 }
@@ -65,7 +64,7 @@ function bulletinDe(cat, day) {
   if (cat === 'chaud') return { pression: 'hausse', vent: 1, nuages: 'cumulus', mer: 'calme' };
   if (cat === 'doux') return { pression: 'stable', vent: 2, nuages: 'cumulus', mer: 'peu agitée' };
   if (cat === 'frais') return { pression: 'baisse', vent: 3, nuages: 'cirrus', mer: 'peu agitée' };
-  const nuages = max >= 24 || day.orage ? 'cumulonimbus' : 'stratus';
+  const nuages = max >= 24 ? 'cumulonimbus' : 'stratus';
   return { pression: 'baisse', vent: 4, nuages, mer: 'agitée' };
 }
 
