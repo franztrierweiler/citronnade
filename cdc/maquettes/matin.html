@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Citronnade – la lumière du matin</title>
+<style>
+  body { background:#1d1b2b; color:#f0ead0; font-family:"Courier New",monospace; margin:0; padding:16px; }
+  h1 { margin:4px 0; color:#ffd34e; font-size:22px; } p.sub { margin:0 0 14px; color:#b8b2a0; max-width:960px; }
+  figure { margin:0 0 18px; max-width:960px; } canvas { display:block; width:100%; height:auto; border:2px solid #3d3a5c; }
+  figcaption { font-size:13px; margin-top:5px; line-height:1.4; } figcaption b { color:#ffd34e; }
+</style>
+</head>
+<body>
+<h1>Citronnade – la lumière du matin sur la digue</h1>
+<p class="sub">Le matin, la plage est très belle et la lumière magnifique : soleil bas à l'est (à droite), lumière dorée, longues ombres vers l'ouest, mer calme qui scintille, sable mouillé qui reflète le ciel, plage presque vide. Comparaison avec la lumière de midi.</p>
+<div id="vues"></div>
+<script src="moteur.js"></script>
+<script src="personnages.js"></script>
+<script src="poly3d.js"></script>
+<script src="monde3d.js"></script>
+<script>
+const r=rng(77);
+
+// Ombres portées au sol, allongées vers l'ouest (-x) : longueur = hauteur × k.
+function shadowsMorning(k){ const S=[]; const pro='#6e3a33', sand='#b49a72';
+  for(let x=-150;x<36;x+=1.9){ if(STAIRS.some(xs=>Math.abs(x+0.8-xs)<2.2)) continue; const L=3.6*k*0.55;            // cabines sur le sable
+    S.push(quad([x,-2.49,10.75],[x-L,-2.49,10.75],[x-L,-2.49,12.95],[x,-2.49,12.95],sand)); }
+  for(let x=-140;x<-20;x+=22) S.push(quad([x,0.01,0.5],[x-7.5*k,0.01,0.5],[x-7.5*k,0.01,0.66],[x,0.01,0.66],pro));   // lampadaires
+  for(let x=-150;x<36;x+=10){ if(STAIRS.some(xs=>Math.abs(x+1-xs)<3)) continue; S.push(quad([x,0.01,8.45],[x-0.95*k,0.01,8.45],[x+2-0.95*k,0.01,8.98],[x+2,0.01,8.98],pro)); }  // bancs
+  for(let x=-152;x<40;x+=2) S.push(quad([x,0.01,10.0],[x-1.05*k,0.01,10.0],[x-1.05*k,0.01,10.4],[x,0.01,10.4],pro));  // garde-corps
+  S.push(quad([-2.2,0.01,3.0],[-2.2-2.1*k,0.01,3.0],[-0.4-2.1*k,0.01,4.2],[-0.4,0.01,4.2],pro));                     // stand
+  return S; }
+function personShadow(x,z,h,k,col){ return quad([x+0.2,0.012,z-0.15],[x-h*k,0.012,z-0.05],[x-h*k,0.012,z+0.05],[x+0.2,0.012,z+0.15],col); }
+function view(title,caption,o){ const c=document.createElement('canvas'); c.width=RW; c.height=RH; const g=c.getContext('2d');
+  const sk=g.createLinearGradient(0,0,0,RH*0.55); o.sky.forEach((col,i)=>sk.addColorStop(i/(o.sky.length-1),col)); g.fillStyle=sk; g.fillRect(0,0,RW,RH);
+  if(o.sun){ const [sx,sy]=o.sun; g.save(); g.globalAlpha=0.35; g.fillStyle='#fff0c0'; g.beginPath(); g.arc(sx,sy,90,0,7); g.fill(); g.globalAlpha=0.6; g.beginPath(); g.arc(sx,sy,40,0,7); g.fill(); g.globalAlpha=1; g.fillStyle='#fff8e0'; g.beginPath(); g.arc(sx,sy,18,0,7); g.fill(); g.restore(); }
+  const cam=o.cam; T.render(g,M.concat(STAND_M,o.shadows||[]),T.camera(cam.pos,cam.target,cam.fov),{ambient:o.ambient,light:o.light,fog:o.sky[o.sky.length-1],fogFar:1200,sprites:o.sprites});
+  if(o.glitter){ const [sx,sy]=o.sun; for(let i=0;i<260;i++){ const t=Math.random(), y=sy+12+t*70, x=sx+(Math.random()-0.5)*(30+t*260); g.fillStyle='rgba(255,240,200,'+(0.9-t*0.6)+')'; g.fillRect(x,y,4+Math.random()*10,1.5); } }
+  if(o.tint){ g.fillStyle=o.tint; g.fillRect(0,0,RW,RH); }
+  hud3(g,o.hud); const f=document.createElement('figure'); f.appendChild(c); const fc=document.createElement('figcaption'); fc.innerHTML='<b>'+title+'</b> '+caption; f.appendChild(fc); document.getElementById('vues').appendChild(f); }
+// sprites communs : peu de monde le matin
+function morningSprites(k,col){ const S=[], add=(x,z,o,y)=>{ S.push({pos:[x,y||0,z],h:o.h*PX,px:o.h,draw:g=>person(g,-5,0,o)}); if(k&&!y) SHD.push(personShadow(x,z,o.h*PX,k,col)); };
+  S.push({pos:[-1.3,0,4.3],h:31*PX,px:31,draw:g=>camille(g,0,0)});
+  add(4,2.5,rndPerson(r,{shirt:'#e23b2e',pants:'#1a1a1a',walk:true,h:44})); add(9,6,rndPerson(r,{hat:true,h:43})); add(-12,1.5,rndPerson(r,{walk:true,h:42}));
+  [[14,25],[30,40],[-8,32]].forEach(([x,z])=>S.push({pos:[x,-2.5,z],h:1.7,px:44,draw:(o=>g=>person(g,-5,0,o))(rndPerson(r,{}))}));
+  for(let i=0;i<6;i++){ const x=4+i*3; S.push({pos:[x,-2.5,22],h:2.2,px:12,draw:g=>{ P(g,-0.5,-12,1,12,'#ffffff'); P(g,-2,-12,4,6,'#e23b2e'); }}); }   // parasols fermés du plagiste
+  return S; }
+let SHD=[];
+// 1. le matin
+{ SHD=[]; const sp=morningSprites(1.4,'#6e3a33');
+  view('1. 8 h 30 : la lumière du matin.','Soleil bas à l\'est, lumière dorée, longues ombres vers l\'ouest ; mer calme qui scintille ; Camille installe son stand, un joggeur passe, le plagiste prépare ses parasols.',
+    {cam:{pos:[-7,4.6,-3],target:[12,0.8,16],fov:62},sky:['#6f9fd2','#a9c6e0','#f3d9b4','#f7c98a'],sun:[RW*0.86,RH*0.22],glitter:true,ambient:0.45,light:[0.85,0.35,0.3],
+     tint:'rgba(255,180,100,0.10)',shadows:shadowsMorning(1.4).concat(SHD),sprites:sp.concat([SIGN]),hud:'JOUR 2 - VEN 2 JUIL - 8:30'}); }
+// 2. midi, pour comparer
+{ SHD=[]; const sp=morningSprites(0,'#6e3a33');
+  view('2. 13 h : la lumière de midi.','Lumière blanche, ombres courtes sous les objets, ciel bleu franc.',
+    {cam:{pos:[-7,4.6,-3],target:[12,0.8,16],fov:62},sky:['#3f8fd8','#8cc4ec','#d4eaf5'],ambient:0.68,light:[-0.1,1,-0.1],shadows:shadowsMorning(0.25),sprites:sp.concat([SIGN]),hud:'JOUR 2 - VEN 2 JUIL - 13:00'}); }
+</script>
+</body>
+</html>

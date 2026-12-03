@@ -132,7 +132,11 @@ globalThis.CAM = globalThis.CAM || {};
     for (const f of list) {
       if (f.spr) { if (cur !== null) { g.fill(); cur = null; } g.save(); g.translate(f.sx, f.sy); g.scale(f.k, f.k); f.spr.draw(g); g.restore(); continue; }
       if (f.color !== cur) { if (cur !== null) g.fill(); g.fillStyle = cur = f.color; g.beginPath(); }
-      const pp = f.pts; g.moveTo(pp[0][0], pp[0][1]); for (let a = 1; a < pp.length; a++) g.lineTo(pp[a][0], pp[a][1]);
+      // même sens de parcours à l'écran pour toutes les faces : sinon deux faces superposées de même couleur,
+      // regroupées dans un seul tracé, s'annulent (règle de remplissage « nonzero ») et paraissent transparentes
+      const pp = f.pts; let ar = 0; for (let a = 0; a < pp.length; a++) { const b = pp[(a + 1) % pp.length]; ar += pp[a][0] * b[1] - b[0] * pp[a][1]; }
+      if (ar >= 0) { g.moveTo(pp[0][0], pp[0][1]); for (let a = 1; a < pp.length; a++) g.lineTo(pp[a][0], pp[a][1]); }
+      else { g.moveTo(pp[pp.length - 1][0], pp[pp.length - 1][1]); for (let a = pp.length - 2; a >= 0; a--) g.lineTo(pp[a][0], pp[a][1]); }
       g.closePath();
     }
     if (cur !== null) g.fill();

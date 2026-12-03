@@ -52,13 +52,13 @@ function frame(title,caption,cam,meshes,sprites,o){
 const DAY=['#3f8fd8','#8cc4ec','#d4eaf5'];
 const JEU={pos:[9,6.5,-3],target:[-8,0.3,12],fov:58};
 const WORLD=M.concat(STAND_M,FETE);
-function bubbleAt(g,cam,pos,s){ const q=T.project(pos,cam); if(!q) return; g.save(); g.translate(q[0],q[1]); g.scale(3,3); const w=textW(norm(s))+6; P(g,-w/2-0.5,-12.5,w+1,10,'#2b2b2b'); P(g,-w/2,-12,w,9,'#ffffff'); P(g,-1,-3,2,2,'#ffffff'); text(g,s,-w/2+3,-10,'#1a1a1a'); g.restore(); }
+function bubbleAt(g,cam,pos,s){ const q=T.project(pos,cam); if(q) bubbleHD(g,q[0],q[1],s); }
 
 // 1. Matin : la digue pavoisée
 { const r=rng(141); const S=[camilleS(-1.3,4.3)].concat(BEACH_S,[SIGN],crowd(r,10,-40,8,0.5,8,{walk:true}));
   for(let i=0;i<6;i++){ const o=rndPerson(r,{walk:true}); S.push(sp(-30+i*6+r()*3,1+r()*6,o.h*PX,o.h,g=>flagHand(g,o))); }
   frame('1. Le matin, la digue est pavoisée.','Guirlandes de fanions bleu-blanc-rouge au-dessus de la promenade, passants avec des petits drapeaux. Camille a accroché un fanion à son stand ; la demande augmente de 45 %.',JEU,WORLD,S,
-    {sky:DAY,hud:'JOUR 14 - MER 14 JUIL - 10:00 - FETE NATIONALE',after:(g,c)=>bubbleAt(g,c,[-1.3,1.9,4.3],'VIVE LE 14 JUILLET !')}); }
+    {sky:DAY,hud:'JOUR 14 - MER 14 JUIL - 10:00 - FETE NATIONALE',after:(g,c)=>bubbleAt(g,c,[-1.3,1.9,4.3],"Vive le 14 juillet !")}); }
 
 // 2. Fin de matinée : la fanfare défile sur la promenade
 { const r=rng(142); const S=[camilleS(-1.3,4.3)].concat(BEACH_S,[SIGN],crowd(r,14,-30,8,6.5,9,{}));
@@ -73,7 +73,7 @@ function bubbleAt(g,cam,pos,s){ const q=T.project(pos,cam); if(!q) return; g.sav
     const J=placeJet(pos,[1,0,0],{roll:0}); JM.push(J.mesh); S.push(...smokeSprites(J.at([-1.8,-0.95,0]),[1,0,0],420,TRI[i%3],6)); });
   frame('3. La Patrouille de France passe au-dessus de la plage.','Huit Alpha Jet en formation (modèles 3D), fumées bleu-blanc-rouge ; tout le monde lève la tête, Camille montre le ciel du doigt.',cam,WORLD.concat(JM),S,
     {sky:DAY,fogFar:2500,hud:'JOUR 14 - MER 14 JUIL - 15:00',after:(g)=>{
-      const q=T.project([1.6,1.4,1.6],T.camera(cam.pos,cam.target,cam.fov)); if(q){ g.save(); g.translate(q[0],q[1]); g.scale(3,3); const s='LA PATROUILLE DE FRANCE !'; const w=textW(norm(s))+6; P(g,-w/2,-12,w,9,'#ffffff'); text(g,s,-w/2+3,-10,'#1a1a1a'); g.restore(); } }}); }
+      const q=T.project([1.6,1.4,1.6],T.camera(cam.pos,cam.target,cam.fov)); if(q) bubbleHD(g,q[0],q[1],'La Patrouille de France !'); }}); }
 
 // 3b. Les Alpha Jet arrivent de face, depuis la mer
 { const r=rng(147); const cam={pos:[5,1.7,1.5],target:[3,62,380],fov:60};
@@ -99,7 +99,7 @@ function camilleSalute(g){ const sk='#f2c7a5', hair='#8a5a32', x=-5, by=0, y0=-3
   [[0,0,0],[-11,-2,-12],[11,-2,-12],[-22,-4,-24],[22,-4,-24],[0,-3,-26]].forEach(([dx,dy,dz],i)=>{
     const pos=[dx-2,32+dy,74+dz], J=placeJet(pos,[0,0,-1],{}); JM.push(J.mesh); S.push(...smokeSprites(J.at([-1.8,-0.95,0]),[0,0,-1],260,TRI[i%3],3)); });
   frame('3c. Camille salue la patrouille.','Vue depuis Camille, au bord du garde-corps : les Alpha Jet passent juste au-dessus ; Camille lève la main au front, comme un pilote.',cam,WORLD.concat(JM),S,
-    {sky:DAY,fogFar:2500,hud:'JOUR 14 - MER 14 JUIL - 15:03',after:(g,c)=>bubbleAt(g,c,[0,1.55,8.4],'BRAVO LA PATROUILLE !')}); }
+    {sky:DAY,fogFar:2500,hud:'JOUR 14 - MER 14 JUIL - 15:03',after:(g,c)=>bubbleAt(g,c,[0,1.55,8.4],"Bravo la patrouille !")}); }
 
 // 4. Soirée : retraite aux flambeaux avec des lampions
 { const r=rng(144); const S=[camilleS(-1.3,4.3)].concat(BEACH_S,[SIGN],crowd(r,8,-30,8,6.5,9,{}));

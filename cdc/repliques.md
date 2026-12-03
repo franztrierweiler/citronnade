@@ -120,7 +120,7 @@ Statut : brouillon. Toutes les répliques du jeu, existantes et nouvelles, class
 | Mon cerf-volant ! | n° 94 |
 | Waouh, des commandos ! | n° 220 |
 | Regardez, c'est un Rafale, ça fait du bruit ! | n° 221 |
-| Je crois qu'il vient de Toulon, c'est là où j'habite. | n° 221 |
+| Le porte-avions et le Rafale viennent de Toulon, c'est là où j'habite. | n° 221 |
 | La Patrouille de France ! | 14 juillet |
 | C'est toi dans le journal ! | n° 246 |
 | Regarde, c'est le petit garçon qu'on a vu dans le journal ! | n° 246 |

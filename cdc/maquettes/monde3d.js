@@ -205,3 +205,20 @@ function render3d(g,cam,meshes,sprites,o){ o=o||{};
 
 // bandeau d'état à l'échelle de l'image 3D
 function hud3(g,s){ g.save(); g.scale(RW/320,RW/320); hud(g,s); g.restore(); }
+
+// Bulle de dialogue lisible : police vectorielle lissée, trait fin, fond blanc arrondi, pointe vers le personnage.
+// Au-delà d'environ 26 caractères, le texte passe sur deux lignes (coupure à l'espace la plus proche du milieu).
+// (x, y) = pointe de la bulle ; size = hauteur du texte dans le repère courant ; maxW = largeur du repère pour rester dans l'image.
+function splitBubble(s){ if(s.length<=26) return [s]; const mid=s.length/2; let best=-1;
+  for(let i=0;i<s.length;i++) if(s[i]===' '&&(best<0||Math.abs(i-mid)<Math.abs(best-mid))) best=i;
+  return best<0?[s]:[s.slice(0,best),s.slice(best+1)]; }
+function bubbleHD(g,x,y,s,size,maxW){ size=size||20; maxW=maxW===undefined?RW:maxW; g.save();
+  g.font='500 '+size+'px "Segoe UI", "Trebuchet MS", Arial, sans-serif'; const lines=splitBubble(s), lh=size*1.25;
+  const w=Math.max(...lines.map(l=>g.measureText(l).width))+size*1.2, h=lines.length*lh+size*0.55;
+  const bx=maxW?Math.max(size*0.2,Math.min(maxW-w-size*0.2,x-w/2)):x-w/2, by=y-h-size*0.6;
+  g.fillStyle='#ffffff'; g.strokeStyle='#3a3a3a'; g.lineWidth=size*0.08; g.lineJoin='round';
+  g.beginPath(); g.roundRect(bx,by,w,h,size*0.5); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(x-size*0.35,by+h); g.lineTo(x,by+h+size*0.6); g.lineTo(x+size*0.35,by+h); g.fill(); g.stroke();
+  g.fillRect(x-size*0.3,by+h-size*0.2,size*0.6,size*0.3);
+  g.fillStyle='#222222'; g.textAlign='center'; g.textBaseline='middle';
+  lines.forEach((l,i)=>g.fillText(l,bx+w/2,by+size*0.28+lh*(i+0.5))); g.restore(); }

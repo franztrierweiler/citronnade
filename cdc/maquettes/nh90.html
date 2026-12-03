@@ -57,7 +57,7 @@ const r=rng(220), digueCrowd=()=>{ const S=[]; for(let i=0;i<10;i++) S.push(pers
   [0.35,0.62,0.85].forEach(f=>{ const o=soldierO(); S.push({pos:[door[0],-2.5+(door[1]+2.5)*f-1.6,door[2]],h:44*PX,px:44,draw:g=>soldier(g,o)}); });
   [[-12,40],[-10.5,44],[-22,38],[-24,45]].forEach(([x,z])=>{ const o=soldierO(); S.push({pos:[x,-2.5,z],h:44*PX,px:44,draw:g=>soldier(g,o)}); });
   scene('2. Vol stationnaire : les commandos descendent à la corde.','Le souffle du rotor soulève le sable ; trois commandos glissent le long de la corde, d\'autres sont déjà en position sur la plage.',cam,h,tapeMeshes(-40,0,26).concat(rope),S,
-    (g,c)=>{ const q=T.project([0,1.4,8.8],c); if(q){ g.save(); g.translate(q[0],q[1]); g.scale(3,3); const s='WAOUH, DES COMMANDOS !'; const w=textW(norm(s))+6; P(g,-w/2,-12,w,9,'#ffffff'); text(g,s,-w/2+3,-10,'#1a1a1a'); g.restore(); } }); }
+    (g,c)=>{ const q=T.project([0,1.4,8.8],c); if(q) bubbleHD(g,q[0],q[1],'Waouh, des commandos !'); }); }
 // 3. départ
 { const cam={pos:[4,3,-2],target:[-20,16,60],fov:60}, h=placeModel(nh90Mesh(1.6),[-50,30,90],[-1,0,0.3],{pitch:-0.18,roll:-0.15});
   scene('3. Les commandos remontent, l\'hélicoptère repart.','Il prend de la vitesse vers l\'ouest, nez baissé, en virage vers les Vaches Noires ; la plage rouvre.',cam,h,[],digueCrowd()); }

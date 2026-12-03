@@ -84,7 +84,7 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 - Le stand de Camille est sur la digue côté casino, à environ 1 km à l'est des Vaches Noires (décidé). La vue drone peut partir des falaises et longer la plage jusqu'au stand.
 - Rendu 3D en 960×540 ; personnages dessinés en formes arrondies (moins pixelisés).
 - Le ciel, la lumière et la mer suivent la météo et l'heure (matin, grosse chaleur, pluie, coucher de soleil, nuit du 14 juillet).
-- Le matin, la plage est très belle et la lumière magnifique (décidé). **[Proposition]** Soleil bas à l'est (à droite de la vue de jeu), lumière dorée et douce, longues ombres des passants et des cabines vers l'ouest, mer calme qui scintille, sable mouillé qui reflète le ciel, plage presque vide. À midi, lumière blanche et ombres courtes ; le soir, soleil couchant au nord-ouest, côté Vaches Noires.
+- Le matin, la plage est très belle et la lumière magnifique (décidé ; rendu validé sur `maquettes/matin.html`). Soleil bas à l'est (à droite de la vue de jeu), lumière dorée et douce, longues ombres des passants et des cabines vers l'ouest, mer calme qui scintille, sable mouillé qui reflète le ciel, plage presque vide. À midi, lumière blanche et ombres courtes ; le soir, soleil couchant au nord-ouest, côté Vaches Noires.
 - Camille : sprite de cam-anim (environ 18×34 px), tenue d'été.
 - Les sprites des personnages gardent leur dessin pixel art (sprites de cam-anim réutilisés tels quels). **[Proposition]**
 - Repères locaux possibles : ligne du méridien de Greenwich sur la digue, clin d'œil au Paléospace.
@@ -180,7 +180,7 @@ Calendrier de référence **[Proposition]** (numéros du catalogue `animations-p
 | | J31 sam 31 | Rallye de voitures anciennes (239) |
 | 6 | J33 – J36 lun 2 – jeu 5 août | Trampolines du club Dickey (214) |
 | | J35 mer 4 | Tournage d'un film (240) |
-| | J37 ven 6 | Porte-avions et Rafale (221, annoncé par le marchand de journaux 222) |
+| | J37 – J38 ven 6 – sam 7 | Porte-avions visible au loin pendant deux jours ; passage du Rafale le premier jour (221) ; plusieurs Rafale appontent pendant les deux jours (247) ; annoncé la veille par le marchand de journaux (222) |
 | | J39 dim 8 | Braderie (171) |
 | 7 | J41 mar 10 | Hélicoptère de secours d'un véliplanchiste (204, sans annonce) |
 | | J43 jeu 12 | Concert près du casino (232) |

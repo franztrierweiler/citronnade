@@ -87,7 +87,7 @@ function vanH3d(x,z0){ const z1=z0+2, G='#a9ada8', D='#959993', DK='#2b2f33', GL
   for(let k=0;k<4;k++){ const cx=x+0.32+k*0.6; out.push(boxM([cx,1.0,z1+0.05],[cx+0.5,1.25,z1+0.5],'#c79a52'));
     for(let j=0;j<3;j++) out.push(boxM([cx+0.05+j*0.15,1.25,z1+0.15],[cx+0.15+j*0.15,1.33,z1+0.3],k===2?'#e8a020':'#f5d614')); }
   return out; }
-function bubbleSprite(pos,s){ const w=textW(norm(s))+6; return {pos,h:0.45,px:18,bias:50,draw:g=>{ P(g,-w/2-0.5,-18.5,w+1,10,'#2b2b2b'); P(g,-w/2,-18,w,9,'#ffffff'); P(g,-1,-9,2,2,'#ffffff'); text(g,s,-w/2+3,-16,'#1a1a1a'); }}; }
+function bubbleSprite(pos,s){ return {pos,h:0.45,px:18,bias:50,draw:g=>bubbleHD(g,0,-2,s,6,0)}; }
 const VAN=vanH3d(-2.5,-6.6);
 const CRATES=[]; [[-0.2,1.2,0],[0.45,1.2,0],[0.1,1.25,0.3]].forEach(([x,z,y])=>{ CRATES.push(boxM([x,y,z],[x+0.55,y+0.3,z+0.4],'#c79a52'));
   for(let k=0;k<4;k++) CRATES.push(boxM([x+0.05+k*0.12,y+0.3,z+0.1],[x+0.14+k*0.12,y+0.38,z+0.2],'#f5d614')); });
@@ -96,7 +96,7 @@ function livraison(){ const r=rng(31), sp=BEACH_S.concat([SIGN]);
   sp.push({pos:[1.6,0,-3.7],h:44*PX,px:44,draw:g=>{ person(g,-5,0,pr); P(g,-6,-30,12,7,'#c79a52'); P(g,-6,-30,12,1,'#8a6a2a'); lemon(g,-4,-33); lemon(g,0,-33); }});
   sp.push({pos:[3.0,0,-2.6],h:31*PX,px:31,draw:g=>camille(g,0,0)});
   sp.push({pos:[2.5,0,-0.8],h:31*PX*0.5,px:16,draw:g=>skateboard(g,-9,0)});
-  sp.push(bubbleSprite([2.3,1.7,-3.3],'BONJOUR CAMILLE ! TES CITRONS'));
+  sp.push(bubbleSprite([2.3,1.7,-3.3],'Bonjour Camille ! Tes citrons.'));
   sp.push({pos:[-1.1,2.0,-3.95],h:0.4,px:13,bias:1,draw:g=>{ text(g,'PRIMEUR RANVEL',-28,-13,'#ffffff'); text(g,'VILLERS-SUR-MER',-30,-6,'#ffe9a0'); }});
   for(let i=0;i<5;i++) sp.push(personSprite(r,-40+r()*30,1+r()*7,{walk:true}));
   return sp; }
@@ -193,8 +193,8 @@ function gauge(g,x,y,r,kind){ g.fillStyle='#0b0d11'; g.beginPath(); g.arc(x,y,r+
   // cercle sur le stand de Camille et message radio
   const c=T.camera(CAMP.pos,CAMP.target,CAMP.fov), q=T.project([-1.3,0,3.4],c);
   if(q){ g.strokeStyle='#ffd34e'; g.lineWidth=3; g.beginPath(); g.arc(q[0],q[1],22,0,Math.PI*2); g.stroke(); }
-  g.save(); g.scale(3,3); const s1="RADIO : C'EST LE PETIT GARCON QUI VEND DES CITRONNADES !";
-  P(g,8,22,textW(norm(s1))+8,10,'rgba(10,20,40,0.85)'); text(g,s1,12,25,'#7cff8a'); g.restore();
+  g.save(); g.font='bold 24px "Trebuchet MS", Arial, sans-serif'; const s1="Radio : « C'est le petit garçon qui vend des citronnades ! »", w1=g.measureText(s1).width+28;
+  g.fillStyle='rgba(10,20,40,0.85)'; g.beginPath(); g.roundRect(24,64,w1,40,10); g.fill(); g.fillStyle='#7cff8a'; g.textBaseline='middle'; g.fillText(s1,38,85); g.restore();
   hud3(g,'14 JUILLET - PATROUILLE DE FRANCE');
   const f=document.createElement('figure'); f.appendChild(off);
   const fc=document.createElement('figcaption'); fc.innerHTML="<b>7. Depuis le cockpit d'un Alpha Jet de la Patrouille de France.</b> Verrière monobloc à arceau épais et rétroviseurs, pare-soleil avec viseur à réflecteur, instruments ronds (horizon artificiel, badin, altimètre, variomètre, cap, tours des deux réacteurs), manche à balai. En bas, la plage de Villers ; le stand de Camille est repéré (cercle jaune). Radio : « C'est le petit garçon qui vend des citronnades ! » ; l'ailier le plus proche salue militairement tout en pilotant.";
