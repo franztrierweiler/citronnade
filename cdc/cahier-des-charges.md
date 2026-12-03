@@ -63,8 +63,9 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 | 9 h – 21 h | Vente en temps accéléré, en 3 tranches météo de 4 heures. |
 | en journée | Le joueur peut préparer la commande du lendemain. **[Proposition]** il peut aussi changer le prix, presser des verres d'avance, lancer une publicité du jour, consulter le carnet météo, fermer plus tôt. |
 | 17 h | Bulletin météo marine pour le lendemain, sur la petite radio posée sur le stand **[Proposition : heure et lieu]** ; la vente continue. La maquette 4 (radio chez les grands-parents) est à reprendre dans ce sens. |
+| fin d'après-midi | Rappel des tâches du soir (décidé), tout l'été. **[Proposition]** Vers 16 h 30, une petite liste à cocher s'affiche sur le téléphone de Camille : écouter la météo de 17 h, vérifier les stocks, passer la commande avant 18 h, choisir la publicité du lendemain. Chaque tâche se coche d'elle-même quand elle est faite ; à 17 h 45, si la commande n'est pas passée, le téléphone vibre et le voyant d'alerte clignote. |
 | avant 18 h | Commande au primeur pour le lendemain (citrons, sucre, gobelets, glace). **[Proposition]** les achats d'équipement se font aussi le soir et arrivent le lendemain. |
-| soir | Bilan de la journée, remarques des clients, Camille plie le stand et rentre en skate. Le 14 juillet, la vente se prolonge jusqu'à 23 h pour le feu d'artifice **[Proposition]**. |
+| soir | Bilan de la journée, remarques des clients, Camille plie le stand et rentre en skate. La nuit tombe à l'écran (décidé) : le ciel passe à l'orange puis au bleu nuit, les réverbères de la digue et les fenêtres des villas s'allument, le casino s'illumine. **[Proposition]** Le coucher du soleil suit le vrai calendrier de Villers (vers 22 h début juillet, vers 20 h 45 fin août) : en août, Camille plie le stand à la tombée du jour. Puis la date bascule à l'écran (décidé) : **[Proposition]** une page de calendrier se tourne (« Jeudi 1er juillet » → « Vendredi 2 juillet ») avec un petit bruit de page, avant le lever du jour sur la digue à 9 h. Le 14 juillet, la vente se prolonge jusqu'à 23 h pour le feu d'artifice **[Proposition]** ; la météo de la tranche 17 h – 21 h continue jusqu'à 23 h (décidé). |
 
 ### Calendrier
 
@@ -107,7 +108,9 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 
 - Argent : 50 €, donnés par les grands-parents.
 - Matériel : table pliante, chaise, presse-agrume manuel, 50 gobelets en carton.
-- Stock : 5 kg de citrons, 1 kg de sucre.
+- Stock : 2 kg de citrons (80 verres), 1 kg de sucre (100 verres). Les 50 gobelets limitent volontairement le premier jour à 50 verres : les clients disent « Plus de verres ? » et le joueur apprend à équilibrer sa commande (décidé).
+- Affichage des prix : Camille n'a pas d'ardoise au départ. Le premier jour, le policier municipal lui rappelle qu'il faut afficher ses prix, puis le maire lui offre une ardoise (n° 256, décidé). L'ardoise affiche ensuite le prix du jour.
+- Glace : aucune commande n'a pu être passée la veille ; le premier matin, M. Ranvel passe sur la digue et offre 3 kg de glace (30 verres) pour souhaiter bonne chance à Camille (décidé).
 - Le 1er juillet, Camille arrive sur la digue en skateboard avec son matériel.
 
 ## 7. Production
@@ -141,7 +144,9 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 
 ### Nombre de clients potentiels
 
-Population de base × facteur météo de la tranche × calendrier (week-end, fériés) × bonus d'équipement × publicité × réputation × hasard. Les bonus sont détaillés aux § 11 à 13.
+Population de base × facteur météo de la tranche × calendrier (week-end, fériés) × (1 + somme des bonus d'équipement) × publicité × réputation × hasard. Les bonus sont détaillés aux § 11 à 13.
+
+Combinaison des bonus (décidé) : les bonus d'équipement (stand, TPE, paiement par téléphone) s'additionnent entre eux ; par exemple stand +40 %, TPE +30 % et téléphone +15 % donnent +85 %. Ce total est ensuite multiplié par la météo, le calendrier, la publicité et la réputation.
 
 ### Événements qui modifient l'affluence
 
@@ -163,7 +168,7 @@ Calendrier de référence **[Proposition]** (numéros du catalogue `animations-p
 
 | Semaine | Jour | Événement |
 |---|---|---|
-| 1 | J1 jeu 1 juil. | Arrivée de Camille en skate (date fixe) |
+| 1 | J1 jeu 1 juil. | Arrivée de Camille en skate ; le policier rappelle l'affichage des prix, le maire offre l'ardoise (256) (date fixe) |
 | | J3 sam 3 | Grands départs du week-end (223) |
 | | J4 dim 4 | 4 juillet : grand concours de châteaux de sable, drapeau américain hissé (255, date fixe) |
 | 2 | J6 mar 6 | Groupe de joggeurs (213) |
@@ -205,7 +210,7 @@ Calendrier de référence **[Proposition]** (numéros du catalogue `animations-p
 ### Décision d'achat (modèle validé)
 
 - Chaque client a un prix maximal, tiré au hasard autour d'un prix de référence ; il achète si le prix affiché est inférieur ou égal, sinon il repart.
-- Prix de référence : 1,50 € au départ, augmenté par la chaleur, le niveau du stand, les verres de luxe, la caisse enregistreuse et la réputation. Exemples visés : table pliante, gobelet, 22 °C → 1,50 € ; table de luxe, gobelet, 28 °C → 2,50 € ; très belle table, verre de luxe, 33 °C → 4,00 €.
+- Prix de référence : 1,50 € au départ, augmenté par la chaleur, le niveau du stand, les verres de luxe, la caisse enregistreuse et la réputation. Bonus de chaleur par palier, lisible pour un enfant (décidé) : 18 à 26 °C +0 € ; 26 à 29 °C +0,40 € ; 29 à 32 °C +0,70 € ; plus de 32 °C +1,00 €. Exemples visés : table pliante, gobelet, 22 °C → 1,50 € ; table de luxe, gobelet, 28 °C → 2,50 € ; très belle table, verre de luxe, 33 °C → 4,00 €.
 - Clients étrangers (bulles en anglais, allemand, néerlandais) : ils achètent plus. **[Proposition]** prix maximal +20 %, parfois deux verres ; 15 % des clients en juillet, 25 % en août.
 - Citronnade tiède (plus de glace) : prix maximal −30 %.
 
@@ -249,9 +254,9 @@ Les colonnes Prix à Prix de référence sont validées comme ordre de grandeur 
 | Caisse enregistreuse | 250 € | rassure les clients **[Proposition : +prix de référence, comme l'auvent]** |
 | Terminal de paiement (TPE) | 450 € | +30 % de clients (la carte est le moyen préféré) ; 1 % de frais sur la recette par carte. **[Proposition]** 60 % de la recette passe alors par carte |
 | Paiement par téléphone | gratuit | +15 % de clients, surtout des jeunes ; 2 % de frais par transaction |
+| Drone de livraison | 1 200 € | § 14 |
 
 Les bonus du TPE et du paiement par téléphone sont des clients nouveaux : sans ces équipements, ces clients ne viennent pas, et aucune réputation n'est perdue. **[Proposition]**
-| Drone de livraison | 1 200 € | § 14 |
 
 ## 13. Publicité
 
@@ -272,6 +277,7 @@ Le prix d'une campagne suit son impact. Chaque achat supplémentaire du même su
 - Le client commande par téléphone ; la commande géolocalise l'acheteur sur la plage. **[Proposition]** Le drone nécessite l'abonnement paiement par téléphone.
 - Service premium : 1 € de supplément par verre livré.
 - Sans batterie d'appoint (stand de niveau 0 à 2), le drone s'arrête après 10 livraisons dans la journée.
+- Rentabilité (décidé) : sans batterie, le drone rapporte environ 13 € nets par jour et ne se rembourse pas dans l'été ; les chiffres restent tels quels. Le conseiller Franz déconseille l'achat tant que Camille n'a pas la table de luxe (niveau 3, avec batterie).
 - **[Proposition]** Le drone touche une clientèle de plage, en plus de celle du stand ; il reste au sol par vent fort (donnée du bulletin) ; son débit dépend de la durée d'un aller-retour (laissé au constructeur).
 - Animations à soigner : séquence détaillée en annexe.
 
@@ -286,7 +292,8 @@ Le prix d'une campagne suit son impact. Chaque achat supplémentaire du même su
 
 ## 16. Interface
 
-- **Tableau de bord** (haut droite), mis à jour à chaque transaction. **[Proposition : contenu]** recette, verres vendus, clients perdus, citrons, sucre, gobelets et glace restants, paiements carte / téléphone / espèces, pourboires, état du drone (au sol, en vol, en retour). Se replie en icône sur petit écran.
+- **Tableau de bord** (haut droite), mis à jour à chaque transaction, consultable à tout moment de la journée (décidé). Replié, il montre le minimum en symboles, pour rester compact (décidé) : une pièce pour le chiffre d'affaires du jour, puis un citron, un morceau de sucre, un gobelet et un glaçon, chacun suivi de sa quantité (exemple : « 🪙 86 € · 🍋 3,5 kg · 🧊 4 kg… », dessinés dans le style du jeu) ; un symbole passe en rouge quand le stock devient bas. Déplié, il montre tout le reste (décidé). **[Proposition : contenu]** recette, verres vendus, clients perdus, citrons, sucre, gobelets et glace restants, paiements carte / téléphone / espèces, pourboires, état du drone (au sol, en vol, en retour). Sur petit écran, il est replié par défaut.
+- **Bouton « Business Intelligence »** (décidé) : ouvre des graphes de suivi, consultables à tout moment. Chiffre d'affaires et bénéfice par jour depuis le début de l'été, évolution des stocks (citrons, sucre, gobelets, glace), et la météo de chaque jour en symbole sous l'axe des jours, pour voir l'impact du temps sur les ventes. **[Proposition]** Bâtons pour le chiffre d'affaires et le bénéfice (bénéfice négatif sous l'axe, en rouge), courbes pour les stocks ; petits repères pour les événements, les publicités et les achats d'équipement ; un toucher sur un jour affiche son détail (température, verres vendus, clients perdus, prix du verre). Le conseiller Franz commente parfois un graphe par message (« Regarde : tes meilleurs jours sont les jours de grand soleil »).
 - **Coûts du jour** : marchandises, publicité, électricité du drone, frais de carte et de téléphone, casse. Les achats d'équipement sont des investissements, suivis à part.
 - **Point mort** : nombre de verres à vendre au prix du jour pour couvrir les coûts du jour ; barre qui se remplit et change de couleur une fois franchie.
 - **Voyant d'alerte** : manque de citrons, de sucre, de gobelets, de glace, batterie du drone.

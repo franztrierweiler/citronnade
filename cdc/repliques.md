@@ -172,6 +172,15 @@ Statut : brouillon. Toutes les répliques du jeu, existantes et nouvelles, class
 | Livreur de remplacement | Je remplace le primeur aujourd'hui ! | n° 209 |
 | Maître-nageur | Une pause bien méritée. | n° 63 |
 | Maître-nageur | Demain, drapeau rouge, ça va souffler. | n° 225 (indice) |
+| Policier municipal | Bonjour jeune homme ! Un commerçant doit toujours afficher ses prix. | jour 1, matin (n° 256) |
+| Policier municipal | Ce n'est pas une amende, c'est un conseil ! | jour 1, juste après |
+| Camille | Je n'ai rien pour écrire mes prix… | jour 1, réponse au policier |
+| Client | C'est combien ? | jour 1, avant l'ardoise |
+| Maire | Bonjour Camille ! On m'a dit qu'un jeune commerçant s'installait sur la digue. | jour 1, après-midi (n° 256) |
+| Maire | Voici une ardoise et une craie, pour afficher tes prix. | jour 1, il offre l'ardoise |
+| Maire | Villers a besoin de jeunes entrepreneurs comme toi. Bon courage ! | jour 1, il repart |
+| Camille | Merci, monsieur le maire ! | jour 1 |
+| Maire | Ton ardoise est toujours là, c'est bien ! | n° 241, visite de fin d'été |
 | Policier municipal | Tout est en ordre ! | n° 67 |
 | Policier municipal | La plage est fermée pour l'exercice, merci de rester sur la digue. | n° 220 |
 | Journaliste | Camille, votre secret ? | n° 70 |
