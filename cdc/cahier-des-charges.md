@@ -5,7 +5,7 @@ Date : 2026-12-02 · Statut : validé
 Légende : toutes les règles sont validées par le commanditaire (l'oncle Franz). **[Hypothèse]** = chiffre provisoire, à ajuster après simulation.
 
 Annexes :
-- [`animations-passants.md`](animations-passants.md) — 100 animations de passants et séquence du drone de livraison.
+- [`animations-passants.md`](animations-passants.md) — catalogue des animations (267 entrées) et séquence du drone de livraison.
 - [`repliques.md`](repliques.md) — répliques des personnages, messages du téléphone et annonces.
 - Maquettes (ouvrir dans un navigateur) : [`maquettes/digue3d.html`](maquettes/digue3d.html) (digue en 3D, livraison, drone, cockpit), [`maquettes/galerie3d.html`](maquettes/galerie3d.html) (animations), [`maquettes/quatorze-juillet.html`](maquettes/quatorze-juillet.html), [`maquettes/objets.html`](maquettes/objets.html), [`maquettes/alphajet.html`](maquettes/alphajet.html).
 
@@ -42,9 +42,10 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 
 ## 3. Contraintes
 
-- Publication sur GitHub Pages, depuis un dépôt public.
+- Publication sur GitHub Pages, depuis un dépôt public ; jeu en ligne seulement (pas d'installation ni de mode hors ligne).
 - JavaScript sans bibliothèque ni outil de build (approche retenue, § 17).
 - Navigateurs récents sur PC, tablette et téléphone ; jeu en paysage, commandes à la souris et au doigt.
+- Appareil cible : une tablette récente (moins de 5 ans), à 30 images par seconde ; sur un appareil plus lent, le jeu réduit le nombre de passants et d'effets.
 - Sauvegarde dans `localStorage` (pas de cookie : non enregistré en `file://` par Chrome et limité à 4 Ko).
 - Durée d'une journée de jeu : environ 5 minutes en accéléré.
 
@@ -298,6 +299,7 @@ Le prix d'une campagne suit son impact. Chaque achat supplémentaire du même su
 ## 15. Fournisseurs et commandes
 
 - Le primeur de Villers, M. Ranvel, livre vers 9 h. Commande à passer avant 18 h la veille.
+- Unités de commande : citrons au kg, sucre au kg, gobelets par 100, glace au kg (1 € le kg) ; chaque quantité se règle avec des boutons + et −.
 - Les prix varient d'un jour à l'autre. ±20 % autour de prix moyens : citrons 3 €/kg, sucre 1,50 €/kg, glace 1 €/kg, gobelets 5 € les 100 ; légère hausse en août et par forte chaleur.
 - Certains jours, le camion est en retard. Il arrive entre 10 h et 12 h ; Camille vend jusque-là le stock de la veille.
 - Certains jours, le primeur ne peut pas livrer du tout : un autre livreur dépanne Camille et apporte la commande en camionnette. Livraison entre 9 h 30 et 10 h 30, sans surcoût ; la camionnette est blanche, avec un logo inventé de grossiste.
@@ -315,6 +317,7 @@ Le prix d'une campagne suit son impact. Chaque achat supplémentaire du même su
 - **Bandeau de messages** (bas d'écran) : événements brefs (pourboire, don, retour du drone).
 - **Bouton vue drone** : la caméra survole la digue et montre Camille au travail ; la vue se déclenche aussi seule, assez souvent. Les animations de plage (baignade, jeux, drapeaux du poste de secours, marée) se voient surtout pendant cette vue. De temps en temps, le drone s'approche du stand et filme Camille au travail en plan rapproché.
 - **Plan rapproché sur les actions de Camille** : quand Camille fait une action visible, on le voit la faire, et la caméra zoome sur lui quelques secondes avant de revenir à la vue du jeu. Actions concernées : écrire sur l'ardoise (nouveau prix, annonce du Jour spécial, premier prix le jour 1), recevoir la livraison, installer un nouvel équipement, accrocher une affiche, compter la caisse le soir. Le temps de jeu est suspendu pendant le zoom, qui dure 2 à 3 secondes et peut être passé d'un toucher.
+- **Changer le prix** : un toucher sur l'ardoise ouvre deux boutons + et − ; pas de 0,10 €, de 0,50 € à 6,00 € ; Camille réécrit le prix en plan rapproché.
 - **Textes courts** : pas de lecture à voix haute ; toutes les bulles tiennent en 2 lignes au plus et les messages de l'oncle Franz en 3 lignes, pour un lecteur de 8 ans.
 - **Bandeau d'état** (haut gauche) : jour, date, température, argent.
 - En portrait, invitation à tourner l'appareil.
@@ -340,12 +343,12 @@ Rendu du décor :
 | **Décor 3D à facettes + sprites 2D**, moteur `poly3d.js` repris de cam-anim (sans bibliothèque), étendu aux sprites triés avec les faces | **oui** | Vraie profondeur, caméra mobile (vue drone réelle), aucune dépendance |
 | Three.js (WebGL) | non | Ajoute une bibliothèque, s'éloigne du pixel art |
 
-- Sauvegarde automatique dans `localStorage` ; export et import de la partie dans un fichier.
+- Sauvegarde automatique dans `localStorage`, une seule partie par appareil (le héros est toujours Camille) ; export et import de la partie dans un fichier, pour en garder une de côté.
 - Son : bruitages générés par Web Audio (vagues, mouettes, presse-agrume, caisse, bip du TPE, hélices du drone, klaxon) ; jingle de 2 secondes au début de chaque journée ; bouton pour couper le son. Le son s'active au premier toucher (écran titre).
 
 ## 18. Début de partie et aide
 
-1. Écran titre avec la digue en fond ; « Touche pour commencer » active le son.
+1. Écran titre avec la digue en fond ; « Touche pour commencer » active le son. En petit : « D'après Citronnade, Hebdogiciel 1985 (Exelvision EXL100) » ; une page de crédits (l'oncle Franz, Camille).
 2. Introduction : Camille arrive en skate le 1er juillet ; les grands-parents lui remettent 50 €.
 3. Les cinq premiers jours sont guidés. Assistance dégressive : jours 1-2 explications et quantités proposées ; jours 3-4 conseils ; jour 5 alertes seulement.
 4. Premier bulletin commenté (par le grand-père), puis le joueur décode seul.
@@ -382,6 +385,7 @@ Pendant une partie (Scrooble ou 7 familles) : une partie fait avancer l'horloge 
 ## 19. Fin de partie
 
 - Le 31 août, un journaliste d'un magazine économique (titre inventé, équivalent de Challenges) vient récompenser Camille.
+- Après la couverture : « Rejouer l'été », avec une nouvelle météo et des événements mélangés selon une nouvelle graine ; le meilleur résultat est gardé dans un tableau des records, sur l'appareil.
 - L'évaluation porte sur le chiffre d'affaires, le bénéfice et la rentabilité.
   - chiffre d'affaires : ventes de l'été, pourboires et suppléments de livraison compris ;
   - bénéfice : argent final + 50 % de la valeur d'achat du matériel − 50 € de départ − dons reçus ;
@@ -411,5 +415,7 @@ Le jeu est livré en trois versions, chacune jouable :
 | V1 | Boucle de jeu complète (bulletin, commande, prix, vente, bilan), digue en 3D, environ 30 animations, ardoise, barre de suivi, conseil du soir, rappel du soir, tombée de la nuit, sauvegarde, parcours rapide |
 | V2 | Événements du calendrier et annonces de la veille, Jour spécial, jours gris et mini-jeux (Scrooble, 7 familles, morpion), Business Intelligence, défis de fin d'été |
 | V3 | Drone de livraison, aéronavale (Charles de Gaulle, Rafale, NH90), Patrouille de France, grands événements, catalogue complet des animations |
+
+Animations de la V1 (32), numéros du catalogue : 1, 2, 3, 4, 5, 8, 9, 15, 20, 21, 36, 39, 42, 48, 61, 62, 65, 66, 72, 73, 76, 78, 80, 81, 100, 103, 104, 106, 109, 110, 112, 256. Elles couvrent la vente et ses indices (prix, file, rupture, glace), les personnages récurrents, la livraison, l'ardoise, les signes du temps du lendemain et la tombée de la nuit.
 
 **Parcours rapide** (dès la V1) : un bouton réservé au commanditaire, pour valider l'ensemble du jeu. Les 62 jours se jouent automatiquement, à 10 secondes par jour (environ 10 minutes pour l'été) : chaque soir, les conseils de l'oncle Franz sont appliqués comme commande ; on voit le début des animations et des événements de chaque jour, puis la bascule de date. À la fin, le bilan de l'été et la couverture du magazine s'affichent comme dans une vraie partie.
