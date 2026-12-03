@@ -1,0 +1,206 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { euros, kgText, lowStock, priceControls, breakEven, stockAt, liveDay, slotAt } from '../src/ui/hud.js';
+import { tomorrowPrices, stepQty, eveningCost, applyEvening, catalog, coverText, helpLines, prepareMax } from '../src/ui/panels.js';
+import { franzLines } from '../src/ui/phone.js';
+import { initialState, placeOrder, buy, buyAd } from '../src/sim/game.js';
+import { simulateDay } from '../src/sim/day.js';
+import { orderCost } from '../src/sim/economy.js';
+
+const NB = ' ';
+
+test('euros : virgule française, espace insécable, milliers', () => {
+  assert.equal(euros(1.5), `1,50${NB}€`);
+  assert.equal(euros(0.1 + 0.2), `0,30${NB}€`);
+  assert.equal(euros(86.4, 0), `86${NB}€`);
+  assert.equal(euros(3245.1), `3 245,10${NB}€`);
+  assert.equal(euros(-3.2), `−3,20${NB}€`);
+  assert.equal(euros(-0.001), `0,00${NB}€`);
+});
+
+test('kgText : une décimale, sans ,0', () => {
+  assert.equal(kgText(3.5), `3,5${NB}kg`);
+  assert.equal(kgText(4), `4${NB}kg`);
+  assert.equal(kgText(0.04), `0${NB}kg`);
+  assert.equal(kgText(1.96), `2${NB}kg`);
+});
+
+test('lowStock : moins de 10 verres, glace < 1 kg au-dessus de 26 °C', () => {
+  const ok = { lemons: [{ kg: 0.25, day: 1 }], sugarKg: 0.1, iceKg: 0.5, cups: 10, luxe: 0 };
+  assert.deepEqual(lowStock(ok, 'main', 26), { lemons: false, sugar: false, cups: false, ice: false });
+  const low = { lemons: [{ kg: 0.2, day: 1 }], sugarKg: 0.09, iceKg: 0.9, cups: 9, luxe: 0 };
+  assert.deepEqual(lowStock(low, 'main', 27), { lemons: true, sugar: true, cups: true, ice: true });
+  // verres de luxe : les gobelets ne comptent plus ; presse à colonne : 48 verres par kg
+  assert.equal(lowStock({ ...low, luxe: 30 }, 'main', 20).cups, false);
+  assert.equal(lowStock({ ...low, lemons: [{ kg: 0.2, day: 1 }] }, 'colonne', 20).lemons, true);
+  assert.equal(lowStock({ ...low, lemons: [{ kg: 0.21, day: 1 }] }, 'colonne', 20).lemons, false);
+});
+
+test('priceControls : + coupé à 6,00 €, − coupé à 0,50 €, centimes flottants', () => {
+  assert.deepEqual(priceControls(6), { plus: false, minus: true, text: `6,00${NB}€` });
+  assert.deepEqual(priceControls(0.5), { plus: true, minus: false, text: `0,50${NB}€` });
+  assert.deepEqual(priceControls(0.1 * 3 + 0.2 + 5.5), { plus: false, minus: true, text: `6,00${NB}€` }); // 6,0000000001
+  assert.deepEqual(priceControls(0.49999999), { plus: true, minus: false, text: `0,50${NB}€` });
+  assert.deepEqual(priceControls(1.5), { plus: true, minus: true, text: `1,50${NB}€` });
+  assert.deepEqual(priceControls(NaN), { plus: true, minus: true, text: `1,50${NB}€` });
+});
+
+test('breakEven : part remplie, franchi', () => {
+  assert.deepEqual(breakEven(12, 24), { ratio: 0.5, passed: false });
+  assert.deepEqual(breakEven(30, 24), { ratio: 1, passed: true });
+  assert.deepEqual(breakEven(0, 0), { ratio: 1, passed: true });
+});
+
+test('slotAt : tranches 9–13, 13–17, 17–21 h', () => {
+  assert.equal(slotAt(0), 0); assert.equal(slotAt(239), 0); assert.equal(slotAt(240), 1); assert.equal(slotAt(480), 2); assert.equal(slotAt(800), 2);
+});
+
+// Matin du jour 4, chaud, commande livrée en retard : stockAt doit rejouer exactement la simulation.
+function morning(deliveryMinute) {
+  const s = initialState(7);
+  const hot = { temp: 30, rain: false };
+  s.weather[3] = { ...s.weather[3], slots: [hot, { temp: 33, rain: false }, hot] };
+  const state = { ...s, day: 4, price: 1.8, stock: { lemons: [{ kg: 0.6, day: 3 }], sugarKg: 0.5, iceKg: 2, cups: 40, luxe: 0 },
+    order: { lemonsKg: 3, sugarKg: 1, iceKg: 5, cups100: 1 }, equipment: { ...s.equipment, tpe: true, phone: true } };
+  return { state, ...simulateDay(state, { deliveryMinute }) };
+}
+
+test('stockAt(720) = stock de fin de simulation, livraison à l’heure ou en retard', () => {
+  for (const dm of [0, 95]) {
+    const { state, timeline, stock } = morning(dm);
+    assert.deepEqual(stockAt(state, timeline, 720), stock);
+  }
+});
+
+test('stockAt : avant la livraison tardive, la commande n’est pas là', () => {
+  const { state, timeline } = morning(95);
+  assert.equal(stockAt(state, timeline, 94).cups <= 40, true);
+  assert.equal(stockAt(state, timeline, 95).cups > 100, true);
+});
+
+test('liveDay : chiffres cumulés jusqu’à la minute, exacts le soir', () => {
+  const { state, timeline, report } = morning(0);
+  const end = liveDay(state, report, timeline, 720);
+  assert.equal(end.report.revenue, report.revenue);
+  assert.equal(end.report.glassesSold, report.glassesSold);
+  assert.equal(end.report.tips, report.tips);
+  assert.equal(end.report.fees, report.fees);
+  assert.deepEqual(end.report.lostReasons, report.lostReasons);
+  assert.equal(end.report.clientsLost, report.clientsLost);
+  assert.equal(end.money, Math.round((state.money + report.revenue + report.tips - report.fees) * 100) / 100);
+  const p = end.report.payments;
+  assert.equal(Math.round((p.cash + p.card + p.phone) * 100) / 100, report.revenue);
+  const mid = liveDay(state, report, timeline, 300);
+  const sold = timeline.filter((e) => e.type === 'buy' && e.t <= 300).reduce((s, e) => s + e.qty, 0);
+  const hour = timeline.filter((e) => e.type === 'buy' && e.t > 240 && e.t <= 300).reduce((s, e) => s + e.qty, 0);
+  assert.equal(mid.report.glassesSold, sold);
+  assert.equal(mid.report.lastHour, hour);
+  assert.equal(mid.report.costs, report.costs); // coûts et point mort du jour
+  assert.equal(liveDay(state, report, timeline, -5).report.glassesSold, 0);
+});
+
+const evening = () => {
+  const s = initialState(3);
+  return { ...s, day: 6, money: 40 };
+};
+
+test('tomorrowPrices : mêmes prix que placeOrder', () => {
+  const s = evening();
+  const order = { lemonsKg: 2, sugarKg: 1, iceKg: 3, cups100: 1 };
+  const r = placeOrder(s, order);
+  assert.equal(r.ok, true);
+  assert.equal(Math.round((s.money - orderCost(order, tomorrowPrices(s))) * 100) / 100, r.state.money);
+});
+
+test('stepQty : bornes 0 et 99, entiers', () => {
+  const o = { lemonsKg: 0, sugarKg: 1, iceKg: 0, cups100: 0 };
+  assert.equal(stepQty(o, 'lemonsKg', -1).lemonsKg, 0);
+  assert.equal(stepQty(o, 'sugarKg', 1).sugarKg, 2);
+  assert.equal(stepQty({ ...o, iceKg: 99 }, 'iceKg', 1).iceKg, 99);
+  assert.equal(o.sugarKg, 1); // pas de mutation
+});
+
+test('eveningCost : total, argent restant, commande déjà payée remboursée', () => {
+  const s = evening();
+  const p = tomorrowPrices(s);
+  const sel = { order: { lemonsKg: 2, sugarKg: 1, iceKg: 0, cups100: 1 }, purchases: ['manivelle'], ads: ['tracts100'] };
+  const c = eveningCost(s, sel);
+  const oc = orderCost(sel.order, p);
+  assert.equal(c.order, oc);
+  assert.equal(c.items, 15);
+  assert.equal(c.ads, 10);
+  assert.equal(c.total, Math.round((oc + 25) * 100) / 100);
+  assert.equal(c.remaining, Math.round((40 - oc - 25) * 100) / 100);
+  // une commande déjà passée ce soir est rendue avant la nouvelle
+  const paid = placeOrder(s, { lemonsKg: 3, sugarKg: 0, iceKg: 0, cups100: 0 }).state;
+  assert.equal(eveningCost(paid, sel).remaining, c.remaining);
+});
+
+test('applyEvening : refus si le total dépasse l’argent, argent jamais négatif', () => {
+  const s = evening();
+  const sel = { order: { lemonsKg: 5, sugarKg: 2, iceKg: 5, cups100: 1 }, purchases: ['stand1'], ads: [] };
+  assert.equal(eveningCost(s, sel).remaining < 0, true);
+  const r = applyEvening(s, sel);
+  assert.equal(r.ok, false);
+  assert.equal(r.state, s);
+  const fine = { order: { lemonsKg: 2, sugarKg: 1, iceKg: 2, cups100: 0 }, purchases: ['manivelle'], ads: ['tracts100'] };
+  const g = applyEvening(s, fine);
+  assert.equal(g.ok, true);
+  let ref = placeOrder(s, fine.order).state;
+  ref = buy(ref, 'manivelle').state;
+  ref = buyAd(ref, 'tracts100').state;
+  assert.deepEqual(g.state, ref);
+  assert.equal(g.state.money >= 0, true);
+  assert.equal(g.state.money, eveningCost(s, fine).remaining);
+});
+
+test('catalog : stand suivant seulement, presses meilleures, achats choisis comptés', () => {
+  const s = { ...evening(), money: 1000 };
+  const ids = (list) => list.map((r) => r.id);
+  const base = catalog(s, []);
+  assert.deepEqual(ids(base), ['stand1', 'manivelle', 'colonne', 'luxe', 'caisse', 'tpe', 'phone']);
+  assert.equal(base[0].name, 'Table avec rallonges');
+  assert.equal(base.every((r) => r.status === 'ok'), true);
+  const after = catalog(s, ['stand1', 'colonne']);
+  assert.deepEqual(ids(after), ['stand1', 'stand2', 'manivelle', 'colonne', 'luxe', 'caisse', 'tpe', 'phone']);
+  assert.equal(after.find((r) => r.id === 'stand1').status, 'pris');
+  assert.equal(after.find((r) => r.id === 'manivelle').status, 'deja');
+  // triporteur : presse électrique proposée
+  const tri = { ...s, equipment: { ...s.equipment, stand: 5, press: 'colonne' } };
+  assert.deepEqual(ids(catalog(tri, [])), ['electrique', 'luxe', 'caisse', 'tpe', 'phone']);
+  // équipement déjà acquis : absent
+  const eq = { ...s, equipment: { ...s.equipment, caisse: true, tpe: true, phone: true } };
+  assert.deepEqual(ids(catalog(eq, [])), ['stand1', 'manivelle', 'colonne', 'luxe']);
+});
+
+test('prepareMax : verres prêts max du stand de demain', () => {
+  const s = evening();
+  assert.equal(prepareMax(s), 30);
+  assert.equal(prepareMax({ ...s, pending: ['stand1'] }), 50);
+});
+
+test('coverText : titre du palier, chiffres en français, record', () => {
+  const score = { revenue: 4120.5, profit: 3890, profitability: 0.944, title: "Entrepreneur de l'été" };
+  const c = coverText(score, { profit: 2500 });
+  assert.equal(c.title, "Entrepreneur de l'été");
+  assert.deepEqual(c.lines, [`Recette de l’été : 4 120,50${NB}€`, `Bénéfice : 3 890,00${NB}€`, 'Rentabilité : 94 %', 'Nouveau record !']);
+  assert.equal(coverText(score, { profit: 5000 }).lines[3], `Record : 5 000${NB}€`);
+  assert.equal(coverText(score, null).lines[3], 'Nouveau record !');
+  assert.equal(coverText({ ...score, profit: 100, title: 'Jeune pousse de la digue' }, null).title, 'Jeune pousse de la digue');
+});
+
+test('helpLines : aide dégressive, 3 lignes de 42 caractères au plus', () => {
+  const s = evening();
+  for (const day of [1, 2, 3, 4, 5, 6]) {
+    const lines = helpLines({ ...s, day });
+    assert.equal(lines.length <= 3, true);
+    for (const l of lines) assert.equal(l.length <= 42, true, l);
+  }
+  assert.match(helpLines({ ...s, day: 1 })[0], /^Papi/);
+  assert.deepEqual(helpLines({ ...s, day: 6 }), []);
+});
+
+test('franzLines : 3 lignes au plus', () => {
+  assert.deepEqual(franzLines(['a', 'b', 'c', 'd']), ['a', 'b', 'c']);
+  assert.deepEqual(franzLines(['a']), ['a']);
+});

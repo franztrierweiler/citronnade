@@ -13,7 +13,7 @@ const GLASS_LIFE = 30; // minutes avant qu'un verre pressé soit perdu
 const MAX_WAIT = 3;
 const TREND_MINUTES = 30; // fenêtre des acheteurs récents pour presser d'avance
 const ASK_UNTIL = 300; // jour 1 sans ardoise : « C'est combien ? » avant 14 h
-const FEE_RATE = { cash: 0, card: 0.01, phone: 0.02 };
+export const FEE_RATE = { cash: 0, card: 0.01, phone: 0.02 };
 const EPS = 1e-9;
 const round2 = (x) => Math.round(x * 100) / 100;
 const lemonKg = (stock) => stock.lemons.reduce((s, l) => s + l.kg, 0);

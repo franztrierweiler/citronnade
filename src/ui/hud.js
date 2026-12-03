@@ -1,0 +1,250 @@
+// Bandeau d'état, barre de suivi repliée / tableau de bord, ardoise (prix), voyants ; pictogrammes partagés.
+import { glassesPerKg, consumeGlass, addDelivery, meltIce } from '../sim/stock.js';
+import { iceForSale, FEE_RATE } from '../sim/day.js';
+import { formatDate, longDate } from '../sim/calendar.js';
+
+const NB = ' ', THIN = ' ';
+const round2 = (x) => Math.round(x * 100) / 100;
+
+// ---------- aides pures ----------
+
+/** 1.5 → « 1,50 € » ; dec = 0 → « 86 € » ; milliers séparés par une espace fine. */
+export function euros(x, dec = 2) {
+  const v = Number.isFinite(x) ? x : 0;
+  let s = Math.abs(v).toFixed(dec);
+  const neg = v < 0 && Number(s) !== 0;
+  let [int, frac] = s.split('.');
+  int = int.replace(/\B(?=(\d{3})+$)/g, THIN);
+  return `${neg ? '−' : ''}${int}${frac ? ',' + frac : ''}${NB}€`;
+}
+
+/** 3.5 → « 3,5 kg », 4 → « 4 kg ». */
+export function kgText(x) {
+  const r = Math.round((Number.isFinite(x) ? x : 0) * 10) / 10;
+  return `${String(r).replace('.', ',')}${NB}kg`;
+}
+
+const lemonKg = (stock) => stock.lemons.reduce((s, l) => s + l.kg, 0);
+
+/** Symboles en rouge : moins de 10 verres de citrons, sucre ou gobelets ; glace < 1 kg au-dessus de 26 °C. */
+export function lowStock(stock, press, temp) {
+  const EPS = 1e-9;
+  return {
+    lemons: lemonKg(stock) * glassesPerKg(press) < 10 - EPS,
+    sugar: stock.sugarKg / 0.01 < 10 - EPS,
+    cups: stock.luxe < 1 && stock.cups < 10,
+    ice: temp > 26 && stock.iceKg < 1,
+  };
+}
+
+/** Boutons de l'ardoise : + coupé à 6,00 €, − coupé à 0,50 € (prix lu en centimes entiers). */
+export function priceControls(price) {
+  const cents = Number.isFinite(price) ? Math.min(600, Math.max(50, Math.round(price * 100))) : 150;
+  return { plus: cents < 600, minus: cents > 50, text: euros(cents / 100) };
+}
+
+/** Barre du point mort : part remplie et franchissement. */
+export function breakEven(glasses, needed) {
+  if (needed <= 0) return { ratio: 1, passed: true };
+  return { ratio: Math.min(1, glasses / needed), passed: glasses >= needed };
+}
+
+/** Tranche météo de la minute (0 = 9 h). */
+export const slotAt = (minute) => Math.min(2, Math.max(0, Math.floor(minute / 240)));
+
+/**
+ * Stock à la minute, rejoué depuis la chronologie comme dans simulateDay :
+ * livraison, puis fonte en début de tranche, pressage, glace des ventes.
+ * state = état du matin (stock de la veille, commande à livrer dans state.order).
+ */
+export function stockAt(state, timeline, minute) {
+  const frigo = state.equipment.stand === 5, press = state.equipment.press;
+  const slots = state.weather[state.day - 1].slots;
+  let stock = state.stock, nextMelt = 0;
+  const melt = (until, skip) => {
+    while (nextMelt <= until && nextMelt < 720 && !(skip && nextMelt === until)) {
+      stock = meltIce(stock, slots[nextMelt / 240].temp, frigo).stock;
+      nextMelt += 240;
+    }
+  };
+  for (const e of timeline) {
+    if (e.t > minute) break;
+    melt(e.t, e.type === 'delivery');
+    if (e.type === 'delivery') { stock = addDelivery(stock, state.order, state.day); melt(e.t, false); }
+    else if (e.type === 'press') stock = consumeGlass(stock, press, false, frigo);
+    else if (e.type === 'buy') {
+      const { iced, kg } = iceForSale(stock.iceKg, e.qty, frigo);
+      if (iced) stock = { ...stock, iceKg: Math.max(0, Math.round((stock.iceKg - kg) * 1e6) / 1e6) };
+    }
+  }
+  melt(Math.min(minute, 719), false);
+  return stock;
+}
+
+/**
+ * Chiffres de la journée jusqu'à la minute, pour la barre de suivi.
+ * report = rapport complet du jour (coûts et point mort) ; renvoie {report, stock, money}.
+ */
+export function liveDay(state, report, timeline, minute) {
+  let revenue = 0, glasses = 0, tips = 0, fees = 0, lastHour = 0;
+  const lost = { price: 0, stock: 0, wait: 0 }, payments = { cash: 0, card: 0, phone: 0 };
+  for (const e of timeline) {
+    if (e.t > minute) break;
+    if (e.type === 'buy') {
+      const amount = e.qty * state.price;
+      revenue += amount; glasses += e.qty; fees += amount * FEE_RATE[e.pay]; payments[e.pay] += amount;
+      if (e.t > minute - 60) lastHour += e.qty;
+    } else if (e.type === 'tip') tips += e.qty;
+    else if (e.type === 'leave') lost[e.reason]++;
+  }
+  revenue = round2(revenue); tips = round2(tips); fees = round2(fees);
+  for (const k in payments) payments[k] = round2(payments[k]);
+  return {
+    report: { ...report, revenue, glassesSold: glasses, tips, fees, lostReasons: lost,
+      clientsLost: lost.price + lost.stock + lost.wait, lastHour, payments },
+    stock: stockAt(state, timeline, minute),
+    money: round2(state.money + revenue + tips - fees),
+  };
+}
+
+// ---------- pictogrammes (SVG, d'après nouveautes.html) ----------
+
+const ICONS = {
+  coin: '<circle r="9" fill="#d4af37"/><circle r="6.5" fill="#f3d36b"/><text y="4" font-size="10" font-weight="800" text-anchor="middle" fill="#9a7a1a" font-family="sans-serif">€</text>',
+  glass: '<path d="M-6-9H6L4.5 9h-9z" fill="#fff"/><path d="M-5.4-4h10.8L4.5 9h-9z" fill="#f7e36a"/><rect x="2" y="-13" width="1.4" height="10" fill="#e23b2e"/>',
+  lemon: '<ellipse rx="9" ry="7" fill="#f5d614"/><ellipse cx="9" rx="2" ry="1.6" fill="#d1b10c"/><ellipse cx="-3" cy="-2" rx="3" ry="1.6" fill="#fff59a"/><rect x="-1" y="-9" width="2" height="3" fill="#3f8a2e"/>',
+  sugar: '<path d="M-7-3 0-7l7 4-7 4z" fill="#fff"/><path d="M-7-3 0 1v8l-7-4z" fill="#e2e2e2"/><path d="M7-3 0 1v8l7-4z" fill="#cfcfcf"/>',
+  cup: '<path d="M-6-8H6L4 9h-8z" fill="#f2ece0"/><rect x="-5.5" y="-3" width="11" height="3" fill="#e23b2e"/>',
+  ice: '<path d="M-7-3 0-7l7 4-7 4z" fill="#d8f2ff"/><path d="M-7-3 0 1v8l-7-4z" fill="#a9dcf2"/><path d="M7-3 0 1v8l7-4z" fill="#8cc9e6"/><rect x="-3" y="-4" width="3" height="1.2" fill="#fff"/>',
+  sun: '<g stroke="#f2a51a" stroke-width="2" stroke-linecap="round"><path d="M0-10v3M0 7v3M-10 0h3M7 0h3M-7-7l2 2M5 5l2 2M-7 7l2-2M5-5l2-2"/></g><circle r="5" fill="#ffc93a"/>',
+  cloud: '<path d="M-8 5a4 4 0 0 1 1-8 6 6 0 0 1 11-1 4.5 4.5 0 0 1 4 9z" fill="#dfe6ee" stroke="#9aa6b4"/>',
+  rain: '<path d="M-8 2a4 4 0 0 1 1-8 6 6 0 0 1 11-1 4.5 4.5 0 0 1 4 9z" fill="#b9c3cf" stroke="#7d8896"/><g stroke="#3d7fd0" stroke-width="1.6" stroke-linecap="round"><path d="M-5 5l-1 4M0 5l-1 4M5 5l-1 4"/></g>',
+  phone: '<rect x="-6" y="-10" width="12" height="20" rx="2.5" fill="#15161c"/><rect x="-4.6" y="-7" width="9.2" height="13.5" rx="1" fill="#eef1f4"/><rect x="-2" y="-9" width="4" height="1" rx=".5" fill="#555"/>',
+  // pictogrammes du bulletin
+  hausse: '<circle r="9" fill="#fff" stroke="#555"/><path d="M0 5V-6M-4-2 0-6l4 4" stroke="#c0392b" stroke-width="2.2" fill="none" stroke-linecap="round"/>',
+  stable: '<circle r="9" fill="#fff" stroke="#555"/><path d="M-6 0H6M2-4l4 4-4 4" stroke="#555" stroke-width="2.2" fill="none" stroke-linecap="round"/>',
+  baisse: '<circle r="9" fill="#fff" stroke="#555"/><path d="M0-5V6M-4 2 0 6l4-4" stroke="#2e6bd0" stroke-width="2.2" fill="none" stroke-linecap="round"/>',
+  cumulus: '<path d="M-8 5a4 4 0 0 1 1-8 6 6 0 0 1 11-1 4.5 4.5 0 0 1 4 9z" fill="#fff" stroke="#8a96a6"/>',
+  cirrus: '<path d="M-9-4q6-4 12 0t8-1M-9 1q7-3 13 0t6 0M-7 6q5-2 10 0" stroke="#8a96a6" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
+  stratus: '<rect x="-10" y="-6" width="20" height="5" rx="2.5" fill="#9aa2ab"/><rect x="-8" y="1" width="18" height="5" rx="2.5" fill="#7d858f"/>',
+  cumulonimbus: '<path d="M-9 3a4 4 0 0 1 0-7 6 6 0 0 1 6-6 6 6 0 0 1 10 2 5 5 0 0 1 2 11z" fill="#6d7480"/><path d="M1 3-2 8h3l-2 5" stroke="#f2c230" stroke-width="1.8" fill="none"/>',
+  wave: '<path d="M-10 2q2.5-4 5 0t5 0 5 0 5 0" stroke="#2e6bd0" stroke-width="2" fill="none"/>',
+};
+/** Pictogramme SVG en ligne (classe ico). */
+export function icon(kind, cls = '') {
+  return `<svg class="ico ${cls}" viewBox="-11 -14 22 26" aria-hidden="true">${ICONS[kind] ?? ''}</svg>`;
+}
+/** Vent : fanion et 0 à 4 traits ; mer : 1 à 3 vagues. */
+export function windIcon(force) {
+  let s = '<path d="M-8 10V-10" stroke="#555" stroke-width="1.6"/>';
+  for (let i = 0; i < force; i++) s += `<path d="M-7 ${-9 + i * 4}h${14 - i * 2}" stroke="#2e6bd0" stroke-width="2" stroke-linecap="round"/>`;
+  return `<svg class="ico" viewBox="-11 -14 22 26" aria-hidden="true">${s}</svg>`;
+}
+export function seaIcon(sea) {
+  const n = sea === 'calme' ? 1 : sea === 'agitée' ? 3 : 2;
+  let s = '';
+  for (let i = 0; i < n; i++) s += `<path d="M-10 ${6 - i * 6}q2.5-${2 + i * 1.5} 5 0t5 0 5 0 5 0" stroke="#2e6bd0" stroke-width="2" fill="none"/>`;
+  return `<svg class="ico" viewBox="-11 -14 22 26" aria-hidden="true">${s}</svg>`;
+}
+
+// ---------- DOM ----------
+
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+const clock = (minute) => { const m = Math.max(0, Math.round(minute)); return `${String(9 + Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const pct = (part, total) => `${Math.round(100 * part / total)}${NB}%`;
+
+/** Bandeau d'état, barre de suivi et ardoise. update(state, report, minute) : report = liveDay(...).report ou null. */
+export function createHud(root) {
+  const hud = el('div', 'hud');
+  const status = el('div', 'status');
+  const bar = el('button', 'bar');
+  bar.type = 'button';
+  bar.setAttribute('aria-label', 'Tableau de bord');
+  const KEYS = [['coin', 'ca'], ['glass', 'v'], ['lemon', 'l'], ['sugar', 's'], ['cup', 'c'], ['ice', 'i']];
+  bar.innerHTML = '<span class="voyant"></span>' + KEYS.map(([k, id]) => `<span class="it it-${id}">${icon(k)}<b></b><small></small></span>`).join('') + '<span class="fold">▾</span>';
+  const dash = el('div', 'dash');
+  dash.hidden = true;
+  const slate = el('div', 'slate-ctl');
+  slate.hidden = true;
+  slate.innerHTML = '<button type="button" class="step minus" aria-label="Baisser le prix">−</button><button type="button" class="slate"><span class="chalk"></span></button><button type="button" class="step plus" aria-label="Monter le prix">+</button>';
+  hud.append(status, bar, dash, slate);
+  root.appendChild(hud);
+
+  let priceCb = null, last = null, shown = '';
+  const render = () => { // ne réécrit le tableau que s'il change
+    if (!last || dash.hidden) return;
+    const h = dashHtml(...last);
+    if (h !== shown) { dash.innerHTML = h; shown = h; }
+  };
+  bar.addEventListener('click', () => { dash.hidden = !dash.hidden; bar.classList.toggle('open', !dash.hidden); shown = ''; render(); });
+  dash.addEventListener('click', () => { dash.hidden = true; bar.classList.remove('open'); });
+  slate.querySelector('.slate').addEventListener('click', () => slate.classList.toggle('open'));
+  slate.querySelector('.minus').addEventListener('click', () => priceCb?.(-1));
+  slate.querySelector('.plus').addEventListener('click', () => priceCb?.(1));
+
+  const set = (id, value, sub, low) => {
+    const it = bar.querySelector('.it-' + id);
+    it.querySelector('b').textContent = value;
+    it.querySelector('small').textContent = sub ?? '';
+    it.classList.toggle('low', !!low);
+  };
+
+  return {
+    el: hud,
+    onPriceStep(cb) { priceCb = cb; },
+    update(state, report, minute) {
+      const slot = state.weather[state.day - 1]?.slots[slotAt(minute)] ?? { temp: 20, rain: false };
+      const wx = slot.rain ? 'rain' : slot.temp < 20 ? 'cloud' : 'sun';
+      status.innerHTML = `<span>JOUR ${state.day}</span><span>${formatDate(state.day)}</span><span>${clock(minute)}</span>`
+        + `<span>${icon(wx)} ${Math.round(slot.temp)}${NB}°C</span><span class="money">${euros(state.money)}</span>`;
+      const st = state.stock, low = lowStock(st, state.equipment.press, slot.temp);
+      const r = report ?? { revenue: 0, glassesSold: 0, lastHour: 0 };
+      set('ca', euros(r.revenue, 0));
+      set('v', String(r.glassesSold), `· ${r.lastHour ?? 0}/h`);
+      set('l', kgText(lemonKg(st)), '', low.lemons);
+      set('s', kgText(st.sugarKg), '', low.sugar);
+      set('c', st.luxe >= 1 ? `${st.luxe} luxe` : String(st.cups), '', low.cups);
+      set('i', kgText(st.iceKg), '', low.ice);
+      bar.classList.toggle('alert', low.lemons || low.sugar || low.cups || low.ice);
+      last = [state, r, low];
+      render();
+      const pc = priceControls(state.price);
+      slate.hidden = !state.slate;
+      slate.querySelector('.chalk').textContent = pc.text;
+      slate.querySelector('.plus').disabled = !pc.plus;
+      slate.querySelector('.minus').disabled = !pc.minus;
+    },
+  };
+}
+
+function dashHtml(state, r, low) {
+  const lost = r.lostReasons ?? { price: 0, stock: 0, wait: 0 };
+  const causes = [[lost.stock, 'rupture'], [lost.price, 'trop cher'], [lost.wait, 'attente']].filter(([n]) => n > 0).map(([n, l]) => `${n} ${l}`).join(', ');
+  const nLost = lost.price + lost.stock + lost.wait;
+  const p = r.payments, eq = state.equipment;
+  let pay = '—';
+  if (p && r.revenue > 0) {
+    const parts = [`espèces ${pct(p.cash, r.revenue)}`];
+    if (eq.tpe || p.card > 0) parts.push(`carte ${pct(p.card, r.revenue)}`);
+    if (eq.phone || p.phone > 0) parts.push(`tél. ${pct(p.phone, r.revenue)}`);
+    pay = parts.join(' · ');
+  }
+  const be = breakEven(r.glassesSold, r.breakEvenGlasses ?? 0);
+  const rows = [
+    ['Recette', euros(r.revenue)],
+    ['Verres vendus', `${r.glassesSold} (${r.lastHour ?? 0} dans l’heure)`],
+    ['Clients perdus', nLost ? `${nLost} (${causes})` : '0'],
+    ['Paiements', pay],
+    ['Pourboires', euros(r.tips ?? 0)],
+    ['Coûts du jour', r.costs ? euros(r.costs.total) : '—'],
+  ];
+  const st = state.stock;
+  const stocks = [['lemon', kgText(lemonKg(st)), low.lemons], ['sugar', kgText(st.sugarKg), low.sugar],
+    ['cup', st.luxe >= 1 ? `${st.luxe} luxe` : String(st.cups), low.cups], ['ice', kgText(st.iceKg), low.ice]];
+  return `<h3>Tableau de bord – ${longDate(state.day).toLowerCase()}</h3>`
+    + `<dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`
+    + `<p class="be-label">Point mort : ${r.breakEvenGlasses ?? '—'} verres</p>`
+    + `<div class="be ${be.passed ? 'passed' : ''}"><i style="width:${(be.ratio * 100).toFixed(0)}%"></i><span>${be.passed ? 'franchi !' : `${r.glassesSold} / ${r.breakEvenGlasses ?? 0}`}</span></div>`
+    + `<p class="be-label">Stocks</p><div class="stocks">${stocks.map(([k, v, l]) => `<span class="${l ? 'low' : ''}">${icon(k)}<b>${v}</b></span>`).join('')}</div>`
+    + '<p class="fold-up">▴ replier</p>';
+}

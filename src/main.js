@@ -2,6 +2,7 @@
 // Paramètres d'adresse : ?h=21.5 (heure figée), &stand=0..5, &day=1..62, &w=sun|cloud|rain, &fps=1 (mesures), &bench=1 (banc d'essai), &clients=0 (sans file).
 // Animations : &seed=N (journée simulée par le moteur, avec ses animations), &anim=N (force l'animation N et fige l'heure sur elle),
 // &at=M (minute dans l'animation forcée), &order=0 (rien commandé la veille).
+// Interface : ?ui=bar|dashboard|evening|phone|report|flip|bankrupt|end|title|portrait (voir uiDemo en bas du fichier).
 import { createScene } from './render/scene.js';
 import { createAnims } from './render/anims.js';
 import { initialState } from './sim/game.js';
@@ -16,8 +17,9 @@ addEventListener('unhandledrejection', (e) => showError(String(e.reason)));
 const SLOTS = {sun:{temp:28, rain:false}, cloud:{temp:18, rain:false}, rain:{temp:17, rain:true}};
 const slot = SLOTS[q.get('w')] || SLOTS.sun;
 let weather = {slots:[slot, slot, slot]};
-let fixed = q.has('h') ? (Number(q.get('h')) - 9) * 60 : null;
-let day = Number(q.get('day')) || 1;
+const UI_HOUR = {bar:16.08, dashboard:16.08, evening:17.1, phone:17.75, report:21.2, flip:21.5, bankrupt:21.2, end:16, title:11, portrait:12};
+let fixed = q.has('h') ? (Number(q.get('h')) - 9) * 60 : UI_HOUR[q.get('ui')] ? (UI_HOUR[q.get('ui')] - 9) * 60 : null;
+let day = Number(q.get('day')) || (q.has('ui') ? 8 : 1);
 const stand = Number(q.get('stand')) || 0;
 
 // chronologie factice de 20 clients : arrivées toutes les 3 minutes, service de 6 minutes, un sur cinq repart
@@ -71,6 +73,7 @@ if (q.has('anim') || q.has('seed')) {
 }
 
 const label = document.createElement('div'); label.style.cssText = 'position:absolute;left:8px;top:8px;font:14px monospace;background:#0008;padding:2px 6px'; ui.appendChild(label);
+label.hidden = q.has('ui');
 // ?bench=1 : 300 images dessinées d'affilée, temps moyen par image (horloge murale)
 if (q.has('bench')) {
   const m0 = fixed ?? 300; scene.draw(m0); const w0 = Date.now();
@@ -90,3 +93,58 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// ?ui=… : démonstration des panneaux sur un état du jour 8 (&day, &money, &price, &stand, &low=1 stocks bas,
+// &slate=open boutons de l'ardoise, &apply=1 conseil repris, &tab=shop|ads, &buy=stand1 achat, &at=0.6 bascule figée, &profit=N, &nosave=1).
+async function uiDemo(kind) {
+  const H = await import('./ui/hud.js'), P = await import('./ui/panels.js'), T = await import('./ui/phone.js');
+  const G = await import('./sim/game.js'), A = await import('./sim/advisor.js');
+  const s0 = initialState(3), d = Number(q.get('day')) || 8, minute = fixed ?? 425;
+  let morning = {...s0, day:d, money:Number(q.get('money') ?? 64.2), price:Number(q.get('price') ?? 1.8), slate:true,
+    stock:q.has('low') ? {lemons:[{kg:0.4, day:d - 1}], sugarKg:0.3, iceKg:0, cups:60, luxe:0} : {lemons:[{kg:2.5, day:d - 1}], sugarKg:1.2, iceKg:3, cups:120, luxe:0},
+    order:q.has('low') ? {...G.ZERO_ORDER} : {lemonsKg:3, sugarKg:1, iceKg:5, cups100:1}, equipment:{...s0.equipment, stand, tpe:true, phone:true}};
+  const {report, timeline} = simulateDay(morning, {deliveryMinute:0});
+  const live = () => { const l = H.liveDay(morning, report, timeline, minute); return {state:{...morning, stock:l.stock, money:q.has('money') ? morning.money : l.money, order:{...G.ZERO_ORDER}}, report:l.report}; };
+  if (q.has('nosave')) P.saveWarning(ui);
+  if (kind === 'portrait') return document.getElementById('portrait').classList.add('force');
+  if (kind === 'title') return P.showTitle(ui, {profit:2340, title:'Commerçant prometteur'});
+  if (['bar', 'dashboard', 'phone', 'evening'].includes(kind)) {
+    const hud = H.createHud(ui);
+    const refresh = () => { const l = live(); hud.update(l.state, l.report, minute); };
+    hud.onPriceStep((delta) => { morning = G.stepPrice(morning, delta); refresh(); });
+    refresh();
+    if (kind === 'dashboard') hud.el.querySelector('.bar').click();
+    if (q.get('slate') === 'open') hud.el.querySelector('.slate-ctl').classList.add('open');
+    if (kind === 'phone') {
+      const phone = T.createPhone(ui), st = live().state;
+      phone.checklist(A.eveningChecklist(st, {heardBulletin:true, checkedStock:true}));
+      phone.message('M. Ranvel', ['Citrons à 2,90 € demain.', 'Commande avant 18 h !']);
+      phone.advice(A.adviseOrder(st), (order) => P.notice(ui, `Quantités reprises : ${order.lemonsKg} kg de citrons`));
+      phone.vibrate();
+    }
+    if (kind === 'evening') {
+      const r = await P.showEvening(ui, live().state, {onReady:({setOrder}) => {
+        if (q.has('apply')) ui.querySelector('.evening .apply').click();
+        if (q.has('tab')) ui.querySelector(`.tabs [data-tab="${q.get('tab')}"]`).click();
+        for (const id of q.getAll('buy')) ui.querySelector(`.shop [data-id="${id}"] .pick`)?.click();
+      }});
+      P.notice(ui, `Validé : il reste ${H.euros(r.state.money)}`);
+    }
+    return;
+  }
+  if (kind === 'report') return P.showReport(ui, report);
+  if (kind === 'flip') {
+    for (;;) {
+      const p = P.showDateFlip(ui, d, d + 1);
+      if (q.has('at')) for (const e of ui.querySelectorAll('.flip .cal-old, .flip .frrt')) { e.style.animationDelay = `-${q.get('at')}s`; e.style.animationPlayState = 'paused'; }
+      await p;
+    }
+  }
+  if (kind === 'bankrupt') return P.notice(ui, await P.showBankruptcy(ui, ['Du stock perdu : verres pas frais, citrons abîmés, glace fondue', "Prix trop bas : le point mort n'était pas atteint"]));
+  if (kind === 'end') {
+    const profit = Number(q.get('profit') ?? 3890);
+    const score = G.finalScore({history:[{revenue:profit * 1.06, tips:0}], money:profit + 50, equipmentValue:0, gifts:0});
+    return P.showEnd(ui, score, {profit:2500});
+  }
+}
+if (q.has('ui')) uiDemo(q.get('ui'));
