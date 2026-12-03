@@ -181,6 +181,13 @@ Statut : brouillon. Toutes les répliques du jeu, existantes et nouvelles, class
 | Vieux pêcheur | Goélands à terre, tempête en mer. | veille de mauvais temps (indice) |
 | Facteur | Bonjour Camille ! | n° 64 |
 | Habitué, M. Lucien | Comme d'habitude ! | n° 20 |
+| Paléontologue | Vous voyez ces falaises sombres ? Ce sont les Vaches Noires. | n° 254 |
+| Paléontologue | Elles ont plus de 150 millions d'années, du temps des dinosaures ! | n° 254 |
+| Paléontologue | On y trouve des ammonites, des coquillages en spirale tout ronds. | n° 254 |
+| Paléontologue | Il y avait même des crocodiles marins, ici, à Villers ! | n° 254 |
+| Paléontologue | Les blocs tombés au pied des falaises ressemblent à des vaches couchées : d'où leur nom. | n° 254 |
+| Enfant du groupe | Des crocodiles ? Pour de vrai ? | n° 254 |
+| Enfant du groupe | Moi j'ai trouvé un fossile l'an dernier ! | n° 254 |
 
 ## 8. Messages sur le téléphone de Camille
 
