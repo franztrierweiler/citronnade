@@ -9,6 +9,7 @@ const r6 = (x) => Math.round(x * 1e6) / 1e6;
 export const START_STOCK = { lemons: [{ kg: 2, day: 1 }], sugarKg: 1, iceKg: 3, cups: 50, luxe: 0 };
 
 export const glassesPerKg = (press) => GLASSES_PER_KG[press];
+export const icePerGlass = (frigo) => (frigo ? ICE_PER_GLASS_FRIGO : ICE_PER_GLASS);
 
 const totalLemonKg = (stock) => stock.lemons.reduce((sum, l) => sum + l.kg, 0);
 
