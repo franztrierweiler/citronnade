@@ -79,6 +79,9 @@ html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family
 .phone-screen .close { border: 0; background: none; color: #fff; font-size: 1.3em; line-height: 1; }
 .checklist { padding: 0.5em 0.7em 0; }
 .checklist h4 { margin: 0 0 0.4em; font-size: 1.15em; }
+.checklist[data-foldable] { cursor: pointer; }
+.checklist.folded h4 { margin: 0; padding: 0.3em 0.5em; background: #fff; border-radius: 0.4em; font-size: 0.95em; }
+.checklist.folded h4 span { float: right; color: #2f6a3a; }
 .checklist ul { list-style: none; margin: 0; padding: 0; }
 .checklist li { display: flex; align-items: center; gap: 0.5em; margin-bottom: 0.35em; padding: 0.35em 0.5em; background: #fff; border-radius: 0.4em; font-size: 0.9em; }
 .checklist li i { display: grid; place-items: center; width: 1.2em; height: 1.2em; border: 2px solid var(--green); border-radius: 0.3em; color: #fff; font-style: normal; font-weight: 800; flex: none; }

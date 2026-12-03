@@ -1,6 +1,6 @@
 // Stock de la boutique : citrons (par lot), sucre, glace, gobelets, verres de luxe.
 const GLASSES_PER_KG = { main: 40, manivelle: 44, colonne: 48, electrique: 52 };
-const SUGAR_PER_GLASS = 0.01;
+export const SUGAR_PER_GLASS = 0.01;
 const ICE_PER_GLASS = 0.1;
 const ICE_PER_GLASS_FRIGO = 0.02;
 const EPS = 1e-9;

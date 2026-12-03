@@ -16,7 +16,17 @@ export function createPhone(root) {
   root.appendChild(wrap);
   const btn = wrap.querySelector('.phone-btn'), phone = wrap.querySelector('.phone'), badge = wrap.querySelector('.badge');
   const msgs = wrap.querySelector('.msgs'), list = wrap.querySelector('.checklist');
-  let unread = 0;
+  let unread = 0, folded = false, lastItems = [];
+  // Liste du soir ; repliée en une ligne une fois le conseil arrivé (un toucher la déplie)
+  const drawList = () => {
+    list.hidden = lastItems.length === 0;
+    const done = lastItems.filter((it) => it.done).length;
+    list.classList.toggle('folded', folded);
+    list.innerHTML = folded
+      ? `<h4>Ce soir : ${done} / ${lastItems.length} fait${done > 1 ? 's' : ''} <span>▾</span></h4>`
+      : '<h4>Ce soir</h4><ul>' + lastItems.map((it) => `<li class="${it.done ? 'done' : ''}"><i>${it.done ? '✓' : ''}</i>${esc(it.label)}</li>`).join('') + '</ul>';
+  };
+  list.addEventListener('click', () => { if (list.dataset.foldable) { folded = !folded; drawList(); } });
 
   const open = (on) => {
     phone.hidden = !on;
@@ -39,11 +49,11 @@ export function createPhone(root) {
   return {
     el: wrap,
     message(from, lines) { add(from, lines); },
-    /** Liste du soir (16 h 30) : items = eveningChecklist(...) ; ouvre le téléphone. */
+    /** Liste du soir (16 h 30) : items = eveningChecklist(...) ; ouvre le téléphone (mise à jour sans rouvrir une fois repliée). */
     checklist(items) {
-      list.hidden = false;
-      list.innerHTML = '<h4>Ce soir</h4><ul>' + items.map((it) => `<li class="${it.done ? 'done' : ''}"><i>${it.done ? '✓' : ''}</i>${esc(it.label)}</li>`).join('') + '</ul>';
-      open(true);
+      lastItems = items;
+      drawList();
+      if (!folded) open(true);
     },
     /** Conseil du soir : advice = adviseOrder(state) ; le bouton reporte advice.order. */
     advice(advice, onApply) {
@@ -54,6 +64,7 @@ export function createPhone(root) {
       const hint = document.createElement('small');
       hint.textContent = 'Tu peux les modifier ensuite dans la commande.';
       m.append(b, hint);
+      folded = true; list.dataset.foldable = '1'; drawList();
       open(true);
     },
     /** Rappel de 17 h 45 : le téléphone vibre et son voyant s'allume. */

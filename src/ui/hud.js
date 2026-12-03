@@ -1,5 +1,7 @@
 // Bandeau d'état, barre de suivi repliée / tableau de bord, ardoise (prix), voyants ; pictogrammes partagés.
-import { glassesPerKg, consumeGlass, addDelivery, meltIce } from '../sim/stock.js';
+import { glassesPerKg, consumeGlass, addDelivery, meltIce, SUGAR_PER_GLASS } from '../sim/stock.js';
+import { supplierPrices } from '../sim/economy.js';
+import { ADS } from '../sim/catalog.js';
 import { iceForSale, FEE_RATE } from '../sim/day.js';
 import { formatDate, longDate } from '../sim/calendar.js';
 
@@ -31,7 +33,7 @@ export function lowStock(stock, press, temp) {
   const EPS = 1e-9;
   return {
     lemons: lemonKg(stock) * glassesPerKg(press) < 10 - EPS,
-    sugar: stock.sugarKg / 0.01 < 10 - EPS,
+    sugar: stock.sugarKg / SUGAR_PER_GLASS < 10 - EPS,
     cups: stock.luxe < 1 && stock.cups < 10,
     ice: temp > 26 && stock.iceKg < 1,
   };
@@ -52,18 +54,17 @@ export function breakEven(glasses, needed) {
 /** Tranche météo de la minute (0 = 9 h). */
 export const slotAt = (minute) => Math.min(2, Math.max(0, Math.floor(minute / 240)));
 
-/**
- * Stock à la minute, rejoué depuis la chronologie comme dans simulateDay :
- * livraison, puis fonte en début de tranche, pressage, glace des ventes.
- * state = état du matin (stock de la veille, commande à livrer dans state.order).
- */
-export function stockAt(state, timeline, minute) {
+// Rejoue la chronologie comme simulateDay : livraison, fonte en début de tranche, pressage, glace des ventes ;
+// cumule aussi les quantités consommées et fondues, pour les coûts du jour.
+function replay(state, timeline, minute) {
   const frigo = state.equipment.stand === 5, press = state.equipment.press;
   const slots = state.weather[state.day - 1].slots;
-  let stock = state.stock, nextMelt = 0;
+  const used = { lemonsKg: 0, sugarKg: 0, iceKg: 0, cups: 0 };
+  let stock = state.stock, nextMelt = 0, melted = 0;
   const melt = (until, skip) => {
     while (nextMelt <= until && nextMelt < 720 && !(skip && nextMelt === until)) {
-      stock = meltIce(stock, slots[nextMelt / 240].temp, frigo).stock;
+      const m = meltIce(stock, slots[nextMelt / 240].temp, frigo);
+      stock = m.stock; melted += m.lostKg;
       nextMelt += 240;
     }
   };
@@ -71,27 +72,41 @@ export function stockAt(state, timeline, minute) {
     if (e.t > minute) break;
     melt(e.t, e.type === 'delivery');
     if (e.type === 'delivery') { stock = addDelivery(stock, state.order, state.day); melt(e.t, false); }
-    else if (e.type === 'press') stock = consumeGlass(stock, press, false, frigo);
-    else if (e.type === 'buy') {
+    else if (e.type === 'press') {
+      const before = stock;
+      stock = consumeGlass(stock, press, false, frigo);
+      used.lemonsKg += lemonKg(before) - lemonKg(stock);
+      used.sugarKg += before.sugarKg - stock.sugarKg;
+      used.cups += before.cups - stock.cups;
+    } else if (e.type === 'buy') {
       const { iced, kg } = iceForSale(stock.iceKg, e.qty, frigo);
-      if (iced) stock = { ...stock, iceKg: Math.max(0, Math.round((stock.iceKg - kg) * 1e6) / 1e6) };
+      if (iced) {
+        const before = stock.iceKg;
+        stock = { ...stock, iceKg: Math.max(0, Math.round((stock.iceKg - kg) * 1e6) / 1e6) };
+        used.iceKg += before - stock.iceKg;
+      }
     }
   }
   melt(Math.min(minute, 719), false);
-  return stock;
+  return { stock, used, melted };
 }
 
+/** Stock à la minute. state = état du matin (stock de la veille, commande à livrer dans state.order). */
+export const stockAt = (state, timeline, minute) => replay(state, timeline, minute).stock;
+
 /**
- * Chiffres de la journée jusqu'à la minute, pour la barre de suivi.
- * report = rapport complet du jour (coûts et point mort) ; renvoie {report, stock, money}.
+ * Chiffres de la journée jusqu'à la minute, pour la barre de suivi ; renvoie {report, stock, money}.
+ * state = état du MATIN seulement (stock de la veille, commande pas encore remise à zéro, prix de vente du jour) ;
+ * report = rapport complet du jour (seuls day, remarques et pertes en sont repris) ; coûts et point mort calculés en direct.
  */
 export function liveDay(state, report, timeline, minute) {
+  const price = state.price;
   let revenue = 0, glasses = 0, tips = 0, fees = 0, lastHour = 0;
   const lost = { price: 0, stock: 0, wait: 0 }, payments = { cash: 0, card: 0, phone: 0 };
   for (const e of timeline) {
     if (e.t > minute) break;
     if (e.type === 'buy') {
-      const amount = e.qty * state.price;
+      const amount = e.qty * price;
       revenue += amount; glasses += e.qty; fees += amount * FEE_RATE[e.pay]; payments[e.pay] += amount;
       if (e.t > minute - 60) lastHour += e.qty;
     } else if (e.type === 'tip') tips += e.qty;
@@ -99,10 +114,17 @@ export function liveDay(state, report, timeline, minute) {
   }
   revenue = round2(revenue); tips = round2(tips); fees = round2(fees);
   for (const k in payments) payments[k] = round2(payments[k]);
+  // coûts comme simulateDay : marchandises consommées et glace fondue aux prix du jour, publicité du jour, frais
+  const { stock, used, melted } = replay(state, timeline, minute);
+  const p = supplierPrices(state.seed, state.day, false);
+  const goods = round2(used.lemonsKg * p.lemonsKg + used.sugarKg * p.sugarKg + (used.iceKg + melted) * p.iceKg + used.cups * p.cups100 / 100);
+  const ads = round2(state.ads.filter((a) => a.day === state.day).reduce((s, a) => s + ADS[a.type].cost, 0));
+  const total = round2(goods + ads + fees);
   return {
     report: { ...report, revenue, glassesSold: glasses, tips, fees, lostReasons: lost,
-      clientsLost: lost.price + lost.stock + lost.wait, lastHour, payments },
-    stock: stockAt(state, timeline, minute),
+      clientsLost: lost.price + lost.stock + lost.wait, lastHour, payments,
+      costs: { goods, ads, fees, total }, breakEvenGlasses: Math.ceil(total / price - 1e-9) },
+    stock,
     money: round2(state.money + revenue + tips - fees),
   };
 }
@@ -170,7 +192,7 @@ export function createHud(root) {
   hud.append(status, bar, dash, slate);
   root.appendChild(hud);
 
-  let priceCb = null, last = null, shown = '';
+  let priceCb = null, last = null, shown = '', statusHtml = '';
   const render = () => { // ne réécrit le tableau que s'il change
     if (!last || dash.hidden) return;
     const h = dashHtml(...last);
@@ -195,8 +217,9 @@ export function createHud(root) {
     update(state, report, minute) {
       const slot = state.weather[state.day - 1]?.slots[slotAt(minute)] ?? { temp: 20, rain: false };
       const wx = slot.rain ? 'rain' : slot.temp < 20 ? 'cloud' : 'sun';
-      status.innerHTML = `<span>JOUR ${state.day}</span><span>${formatDate(state.day)}</span><span>${clock(minute)}</span>`
+      const sh = `<span>JOUR ${state.day}</span><span>${formatDate(state.day)}</span><span>${clock(minute)}</span>`
         + `<span>${icon(wx)} ${Math.round(slot.temp)}${NB}°C</span><span class="money">${euros(state.money)}</span>`;
+      if (sh !== statusHtml) { status.innerHTML = sh; statusHtml = sh; } // réécrit seulement s'il change
       const st = state.stock, low = lowStock(st, state.equipment.press, slot.temp);
       const r = report ?? { revenue: 0, glassesSold: 0, lastHour: 0 };
       set('ca', euros(r.revenue, 0));

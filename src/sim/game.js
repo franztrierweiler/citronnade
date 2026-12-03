@@ -54,7 +54,8 @@ export function placeOrder(state, order) {
   return { state: { ...state, money: round2(available - cost), order: { ...order } }, ok: true };
 }
 
-function itemCost(item) {
+/** Prix d'un équipement du catalogue. */
+export function itemCost(item) {
   if (/^stand[1-5]$/.test(item)) return STANDS[Number(item.slice(5))].cost;
   if (Object.hasOwn(PRESSES, item)) return PRESSES[item].cost;
   return ITEMS[item].cost;

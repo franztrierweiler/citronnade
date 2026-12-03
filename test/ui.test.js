@@ -78,6 +78,22 @@ test('stockAt : avant la livraison tardive, la commande n’est pas là', () => 
   assert.equal(stockAt(state, timeline, 95).cups > 100, true);
 });
 
+test('liveDay : coûts et point mort en direct, exacts le soir, avec publicité', () => {
+  for (const dm of [0, 95]) {
+    const { state: s0 } = morning(dm);
+    const state = { ...s0, ads: [{ type: 'tracts100', day: 4, eff: 1 }, { type: 'affiches', day: 2, eff: 1 }] };
+    const { report, timeline } = simulateDay(state, { deliveryMinute: dm });
+    const end = liveDay(state, report, timeline, 720);
+    assert.deepEqual(end.report.costs, report.costs);
+    assert.equal(end.report.breakEvenGlasses, report.breakEvenGlasses);
+    const mid = liveDay(state, report, timeline, 300);
+    assert.equal(mid.report.costs.goods < report.costs.goods, true);
+    assert.equal(mid.report.costs.total < report.costs.total, true);
+    assert.equal(mid.report.costs.ads, 10); // publicité du jour seulement
+    assert.equal(mid.report.breakEvenGlasses, Math.ceil(mid.report.costs.total / state.price - 1e-9));
+  }
+});
+
 test('liveDay : chiffres cumulés jusqu’à la minute, exacts le soir', () => {
   const { state, timeline, report } = morning(0);
   const end = liveDay(state, report, timeline, 720);
@@ -95,7 +111,6 @@ test('liveDay : chiffres cumulés jusqu’à la minute, exacts le soir', () => {
   const hour = timeline.filter((e) => e.type === 'buy' && e.t > 240 && e.t <= 300).reduce((s, e) => s + e.qty, 0);
   assert.equal(mid.report.glassesSold, sold);
   assert.equal(mid.report.lastHour, hour);
-  assert.equal(mid.report.costs, report.costs); // coûts et point mort du jour
   assert.equal(liveDay(state, report, timeline, -5).report.glassesSold, 0);
 });
 
@@ -198,6 +213,9 @@ test('helpLines : aide dégressive, 3 lignes de 42 caractères au plus', () => {
   }
   assert.match(helpLines({ ...s, day: 1 })[0], /^Papi/);
   assert.deepEqual(helpLines({ ...s, day: 6 }), []);
+  // niveau imposé par ctx.help
+  assert.deepEqual(helpLines({ ...s, day: 1 }, null), []);
+  assert.deepEqual(helpLines({ ...s, day: 8 }, 'conseils'), helpLines({ ...s, day: 3 }));
 });
 
 test('franzLines : 3 lignes au plus', () => {

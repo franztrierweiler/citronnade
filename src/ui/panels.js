@@ -1,5 +1,5 @@
 // Panneaux : titre et crédits, soirée (bulletin, commande, achats, publicité), bilan, bascule de date, faillite, magazine.
-import { placeOrder, buy, buyAd, startDay } from '../sim/game.js';
+import { placeOrder, buy, buyAd, startDay, itemCost } from '../sim/game.js';
 import { supplierPrices, orderCost } from '../sim/economy.js';
 import { STANDS, PRESSES, ITEMS, ADS, canBuy } from '../sim/catalog.js';
 import { adviseOrder, helpLevel, categoryOf } from '../sim/advisor.js';
@@ -24,12 +24,6 @@ export function tomorrowPrices(state) {
 export function stepQty(order, key, delta) {
   const v = Math.min(QTY_MAX, Math.max(0, (order[key] | 0) + Math.sign(delta)));
   return { ...order, [key]: v };
-}
-
-function itemCost(id) {
-  if (/^stand[1-5]$/.test(id)) return STANDS[Number(id.slice(5))].cost;
-  if (Object.hasOwn(PRESSES, id)) return PRESSES[id].cost;
-  return ITEMS[id].cost;
 }
 
 /** Coût de la soirée ; la commande déjà payée ce soir est rendue avant la nouvelle. */
@@ -109,9 +103,8 @@ const PAPI = {
   pluie: 'Papi : vent fort, ciel gris : la pluie.',
 };
 
-/** Aide des cinq premiers jours (§ 18) : 3 lignes au plus. */
-export function helpLines(state) {
-  const level = helpLevel(state.day);
+/** Aide des cinq premiers jours (§ 18) : 3 lignes au plus ; level imposé ou tiré du jour. */
+export function helpLines(state, level = helpLevel(state.day)) {
   const b = state.weather[state.day]?.bulletin;
   if (level === 'explications') {
     const first = state.day === 1 && b ? [PAPI[categoryOf(b)]] : ['La glace fond : juste pour demain.'];
@@ -187,7 +180,8 @@ const AD_INFO = {
 /**
  * Soirée : bulletin du lendemain, commande, matériel, publicité.
  * ctx : {help?: niveau d'aide (défaut helpLevel(state.day)), onReady?: ({setOrder}) => void} ;
- * résout {order, purchases, ads, prepareTarget, state} une fois les appels de la simulation réussis sur une copie.
+ * résout {order, purchases, ads, prepareTarget, state} une fois les appels de la simulation réussis sur une copie ;
+ * state fait foi : commande, achats, publicité et prepareTarget déjà appliqués.
  */
 export function showEvening(root, state, ctx = {}) {
   const prices = tomorrowPrices(state);
@@ -198,7 +192,7 @@ export function showEvening(root, state, ctx = {}) {
     purchases: [], ads: [], prepareTarget: state.prepareTarget,
   };
   const b = state.weather[state.day]?.bulletin;
-  const helpHtml = helpLines({ ...state }).map((l) => `<p>${esc(l)}</p>`).join('');
+  const helpHtml = helpLines(state, help).map((l) => `<p>${esc(l)}</p>`).join('');
   const stockOf = { lemonsKg: kgText(state.stock.lemons.reduce((s, l) => s + l.kg, 0)), sugarKg: kgText(state.stock.sugarKg),
     iceKg: 'fond la nuit', cups100: String(state.stock.cups) };
   const o = overlay(root, 'evening', `<div class="sheet">
@@ -292,7 +286,7 @@ export function showEvening(root, state, ctx = {}) {
       const r = applyEvening(state, sel);
       if (!r.ok) { const why = $('.why'); why.hidden = false; why.textContent = r.reason === 'argent' ? 'Pas assez d’argent.' : 'Commande impossible.'; return; }
       o.remove();
-      resolve({ order: { ...sel.order }, purchases: [...sel.purchases], ads: [...sel.ads], prepareTarget: sel.prepareTarget, state: r.state });
+      resolve({ order: { ...sel.order }, purchases: [...sel.purchases], ads: [...sel.ads], prepareTarget: sel.prepareTarget, state: { ...r.state, prepareTarget: sel.prepareTarget } });
     });
   });
 }
