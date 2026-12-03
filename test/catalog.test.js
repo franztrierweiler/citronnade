@@ -46,3 +46,17 @@ test('luxe rachetable, argent', () => {
   assert.equal(canBuy({ money: 59, equipment: { stand: 0, press: 'main' } }, 'luxe').reason, 'argent');
   assert.equal(canBuy({ money: 10, equipment: { stand: 0, press: 'main' } }, 'colonne').reason, 'argent');
 });
+test('noms des stands du § 11', () => {
+  assert.deepEqual(STANDS.map(s => s.name), ['Table pliante', 'Table avec rallonges', 'Table à roulettes et auvent', 'Table de luxe', 'Très belle table', 'Triporteur de luxe']);
+});
+test('article inconnu', () => {
+  const st = { money: 999, equipment: { stand: 0, press: 'main' } };
+  assert.throws(() => canBuy(st, 'toString'), /article inconnu/);
+  assert.throws(() => canBuy(st, 'constructor'), /article inconnu/);
+});
+test('presse inférieure ou égale : deja', () => {
+  const st = { money: 999, equipment: { stand: 5, press: 'colonne' } };
+  assert.equal(canBuy(st, 'manivelle').reason, 'deja');
+  assert.equal(canBuy(st, 'colonne').reason, 'deja');
+  assert.equal(canBuy(st, 'electrique').ok, true);
+});

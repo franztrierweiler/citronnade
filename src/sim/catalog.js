@@ -2,11 +2,11 @@
 
 export const STANDS = [
   { name: 'Table pliante', cost: 0, readyMax: 30, lemonsKgMax: 5, clientBonus: 0, refBonus: 0 },
-  { name: 'Stand 1', cost: 40, readyMax: 50, lemonsKgMax: 8, clientBonus: 0.05, refBonus: 0.10 },
-  { name: 'Stand 2', cost: 150, readyMax: 80, lemonsKgMax: 12, clientBonus: 0.10, refBonus: 0.30 },
-  { name: 'Stand 3', cost: 400, readyMax: 120, lemonsKgMax: 18, clientBonus: 0.20, refBonus: 0.60 },
-  { name: 'Stand 4', cost: 900, readyMax: 180, lemonsKgMax: 25, clientBonus: 0.30, refBonus: 1.00 },
-  { name: 'Stand 5', cost: 2500, readyMax: 250, lemonsKgMax: 35, clientBonus: 0.40, refBonus: 1.50 },
+  { name: 'Table avec rallonges', cost: 40, readyMax: 50, lemonsKgMax: 8, clientBonus: 0.05, refBonus: 0.10 },
+  { name: 'Table à roulettes et auvent', cost: 150, readyMax: 80, lemonsKgMax: 12, clientBonus: 0.10, refBonus: 0.30 },
+  { name: 'Table de luxe', cost: 400, readyMax: 120, lemonsKgMax: 18, clientBonus: 0.20, refBonus: 0.60 },
+  { name: 'Très belle table', cost: 900, readyMax: 180, lemonsKgMax: 25, clientBonus: 0.30, refBonus: 1.00 },
+  { name: 'Triporteur de luxe', cost: 2500, readyMax: 250, lemonsKgMax: 35, clientBonus: 0.40, refBonus: 1.50 },
 ];
 
 export const PRESSES = {
@@ -15,6 +15,8 @@ export const PRESSES = {
   colonne: { cost: 40, perHour: 50 },
   electrique: { cost: 90, perHour: 70, needsStand: 5 },
 };
+
+const PRESS_ORDER = ['main', 'manivelle', 'colonne', 'electrique'];
 
 export const ITEMS = {
   luxe: { cost: 60, qty: 50 },
@@ -62,11 +64,11 @@ export function canBuy(state, item) {
     const level = Number(item.slice(5));
     if (level !== eq.stand + 1) return { ok: false, reason: 'niveau' };
     cost = STANDS[level].cost;
-  } else if (item in PRESSES && item !== 'main') {
+  } else if (Object.hasOwn(PRESSES, item) && item !== 'main') {
     if (PRESSES[item].needsStand !== undefined && eq.stand < PRESSES[item].needsStand) return { ok: false, reason: 'niveau' };
-    if (eq.press === item) return { ok: false, reason: 'deja' };
+    if (PRESS_ORDER.indexOf(eq.press) >= PRESS_ORDER.indexOf(item)) return { ok: false, reason: 'deja' };
     cost = PRESSES[item].cost;
-  } else if (item in ITEMS) {
+  } else if (Object.hasOwn(ITEMS, item)) {
     if (item !== 'luxe' && eq[item]) return { ok: false, reason: 'deja' };
     cost = ITEMS[item].cost;
   } else {
