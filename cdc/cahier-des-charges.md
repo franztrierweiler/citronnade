@@ -6,7 +6,7 @@ Légende : sans mention, la règle a été décidée par le commanditaire (l'onc
 
 Annexes :
 - [`animations-passants.md`](animations-passants.md) — 100 animations de passants et séquence du drone de livraison.
-- [`maquettes/scenes.html`](maquettes/scenes.html) et [`maquettes/equipements.html`](maquettes/equipements.html) — maquettes pixel art (ouvrir dans un navigateur).
+- Maquettes (ouvrir dans un navigateur) : [`maquettes/digue3d.html`](maquettes/digue3d.html) (digue en 3D, livraison, drone, cockpit), [`maquettes/galerie3d.html`](maquettes/galerie3d.html) (animations), [`maquettes/quatorze-juillet.html`](maquettes/quatorze-juillet.html), [`maquettes/objets.html`](maquettes/objets.html), [`maquettes/alphajet.html`](maquettes/alphajet.html).
 
 ---
 
@@ -86,7 +86,7 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 - Camille : sprite de cam-anim (environ 18×34 px), tenue d'été.
 - Les sprites des personnages gardent leur dessin pixel art (sprites de cam-anim réutilisés tels quels). **[Proposition]**
 - Repères locaux possibles : ligne du méridien de Greenwich sur la digue, clin d'œil au Paléospace.
-- Référence visuelle : `maquettes/digue3d.html` (approche 3D retenue) ; `maquettes/scenes.html` et `maquettes/galerie.html` pour l'ambiance et les animations (dessinées avant le choix de la 3D).
+- Référence visuelle : `maquettes/digue3d.html` (approche 3D retenue) et `maquettes/galerie3d.html` pour les animations.
 
 ## 6. Situation de départ
 
