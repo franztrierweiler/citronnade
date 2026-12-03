@@ -12,13 +12,13 @@ const slot = SLOTS[q.get('w')] || SLOTS.sun, weather = {slots:[slot, slot, slot]
 const fixed = q.has('h') ? (Number(q.get('h')) - 9) * 60 : null;
 const day = Number(q.get('day')) || 1, stand = Number(q.get('stand')) || 0;
 
-// chronologie factice de 20 clients : arrivées toutes les 3 minutes, service de 4 minutes, un sur cinq repart
+// chronologie factice de 20 clients : arrivées toutes les 3 minutes, service de 6 minutes, un sur cinq repart
 function fakeTimeline(m0) {
   const ev = [], reasons = ['price', 'stock', 'wait']; let free = 0;
   for (let i = 0; i < 20; i++) {
     const t = m0 - 40 + i * 3; ev.push({t, type:'arrive', clientId:i + 1});
     if (i % 5 === 4) ev.push({t:t + 3, type:'leave', clientId:i + 1, reason:reasons[(i / 5 | 0) % 3]});
-    else { free = Math.max(free, t) + 4; ev.push({t:free, type:'buy', clientId:i + 1, qty:1}); }
+    else { free = Math.max(free, t) + 6; ev.push({t:free, type:'buy', clientId:i + 1, qty:1}); }
   }
   return ev.sort((a, b) => a.t - b.t);
 }

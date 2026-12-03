@@ -51,18 +51,19 @@ test('clients tirés de la chronologie', () => {
   assert.equal(cs[2].reason, 'price');
 });
 
-test('file : x = −1,8 − 1,2 × rang, z = 1,8', () => { assert.deepEqual(queueSlot(0), [-1.8, 1.8]); near(queueSlot(2)[0], -4.2); });
+test('file : à droite du stand, x = 1,5 + 1,1 × rang, z = 3,4', () => { assert.deepEqual(queueSlot(0), [1.5, 3.4]); near(queueSlot(2)[0], 3.7); });
 
 test('client : arrive de ±40 m à 1,2 m/s, attend, avance dans la file, repart avec un gobelet', () => {
   const cs = buildClients(EV), [c1, c2, c3] = cs;
   near(SPEED, 0.5); // 1,2 m/s, une heure de jeu = 25 s
-  const a = clientPos(cs, c1, 100); near(a.x, -1.8); near(a.z, 1.8); assert.equal(a.state, 'queue');
-  const start = clientPos(cs, c1, 100 - 79.9); assert.equal(start.state, 'walk'); assert.ok(Math.abs(Math.abs(start.x - -1.8) - 40) < 1);
-  assert.equal(clientPos(cs, c1, 100 - 85).state, 'hidden');
-  near(clientPos(cs, c2, 103).x, -3.0); // rang 1 derrière le client 1
-  near(clientPos(cs, c2, 104 + 2.4).x, -1.8); // a avancé d'une place en 2,4 min
-  const mid = clientPos(cs, c2, 104 + 1.2).x; assert.ok(mid > -3.0 && mid < -1.8);
-  const out = clientPos(cs, c1, 110); assert.equal(out.state, 'leave'); assert.equal(out.cup, true); near(Math.hypot(out.x - -1.8, out.z - 1.8), 3, 1e-6);
+  const a = clientPos(cs, c1, 100); near(a.x, 1.5); near(a.z, 3.4); assert.equal(a.state, 'queue');
+  const start = clientPos(cs, c1, 100 - 79.9); assert.equal(start.state, 'walk'); assert.ok(start.x < 1.5 - 30); // client impair : vient de l'ouest
+  near(start.z, c1.lane); assert.ok(c1.lane >= 5.2); // allée derrière le stand (z > 3,8)
+  assert.equal(clientPos(cs, c1, 100 - 95).state, 'hidden');
+  near(clientPos(cs, c2, 103).x, 2.6); // rang 1 derrière le client 1
+  near(clientPos(cs, c2, 104 + 2.4).x, 1.5); // a avancé d'une place en 2,4 min
+  const mid = clientPos(cs, c2, 104 + 1.2).x; assert.ok(mid > 1.5 && mid < 2.6);
+  const out = clientPos(cs, c1, 110); assert.equal(out.state, 'leave'); assert.equal(out.cup, true); near(Math.abs(out.x - 1.5) + Math.abs(out.z - 3.4), 3, 1e-6); // recule vers l'allée puis longe la promenade
   assert.equal(clientPos(cs, c3, 108).cup, false); assert.equal(clientPos(cs, c3, 108).bubble, 'Trop cher !');
   assert.equal(clientPos(cs, c1, 104 + 200).state, 'hidden');
 });

@@ -3,7 +3,8 @@
 // ne sont lus qu'à l'intérieur de createScene, pour que les fonctions pures restent testables sous Node.
 import { standMeshes, standSprites } from './stands.js';
 
-export const CAMERA = {pos:[-7, 4.6, -3], target:[12, 0.8, 16], fov:62};
+// Caméra reculée par rapport à matin.html (même direction) : stand entier, Camille et la file visibles.
+export const CAMERA = {pos:[-10, 5.2, -6], target:[12, 0.8, 16], fov:62};
 const GAME_MIN_S = 300 / 720;          // secondes réelles par minute de jeu (une heure = 25 s)
 export const SPEED = 1.2 * GAME_MIN_S; // 1,2 m/s en mètres par minute de jeu
 const STEP = 1.2 / SPEED;              // durée pour avancer d'une place dans la file
@@ -92,15 +93,16 @@ export function tintAt(day, weather, minute) {
 
 // ---------- clients ----------
 
-// Une place dans la file : x = −1,8 − 1,2 × rang, z = 1,8.
-export function queueSlot(rank) { return [-1.8 - 1.2 * rank, 1.8]; }
+// Une place dans la file : à droite du stand, le long de la promenade (x = 1,5 + 1,1 × rang, z = 3,4).
+export const QUEUE_X = 1.5, QUEUE_DX = 1.1, QUEUE_Z = 3.4;
+export function queueSlot(rank) { return [QUEUE_X + QUEUE_DX * rank, QUEUE_Z]; }
 
 // Clients tirés de la chronologie (arrivée, puis achat ou départ), triés par arrivée.
 export function buildClients(events) {
   const byId = new Map();
   for (const e of events) {
     if (e.type === 'arrive') byId.set(e.clientId, {id:e.clientId, arrive:e.t, end:Infinity, outcome:null, reason:null, foreign:!!e.foreign,
-      side:e.clientId % 2 ? -1 : 1, lane:4.2 + ((e.clientId * 37) % 31) / 10, exitLane:4.2 + ((e.clientId * 53) % 31) / 10});
+      side:e.clientId % 2 ? -1 : 1, lane:5.2 + ((e.clientId * 37) % 25) / 10, exitLane:5.2 + ((e.clientId * 53) % 25) / 10});
     else if ((e.type === 'buy' || e.type === 'leave') && byId.has(e.clientId)) {
       const c = byId.get(e.clientId); if (c.end !== Infinity) continue;
       c.end = e.t; c.outcome = e.type; c.reason = e.reason || null;
@@ -124,20 +126,30 @@ function queueX(cs, c, m) {
   if (last === -Infinity) return x;
   return mixN(queueSlot(rank + 1)[0], x, (m - last) / STEP);
 }
-const along = (a, b, d) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, k = Math.min(1, d / L); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; };
+// point à la distance d le long d'une ligne brisée ; longueur totale
+const lenOf = (pts) => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+function along(pts, d) {
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (d <= L && L > 0) return [a[0] + (b[0] - a[0]) * d / L, a[1] + (b[1] - a[1]) * d / L];
+    d -= L;
+  }
+  return pts[pts.length - 1];
+}
 
 // Position d'un client à la minute m : {x, z, state:'hidden'|'walk'|'queue'|'leave', cup, bubble, step}.
 export function clientPos(cs, c, m) {
-  const target = [queueX(cs, c, c.arrive), 1.8], start = [target[0] + c.side * 40, c.lane];
-  const dIn = Math.hypot(target[0] - start[0], target[1] - start[1]), t0 = c.arrive - dIn / SPEED;
+  // arrivée le long d'une allée derrière le stand, puis demi-tour vers sa place : on ne traverse jamais le stand
+  const target = [queueX(cs, c, c.arrive), QUEUE_Z], pin = [[target[0] + c.side * 40, c.lane], [target[0], c.lane], target];
+  const t0 = c.arrive - lenOf(pin) / SPEED;
   const res = (p, state, d) => ({x:p[0], z:p[1], state, cup:state === 'leave' && c.outcome === 'buy',
     bubble:state === 'leave' && c.outcome === 'leave' && m - c.end < 6 ? REASONS[c.reason] || null : null, step:Math.floor(d / 0.6) % 2});
-  if (m < t0) return res(start, 'hidden', 0);
-  if (m < c.arrive) { const d = (m - t0) * SPEED; return res(along(start, target, d), 'walk', d); }
-  if (m < c.end) return res([queueX(cs, c, m), 1.8], 'queue', 0);
-  const from = [queueX(cs, c, c.end), 1.8], to = [from[0] - c.side * 45, c.exitLane], d = (m - c.end) * SPEED;
-  if (d > Math.hypot(to[0] - from[0], to[1] - from[1])) return res(to, 'hidden', 0);
-  return res(along(from, to, d), 'leave', d);
+  if (m < t0) return res(pin[0], 'hidden', 0);
+  if (m < c.arrive) { const d = (m - t0) * SPEED; return res(along(pin, d), 'walk', d); }
+  if (m < c.end) return res([queueX(cs, c, m), QUEUE_Z], 'queue', 0);
+  const from = [queueX(cs, c, c.end), QUEUE_Z], pout = [from, [from[0], c.exitLane], [from[0] - c.side * 45, c.exitLane]], d = (m - c.end) * SPEED;
+  if (d > lenOf(pout)) return res(pout[2], 'hidden', 0);
+  return res(along(pout, d), 'leave', d);
 }
 
 // ---------- scène ----------
@@ -177,7 +189,7 @@ export function createScene(canvas) {
     standBox = {lo, hi};
     const r = rng(day * 7 + 1);
     walkers = [];
-    for (let i = 0; i < 12; i++) walkers.push({x0:-45 + r() * 90, dir:r() < 0.5 ? -1 : 1, lane:3.6 + r() * 4.8, v:SPEED * (0.8 + r() * 0.4), spr:personSprite_(rndPerson(r, {}))});
+    for (let i = 0; i < 12; i++) walkers.push({x0:-45 + r() * 90, dir:r() < 0.5 ? -1 : 1, lane:4.9 + r() * 3.3, v:SPEED * (0.8 + r() * 0.4), spr:personSprite_(rndPerson(r, {}))});
     people = new Map();
   }
   function setTimeline(events) { clients = buildClients(events || []); people = new Map(); }
