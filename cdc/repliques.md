@@ -182,6 +182,12 @@ Statut : brouillon. Toutes les répliques du jeu, existantes et nouvelles, class
 | Camille | Merci, monsieur le maire ! | jour 1 |
 | Maire | Ton ardoise est toujours là, c'est bien ! | n° 241, visite de fin d'été |
 | Policier municipal | Tout est en ordre ! | n° 67 |
+| Camille | Jour spécial : moins 30 % sur toutes les citronnades ! | n° 257, il crie aux passants |
+| Passant | Demain, jour spécial ? On reviendra ! | n° 257, la veille, il lit l'ardoise |
+| Client | Une promo ? J'en prends deux ! | n° 257 |
+| Client | Viens, la citronnade est moins chère aujourd'hui ! | n° 257, il appelle un ami |
+| Client | Encore une promo ? J'attendrai la prochaine… | n° 257, plus d'un Jour spécial par semaine |
+| Oncle Franz | Une promotion, c'est bien si tu vends beaucoup plus. Regarde ton bilan ce soir ! | message, premier Jour spécial |
 | Policier municipal | La plage est fermée pour l'exercice, merci de rester sur la digue. | n° 220 |
 | Journaliste | Camille, votre secret ? | n° 70 |
 | Journaliste | Une photo pour le journal ? Souris ! | n° 246 |
@@ -207,11 +213,25 @@ Statut : brouillon. Toutes les répliques du jeu, existantes et nouvelles, class
 | Primeur | Commande bien reçue, à demain 9 h ! | après la commande |
 | Primeur | Il me reste de la glace, tu en veux ? | journée chaude annoncée |
 | Oncle Franz (conseiller) | Bonjour depuis Paris ! Tu as bien regardé le bulletin ? | chaque soir des cinq premiers jours |
+| Oncle Franz | Demain, la pression monte : il devrait faire chaud. Je prendrais 4 kg de citrons et 8 kg de glace. | conseil du soir, chaque soir (exemple) |
+| Oncle Franz | Demain, il pleut toute la journée : commande juste un peu de citrons, pas de glace. | conseil du soir, veille de pluie |
+| Oncle Franz | Défi réussi : 100 verres dans la journée ! | objectif de fin d'été |
+| Camille | Il fait plus chaud que prévu : je pourrais monter mon prix ! | action suggérée |
+| Camille | Un car de touristes arrive : je presse des verres d'avance ? | action suggérée |
+| Camille | Plus que 10 gobelets ! | action suggérée |
 | Oncle Franz | Pense à la glace, il va faire chaud ! | veille de journée chaude, si pas de glace commandée |
 | Oncle Franz | Ton prix est peut-être un peu haut, beaucoup de clients repartent. | après une journée de refus de prix |
 | Oncle Franz | Bravo, tu as dépassé ton point mort ! | point mort franchi |
 | Oncle Franz | Il paraît qu'il y a un marathon demain sur la digue. | n° 234 (indice) |
 | Oncle Franz | Voilà 20 € pour ta cagnotte ! | don |
+| Voisins d'en face | Viens jouer au Scrooble avec nous, nous sommes en face ! | jour gris (n° 264) |
+| Voisins d'en face | Bien joué, Camille ! | Scrooble, beau mot |
+| Voisins d'en face | Merci pour la partie ! On viendra boire ta citronnade au prochain soleil. | fin du mini-jeu |
+| Voisins de cabine | On fait une partie de 7 familles dans la cabine, tu viens ? | jour gris (n° 265) |
+| Camille | Dans la famille Pêcheur, je voudrais la fille ! | 7 familles |
+| Voisins de cabine | Bonne pioche ! | 7 familles |
+| Voisins de cabine | Pas de chance, pioche ! | 7 familles |
+| Camille | Famille complète ! | 7 familles |
 | Mamie | Rentre avant la pluie, mon grand ! | veille ou jour de pluie |
 | Club Dickey | Demain, trampolines sur la plage pour les enfants ! | n° 214 (indice) |
 

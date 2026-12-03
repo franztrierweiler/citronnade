@@ -35,6 +35,21 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 - Pas de multijoueur, pas de classement en ligne.
 - Un seul niveau de difficulté.
 
+Jours gris (décidé) : les jours de pluie ou de froid, la vente est quasi nulle mais l'écran reste vivant, avec des animations en plus (n° 258 à 265) ; l'avance rapide reste possible.
+
+Mini-jeu « Scrooble » (décidé) : un jour gris, Camille reçoit un message des voisins de la villa d'en face (« Viens jouer au Scrooble avec nous, nous sommes en face ! ») ; s'il accepte, une petite grille s'affiche avec des lettres à placer pour former des mots. Scrooble est un nom inventé, avec son propre logo ; ni le nom ni le dessin du vrai jeu ne sont repris. **[Proposition]**
+- Grille de 9 × 9 avec quelques cases bonus, 7 lettres en main ; un mot de départ est déjà posé ; on place les lettres par glisser-déposer, le jeu vérifie le mot dans un dictionnaire de mots courants adapté à un enfant de 8 ans.
+- Partie courte : 5 tours contre la famille voisine, qui joue des mots simples ; on peut arrêter à tout moment.
+- Le temps de vente est suspendu pendant la partie ; pas d'argent en jeu. Récompense : les voisins deviennent des clients fidèles et viennent boire une citronnade au prochain beau jour.
+- Au plus une invitation par jour gris, pas plus de trois dans l'été ; Camille peut refuser.
+
+Mini-jeu de cartes « Les 7 familles de Villers » (décidé) : même principe, un autre jour gris. **[Proposition]**
+- Invitation par message de la famille de la cabine de plage voisine (« On fait une partie de 7 familles dans la cabine, tu viens ? »).
+- Jeu traditionnel des 7 familles, sans marque, dessiné aux couleurs de Villers : familles Citron, Pêcheur, Primeur, Paléontologue, Maître-nageur, Glacier, Plagiste ; dans chaque famille le grand-père, la grand-mère, le père, la mère, le fils, la fille.
+- Camille et trois joueurs ; on touche une carte d'un adversaire pour demander (« Dans la famille Pêcheur, je voudrais la fille »). Bonne pioche : on rejoue. Partie courte, environ 5 minutes.
+- Temps de vente suspendu, pas d'argent en jeu ; récompense : les voisins de cabine deviennent des clients fidèles.
+- Avec le Scrooble, pas plus de trois invitations dans l'été en tout, jamais deux le même jour.
+
 **Anti-objectifs (échec même si le jeu fonctionne)**
 - Reproduire un jeu existant (nom, personnages, décors, musique reconnaissables).
 - Afficher de vraies marques (Amazon, WhatsApp, Challenges, Citroën) : le jeu est public, les logos sont remplacés par des équivalents inventés et reconnaissables. Exception décidée : les insignes de l'État (logo de la Marine nationale, cocardes, pavillons, numéro de coque du Charles de Gaulle) sont affichés.
@@ -118,7 +133,7 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 - Un verre demande 10 g de sucre (règle de 1985).
 - Un citron fait 5 verres (règle de 1985). Avec environ 8 citrons au kilo, 1 kg de citrons ≈ 40 verres **[Hypothèse]**.
 - Un verre consomme un gobelet (jetable) ou un verre de luxe (réutilisable).
-- Le presse-agrume limite le nombre de verres pressés par heure **[Proposition]**. Le rendement de base du presse manuel est laissé au constructeur, à caler par simulation.
+- Le presse-agrume limite le nombre de verres pressés par heure (décidé). Le presse manuel est lent : environ 10 verres par heure, à confirmer par simulation. Par forte chaleur, la file d'attente s'allonge et des clients repartent : acheter un meilleur presse devient une vraie décision (§ 12).
 - Une citronnade doit être refroidie (§ 10).
 - Pressage et service sont automatiques : le joueur ne fait pas de geste pour presser ; il règle le prix, le stock, la publicité et les commandes. **[Proposition]**
 - Conservation des stocks **[Proposition]** : les citrons se gardent 3 jours, puis s'abîment ; le sucre, les gobelets et les verres de luxe se gardent ; un verre pressé non vendu est perdu au bout de 30 minutes de jeu, car il n'est plus frais (décidé) ; la glace ne se garde pas (§ 10). Les coûts du jour comptent les marchandises consommées ou perdues dans la journée.
@@ -126,6 +141,7 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 ## 8. Météo et bulletin
 
 - La météo évolue par tranches de 4 heures.
+- Été équilibré (décidé) : la météo des 62 jours est tirée au hasard selon la graine de la partie, mais bornée pour que la chance ne pèse pas plus que le talent. **[Proposition]** Le nombre de tranches à demande importante ou exceptionnelle reste dans une fourchette fixée par simulation ; jamais plus de 4 jours de pluie d'affilée ; au moins 2 beaux jours par semaine. La simulation a montré qu'un été entièrement au hasard pouvait diviser le bénéfice d'un bon joueur par deux (été pourri) ou le multiplier par 2,5 (canicule).
 - Demande selon la tranche :
 
 | Conditions | Demande |
@@ -240,15 +256,15 @@ Calendrier de référence **[Proposition]** (numéros du catalogue `animations-p
 | 4 | Très belle table | 900 € | 180 | 25 kg | +30 % | +1,00 € | 4 roues, grand auvent, cloche, drapeau au nom du vendeur, belle nappe, ornements, rallonges supplémentaires ; batterie pour le drone |
 | 5 | Triporteur de luxe | 2 500 € | 250 | 35 kg | +40 % | +1,50 € | équipements précédents, klaxon « pouet-pouet », rallonges ; frigo (beaucoup moins de glace à acheter) ; batterie pour le presse électrique et le frigo |
 
-Les colonnes Prix à Prix de référence sont validées comme ordre de grandeur et seront ajustées après simulation. La batterie des niveaux 3 et 4 ne recharge que le drone : elle ne permet ni frigo ni presse électrique.
+Les colonnes Prix à Prix de référence sont validées comme ordre de grandeur et seront ajustées après simulation. La batterie des niveaux 3 et 4 ne recharge que le drone : elle ne permet ni frigo ni presse électrique. La colonne « Verres prêts max » n'a d'effet que si le presse est plus lent que la demande ; c'est pourquoi le presse manuel est lent (§ 7) : les verres pressés d'avance absorbent les pointes, dans la limite de leur fraîcheur de 30 minutes.
 
 ## 12. Autres équipements
 
 | Équipement | Prix | Effet |
 |---|---|---|
-| Presse à manivelle | 30 € **[Hypothèse]** | +5 % de rendement par heure **[Proposition]** |
-| Presse à colonne | 120 € **[Hypothèse]** | +10 % de rendement par heure |
-| Presse électrique | 400 € **[Hypothèse]** | +25 % de rendement par heure ; triporteur seulement (batterie lourde) |
+| Presse à manivelle | 30 € **[Hypothèse]** | rendement ×1,5 (environ 15 verres par heure) (décidé) |
+| Presse à colonne | 120 € **[Hypothèse]** | rendement ×2 (environ 20 verres par heure) (décidé) |
+| Presse électrique | 400 € **[Hypothèse]** | rendement ×3 (environ 30 verres par heure) (décidé) ; triporteur seulement (batterie lourde) |
 | Verres de luxe | 60 € les 50 **[Hypothèse]** | réutilisables, +0,50 € sur le prix de référence, 2 % de casse par jour **[Proposition]** |
 | Gobelets en carton | 5 € les 100 **[Hypothèse]** | jetables |
 | Caisse enregistreuse | 250 € | rassure les clients **[Proposition : +prix de référence, comme l'auvent]** |
@@ -267,6 +283,15 @@ Les bonus du TPE et du paiement par téléphone sont des clients nouveaux : sans
 | Homme-sandwich | 200 € | la journée |
 | Voiture à haut-parleur | 600 € | 8 heures de passage en ville |
 | Avion à banderole | 1 000 € | 5 passages en 4 heures |
+
+### Jour spécial
+
+Camille peut décider d'un « Jour spécial » : toutes ses citronnades sont bradées à −30 % pendant la journée (décidé). **[Proposition]**
+- Le joueur le décide la veille, au moment de la commande, pour pouvoir commander plus de citrons, de gobelets et de glace.
+- Le Jour spécial est annoncé sur l'ardoise (décidé) : dès la veille au soir, Camille y écrit « Demain : Jour spécial, −30 % ! », que les passants lisent en rentrant de la plage ; le jour même, l'ardoise affiche le prix barré et le prix bradé, avec une petite banderole sur le stand.
+- Plus de clients achètent, car le prix bradé passe sous leur prix maximal ; la banderole attire en plus +15 % de passants ce jour-là ; la réputation monte un peu.
+- Au plus un Jour spécial par semaine : au-delà, les clients attendent la promotion et le bonus de passants disparaît.
+- Le bilan du soir compare le bénéfice du Jour spécial à celui d'un jour comparable, pour que Camille voie si la promotion a payé.
 
 Le prix d'une campagne suit son impact. Chaque achat supplémentaire du même support rapporte un peu moins que le précédent (comme en 1985).
 
@@ -292,7 +317,7 @@ Le prix d'une campagne suit son impact. Chaque achat supplémentaire du même su
 
 ## 16. Interface
 
-- **Tableau de bord** (haut droite), mis à jour à chaque transaction, consultable à tout moment de la journée (décidé). Replié, il montre le minimum en symboles, pour rester compact (décidé) : une pièce pour le chiffre d'affaires du jour, puis un citron, un morceau de sucre, un gobelet et un glaçon, chacun suivi de sa quantité (exemple : « 🪙 86 € · 🍋 3,5 kg · 🧊 4 kg… », dessinés dans le style du jeu) ; un symbole passe en rouge quand le stock devient bas. Déplié, il montre tout le reste (décidé). **[Proposition : contenu]** recette, verres vendus, clients perdus, citrons, sucre, gobelets et glace restants, paiements carte / téléphone / espèces, pourboires, état du drone (au sol, en vol, en retour). Sur petit écran, il est replié par défaut.
+- **Tableau de bord** (haut droite), mis à jour à chaque transaction, consultable à tout moment de la journée (décidé). Replié, il montre le minimum en symboles, pour rester compact (décidé) : une pièce pour le chiffre d'affaires du jour, un verre pour le nombre de verres vendus dans la journée et le nombre de verres vendus dans l'heure écoulée (exemple : « 🥤 64 · 12/h »), puis un citron, un morceau de sucre, un gobelet et un glaçon, chacun suivi de sa quantité (exemple : « 🪙 86 € · 🍋 3,5 kg · 🧊 4 kg… », dessinés dans le style du jeu) ; un symbole passe en rouge quand le stock devient bas. Déplié, il montre tout le reste (décidé). **[Proposition : contenu]** recette, verres vendus, clients perdus, citrons, sucre, gobelets et glace restants, paiements carte / téléphone / espèces, pourboires, état du drone (au sol, en vol, en retour). Sur petit écran, il est replié par défaut.
 - **Bouton « Business Intelligence »** (décidé) : ouvre des graphes de suivi, consultables à tout moment. Chiffre d'affaires et bénéfice par jour depuis le début de l'été, évolution des stocks (citrons, sucre, gobelets, glace), et la météo de chaque jour en symbole sous l'axe des jours, pour voir l'impact du temps sur les ventes. **[Proposition]** Bâtons pour le chiffre d'affaires et le bénéfice (bénéfice négatif sous l'axe, en rouge), courbes pour les stocks ; petits repères pour les événements, les publicités et les achats d'équipement ; un toucher sur un jour affiche son détail (température, verres vendus, clients perdus, prix du verre). Le conseiller Franz commente parfois un graphe par message (« Regarde : tes meilleurs jours sont les jours de grand soleil »).
 - **Coûts du jour** : marchandises, publicité, électricité du drone, frais de carte et de téléphone, casse. Les achats d'équipement sont des investissements, suivis à part.
 - **Point mort** : nombre de verres à vendre au prix du jour pour couvrir les coûts du jour ; barre qui se remplit et change de couleur une fois franchie.
@@ -300,6 +325,7 @@ Le prix d'une campagne suit son impact. Chaque achat supplémentaire du même su
 - **Téléphone de Camille** : messagerie inventée (équivalent de WhatsApp) — primeur, conseiller, dons, commandes drone.
 - **Bandeau de messages** (bas d'écran) **[Proposition]** : événements brefs (pourboire, don, retour du drone).
 - **Bouton vue drone** : la caméra survole la digue et montre Camille au travail ; la vue se déclenche aussi seule, assez souvent. Les animations de plage (baignade, jeux, drapeaux du poste de secours, marée) se voient surtout pendant cette vue. De temps en temps, le drone s'approche du stand et filme Camille au travail en plan rapproché.
+- **Plan rapproché sur les actions de Camille** (décidé) : quand Camille fait une action visible, on le voit la faire, et la caméra zoome sur lui quelques secondes avant de revenir à la vue du jeu. **[Proposition]** Actions concernées : écrire sur l'ardoise (nouveau prix, annonce du Jour spécial, premier prix le jour 1), recevoir la livraison, installer un nouvel équipement, accrocher une affiche, compter la caisse le soir. Le temps de jeu est suspendu pendant le zoom, qui dure 2 à 3 secondes et peut être passé d'un toucher.
 - **Bandeau d'état** (haut gauche) : jour, date, température, argent.
 - En portrait, invitation à tourner l'appareil **[Proposition]**.
 
@@ -334,6 +360,9 @@ Rendu du décor :
 3. Les cinq premiers jours sont guidés. **[Proposition]** Assistance dégressive : jours 1-2 explications et quantités proposées ; jours 3-4 conseils ; jour 5 alertes seulement.
 4. Premier bulletin commenté (par le grand-père **[Proposition]**), puis le joueur décode seul.
 5. Le conseiller, l'oncle Franz depuis Paris, envoie des messages tout l'été.
+6. Conseil du soir (décidé) : chaque soir, après le bulletin, l'oncle Franz envoie un message de conseil pour la commande du lendemain, tout l'été. **[Proposition]** Il commente la météo annoncée (« Demain, la pression monte : il devrait faire chaud ») et suggère des quantités (« Je prendrais 4 kg de citrons et 8 kg de glace ») ; un bouton du message reporte ces quantités dans la commande, que le joueur ajuste ou non. Ses conseils sont bons mais pas parfaits : un joueur qui décode bien le bulletin fait mieux que lui.
+7. Action suggérée en journée (décidé) : quand une action serait utile, le jeu la suggère par une bulle de Camille ou un message. **[Proposition]** Exemples : « Il fait plus chaud que prévu : je pourrais monter mon prix ! », « Un car de touristes arrive : je presse des verres d'avance ? », « Plus que 10 gobelets ! ». Au plus une suggestion par heure de jeu ; un toucher sur la suggestion fait l'action.
+8. Objectifs de fin d'été (décidé) : pour que les dernières semaines gardent un but après le triporteur. **[Proposition]** Défis affichés dans le carnet : record de recette d'une journée, 100 verres dans la journée, drone remboursé, réputation maximale, palier de la couverture du magazine ; la jauge du palier est visible en cours de partie et le conseiller annonce chaque défi réussi.
 
 Un seul niveau de difficulté.
 
@@ -355,6 +384,7 @@ Un seul niveau de difficulté.
 ## 20. Laissé au constructeur
 
 - Population de base, rendement du presse manuel, formules exactes de la demande et des bonus, dans le respect des ordres de grandeur ci-dessus ; une simulation d'un été complet doit vérifier que le triporteur est atteignable vers la mi-août par un joueur qui gère bien.
-- Table de correspondance bulletin → météo réelle, et générateur de météo des 62 jours.
+- Table de correspondance bulletin → météo réelle, et générateur de météo des 62 jours, borné (été équilibré, § 8).
 - Découpage du code, format de sauvegarde, dessin des sprites et décors, bruitages.
+- Dictionnaire du Scrooble : liste de mots français courants, sous licence libre compatible avec un dépôt public.
 - Fréquence et choix des animations de passants (annexe), dans la limite d'un rendu fluide sur téléphone.
