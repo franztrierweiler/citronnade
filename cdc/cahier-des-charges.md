@@ -37,7 +37,7 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 
 **Anti-objectifs (échec même si le jeu fonctionne)**
 - Reproduire un jeu existant (nom, personnages, décors, musique reconnaissables).
-- Afficher de vraies marques (Amazon, WhatsApp, Challenges, Citroën) : le jeu est public, les logos sont remplacés par des équivalents inventés et reconnaissables.
+- Afficher de vraies marques (Amazon, WhatsApp, Challenges, Citroën) : le jeu est public, les logos sont remplacés par des équivalents inventés et reconnaissables. Exception décidée : les insignes de l'État (logo de la Marine nationale, cocardes, pavillons, numéro de coque du Charles de Gaulle) sont affichés.
 - Une demande qui devient infinie ou négative (défaut de la formule de 1985).
 
 ## 3. Contraintes

@@ -33,9 +33,9 @@ const SKY=['#3f8fd8','#8cc4ec','#d4eaf5'];
 // ---------- modèles ----------
 const RAF=rafaleMesh(false), CDG=cdgMesh();
 [['Rafale M – trois-quarts avant',[RAF],[16,5,-13],[0,0.6,0],42],['Rafale M – profil gauche',[RAF],[0,1,-26],[0,0.8,0],40],['Rafale M – dessus',[RAF],[0,30,-0.01],[0,0,0],40],['Rafale M – trois-quarts arrière',[RAF],[-17,6,12],[0,0.8,0],42],
- ['Charles de Gaulle – trois-quarts avant',[CDG],[260,110,-230],[0,10,0],45],['Charles de Gaulle – profil tribord',[CDG],[0,20,420],[0,15,0],42]].forEach(([t,ms,pos,target,fov])=>
+ ['Charles de Gaulle – trois-quarts avant bâbord',[CDG],[230,70,-200],[60,10,0],40],['Charles de Gaulle – le pont vu depuis la poupe',[CDG],[-220,60,0],[40,16,0],40],['Charles de Gaulle – profil tribord',[CDG],[0,20,420],[0,15,0],42]].forEach(([t,ms,pos,target,fov])=>
   add('modeles',t,'',g=>{ sky(g,['#7fb0d8','#d4e2ea']); if(ms[0]===CDG){ g.fillStyle='#3a6f9a'; g.fillRect(0,RH*0.55,RW,RH); }
-    T.render(g,ms,T.camera(pos,target,fov),{ambient:0.6,light:[-0.3,0.9,-0.4]}); }));
+    T.render(g,ms,T.camera(pos,target,fov),{ambient:0.6,light:[-0.3,0.9,-0.4],sprites:ms[0]===CDG?cdgSprites(null):[]}); }));
 // ---------- sprites ----------
 const r=rng(221);
 function crowd(n,x0,x1,z0,z1,ex){ const S=[]; for(let i=0;i<n;i++) S.push(personSprite(r,x0+r()*(x1-x0),z0+r()*(z1-z0),ex)); return S; }
@@ -59,7 +59,7 @@ add('scene','3. Un Rafale est catapulté.','Sur le pont, la vapeur de la catapul
   const jet=T.transform(rafaleMesh(true),{t:[100,17.4,1]}); sky(g,SKY);
   const crew=[]; [['#e8c020',70,8],['#2e9d5a',64,-6],['#e23b2e',78,12],['#ffffff',58,10],['#7a4fb0',84,-8]].forEach(([c,x,z])=>{ const o=rndPerson(r,{shirt:c,pants:'#2b3046',h:44}); crew.push({pos:[x,16.05,z],h:44*PX,px:44,draw:g=>{ person(g,-5,0,o); ell(g,0,-o.h+2,3.4,2.2,c); }}); });
   const steam=[]; for(let i=0;i<26;i++){ const x=80+i*1.4, s=1+Math.random()*1.5; steam.push({pos:[x,16.05,1+(Math.random()-0.5)*2],h:s,px:10,draw:g=>{ g.globalAlpha=0.7; g.fillStyle='#ffffff'; g.beginPath(); g.arc(0,-5,5,0,7); g.fill(); g.globalAlpha=1; }}); }
-  T.render(g,[sea,CDG,jet],T.camera(cam.pos,cam.target,cam.fov),{ambient:0.62,light:[-0.3,0.9,-0.4],fog:SKY[2],fogFar:3000,sprites:crew.concat(steam)}); hud3(g,'PORTE-AVIONS - 10:05'); });
+  T.render(g,[sea,CDG,jet],T.camera(cam.pos,cam.target,cam.fov),{ambient:0.62,light:[-0.3,0.9,-0.4],fog:SKY[2],fogFar:3000,sprites:crew.concat(steam,cdgSprites(null))}); hud3(g,'PORTE-AVIONS - 10:05'); });
 // 4. virage au-dessus du Havre
 add('scene','4. Il vire au-dessus du Havre.','Grand virage incliné, traînées blanches aux bouts d\'ailes ; au loin, le port du Havre, ses grues et le clocher de l\'église Saint-Joseph.',g=>{
   sky(g,SKY); g.fillStyle='#3a74a0'; g.fillRect(0,RH*0.62,RW,RH);
@@ -78,6 +78,21 @@ add('scene','5. Passage à basse altitude au-dessus de la plage.','Le Rafale pas
   const c=T.camera(cam.pos,cam.target,cam.fov), q=T.project(jp,c); if(q){ g.strokeStyle='rgba(255,255,255,0.7)'; g.lineWidth=2; for(let k=0;k<6;k++){ g.beginPath(); g.moveTo(q[0]+60+k*10,q[1]-20+k*8); g.lineTo(q[0]+180+k*16,q[1]-20+k*8); g.stroke(); } }
   bubbleAt(g,c,[0.4,1.4,5.2],"Regardez, c'est un Rafale, ça fait du bruit !"); bubbleAt(g,c,[4.2,0.75,6.4],"Le porte-avions et le Rafale viennent de Toulon, c'est là où j'habite");
   hud3(g,'JOUR 37 - VEN 6 AOUT - 10:08'); });
+// 6. appontages pendant les deux jours
+add('scene','6. Appontage vu de la digue, aux jumelles.','Pendant les deux jours, plusieurs Rafale reviennent apponter : train et crosse sortis, ils descendent en ligne vers l\'arrière du porte-avions.',g=>{
+  const cam={pos:[0,2.2,0],target:[1010,18,3300],fov:9}; const ship=T.transform(CDG,{ry:Math.PI,t:[900,5.45,3300]});
+  const j1=T.transform(rafaleMesh(false,true),{ry:Math.PI,rz:0.12,t:[1085,26,3302]}), j2=T.transform(rafaleMesh(false,true),{ry:Math.PI,rz:0.1,t:[1180,44,3304]});
+  sky(g,SKY); render3d(g,cam,M.concat([ship,j1,j2]),[],{noSky:true,fog:'#d4eaf5',fogFar:12000});
+  // masque de jumelles
+  const mk=document.createElement('canvas'); mk.width=RW; mk.height=RH; const m=mk.getContext('2d'); m.fillStyle='#0b0c10'; m.fillRect(0,0,RW,RH); m.globalCompositeOperation='destination-out'; [0.37,0.63].forEach(f=>{ m.beginPath(); m.arc(RW*f,RH*0.5,RH*0.46,0,Math.PI*2); m.fill(); }); g.drawImage(mk,0,0);
+  hud3(g,'JOUR 38 - SAM 7 AOUT - 16:20'); });
+add('scene','7. Sur le pont : la crosse accroche le brin d\'arrêt.','Le Rafale touche le pont à l\'arrière, sa crosse attrape un câble tendu en travers du pont et l\'arrête en quelques dizaines de mètres.',g=>{
+  const cam={pos:[-165,25,-28],target:[-100,17.5,-11],fov:46};
+  const sea={verts:[[-3000,-8,-3000],[3000,-8,-3000],[3000,-8,3000],[-3000,-8,3000]],faces:[{i:[0,1,2,3],c:'#3a74a0'}]};
+  const wires=[]; [-112,-104,-96,-88].forEach(x=>wires.push(T.box([x-0.15,16.08,-24],[x+0.15,16.2,-2],'#d8dcd6')));
+  const jet=T.transform(rafaleMesh(false,true),{ry:0.073,rz:0.04,t:[-100,17.75,-10.8]});
+  sky(g,SKY); T.render(g,[sea,CDG,jet].concat(wires),T.camera(cam.pos,cam.target,cam.fov),{ambient:0.62,light:[-0.3,0.9,-0.4],fog:SKY[2],fogFar:3000,sprites:cdgSprites(null)});
+  hud3(g,'PORTE-AVIONS - 16:21'); });
 </script>
 </body>
 </html>
