@@ -53,8 +53,8 @@ export function resimulate(day, state, minute, change) {
     let closed = [...(day.closed ?? [])], changed = false;
     for (const c of [].concat(change.closed)) {
       const k = closed.findIndex((x) => x.from === c.from);
-      if (k >= 0) { const to = Math.max(t, c.to); if (to !== closed[k].to) { closed[k] = { from: closed[k].from, to }; changed = true; } }
-      else { const span = { from: Math.max(t, c.from), to: c.to }; if (span.to > span.from) { closed.push(span); changed = true; } }
+      if (k >= 0) { const to = Math.max(t, c.to); if (to !== closed[k].to) { closed[k] = { ...closed[k], to }; changed = true; } }
+      else { const span = { ...c, from: Math.max(t, c.from), to: c.to }; if (span.to > span.from) { closed.push(span); changed = true; } }
     }
     if (!changed) return { day, state };
     next = { ...day, closed: closed.sort((a, b) => a.from - b.from) };

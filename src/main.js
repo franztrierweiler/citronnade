@@ -166,7 +166,7 @@ let lastFlight = 0, flights = 0;
 const flightBlocked = () => !today || parcoursOn || zoomWait || anims.zooming || panelOpen || userPause || tour.active || portrait.matches || miniBusy();
 function startFlight(kind) {
   lastFlight = clock.minute; flights++;
-  scene.fly(flightPath(kind, game.day));
+  scene.fly(flightPath(kind, game.day, kind === 'camille' ? { focus: rideFocus, bubbles: !!rideNow() } : {})); // plan rapproché : suit Camille (tour en skate)
 }
 const droneBtn = ctrl.querySelector('.drone');
 function stepFlight() {
@@ -176,7 +176,8 @@ function stepFlight() {
   if (scene.flying) { if (flightBlocked()) scene.land(); return; } // plan rapproché, panneau, pause : retour à la vue de jeu
   if (today && autoFlightDue({ minute: clock.minute, lastFlight, zooming: zoomWait || anims.zooming, panelOpen: panelOpen || phone.isOpen,
     paused: userPause || portrait.matches, tourActive: tour.active, miniGame: miniBusy(), parcours: parcoursOn, night }))
-    startFlight(flightKind(flights));
+    startFlight(rideNow() ? 'camille' : flightKind(flights)); // pendant un tour en skate : plan rapproché sur Camille
+  else if (rideFlightDue()) startFlight('camille');
 }
 canvas.addEventListener('pointerdown', () => scene.land());
 
@@ -477,7 +478,7 @@ function beginDay(state) {
   lastFlight = 0; flights = 0;
   resetDayB1();
   invite = parcoursOn ? null : invitationFor(game, game.day); mini = null; anims.mini(null); miniBar.hidden = true;
-  replan();
+  setupRides(); // animations du jour et tours en skate (replan compris)
   refreshHud(true);
   helpBtn.hidden = parcoursOn;
   audio.jingle();
@@ -577,7 +578,7 @@ function placeSuggest() {
 }
 function stepSuggest() {
   const blocked = !today || parcoursOn || panelOpen || userPause || tour.active || zoomWait || anims.zooming || scene.flying
-    || night || portrait.matches || clock.minute >= TIMES.close;
+    || !!rideNow() || night || portrait.matches || clock.minute >= TIMES.close;
   if (suggestion && (blocked || clock.minute >= suggestion.until)) { suggestion = null; suggestEl.hidden = true; }
   if (blocked || suggestion) return;
   const m = Math.floor(clock.minute);
@@ -621,6 +622,7 @@ phone.express(() => (expressOffer() ? expressInfo(today, game, clock.minute) : n
   const r = orderExpress(today, game, clock.minute, order);
   if (!r.ok) return r;
   today = r.day; game = r.state;
+  dropRidesFor(r.t); // tour en skate qui croiserait le camion : annulé
   replan();
   refreshHud(true);
   phone.message('M. Ranvel', [`Bien reçu ! J’arrive vers ${clockText(r.t)}.`, `Ça fait ${euros(r.cost)}, avec les 10 € de l’express.`]);
@@ -630,6 +632,45 @@ let expressMinute = -1;
 function stepExpress() {
   const m = Math.floor(clock.minute);
   if (m !== expressMinute) { expressMinute = m; phone.refreshExpress(); }
+}
+
+// ---------- tour en skate : un beau jour, dans un creux, Camille fait un tour sur la digue (src/render/skate.js) ----------
+// Tours planifiés au matin avec les animations, puis fixés pour la journée ; stand fermé pendant chaque tour (fermeture
+// {hold:true} : un client arrivé attend le retour de Camille, sans perte de réputation). Jamais dans le parcours rapide ;
+// jamais un jour gris (mini-jeux), ni pendant la livraison du matin ; une livraison express annule le tour qu'elle croise.
+import { rideClosures, rideAt, GEAR as RIDE_GEAR } from './render/skate.js';
+import { AUTO_EVERY } from './render/drone-view.js';
+import { TRUCK } from './render/truck.js';
+import { ranvelStay, RANVEL_WALK } from './render/anims.js';
+let rides = [], rideFlown = new Set();
+/** Matin : tours planifiés avec les animations du jour (aucun dans le parcours rapide), fixés, stand fermé pendant chacun. */
+function setupRides() {
+  anims.setRides(parcoursOn ? [] : undefined);
+  replan();
+  rides = parcoursOn ? [] : anims.rides.map(({ n, kind, t, dur, out, back, x1, kid, steps }) => ({ n, kind, t, dur, out, back, x1, kid, steps }));
+  rideFlown = new Set();
+  anims.setRides(rides);
+  if (rides.length) changeDay({ closed: rideClosures(rides) });
+}
+/** Tour en cours (Camille parti du stand), ou null. */
+function rideNow() { return today && !parcoursOn ? rideAt(rides, clock.minute) : null; }
+/** Position de Camille, suivie par le plan rapproché du drone. */
+function rideFocus() { return scene.camille.pos; }
+/** Vol du drone avancé au départ d'un tour, s'il était dû dans l'heure : plan rapproché qui suit Camille, bulles comprises. */
+function rideFlightDue() {
+  const it = rideNow();
+  if (!it || rideFlown.has(it.out) || clock.minute < it.out + RIDE_GEAR / 2 || flightBlocked() || phone.isOpen || night) return false;
+  rideFlown.add(it.out);
+  return clock.minute - lastFlight >= AUTO_EVERY - 60;
+}
+/** Livraison express arrivant à la minute donnée : un tour pas encore commencé qui croiserait le camion est annulé (stand rouvert). */
+function dropRidesFor(arrival) {
+  const from = arrival - TRUCK.tIn - RANVEL_WALK - 5, to = arrival + ranvelStay(1) + TRUCK.tOut + 5;
+  const gone = rides.filter((it) => it.out > clock.minute + 1 && it.out < to && it.back > from);
+  if (!gone.length) return;
+  rides = rides.filter((it) => !gone.includes(it));
+  anims.setRides(rides);
+  changeDay({ closed: gone.map((it) => ({ from: Math.floor(it.out), to: Math.floor(it.out), hold: true })) });
 }
 
 // ---------- parcours rapide : profil expert, 10 s par jour, sans sauvegarde ----------
@@ -731,7 +772,7 @@ async function start() {
 
 // accès en lecture pour les vérifications (console, navigateur piloté)
 globalThis.citronnade = { get state() { return game; }, get today() { return today; }, get minute() { return clock.minute; },
-  get mini() { return mini && { kind: mini.kind, phase: mini.phase }; }, get invitation() { return invite; },
+  get mini() { return mini && { kind: mini.kind, phase: mini.phase }; }, get invitation() { return invite; }, get rides() { return rides; },
   // vérification : invitation tout de suite (jeu 'scrooble', 'familles' ou 'morpion')
   invite(kind) { if (today && !parcoursOn && !mini && !asking) offer({ game: kind, at: clock.minute, ...INVITES[kind], sent: true }); } };
 start();

@@ -63,16 +63,26 @@ function shots(keys) {
 }
 
 export const SURVOL_S = 12, CAMILLE_S = 5;
+export const CAMILLE_AT = [-1.3, 0, 4.3]; // Camille derrière sa table
 /** Trajet de la caméra en secondes réelles : 'survol' (des Vaches Noires au stand, puis la vue de jeu)
- *  ou 'camille' (plan rapproché sur Camille au travail). at(duration) rend la caméra de jeu. */
-export function flightPath(kind, day) {
+ *  ou 'camille' (plan rapproché sur Camille au travail). at(duration) rend la caméra de jeu.
+ *  opts.focus() : position de Camille à l'instant (tour en skate) ; le plan rapproché le suit, décalé d'autant ;
+ *  opts.bubbles : bulles affichées pendant le vol (discussion du tour en skate). */
+export function flightPath(kind, day, opts = {}) {
   const g = GAME();
   if (kind === 'camille') {
     // d'après maquettes/digue3d.html (vue 5) ; le drone glisse un peu pendant qu'il filme
     const side = hash(day) < 0.5 ? -1 : 1;
     const close = {pos:[0.6, 2.6, 0.4], target:[-1.4, 1.0, 4.2], fov:55};
     const drift = {pos:[0.6 + 0.9 * side, 2.4, 0.7], target:[-1.3, 1.0, 4.2], fov:52};
-    return {kind, ...shots([{t:0, ...g}, {t:1.4, ...close}, {t:3.6, ...drift}, {t:CAMILLE_S, ...g}])};
+    const fixed = shots([{t:0, ...g}, {t:1.4, ...close}, {t:3.6, ...drift}, {t:CAMILLE_S, ...g}]);
+    if (!opts.focus) return {kind, ...fixed};
+    // tour en skate : poses du plan rapproché décalées de l'écart de Camille à sa place derrière la table
+    const shift = (k, d) => ({...k, pos:k.pos.map((v, i) => v + d[i]), target:k.target.map((v, i) => v + d[i])});
+    return {kind, bubbles:!!opts.bubbles, duration:CAMILLE_S, at(t) {
+      const p = opts.focus() || CAMILLE_AT, d = [p[0] - CAMILLE_AT[0], 0, p[2] - CAMILLE_AT[2]];
+      return shots([{t:0, ...g}, {t:1.4, ...shift(close, d)}, {t:3.6, ...shift(drift, d)}, {t:CAMILLE_S, ...g}]).at(t);
+    }};
   }
   // survol : face aux falaises des Vaches Noires (d'après la vue 6a), la plage vers l'est, les mâts des drapeaux, puis le stand
   const dz = (hash(day * 3) - 0.5) * 30, dy = (hash(day * 7) - 0.5) * 10;

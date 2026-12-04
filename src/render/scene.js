@@ -499,7 +499,11 @@ export function createScene(canvas) {
     finish(minute, L, now);
     const project = (pt) => T.project(pt, view);
     for (const f of overlays) f(g, project);
-    said.length = 0; // pas de bulles vues du drone
+    if (flight.path.bubbles) { // plan rapproché pendant un tour en skate : on lit la discussion
+      const list = []; for (const [pt, text] of said) { const q = project(pt); if (q) list.push({x:q[0], y:q[1], text}); }
+      for (const b of placeBubbles(list)) bubbleHD(g, b.x, b.y, b.text, 18);
+    }
+    said.length = 0; // sinon, pas de bulles vues du drone
     droneHud(flight.path.kind, now);
     for (const f of tops) f(g, project);
     const dt = performance.now() - now;

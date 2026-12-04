@@ -139,6 +139,23 @@ export const PHRASES = {
   nl_order: ['Een limonade, alstublieft!', 'Hallo! Een limonade, graag.', 'Eén glas, alstublieft!'],
   nl_order2: ['Twee limonades, alstublieft!', 'Twee glazen, graag!'],
   nl_thanks: ['Dank je wel!', 'Lekker!', 'Heerlijk, dank je!', 'Tot ziens!', 'Heel lekker, hoor!'],
+  // tour en skate (skate.js) : le passant qui croise Camille, puis la réponse de Camille (même rang)
+  balade_v: [
+    'Salut Camille ! Belle glisse !', 'Tu ne vends pas, là ?', 'Joli skate ! Il est neuf ?', 'Tu fais une pause ?',
+    'Attention aux piétons, hein !', 'Il fait beau pour rouler !', 'Tu as mis ton casque, bravo !', 'Ta citronnade est bonne ?',
+    'Tu sais faire des figures ?', 'Tu as fini ta journée ?', 'La mer est belle aujourd\'hui.', 'Tu me gardes un verre ?',
+    'Mon fils fait du skate aussi !', 'Tu vas vite, dis donc !', 'Tu as vu les cerfs-volants ?', 'C\'est toi, le roi de la digue ?',
+    'Tu t\'entraînes pour un concours ?', 'Ton stand est tout seul !', 'Belle journée, hein ?', 'Tu habites près d\'ici ?',
+    'Le vent est bon pour la voile.', 'Hé ! Tu me prêtes ton skate ?',
+  ],
+  balade_c: [
+    'Merci ! Je fais une petite pause.', 'Si, je reviens tout de suite !', 'C\'est un cadeau de Papi !', 'Oui, deux minutes seulement !',
+    'Promis, je roule doucement.', 'Le plus beau temps de l\'été !', 'Toujours, c\'est la règle !', 'La meilleure ! Viens goûter !',
+    'Juste un petit saut !', 'Non, je retourne au stand !', 'On voit jusqu\'au Havre !', 'Bien sûr, à tout à l\'heure !',
+    'Il peut venir rouler avec moi !', 'Pas trop, je fais attention !', 'Oui, ils sont magnifiques !', 'Le roi de la citronnade !',
+    'Non, je me dégourdis les jambes.', 'J\'y retourne, il m\'attend !', 'Parfaite pour une citronnade !', 'Chez Papi et Mamie, cet été.',
+    'Et pour mon skate aussi !', 'Ce soir, d\'accord !',
+  ],
   // stand fermé un moment (motif 'away', « Je reviens vite ! »)
   away: [
     'Ah, c\'est fermé…', 'Il n\'y a personne ?', 'Le vendeur est parti ?', 'Zut, il n\'est pas là !',
@@ -194,7 +211,7 @@ export const SITUATIONS = {
   ask:['ask'], order:['order', 'order2'], price:['price'], lukewarm:['lukewarm'], wait:['wait'], stock:['stock'],
   compliment:['fresh', 'taste', 'stand', 'seller'], weather:['hot', 'wind', 'cloud'], thanks:['thanks'],
   foreign:['en_order', 'en_order2', 'en_thanks', 'de_order', 'de_order2', 'de_thanks', 'nl_order', 'nl_order2', 'nl_thanks'],
-  away:['away'], remark:['nocaisse', 'small', 'kids', 'curious'],
+  away:['away'], remark:['nocaisse', 'small', 'kids', 'curious'], balade:['balade_v', 'balade_c'],
 };
 
 export const LANGS = ['en', 'en', 'de', 'nl']; // langue d'un client étranger : LANGS[id % 4]

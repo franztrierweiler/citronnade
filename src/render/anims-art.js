@@ -3,6 +3,7 @@
 // camille, rndPerson, text, rng, CAB_COLS, GOLD, RW, RH, hud3) ne sont lus qu'à l'appel : le module se charge sous Node.
 
 import { drawPerson } from './people.js';
+import { helmetShape, drawCamilleRide, DECK } from './camille.js';
 
 const S = 0.04; // mètres par pixel des petits objets (comme PX)
 const spr = (pos, px, draw, h, bias) => ({pos, px, h:h || px * S, draw, bias});
@@ -53,12 +54,20 @@ export function personSprite(look, key) {
     if (o.crate) { const y = -o.h * 0.6; P(g, -6, y - 4, 12, 7, '#c79a52'); P(g, -6, y - 4, 12, 1, '#8a6a2a'); for (const dx of [-4, -0.5, 3]) lemon(g, dx - 1, y - 6.5); }
   }};
 }
-// Camille debout sur son skate
-export function camilleSkate(g) {
-  camille(g, 0, -3);
-  P(g, -9, -3, 18, 1.5, '#2b2b2b'); P(g, -8, -3, 16, 0.6, '#c8a878'); P(g, -10, -3.8, 1, 1, '#2b2b2b'); P(g, 9, -3.8, 1, 1, '#2b2b2b');
-  ell(g, -6, -0.9, 0.9, 0.9, '#f0ead0'); ell(g, 6, -0.9, 0.9, 0.9, '#f0ead0');
+// Camille debout sur son skate, casque sur la tête (dir : 1 vers la droite de l'écran, -1 vers la gauche)
+export const camilleSkate = (m, dir) => (g) => drawCamilleRide(g, 'ride', m, dir, true);
+// Camille à pied loin de sa table (tour en skate, soir, arrivée du jour 1) : mode 'walk' | 'stand' | 'stop'
+export const camilleRide = (mode, m, dir, helmet) => (g) => drawCamilleRide(g, mode, m, dir, helmet);
+// skate debout sur sa queue, un peu penché (on voit le dessous : plateau arrondi, trucks, quatre roues) ; casque posé au sol à côté
+export function skateLeaning(pos) {
+  return spr(pos, 19, (g) => {
+    g.save(); g.rotate(0.28);
+    rrect(g, -2.6, -19, 5.2, 19, 2.5, DECK); rrect(g, -1.9, -16.5, 3.8, 14, 1.6, '#f2c230'); // dessous peint : bande jaune
+    for (const y of [-15.5, -3.5]) { P(g, -2.4, y - 0.4, 4.8, 0.8, '#9aa0a6'); ell(g, -2.6, y, 0.9, 1.1, '#f0ead0'); ell(g, 2.6, y, 0.9, 1.1, '#f0ead0'); }
+    g.restore();
+  }, 0.76, 0.2);
 }
+export function helmetOnGround(pos) { return spr(pos, 5, (g) => helmetShape(g, 0, -0.2, 1.05), 0.2, 0.2); }
 
 // cagettes de citrons (ice : pains de glace dans la seconde)
 export function crates(pos, ice) {

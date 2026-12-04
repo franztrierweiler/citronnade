@@ -74,6 +74,8 @@ export function iceForSale(iceKg, qty, frigo) {
  * visits : acheteurs sûrs (prix sans importance), servis dès que leurs verres sont prêts, tant qu'il reste du stock.
  * closed : stand fermé de from (compris) à to (exclu) ; ni pressage ni vente, les passants repartent (motif 'away')
  * sans compter dans clientsLost ni dans la réputation ; les visites attendent la réouverture.
+ * Fermeture {from, to, hold:true} (tour en skate, n° 'balade') : les passants arrivés pendant la fermeture attendent
+ * la réouverture (leur attente compte à partir de to), sans perte de réputation.
  * Coupure d'électricité du calendrier (n° 243, cut:{from, to}) : TPE sans effet, ni ses clients en plus ni paiement par carte.
  * deliveries : livraisons express [{t, order}] (au plus une par jour), ajoutées au stock à la minute t (événement 'express') ;
  * leur supplément va dans report.costs.express (les marchandises comptent comme les autres, à la consommation), la commande dans report.express.
@@ -99,7 +101,8 @@ export function simulateDay(state, opts) {
   const visits = opts.visits ?? [];
   const deliveries = opts.deliveries ?? [];
   const closedSpans = opts.closed ?? [];
-  const isClosed = (t) => closedSpans.some((c) => t >= c.from && t < c.to);
+  const closedAt = (t) => closedSpans.find((c) => t >= c.from && t < c.to);
+  const isClosed = (t) => !!closedAt(t);
   const cut = eq.tpe ? eventsOn(state.seed, day).find((e) => e.cut)?.cut : null;
   const noTpe = cut ? { ...eq, tpe: false } : eq;
   const stateNoTpe = cut ? { ...state, equipment: noTpe } : state;
@@ -213,7 +216,9 @@ export function simulateDay(state, opts) {
     for (let i = 0; i < queue.length; i++) {
       const c = queue[i];
       if (closed) {
-        if (!c.who) { leave(t, c, 'away'); queue.splice(i--, 1); }
+        const span = closedAt(t);
+        if (span.hold) c.serveAt = Math.max(c.serveAt, span.to); // il attend le retour de Camille
+        else if (!c.who) { leave(t, c, 'away'); queue.splice(i--, 1); }
         continue;
       }
       if (t < c.serveAt) continue;
