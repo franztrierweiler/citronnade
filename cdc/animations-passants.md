@@ -125,7 +125,7 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | 84 | Un touriste se photographie à cheval sur la ligne du méridien de Greenwich, sur la digue. | aléatoire | ambiance |
 | 85 | Un passant déguisé en dinosaure (clin d'œil au Paléospace) distribue des prospectus. | rare | ambiance |
 | 86 | Un voilier tire un bord très près de la plage, l'équipage fait coucou. | mer belle | ambiance |
-| 87 | Une fanfare passe sur la digue. | 14 juillet, 15 août | demande + |
+| 87 | Une fanfare passe sur la digue. | 14 juillet, 15 août | demande + ; **V3, fait** le 14 juillet (14 h, début de La Marseillaise ; demande du jour déjà comptée par le calendrier) ; 15 août : pas encore |
 | 88 | Un bateau des sauveteurs passe à toute allure. | mer agitée | indice (mer) |
 | 89 | Un passant trébuche sur le skate de Camille. | jour 1 | ambiance |
 | 90 | Une pluie de confettis lors d'un mariage sur la digue. | samedi | ambiance |
@@ -133,7 +133,7 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | 92 | Un client célèbre en lunettes noires (incognito) achète un verre et signe un autographe. | rare | réputation ++ |
 | 93 | Un orage éclate au loin sur Le Havre, les gens regardent l'horizon. | orage annoncé | indice (météo) |
 | 94 | Un cerf-volant se prend dans l'auvent ; Camille le décroche. | vent, auvent | ambiance |
-| 101 | La Patrouille de France passe au-dessus de la plage en formation, fumées bleu-blanc-rouge ; tout le monde lève la tête. | 14 juillet, après-midi | demande + pendant le passage |
+| 101 | La Patrouille de France passe au-dessus de la plage en formation, fumées bleu-blanc-rouge ; tout le monde lève la tête. | 14 juillet, après-midi | demande + pendant le passage ; **V3, fait** (15 h, 8 Alpha Jet arrivés de la mer, vue depuis la digue ; ventes inchangées) |
 | 204 | Un hélicoptère de la gendarmerie arrive au-dessus de la mer pour secourir un véliplanchiste en difficulté ; treuillage, toute la digue regarde puis applaudit. | vent fort, rare | ambiance, demande + pendant l'événement (badauds) |
 
 ## H. Vues spéciales
@@ -141,7 +141,7 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | N° | Animation | Quand | Effet |
 |---|---|---|---|
 | 95 | **Vue drone** : la caméra s'élève et survole la digue ; Camille presse ses citrons, la file se forme, les cabines et la plage défilent. | assez souvent, de lui-même ; à tout moment par un petit bouton à l'écran | ambiance |
-| 96 | Vue drone de nuit le 14 juillet : feu d'artifice vu d'en haut, le triporteur éclairé. | 14 juillet | ambiance |
+| 96 | Vue drone de nuit le 14 juillet : feu d'artifice vu d'en haut, le triporteur éclairé. | 14 juillet | ambiance ; **V3, fait** (vue depuis le large ; le stand est plié à 21 h : pas de triporteur éclairé) |
 | 97 | Gros plan sur les mains de Camille qui pressent un citron (jus qui gicle). | changement de presse-agrume | ambiance |
 | 98 | Le drone de livraison décolle de la table, survole les serviettes et dépose un verre. Animation à soigner (voir ci-dessous). | drone acheté | client premium — V3, fait |
 | 99 | Vue depuis la mer : le stand de Camille au milieu de la digue, l'auvent qui ressort. | stand niveau 4 et plus | ambiance ; V3, fait |
@@ -283,7 +283,7 @@ Les animations de plage se voient surtout pendant la vue drone, quand la caméra
 
 | N° | Animation | Quand | Effet |
 |---|---|---|---|
-| 182 | La Patrouille de France fait un second passage, en dessinant un cœur de fumée. | 14 juillet | demande + |
+| 182 | La Patrouille de France fait un second passage, en dessinant un cœur de fumée. | 14 juillet | demande + ; **V3, fait** (cœur et flèche ; ventes inchangées) |
 | 183 | Averse soudaine : tout le monde se réfugie sous l'auvent de Camille. | averse courte, auvent | réputation + |
 | 184 | Un coup de vent emporte des gobelets de la table ; Camille court après. | rafales | stock −1 à −3 |
 | 185 | Un brouillard épais tombe ; seules des silhouettes passent. | brume | demande − |
@@ -305,7 +305,7 @@ Les animations de plage se voient surtout pendant la vue drone, quand la caméra
 | 201 | Dernier soir : Camille regarde la mer, le stand plié à côté, et sourit. | 31 août, soir | fin de partie |
 | 203 | Vue depuis le cockpit d'un avion de la Patrouille de France : la plage de Villers défile ; à la radio, le pilote dit « C'est le petit garçon qui vend des citronnades ! » et l'ailier salue militairement tout en pilotant. | 14 juillet, pendant le passage | ambiance |
 | 205 | Un feu de poubelle se déclare sur la digue ; fumée noire, les passants s'écartent, les pompiers arrivent sirène hurlante, éteignent le feu et repartent. | rare | demande − pendant l'incident, puis normale |
-| 206 | Les Alpha Jet arrivent de face depuis la mer, puis passent au-dessus de la digue ; vue depuis Camille, de dos, qui lève la main au front pour saluer la patrouille (« Bravo la patrouille ! »). | 14 juillet | ambiance |
+| 206 | Les Alpha Jet arrivent de face depuis la mer, puis passent au-dessus de la digue ; vue depuis Camille, de dos, qui lève la main au front pour saluer la patrouille (« Bravo la patrouille ! »). | 14 juillet | ambiance ; **V3, fait en partie** (arrivée de face vue depuis la digue, réplique de Camille ; Camille de dos qui salue : pas encore) |
 | 207 | Grève du train Paris – Deauville : la radio l'annonce la veille ; le lendemain, un passant dit « Pas de train ce matin, mes cousins de Paris ne viendront pas ! » ; la digue est un peu moins fréquentée. | un jour dans l'été | demande − (faible) |
 | 208 | Le train Deauville – Villers est en panne : une famille arrive avec ses sacs de plage, un peu énervée (« On a pris le bus depuis Deauville ! »). | un jour dans l'été | demande − (très faible) |
 | 209 | Le primeur ne peut pas livrer : un autre livreur arrive en camionnette blanche, descend les cagettes (« Je remplace le primeur aujourd'hui ! »). | jour sans primeur | livraison de dépannage |

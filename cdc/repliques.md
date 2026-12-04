@@ -123,6 +123,11 @@ Statut : brouillon. Toutes les répliques du jeu, existantes et nouvelles, class
 | Regardez, c'est un Rafale, ça fait du bruit ! | n° 221 |
 | Le porte-avions et le Rafale viennent de Toulon, c'est là où j'habite. | n° 221 |
 | La Patrouille de France ! | 14 juillet |
+| Un cœur dans le ciel ! | n° 182 |
+| Regarde mon lampion ! | retraite aux flambeaux (14 juillet) |
+| Oh, la belle bleue ! | feu d'artifice (14 juillet) |
+| Ah, la belle rouge ! | feu d'artifice (14 juillet) |
+| Bravo ! Bravo ! | fin du feu d'artifice (14 juillet) |
 | C'est toi dans le journal ! | n° 246 |
 | Regarde, c'est le petit garçon qu'on a vu dans le journal ! | n° 246 |
 | Moi aussi je veux faire un stand ! | réputation haute |
