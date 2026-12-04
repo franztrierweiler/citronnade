@@ -93,6 +93,7 @@ function extrudeX(prof, x0, x1, c) { const n = prof.length, verts = [];
 const circle = (cx, cy, r, n) => Array.from({length:n}, (_, k) => [cx + Math.cos(k / n * Math.PI * 2) * r, cy + Math.sin(k / n * Math.PI * 2) * r]);
 // passage de roue : bas de caisse relevé en arc au-dessus de la roue d'abscisse cx
 const archY = (x, cx) => { const d = x - cx; return Math.abs(d) < 0.4 ? Math.max(0.42, 0.36 + Math.sqrt(0.16 - d * d)) : 0.42; };
+const ARCH_TOP = 0.78;                              // au-dessus du sommet du passage de roue (0,76)
 const archMax = (a, b, cx) => Math.max(archY(a, cx), archY(b, cx), archY(Math.min(Math.max(cx, a), b), cx));
 // courbe décalée de d le long de sa normale (vers le haut et l'avant)
 const offsetCurve = (C, d) => C.map((p, k) => { const a = C[Math.max(0, k - 1)], b = C[Math.min(C.length - 1, k + 1)], tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty);
@@ -102,11 +103,22 @@ function build() {
   const box = (a, b, c) => T.box(a, b, c), quad = (a, b, c, d, col) => ({verts:[a, b, c, d], faces:[{i:[0, 1, 2, 3], c:col}]});
   const {rearAxle:RX, frontAxle:FX, wheel:WR, cargoEnd:XC, pitch:P} = HY, xn = LEN, z0 = 0, z1 = WID, out = [];
   const parts = {ribs:0, fenders:0, headlights:0, grilleBars:0, hoodRibs:0, roofRibs:0, windshieldPillars:0};
-  // caisse : tranches alternées creux / nervure (la nervure dépasse de 3 cm de chaque flanc), relevées au passage de roue
+  // caisse : tranches alternées creux / nervure (la nervure dépasse de 3 cm de chaque flanc) ; au-dessus de la roue
+  // arrière, les tranches s'arrêtent net au sommet du passage de roue (sans face de dessous, jamais vue d'en haut)
+  // et un panneau de bas de caisse découpé en arc, sur chaque flanc, ferme le dessous (pas d'escalier à jour)
+  const noBottom = (m) => ({...m, faces:m.faces.slice(0, 5)});      // 6e face de T.box : le dessous
+  let xa = Infinity, xb = -Infinity;
   for (let k = 0; k * P < XC - 1e-9; k++) {
-    const a = k * P, m = a + P * 0.6, b = a + P, y = archMax(a, b, RX);
-    out.push(box([a, y, z0], [m, 2.2, z1], GRV), box([m, y, z0 - 0.03], [b, 2.2, z1 + 0.03], RIB)); parts.ribs++;
+    const a = k * P, m = a + P * 0.6, b = a + P;
+    if (archMax(a, b, RX) > 0.42) {
+      out.push(noBottom(box([a, ARCH_TOP, z0], [m, 2.2, z1], GRV)), noBottom(box([m, ARCH_TOP, z0 - 0.03], [b, 2.2, z1 + 0.03], RIB)));
+      xa = Math.min(xa, a); xb = Math.max(xb, b);
+    } else out.push(box([a, 0.42, z0], [m, 2.2, z1], GRV), box([m, 0.42, z0 - 0.03], [b, 2.2, z1 + 0.03], RIB));
+    parts.ribs++;
   }
+  const cut = []; for (let k = 0; k <= 10; k++) { const d = -0.395 + k * 0.079; cut.push([RX + d, 0.36 + Math.sqrt(0.16 - d * d)]); }
+  const skirt = [[xa, 0.42], ...cut, [xb, 0.42], [xb, ARCH_TOP], [xa, ARCH_TOP]];
+  [z0 - 0.03, z1 + 0.03].forEach((zz) => out.push({verts:skirt.map(([x, y]) => [x, y, zz]), faces:[{i:skirt.map((_, k) => k), c:G}]}));
   // toit nervuré en long, débordant en gouttière au-dessus des nervures, en tranches (la dernière forme la visière)
   const roofRibZ = [0.55, 1.0, 1.45], roof = [[z0 - 0.045, 2.2], [z0 - 0.045, 2.25], [z0 + 0.12, 2.33]];
   roofRibZ.forEach((zr) => roof.push([zr - 0.06, 2.33], [zr - 0.03, HY.roofTop], [zr + 0.03, HY.roofTop], [zr + 0.06, 2.33]));
@@ -156,7 +168,12 @@ function build() {
     out.push(box([xn - 0.03, 0.5, zz - 0.05], [xn + 0.005, 0.56, zz + 0.05], '#f08a24'));
   });
   // passages de roue sombres, petites roues (jante couleur caisse), pare-chocs
-  [RX, FX].forEach((wx) => [z0 + 0.25, z1 - 0.25].forEach((wz) => out.push(quad([wx - 0.4, 0.3, wz], [wx + 0.4, 0.3, wz], [wx + 0.4, 0.78, wz], [wx - 0.4, 0.78, wz], '#1a1c1f'))));
+  // à l'arrière, le passage de roue est un croissant sombre dans le plan du flanc, entre l'arc du panneau et le pneu
+  // (devant les tranches de caisse pour le tri, sans recouvrir le pneu) ; à l'avant, un fond sous l'aile
+  const tyre = []; for (let k = 0; k <= 8; k++) { const d = 0.3175 - k * 0.079375; tyre.push([RX + d, WR + Math.sqrt(WR * WR - d * d)]); }
+  const well = [...cut, ...tyre];
+  [z0 - 0.025, z1 + 0.025].forEach((zz) => out.push({verts:well.map(([x, y]) => [x, y, zz]), faces:[{i:well.map((_, k) => k), c:'#1a1c1f'}]}));
+  [z0 + 0.25, z1 - 0.25].forEach((wz) => out.push(quad([FX - 0.4, 0.3, wz], [FX + 0.4, 0.3, wz], [FX + 0.4, 0.78, wz], [FX - 0.4, 0.78, wz], '#1a1c1f')));
   [RX, FX].forEach((wx) => (wx === RX ? [z0 - 0.045, z1 - 0.18] : [z0 - 0.015, z1 - 0.21]).forEach((wz) => { out.push(T.prism(circle(wx, WR, WR, 12), wz, wz + 0.225, '#1c1c22'));
     out.push(T.prism(circle(wx, WR, 0.19, 10), wz - 0.008, wz + 0.233, G), T.prism(circle(wx, WR, 0.07, 8), wz - 0.016, wz + 0.241, CHR)); }));
   out.push(box([xn, 0.3, z0 - 0.02], [xn + 0.08, 0.37, z1 + 0.02], CHR), box([-0.1, 0.3, z0], [0.02, 0.37, z1], CHR));
