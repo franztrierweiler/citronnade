@@ -60,7 +60,7 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 
 | Heure | Événement |
 |---|---|
-| 9 h | Le primeur livre la commande de la veille avec son camion à tôle ondulée, qui doit bien ressembler à un Citroën Type H (silhouette fidèle, sans logo de marque), portant l'inscription « Primeur Ranvel – Villers-sur-Mer ». Le matériel spécial arrive par une camionnette de livraison (logo inventé). Camille ouvre le stand. |
+| 9 h | Le primeur livre la commande de la veille avec son camion à tôle ondulée (on le voit monter tout doucement sur la digue par la rampe d'accès, se garer le long de la promenade, puis repartir après la livraison), qui doit bien ressembler à un Citroën Type H (silhouette fidèle, sans logo de marque), portant l'inscription « Primeur Ranvel – Villers-sur-Mer ». Le matériel spécial arrive par une camionnette de livraison (logo inventé). Camille ouvre le stand. |
 | 9 h – 21 h | Vente en temps accéléré, en 3 tranches météo de 4 heures. |
 | en journée | Le joueur peut préparer la commande du lendemain. il peut aussi changer le prix, presser des verres d'avance, lancer une publicité du jour, consulter le carnet météo, fermer plus tôt. |
 | 17 h | Bulletin météo marine pour le lendemain, sur la petite radio posée sur le stand ; le temps est en pause pendant le bulletin. La maquette 4 (radio chez les grands-parents) est à reprendre dans ce sens. |
@@ -91,6 +91,7 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 - Camille : sprite de cam-anim (environ 18×34 px), tenue d'été.
 - Les personnages sont des sprites 2D dessinés en formes arrondies, peu pixelisés (maquettes `personnages.js`), avec les mêmes encombrements que les sprites de cam-anim.
 - Les personnages animés sont très variés. Un générateur combine : âge (bébé en poussette, enfant, adolescent, adulte, personne âgée, avec canne ou en fauteuil roulant), corpulence et taille, couleur de peau, coiffure et couleur de cheveux (dont chauves, barbes, tresses, chignons), tenues selon la météo et l'heure (maillot, robe d'été, short, chemise, coupe-vent et ciré par temps gris), accessoires (chapeau, casquette, lunettes de soleil, sac de plage, serviette, glacière, cerf-volant, ballon, poussette, vélo, trottinette, chien en laisse), groupes (couples, familles, bandes d'amis, colonies), démarches et vitesses différentes. Les personnages récurrents (grands-parents, M. Ranvel, boulanger, maître-nageur, policier…) gardent une apparence fixe.
+- Sous la pluie, passants et clients portent un ciré (jaune, rouge ou bleu, capuche parfois) et, pour une partie d'entre eux, des bottes de pluie ; quelques-uns gardent un parapluie. La règle vaut pour toute tranche de pluie, dès la V1.
 - Repères locaux possibles : ligne du méridien de Greenwich sur la digue, clin d'œil au Paléospace.
 - Marée : la plage change avec la marée. À marée basse, l'estran se découvre loin, avec de petites rivières et des flaques sur le sable mouillé. Deux marées basses par jour, décalées d'environ 50 minutes d'un jour à l'autre ; elles déclenchent les animations d'estran (pêcheurs aux filets, détecteur de métaux, crabes, char à voile).
 - Référence visuelle : `maquettes/digue3d.html` (approche 3D retenue) et `maquettes/galerie3d.html` pour les animations.
@@ -315,8 +316,10 @@ Le prix d'une campagne suit son impact. Chaque achat supplémentaire du même su
 - **Voyant d'alerte** : manque de citrons, de sucre, de gobelets, de glace, batterie du drone.
 - **Téléphone de Camille** : messagerie inventée (équivalent de WhatsApp) — primeur, conseiller, dons, commandes drone.
 - **Bandeau de messages** (bas d'écran) : événements brefs (pourboire, don, retour du drone).
+- **Arrivée d'un message** (oncle Franz, primeur, dons) : un bip de notification (muet si le son est coupé) et le message s'affiche quelques secondes sous le bandeau d'état en haut de l'écran (expéditeur et texte court) ; un toucher ouvre le téléphone. En même temps, Camille sort son téléphone et le regarde quelques secondes (n° 111), puis reprend son travail.
 - **Bouton vue drone** : la caméra survole la digue et montre Camille au travail ; la vue se déclenche aussi seule, assez souvent. Les animations de plage (baignade, jeux, drapeaux du poste de secours, marée) se voient surtout pendant cette vue. De temps en temps, le drone s'approche du stand et filme Camille au travail en plan rapproché.
 - **Plan rapproché sur les actions de Camille** : quand Camille fait une action visible, on le voit la faire, et la caméra zoome sur lui quelques secondes avant de revenir à la vue du jeu. Actions concernées : écrire sur l'ardoise (nouveau prix, annonce du Jour spécial, premier prix le jour 1), recevoir la livraison, installer un nouvel équipement, accrocher une affiche, compter la caisse le soir. Le temps de jeu est suspendu pendant le zoom, qui dure 2 à 3 secondes et peut être passé d'un toucher.
+- **Camille travaille sans arrêt** : il n'est jamais statique. Ses gestes suivent ce qui se passe au stand : il presse un citron à chaque verre préparé, tend le gobelet et encaisse la pièce à chaque vente, essuie la table, aligne les verres ou compte la caisse entre deux clients (n° 103, 104, 106) ; quand personne ne vient, il regarde la mer ou s'étire.
 - **Changer le prix** : un toucher sur l'ardoise ouvre deux boutons + et − ; pas de 0,10 €, de 0,50 € à 6,00 € ; Camille réécrit le prix en plan rapproché.
 - **Textes courts** : pas de lecture à voix haute ; toutes les bulles tiennent en 2 lignes au plus et les messages de l'oncle Franz en 3 lignes, pour un lecteur de 8 ans.
 - **Bandeau d'état** (haut gauche) : jour, date, température, argent.
@@ -413,7 +416,7 @@ Le jeu est livré en trois versions, chacune jouable :
 | Version | Contenu |
 |---|---|
 | V1 | Boucle de jeu complète (bulletin, commande, prix, vente, bilan), équipements (tables 1 à 5, presses, verres de luxe, caisse), paiements (TPE, téléphone), publicité, digue en 3D, environ 30 animations, ardoise, barre de suivi, conseil du soir, rappel du soir, tombée de la nuit, quelques bruitages (jingle, vagues, mouettes, caisse, bouton pour couper le son), sauvegarde, faillite, couverture du magazine et rejouer l'été, parcours rapide |
-| V2 | Actions suggérées en journée, événements du calendrier et annonces de la veille, Jour spécial, jours gris et mini-jeux (Scrooble, 7 familles, morpion), Business Intelligence, défis de fin d'été, autres bruitages |
+| V2 | Vue drone (bouton et survols automatiques de la digue, animations de plage vues d'en haut, plan rapproché du drone sur Camille), actions suggérées en journée, événements du calendrier et annonces de la veille, Jour spécial, jours gris et mini-jeux (Scrooble, 7 familles, morpion), Business Intelligence, défis de fin d'été, autres bruitages |
 | V3 | Drone de livraison, aéronavale (Charles de Gaulle, Rafale, NH90), Patrouille de France, grands événements, catalogue complet des animations |
 
 Animations de la V1 (32), numéros du catalogue : 1, 2, 3, 4, 5, 8, 9, 15, 20, 21, 36, 39, 42, 48, 61, 62, 65, 66, 72, 73, 76, 78, 80, 81, 100, 103, 104, 106, 109, 110, 112, 256. Elles couvrent la vente et ses indices (prix, file, rupture, glace), les personnages récurrents, la livraison, l'ardoise, les signes du temps du lendemain et la tombée de la nuit.
