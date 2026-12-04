@@ -54,6 +54,7 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 - Période : du jeudi 1er juillet au mardi 31 août, soit 62 journées. Année calendaire : 2027.
 - Journée de vente : 9 h – 21 h. Avec 5 minutes par journée, une heure de jeu dure 25 secondes.
 - Pause automatique pendant le bulletin météo et l'écran de commande du soir : le temps s'arrête, l'enfant n'est pas pressé et ne rate pas de ventes.
+- Le bouton pause ouvre un menu : « Reprendre » et « Recommencer l'été ». Recommencer demande une confirmation, efface la partie (le record est gardé) et ramène à l'écran titre, qui propose aussi « Recommencer l'été ». Messages et panneaux attendent la fin de la pause.
 - Bouton d'avance rapide, utile les jours de pluie.
 
 ### Déroulement d'une journée
@@ -87,7 +88,7 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 - À Villers, une rangée de mâts porte les drapeaux des 27 pays membres de l'Union européenne ; on ne les montre qu'en vue drone, pas dans la vue de jeu. Mâts alignés le long de la digue côté casino, avec le drapeau européen et le drapeau français au centre, flottant selon le vent du jour.
 - Rendu 3D en 960×540 ; personnages dessinés en formes arrondies (moins pixelisés).
 - Le ciel, la lumière et la mer suivent la météo et l'heure (matin, grosse chaleur, pluie, coucher de soleil, nuit du 14 juillet).
-- L'état de la mer correspond à la météo du jour et au bulletin lu la veille : calme (mer lisse, bleu soutenu, scintillement), peu agitée (petites vagues), agitée (vagues plus hautes, moutons blancs, couleur plus sombre, ressac sur la plage) ; sous la pluie, mer grise.
+- L'état de la mer correspond à la météo du jour et au bulletin lu la veille : calme (mer lisse, bleu soutenu, scintillement), peu agitée (petites vagues), agitée (vagues plus hautes, moutons blancs, couleur plus sombre, ressac sur la plage) ; sous la pluie, mer grise. La mer bouge en continu, même en pause : crêtes et moutons qui avancent vers le rivage, ressac qui monte sur le sable et se retire, reflets qui scintillent ; mouvement presque nul par mer calme, plus fort par mer agitée, atténué la nuit.
 - Le matin, la plage est très belle et la lumière magnifique (rendu validé sur `maquettes/matin.html`). Soleil bas à l'est (à droite de la vue de jeu), lumière dorée et douce, longues ombres des passants et des cabines vers l'ouest, mer calme qui scintille, sable mouillé qui reflète le ciel, plage presque vide. À midi, lumière blanche et ombres courtes ; le soir, soleil couchant au nord-ouest, côté Vaches Noires.
 - Camille : sprite de cam-anim (environ 18×34 px), tenue d'été.
 - Les personnages sont des sprites 2D dessinés en formes arrondies, peu pixelisés (maquettes `personnages.js`), avec les mêmes encombrements que les sprites de cam-anim.
@@ -353,7 +354,7 @@ Rendu du décor :
 
 ## 18. Début de partie et aide
 
-1. Écran titre avec la digue en fond ; « Touche pour commencer » active le son. En petit : « D'après Citronnade, Hebdogiciel 1985 (Exelvision EXL100) », et le numéro de version (« V1.1 ») ; une page de crédits (l'oncle Franz, Camille).
+1. Écran titre avec la digue en fond ; « Touche pour commencer » active le son. En petit : « D'après Citronnade, Hebdogiciel 1985 (Exelvision EXL100) », et le numéro de version (« V1.2 ») ; un citron sert d'icône dans l'onglet du navigateur ; une page de crédits (l'oncle Franz, Camille).
 2. Introduction : Camille arrive en skate le 1er juillet ; les grands-parents lui remettent 50 €.
 3. Les cinq premiers jours sont guidés. Assistance dégressive : jours 1-2 explications et quantités proposées ; jours 3-4 conseils ; jour 5 alertes seulement.
    - Explications du jour 1 : une bulle pointe tour à tour chaque élément du bandeau d'état (jour et date, heure, météo de la tranche, température, argent en caisse en jaune) puis de la barre de suivi repliée (pièce = recette du jour, verre = verres vendus aujourd'hui et dans l'heure, citron, sucre, gobelets, glace ; rouge = stock bas ; ▾ = déplier le tableau de bord). Textes courts ; un toucher passe au suivant ; l'horloge est arrêtée pendant les explications. Un bouton « ? » près de la barre les rouvre à tout moment.
