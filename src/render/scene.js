@@ -8,6 +8,7 @@ import { createSeaLayer } from './sea-layer.js';
 import { rainGear, drawPerson } from './people.js';
 import { drawCamille } from './camille.js';
 import { rampMeshes } from './truck.js';
+import { replacePlanters } from './planter.js';
 
 // Caméra reculée par rapport à matin.html (même direction) : stand entier, Camille et la file visibles.
 export const CAMERA = {pos:[-10, 5.2, -6], target:[12, 0.8, 16], fov:62};
@@ -186,16 +187,17 @@ export function clientPos(cs, c, m) {
 
 // ---------- obstacle (camion de M. Ranvel) ----------
 
-const AV_M = 0.45, AV_RAMP = 2, BENCH_Z = [8.3, 9.2], WALL_Z = 9.9;
+const AV_M = 0.45, AV_RAMP = 2, BENCH_Z = [8.3, 9.2], WALL_Z = 9.9, CURB_Z = -2;
 /** Profondeur z d'une personne en x qui contourne la boîte interdite box {x0, x1, z0, z1} (null : aucune) :
- *  par le côté ville (side < 0) ou mer (side > 0 ; derrière les bancs, et côté ville si la boîte touche le muret).
+ *  par le côté ville (side < 0) ou mer (side > 0 ; derrière les bancs, et côté ville si la boîte touche le muret) ;
+ *  côté mer aussi si la boîte touche la bordure côté ville (camion sur la rampe d'accès).
  *  Décalage progressif sur AV_RAMP mètres avant et après la boîte : la trajectoire reste continue. */
 export function avoidBox(x, z, box, side) {
   if (!box) return z;
   const w = x < box.x0 - AV_M ? 1 - (box.x0 - AV_M - x) / AV_RAMP : x > box.x1 + AV_M ? 1 - (x - box.x1 - AV_M) / AV_RAMP : 1;
   if (w <= 0) return z;
   let sea = box.z1 + AV_M; if (sea > BENCH_Z[0]) sea = Math.max(sea, BENCH_Z[1]);
-  if (side > 0 && sea <= WALL_Z) return z + (Math.max(z, sea) - z) * w * (z > box.z0 - AV_M ? 1 : 0);
+  if ((side > 0 || box.z0 - AV_M < CURB_Z) && sea <= WALL_Z) return z + (Math.max(z, sea) - z) * w * (z > box.z0 - AV_M ? 1 : 0);
   return z + (Math.min(z, box.z0 - AV_M) - z) * w * (z < box.z1 + AV_M ? 1 : 0);
 }
 
@@ -217,7 +219,8 @@ export function createScene(canvas) {
   }
   const cam = T.camera(CAMERA.pos, CAMERA.target, CAMERA.fov);
   const winFaces = [], seaFaces = []; M.forEach((m) => m.faces.forEach((f) => { if (f.c === V.win) winFaces.push(f); if (f.c === '#3a80b8' || f.c === '#3c84bc') seaFaces.push([f, f.c === '#3a80b8' ? 0 : 1]); }));
-  const ramp = rampMeshes();
+  const planters = replacePlanters(M); // jardinières fleuries à la place des caisses grises du décor
+  const ramp = rampMeshes(); // posée à plat sur les grandes dalles du sol : dessinée après le décor
   const seaLayer = createSeaLayer({T, cam, M, RW, RH, rng}); // vagues, moutons, ressac et reflets animés
   const lampHeads = [], lampMeshes = [];
   for (const x of LAMPS_X) {
@@ -292,9 +295,10 @@ export function createScene(canvas) {
     // mer du jour : couleur (sea.js), grise sous la pluie ; vagues, moutons, ressac et reflets dans la couche animée
     const sea = seaState(weather, L.kind === 'rain');
     for (const [f, k] of seaFaces) { f.c = sea.colors[k]; f._rgb = undefined; }
-    const all = M.concat(lampMeshes, ramp, shadowOn ? shadows(L.shadow) : []);
+    const all = M.concat(lampMeshes, shadowOn ? shadows(L.shadow) : []);
     const beach = BEACH_S.slice(0, Math.round(L.beach * BEACH_S.length));
     T.render(bgg, all, cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:beach});
+    T.render(bgg, ramp, cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar});
     seaLayer.rebuild(scale, L, sea, all, beach, day);
     stats.bgMs = performance.now() - t0;
   }
@@ -344,7 +348,8 @@ export function createScene(canvas) {
       spr.push(s); if (p.bubble) bubbles.push([p, s.h, p.bubble]);
     }
     for (const s of extern) spr.push(s);
-    T.render(g, (standMode === 'open' ? stand : folded).concat([...meshes]), cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:spr});
+    // jardinières redessinées devant le camion qui passe derrière elles (le décor est sous tous les objets animés)
+    T.render(g, (standMode === 'open' ? stand : folded).concat([...meshes], meshes.size ? planters : []), cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:spr});
     const tint = tintAt(day, weather, minute);
     if (tint[3] > 0) { g.fillStyle = 'rgba(' + tint.slice(0, 3).map(Math.round).join(',') + ',' + tint[3].toFixed(3) + ')'; g.fillRect(0, 0, RW, RH); }
     if (L.lamps) glows();
