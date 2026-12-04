@@ -151,6 +151,21 @@ Statut : brouillon. Toutes les répliques du jeu, existantes et nouvelles, class
 | Tu as vu le voilier sur la plage ? | n° 219 |
 | C'est le tournage d'un film ! | n° 240 |
 
+### Remarques des promeneurs et des clients
+
+Règle (décidé) : un promeneur s'arrête un instant devant le stand, ou un client de la file parle, en bulle, deux à cinq fois par jour (jamais deux remarques à moins de 20 minutes de jeu). Les remarques sur le matériel ne sont tirées que si elles sont vraies et disparaissent quand l'équipement est acheté. Liste complète : `src/render/phrases.js` (`nocaisse`, `small`, `kids`, `curious`).
+
+| Réplique (exemples) | Quand |
+|---|---|
+| C'est nul, il met l'argent dans sa poche ! | pas de caisse enregistreuse |
+| Il lui faudrait une caisse enregistreuse. | pas de caisse enregistreuse |
+| C'est tout petit, son magasin. | petite table (stand 0, parfois 1) |
+| Il est pauvre, on dirait… | petite table |
+| C'est pas juste, il est obligé de travailler ! | enfant qui passe |
+| Tu fais du jus d'orange aussi ? | question curieuse |
+| Ah, tu ressembles à un acteur ! | question curieuse |
+| Faites-vous du café, jeune homme ? | question curieuse |
+
 ## 7. Personnages récurrents
 
 | Personnage | Réplique | Quand |

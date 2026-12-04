@@ -8,6 +8,7 @@ import { planGestures, gestureAt, planLunch } from './gestures.js';
 import { drawCamille, mealAt } from './camille.js';
 import { rainGear } from './people.js';
 import { pickPhrase, langOf } from './phrases.js';
+import { planRemarks, remarkWalker } from './remarks.js';
 import { eventsOn } from '../sim/events.js';
 import { isSpecial, specialPrice } from '../sim/special.js';
 import { isGreyDay } from '../sim/grey.js';
@@ -387,6 +388,8 @@ export function planDay(day, state, report, timeline, ctx) {
     }
   }
   const annotated = timeline.map((e) => ((e.type === 'leave' || e.type === 'buy') && says.has(e.clientId) ? {...e, say:says.get(e.clientId)} : e));
+  // remarques des passants et des clients (remarks.js), planifiées en dernier avec leur propre générateur
+  items.push(...planRemarks(day, state, clients, new Set(used), rainAt)); items.sort((a, b) => a.t - b.t);
   return {items, timeline:annotated, lunch};
 }
 
@@ -480,7 +483,8 @@ export function createAnims(scene, rng) {
     if (k === 'banner') { extras.push(A.banner(BANNER_POS)); return; }
     if (it.n === 243) { if (m < BUB) say(camHead(), it.text, 'camille'); return; }
     if (k === 'vignette') { if (!miniInfo) vignetteNow = {kind:it.n, m}; return; } // pas pendant une partie
-    if (k === 'who') return whoSay(it, m);
+    if (k === 'who' || (k === 'remark' && it.clientId !== undefined)) return whoSay(it, m);
+    if (k === 'remark') return remarkSay(it, m);
     if (it.steps) { // visiteurs : grand-père, grand-mère, boulanger
       const look = {papi:A.PAPI, mamie:A.MAMIE, lunch:A.MAMIE, baker:A.BAKER}[k];
       visitor(it, m, actor(it, () => A.personSprite(look, k)), it.steps);
@@ -567,6 +571,12 @@ export function createAnims(scene, rng) {
     kid.pos = [x, y, PUDDLE_Z + 0.1]; kid.o.walk = !hopping && Math.floor(m * 3) % 2 === 0; extras.push(kid);
     const near = PUDDLES.findIndex((px) => x >= px && x - px < 0.9);
     if (near >= 0) { extras.push(A.splash([PUDDLES[near], 0.02, PUDDLE_Z + (near % 2) * 0.4], (x - PUDDLES[near]) / 0.9)); if (near === 0) say([x, kid.h + 0.35, PUDDLE_Z], TX.splash, 258); }
+  }
+  // remarque d'un promeneur (ou d'un enfant) qui s'arrête un instant devant le stand
+  function remarkSay(it, m) {
+    const p = remarkWalker(it, m), spr = actor(it, () => A.personSprite(it.walker.kid ? A.KID : {}, `remark${day}-${it.t}`));
+    spr.pos = [p.x, 0, p.z]; spr.o.walk = p.walk && Math.floor(m * 3) % 2 === 0; extras.push(spr);
+    if (p.talk) say([p.x, spr.h + 0.35, p.z], it.text, `remark${it.t}`);
   }
   // n° 264 à 266 : visite des voisins (clients fidèles, famille du morpion)
   function whoSay(it, m) {

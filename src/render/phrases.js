@@ -149,6 +149,44 @@ export const PHRASES = {
     'Hé ho ! Il y a quelqu\'un ?', 'Je reviens dans un moment, alors.', 'Le stand fait la sieste ?',
     'Oh non, pas maintenant !', 'Je repasserai après la plage.',
   ],
+  // remarques des promeneurs et des clients (remarks.js), selon le matériel de Camille
+  // sans caisse enregistreuse
+  nocaisse: [
+    'C\'est nul, il met l\'argent dans sa poche !', 'Il lui faudrait une caisse enregistreuse.', 'Il range ses sous dans sa poche ?',
+    'Tu n\'as pas de caisse, mon grand ?', 'Une caisse, ce serait plus pratique !', 'Attention, tes pièces vont tomber !',
+    'Ta poche va déborder de pièces !', 'Où est la caisse ? Dans sa poche !', 'Une boîte à sous, ce serait mieux.',
+    'Il compte les pièces dans sa main !', 'Moi, je lui offrirais une caisse.', 'Ça sonne, ses poches, quand il bouge !',
+    'Une vraie caisse, et ce serait parfait.', 'Ses poches sont pleines de pièces !', 'Il lui manque juste une caisse.',
+    'Dring ! Ah non, il n\'a pas de caisse.',
+  ],
+  // petite table (stand 0, parfois 1)
+  small: [
+    'C\'est tout petit, son magasin.', 'Il est pauvre, on dirait…', 'Une simple table pliante, c\'est tout ?',
+    'Son stand tient dans un sac !', 'Une petite table, et c\'est parti !', 'Le plus petit magasin de la digue !',
+    'Même pas un parasol ?', 'Il n\'a pas beaucoup de place, le pauvre.', 'C\'est minuscule, mais ça sent bon !',
+    'Un jour, il aura une grande boutique.', 'Sa table est toute petite !', 'Il travaille avec presque rien.',
+    'Une table et une chaise, c\'est courageux.', 'Ça commence petit, les grands magasins.', 'Il lui faudrait un vrai stand.',
+    'Pas de toit ? Et s\'il pleut ?',
+  ],
+  // enfants qui passent
+  kids: [
+    'C\'est pas juste, il est obligé de travailler !', 'Il ne va pas à la plage, lui ?', 'Pourquoi il travaille pendant les vacances ?',
+    'Moi aussi, je veux un magasin !', 'Il a de la chance, il gagne des sous !', 'Maman, je peux vendre des citronnades ?',
+    'Il ne joue jamais, ce garçon ?', 'Il travaille, et nous on fait des châteaux !', 'Tu viens jouer au ballon après ?',
+    'Il a mon âge et il a un magasin !', 'Moi, je vendrais des bonbons.', 'Il est trop fort, il rend la monnaie !',
+    'Les vacances, c\'est pour jouer, non ?', 'On fait la course jusqu\'au stand ?', 'Quand je serai grand, j\'aurai un stand.',
+    'Il a le droit de rester là tout l\'été ?',
+  ],
+  // questions curieuses
+  curious: [
+    'Tu fais du jus d\'orange aussi ?', 'Ah, tu ressembles à un acteur !', 'Faites-vous du café, jeune homme ?',
+    'Tu vends des glaces aussi ?', 'C\'est toi qui presses les citrons ?', 'Les citrons viennent d\'où ?',
+    'Tu as quel âge, petit ?', 'Tu vas à quelle école ?', 'Tu as des crêpes ?', 'Tu fais aussi de la limonade à la menthe ?',
+    'Il y a du sucre, dans ta citronnade ?', 'Tu es là tous les jours ?', 'Tu habites à Villers ?',
+    'Tes grands-parents savent que tu es là ?', 'Tu as des pailles ?', 'Où sont les toilettes, s\'il te plaît ?',
+    'Tu sais à quelle heure est la marée ?', 'C\'est loin, le casino ?', 'Tu as vu passer un chien blanc ?',
+    'Tu fais des gaufres, aussi ?', 'Tu gardes les sous pour quoi faire ?', 'On t\'a déjà vu à la télé, non ?',
+  ],
 };
 
 // Situations principales (au moins 20 répliques chacune) : listes de PHRASES qui les composent.
@@ -156,7 +194,7 @@ export const SITUATIONS = {
   ask:['ask'], order:['order', 'order2'], price:['price'], lukewarm:['lukewarm'], wait:['wait'], stock:['stock'],
   compliment:['fresh', 'taste', 'stand', 'seller'], weather:['hot', 'wind', 'cloud'], thanks:['thanks'],
   foreign:['en_order', 'en_order2', 'en_thanks', 'de_order', 'de_order2', 'de_thanks', 'nl_order', 'nl_order2', 'nl_thanks'],
-  away:['away'],
+  away:['away'], remark:['nocaisse', 'small', 'kids', 'curious'],
 };
 
 export const LANGS = ['en', 'en', 'de', 'nl']; // langue d'un client étranger : LANGS[id % 4]
