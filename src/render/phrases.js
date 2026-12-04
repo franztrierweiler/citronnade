@@ -226,7 +226,57 @@ export const PHRASES = {
     'Papa, c\'est à moi de lancer !', 'J\'ai le point ! J\'ai le point !', 'Elle est où, ma boule ?', 'Vas-y, lance-la doucement.',
     'Bravo, en plein sur le cochonnet !', 'Je peux lancer le cochonnet ?',
   ],
+  // V3, A8 : familles, animaux, sport et loisirs (catalog-life.js, n° 22 à 60) ; jamais utilisées par les clients
+  cat0c: ['Voilà, bonne balade !', 'Et voilà, avec le sourire !', 'Voilà, tout frais !'],
+  cat22a: ['Mon ballon ! Il s\'envole !', 'Oh non, mon ballon ! Reviens !'],
+  cat22b: ['Au revoir, ballon !', 'Il va traverser la Manche !'],
+  cat23k: ['Papa, j\'ai soif !', 'Maman, on peut avoir un verre ?', 'Dis, on s\'arrête ? J\'ai chaud !'],
+  cat23p: ['Un verre pour lui, s\'il vous plaît.', 'D\'accord, un petit verre alors !'],
+  cat24a: ['Snif… J\'ai trop chaud !', 'Bouhouhou ! J\'ai soif !'],
+  cat24p: ['Ne pleure plus, je t\'offre un verre.', 'Tiens, ça va te consoler.'],
+  cat24b: ['Oh merci ! Elle est super bonne !', 'Hihi ! C\'est tout frais !'],
+  cat25a: ['Dernier arrivé a perdu !', 'Je suis le plus rapide !'],
+  cat25b: ['Attends-moi ! Pas si vite !', 'Tricheur, tu es parti avant !'],
+  cat26a: ['Aïe, aïe, aïe !', 'Oups ! La trottinette a glissé !'],
+  cat26b: ['Ça va, je n\'ai rien !', 'Pas mal ! Je recommence !'],
+  cat27a: ['On reste en file, les enfants !', 'Chacun tient la main de son voisin !'],
+  cat27b: ['On a faim ! C\'est bientôt midi ?', 'Mademoiselle, j\'ai mal aux pieds !'],
+  cat29a: ['Gaga ! Gaaa !', 'Bababa ! Ta !'],
+  cat29b: ['Oui, des citrons, mon trésor !', 'Tu veux goûter ? Plus tard !'],
+  cat30a: ['Tu veux échanger une carte ?', 'J\'ai la rare ! Tu me donnes quoi ?'],
+  cat30b: ['Pas de cartes, mais elle est belle !', 'Je ne collectionne pas encore !'],
+  cat30c: ['Dommage ! À une autre fois !', 'Tant pis, je garde ma rare !'],
+  cat31a: ['Regarde mes bulles !', 'Elles montent jusqu\'au ciel !'],
+  cat32a: ['J\'ai trop chaud ! Un verre !', 'Vite, un verre, je suis tout mouillé !'],
+  cat32b: ['Tiens, tu t\'es bien rafraîchi !', 'Attention, ne glisse pas !'],
+  cat33a: ['Lucas, reviens !', 'Lucas ! Reviens ici tout de suite !'],
+  cat33b: ['Attrape-moi si tu peux !', 'Pas envie ! Je veux la mer !'],
+  cat34a: ['Deux verres, s\'il te plaît !', 'Deux citronnades, pareilles !'],
+  cat34b: ['Comme vous êtes pareils !', 'Voilà, deux verres identiques !'],
+  cat35a: ['Un… deux… trois… Ça suffit ?', 'J\'ai tout mon argent de poche !'],
+  cat35b: ['Pour toi, ça ira !', 'Tu as le compte, bravo !'],
+  cat37a: ['Rex ! Reviens ici !', 'Viens ici, vilain chien !'],
+  cat38a: ['Hé ! Rends-moi mon citron !', 'Au voleur ! Sale goéland !'],
+  cat40a: ['Chut… le chat de la villa dort.', 'Il a élu domicile sous ma table !'],
+  cat44a: ['Un papillon ! Il aime les citrons.', 'Tiens, un papillon sur mes citrons !'],
+  cat45a: ['Citron ! Citron !', 'Citron ! Bonjour ! Citron !'],
+  cat45b: ['Il adore ce mot, excusez-le !', 'Il n\'a que ce mot-là en tête !'],
+  cat46a: ['Allez, viens, Biscotte, on va pêcher !', 'Ne traîne pas, le poisson n\'attend pas !'],
+  cat47a: ['Va-t\'en, sale guêpe !', 'Pas sur mon sucre, toi !'],
+  cat50a: ['Pardon, notre ballon !', 'Désolé, il a rebondi jusqu\'ici !'],
+  cat50b: ['Pas de mal, tiens !', 'Il a failli finir dans la citronnade !'],
+  cat51a: ['Et un, et deux, en cadence !', 'Le dos droit, les bâtons devant !'],
+  cat54a: ['Tu as vu ça ?', 'Regarde, un ollie !'],
+  cat54b: ['Bravo ! Quelle figure !', 'Super ! Encore une !'],
+  cat56a: ['Chichis, beignets ! Tout chauds !', 'Chichis ! Beignets ! Qui en veut ?'],
+  cat57a: ['Attention, ça descend !', 'Poussez, poussez, la digue est à nous !'],
+  cat58a: ['Allez, plus vite ! Sautez !', 'Bravo, les sacs sont en tête !'],
+  cat59a: ['La mer, toujours la mer…', 'Quelle lumière aujourd\'hui !'],
+  cat60a: ['Un grand sourire !', 'Rapprochez-vous un peu !'],
+  cat60b: ['Vive les mariés !', 'Que de bonheur sur la digue !'],
 };
+
+const CATALOG_KEYS = Object.keys(PHRASES).filter((k) => /^cat\d/.test(k)); // listes de catalog-life.js
 
 // Situations principales (au moins 20 répliques chacune) : listes de PHRASES qui les composent.
 export const SITUATIONS = {
@@ -234,6 +284,8 @@ export const SITUATIONS = {
   compliment:['fresh', 'taste', 'stand', 'seller'], weather:['hot', 'wind', 'cloud'], thanks:['thanks'],
   foreign:['en_order', 'en_order2', 'en_thanks', 'de_order', 'de_order2', 'de_thanks', 'nl_order', 'nl_order2', 'nl_thanks'],
   away:['away'], remark:['nocaisse', 'small', 'kids', 'curious'], balade:['balade_v', 'balade_c'], fleurs:['fleurs_v', 'fleurs_c'], petanque:['petanque', 'petanque_kids'],
+  // V3, A8 : numéros 22 à 60 du catalogue (catalog-life.js)
+  catalogue:CATALOG_KEYS,
 };
 
 export const LANGS = ['en', 'en', 'de', 'nl']; // langue d'un client étranger : LANGS[id % 4]

@@ -33,55 +33,55 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | N° | Animation | Quand | Effet |
 |---|---|---|---|
 | 21 | Un enfant passe avec un ballon (bulle « Salut Camille ! »). | toujours | ambiance |
-| 22 | Le ballon de l'enfant s'envole ; l'enfant le regarde partir au-dessus de la mer. | vent fort | indice (vent) |
-| 23 | Une famille avec poussette s'arrête, l'enfant tire la manche du parent. | après-midi | client |
-| 24 | Un enfant en pleurs ; le parent achète un verre et l'enfant sourit. | chaleur | client |
-| 25 | Deux enfants font la course sur la digue en trottinette. | matin | ambiance |
-| 26 | Un enfant fait une glissade sur sa trottinette et tombe, se relève. | aléatoire | ambiance |
-| 27 | Une colonie de vacances passe en file indienne derrière une animatrice. | semaine, matin | client ×8 possible |
+| 22 | Le ballon de l'enfant s'envole ; l'enfant le regarde partir au-dessus de la mer. | vent fort | indice (vent) (V3, fait) |
+| 23 | Une famille avec poussette s'arrête, l'enfant tire la manche du parent. | après-midi | client (V3, fait ; image seule, sans effet sur la vente) |
+| 24 | Un enfant en pleurs ; le parent achète un verre et l'enfant sourit. | chaleur | client (V3, fait ; image seule, sans effet sur la vente) |
+| 25 | Deux enfants font la course sur la digue en trottinette. | matin | ambiance (V3, fait) |
+| 26 | Un enfant fait une glissade sur sa trottinette et tombe, se relève. | aléatoire | ambiance (V3, fait) |
+| 27 | Une colonie de vacances passe en file indienne derrière une animatrice. | semaine, matin | client ×8 possible (V3, fait) |
 | 28 | Un enfant avec un seau et une pelle montre fièrement un crabe. | marée basse | ambiance, indice (marée) |
-| 29 | Un bébé dans une poussette tend les bras vers les citrons. | aléatoire | ambiance |
-| 30 | Un enfant du même âge propose à Camille d'échanger une carte à collectionner. | aléatoire | ambiance |
-| 31 | Une petite fille fait des bulles de savon devant le stand. | beau temps | ambiance |
-| 32 | Un enfant en maillot ruisselant arrive en courant de la plage. | chaleur | client |
-| 33 | Une mère crie « Lucas, reviens ! » et court après son fils. | aléatoire | ambiance |
-| 34 | Des jumeaux habillés pareil commandent deux verres identiques. | aléatoire | client ×2 |
-| 35 | Un enfant compte ses pièces une à une sur la table. | prix bas | client |
+| 29 | Un bébé dans une poussette tend les bras vers les citrons. | aléatoire | ambiance (V3, fait) |
+| 30 | Un enfant du même âge propose à Camille d'échanger une carte à collectionner. | aléatoire | ambiance (V3, fait) |
+| 31 | Une petite fille fait des bulles de savon devant le stand. | beau temps | ambiance (V3, fait) |
+| 32 | Un enfant en maillot ruisselant arrive en courant de la plage. | chaleur | client (V3, fait ; image seule, sans effet sur la vente) |
+| 33 | Une mère crie « Lucas, reviens ! » et court après son fils. | aléatoire | ambiance (V3, fait) |
+| 34 | Des jumeaux habillés pareil commandent deux verres identiques. | aléatoire | client ×2 (V3, fait ; image seule, sans effet sur la vente) |
+| 35 | Un enfant compte ses pièces une à une sur la table. | prix bas | client (V3, fait ; image seule, sans effet sur la vente) |
 
 ## C. Animaux
 
 | N° | Animation | Quand | Effet |
 |---|---|---|---|
 | 36 | Un petit chien passe avec son maître, renifle la table. | toujours | ambiance |
-| 37 | Un chien s'échappe, fait le tour du stand, le maître court derrière. | aléatoire | ambiance |
-| 38 | Un goéland se pose sur la table et vole un citron. | stand sans auvent | stock −1 |
+| 37 | Un chien s'échappe, fait le tour du stand, le maître court derrière. | aléatoire | ambiance (V3, fait) |
+| 38 | Un goéland se pose sur la table et vole un citron. | stand sans auvent | stock −1 (V3, fait ; image seule, sans effet sur la vente) |
 | 39 | Des mouettes tournent au-dessus de la digue en criant. | toujours | ambiance |
-| 40 | Un chat de la villa voisine dort sous la table. | matin calme | ambiance |
+| 40 | Un chat de la villa voisine dort sous la table. | matin calme | ambiance (V3, fait) |
 | 41 | Un grand chien mouillé s'ébroue à côté du stand. | marée haute | ambiance |
 | 42 | Un vol de goélands se rapproche de la côte. | mauvais temps le lendemain | indice (météo) |
-| 43 | Un cheval monté passe sur le sable au loin. | matin tôt | ambiance |
-| 44 | Un papillon tourne autour des citrons. | chaleur, sans vent | ambiance |
-| 45 | Une dame promène son perroquet sur l'épaule (bulle « Citron ! Citron ! »). | rare | ambiance |
-| 46 | Un teckel en gilet de sauvetage suit son maître pêcheur. | aléatoire | ambiance |
-| 47 | Une guêpe attirée par le sucre ; Camille la chasse avec un éventail. | forte chaleur | ambiance |
+| 43 | Un cheval monté passe sur le sable au loin. | matin tôt | ambiance (V3, fait) |
+| 44 | Un papillon tourne autour des citrons. | chaleur, sans vent | ambiance (V3, fait) |
+| 45 | Une dame promène son perroquet sur l'épaule (bulle « Citron ! Citron ! »). | rare | ambiance (V3, fait) |
+| 46 | Un teckel en gilet de sauvetage suit son maître pêcheur. | aléatoire | ambiance (V3, fait) |
+| 47 | Une guêpe attirée par le sucre ; Camille la chasse avec un éventail. | forte chaleur | ambiance (V3, fait) |
 
 ## D. Sport et loisirs
 
 | N° | Animation | Quand | Effet |
 |---|---|---|---|
 | 48 | Un joggeur passe, revient sur ses pas et achète un verre. | matin | client |
-| 49 | Des cerfs-volants dans le ciel au-dessus de la plage. | vent modéré | indice (vent) |
-| 50 | Un match de beach-volley sur le sable, le ballon atterrit sur la digue. | après-midi, week-end | ambiance |
-| 51 | Un groupe de marche nordique avec bâtons passe en cadence. | matin | client ×3 possible |
-| 52 | Un véliplanchiste file sur la mer. | vent soutenu | indice (vent) |
-| 53 | Un paddle passe lentement près du bord. | mer belle | indice (mer) |
-| 54 | Un skateur fait une figure ; Camille applaudit. | aléatoire | ambiance |
+| 49 | Des cerfs-volants dans le ciel au-dessus de la plage. | vent modéré | indice (vent) (V3, fait) |
+| 50 | Un match de beach-volley sur le sable, le ballon atterrit sur la digue. | après-midi, week-end | ambiance (V3, fait) |
+| 51 | Un groupe de marche nordique avec bâtons passe en cadence. | matin | client ×3 possible (V3, fait) |
+| 52 | Un véliplanchiste file sur la mer. | vent soutenu | indice (vent) (V3, fait) |
+| 53 | Un paddle passe lentement près du bord. | mer belle | indice (mer) (V3, fait) |
+| 54 | Un skateur fait une figure ; Camille applaudit. | aléatoire | ambiance (V3, fait) |
 | 55 | Un pêcheur à pied rentre avec son épuisette pleine. | marée basse | ambiance, indice (marée) |
-| 56 | Un vendeur de chichis passe avec sa caisse en criant « Chichis, beignets ! ». | après-midi | demande − (concurrent) |
-| 57 | Un club de rollers descend la digue en file. | week-end | ambiance |
-| 58 | Une course de sacs d'enfants organisée par le club de plage. | août | ambiance |
-| 59 | Un peintre installe son chevalet et peint la mer. | beau temps | ambiance |
-| 60 | Un photographe de mariage fait poser les mariés devant les cabines. | samedi | client ×2 |
+| 56 | Un vendeur de chichis passe avec sa caisse en criant « Chichis, beignets ! ». | après-midi | demande − (concurrent) (V3, fait ; image seule, sans effet sur la vente) |
+| 57 | Un club de rollers descend la digue en file. | week-end | ambiance (V3, fait) |
+| 58 | Une course de sacs d'enfants organisée par le club de plage. | août | ambiance (V3, fait) |
+| 59 | Un peintre installe son chevalet et peint la mer. | beau temps | ambiance (V3, fait) |
+| 60 | Un photographe de mariage fait poser les mariés devant les cabines. | samedi | client ×2 (V3, fait ; image seule, sans effet sur la vente) |
 
 ## E. Personnages récurrents
 
