@@ -1,11 +1,11 @@
 // Les 32 animations de la V1 (cdc/animations-passants.md, répliques de cdc/repliques.md).
 // planDay et ranvelLines sont pures (testées sous Node) ; createAnims les joue dans la scène (navigateur).
-import { buildClients, clientPos, sunsetHour, bubbleLines, LAMPS_X, LAMP_Z } from './scene.js';
+import { buildClients, clientPos, sunsetHour, bubbleLines, avoidBox, LAMPS_X, LAMP_Z } from './scene.js';
 import { createRng } from '../sim/rng.js';
 import * as A from './anims-art.js';
-import { truckPose, TRUCK, vanMeshes, lettering } from './truck.js';
+import { truckPose, truckBox, TRUCK, vanMeshes, lettering } from './truck.js';
 import { planGestures, gestureAt, planLunch } from './gestures.js';
-import { drawCamille } from './camille.js';
+import { drawCamille, mealAt } from './camille.js';
 import { rainGear } from './people.js';
 
 export const ANIM_NUMBERS = [1, 2, 3, 4, 5, 8, 9, 15, 20, 21, 36, 39, 42, 48, 61, 62, 65, 66, 72, 73, 76, 78, 80, 81, 100, 103, 104, 106, 109, 110, 112, 256];
@@ -341,7 +341,7 @@ export function createAnims(scene, rng) {
   const ctx = {rand, last:new Map(), slateText:null, force:undefined};
   let items = [], clients = [], day = 1, slateOn = false, lastMinute = 0, zoomState = null, bubbles = [], extras = [], sprites = [];
   const cam = scene.camille;
-  let gestures = [], phoneUntil = 0, meshes = [];
+  let gestures = [], phoneUntil = 0, meshes = [], obstacle = null, fixed = new Set(); // obstacle : emprise du camion ; fixed : sprites qui ne le contournent pas
   const people = new Map(); // apparence des visiteurs, par animation
 
   function plan(d, state, report, timeline, force) {
@@ -471,8 +471,9 @@ export function createAnims(scene, rng) {
   // n° 72 : le camion monte la rampe, se gare ; M. Ranvel apporte les cagettes, parle, remonte ; le camion repart
   function ranvel(it, m) {
     const p = truckPose(m, it.stay);
-    if (p.visible) { meshes.push(...vanMeshes(p, scene.sunny)); extras.push(lettering(p, scene.project, scene.camF, scene.camPos)); }
-    const u = m - TRUCK.tIn - 0.5, talk = BUB * (it.say.length + 1), door = [TRUCK.park[0] - 0.6, TRUCK.park[1] - 1.5], spot = [0.9, 4.6];
+    if (p.visible) { meshes.push(...vanMeshes(p, scene.sunny)); const l = lettering(p, scene.project, scene.camF, scene.camPos); fixed.add(l); extras.push(l); }
+    // M. Ranvel descend côté stand, juste devant l'étal ouvert
+    const u = m - TRUCK.tIn - 0.5, talk = BUB * (it.say.length + 1), door = [TRUCK.park[0] - 0.6, TRUCK.park[1] - 2.05], spot = [0.9, 4.6];
     const lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
     if (u >= 0 && u < 2 * RANVEL_WALK + talk) {
       const man = actor('ranvel', () => A.personSprite(A.RANVEL, 'ranvel'));
@@ -481,7 +482,7 @@ export function createAnims(scene, rng) {
       else if (u < RANVEL_WALK + talk) { q = spot; walking = false; }
       else q = lerp(spot, door, (u - RANVEL_WALK - talk) / RANVEL_WALK);
       man.pos = [q[0], 0, q[1]]; man.o.walk = walking && Math.floor(u * 3) % 2 === 0; man.o.crate = it.crates && u < RANVEL_WALK;
-      extras.push(man);
+      fixed.add(man); extras.push(man);
       if (!walking) { const k = Math.floor((u - RANVEL_WALK) / BUB); if (k < it.say.length) say([q[0], man.h + 0.35, q[1]], it.say[k], 72); else say(camHead(), it.reply, 'camille'); }
     }
     if (it.crates && u >= RANVEL_WALK) extras.push(A.crates(CRATES_POS, it.ice));
@@ -534,11 +535,17 @@ export function createAnims(scene, rng) {
   function update(minute) {
     if (zoomState) minute = zoomState.minute; // temps de jeu suspendu pendant le plan rapproché
     lastMinute = minute;
-    clearSprites(); bubbles = []; extras = []; leash = null; glowCount = 0;
+    clearSprites(); bubbles = []; extras = []; fixed = new Set(); leash = null; glowCount = 0;
+    // n° 72 : emprise du camion (arrivée, stationnement, départ), que promeneurs, clients et visiteurs contournent
+    obstacle = null;
+    for (const it of items) if (it.n === 72 && minute >= it.t && minute < it.t + it.dur) { const p = truckPose(minute - it.t, it.stay); if (p.visible) obstacle = truckBox(p); }
+    scene.setObstacle?.(obstacle);
     cam.pos = [...CAM_POS]; scene.setStandMode('open');
     // Camille n'est jamais immobile : geste du moment (chronologie), ou il regarde son téléphone (n° 111)
-    { const gs = gestureAt(gestures, minute), phone = performance.now() < phoneUntil;
-      cam.draw = phone ? (g) => drawCamille(g, 'phone', 0, minute) : gs ? (g) => drawCamille(g, gs.pose, gs.k, minute, gs.food) : (g) => drawCamille(g, 'ready', 0, minute); }
+    // pendant le repas, il pose son sandwich ou sa salade sur la table dès qu'il fait autre chose, puis le reprend
+    { const gs = gestureAt(gestures, minute), phone = performance.now() < phoneUntil, meal = mealAt(gestures, minute), held = meal && meal.on === 'hand' && !phone;
+      const table = meal && !held ? {food:meal.food, on:'table'} : null;
+      cam.draw = phone ? (g) => drawCamille(g, 'phone', 0, minute, null, table) : gs ? (g) => drawCamille(g, gs.pose, gs.k, minute, gs.food, table) : (g) => drawCamille(g, 'ready', 0, minute, null, table); }
     // plans rapprochés : dès que la minute est atteinte, une seule fois
     for (const it of items) if (it.zoom && !it.zoomed && minute >= it.zoomAt) { it.zoomed = true; zoom('slate', it.text); }
     for (const it of items) {
@@ -550,6 +557,7 @@ export function createAnims(scene, rng) {
     if (slateOn && ctx.slateText) extras.push(A.slate(SLATE_POS, ctx.slateText));
     // une seule bulle à la fois par personnage : la plus récente
     const byWho = new Map(); for (const b of bubbles) byWho.set(b.who, b); bubbles = [...byWho.values()];
+    if (obstacle) for (const s of extras) if (!fixed.has(s) && s.pos) s.pos = [s.pos[0], s.pos[1], avoidBox(s.pos[0], s.pos[2], obstacle, s.pos[2] < 7 ? -1 : 1)];
     for (const s of extras) { scene.sprites.add(s); sprites.push(s); }
     for (const m of meshes) scene.meshes.add(m);
     for (const b of bubbles) scene.bubbles.add(b.pos, b.text);

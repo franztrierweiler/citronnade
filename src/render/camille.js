@@ -63,6 +63,24 @@ function prop(g, kind, x, y) {
   }
 }
 
+/** Repas de midi à la minute m d'après le plan des gestes (planGestures) : {food, on:'hand'|'table'} entre la première
+ *  et la dernière bouchée (posé sur la table quand il sert un client ou fait autre chose), sinon null. */
+export function mealAt(plan, m) {
+  let first = null, last = null;
+  for (const s of plan) if (s.pose === 'eat') { if (!first) first = s; last = s; }
+  if (!first || m < first.t0 || m >= last.t1) return null;
+  const cur = plan.find((s) => m >= s.t0 && m < s.t1);
+  return {food:first.food, on:cur && cur.pose === 'eat' ? 'hand' : 'table'};
+}
+
+// repas posé sur la table, à droite des mains : assiette et sandwich, ou bol de salade de pâtes et fourchette
+function mealOnTable(g, food) {
+  g.save(); g.translate(DX + 6.5, TABLE - 0.3); g.scale(1.35, 1.35); // un peu plus gros que tenu en main : lisible sur la table
+  if (food === 'pasta') { prop(g, 'bowl', 0, 0); P(g, 1.9, -0.9, 0.24, 1.6, '#c8c8d0'); }
+  else { ell(g, 0, 0.1, 2.3, 0.7, '#ffffff'); ell(g, 0, 0.1, 1.7, 0.45, '#e8eef2'); prop(g, 'sandwich', 0, -0.5); }
+  g.restore();
+}
+
 function arm(g, s, hand, left) {
   const a = ik(s, hand, L1, L2, 1), b = ik(s, hand, L1, L2, -1);
   const score = (r) => r.elbow[1] + (left ? -r.elbow[0] : r.elbow[0]) * 1.2;
@@ -74,8 +92,9 @@ function arm(g, s, hand, left) {
   rrect(g, s[0] - 1.05, s[1] - 1.3, 2.1, 2.7, 0.8, SHIRT); // manche courte
 }
 
-/** Camille en pose (repère du moteur : pieds en 0, centre en x = 0) ; m = minute de jeu, k = avancement, food = repas. */
-export function drawCamille(g, pose, k = 0, m = 0, food = null) {
+/** Camille en pose (repère du moteur : pieds en 0, centre en x = 0) ; m = minute de jeu, k = avancement, food = repas
+ *  en main ; meal = mealAt(...) : repas posé sur la table entre deux bouchées. */
+export function drawCamille(g, pose, k = 0, m = 0, food = null, meal = null) {
   const by = 0, cx = 0, h = 31, y0 = by - h, hy = y0 + 4.4, x = cx - 5, y1 = y0 + 8.6, y2 = y1 + 8, y3 = y2 + 4;
   const t = targets(pose, k, m, food), sk = SK, hair = HAIR;
   // jambes, chaussettes, baskets
@@ -99,7 +118,8 @@ export function drawCamille(g, pose, k = 0, m = 0, food = null) {
     poly(g, [[cx - 3.2, hyy], [cx - 2.8, hyy - 2.6], [cx - 0.5, hyy - 3.4], [cx + 2.6, hyy - 2.8], [cx + 3.3, hyy - 0.2], [cx + 1.8, hyy - 1.5], [cx + 0.4, hyy - 0.8], [cx - 1.2, hyy - 1.6]], hair);
     ell(g, cx - 1.2, hyy - 2.6, 1.2, 0.7, shade(hair, 1.15));
   }
-  // bras, puis objets tenus
+  // repas posé sur la table, bras, puis objets tenus
+  if (meal && meal.on === 'table' && pose !== 'eat') mealOnTable(g, meal.food);
   arm(g, [x + 1.4, y1 + 1.5], t.L, true); arm(g, [x + 8.6, y1 + 1.5], t.R, false);
   for (const [p, px, py] of t.props) prop(g, p, px, py);
 }

@@ -183,6 +183,21 @@ export function clientPos(cs, c, m) {
   return res(along(pout, d), 'leave', d);
 }
 
+// ---------- obstacle (camion de M. Ranvel) ----------
+
+const AV_M = 0.45, AV_RAMP = 2, BENCH_Z = [8.3, 9.2], WALL_Z = 9.9;
+/** Profondeur z d'une personne en x qui contourne la boîte interdite box {x0, x1, z0, z1} (null : aucune) :
+ *  par le côté ville (side < 0) ou mer (side > 0 ; derrière les bancs, et côté ville si la boîte touche le muret).
+ *  Décalage progressif sur AV_RAMP mètres avant et après la boîte : la trajectoire reste continue. */
+export function avoidBox(x, z, box, side) {
+  if (!box) return z;
+  const w = x < box.x0 - AV_M ? 1 - (box.x0 - AV_M - x) / AV_RAMP : x > box.x1 + AV_M ? 1 - (x - box.x1 - AV_M) / AV_RAMP : 1;
+  if (w <= 0) return z;
+  let sea = box.z1 + AV_M; if (sea > BENCH_Z[0]) sea = Math.max(sea, BENCH_Z[1]);
+  if (side > 0 && sea <= WALL_Z) return z + (Math.max(z, sea) - z) * w * (z > box.z0 - AV_M ? 1 : 0);
+  return z + (Math.min(z, box.z0 - AV_M) - z) * w * (z < box.z1 + AV_M ? 1 : 0);
+}
+
 // ---------- scène ----------
 
 const SUNNY = {slots:[{temp:27, rain:false}, {temp:27, rain:false}, {temp:27, rain:false}]};
@@ -211,7 +226,7 @@ export function createScene(canvas) {
   const extern = new Set(), overlays = new Set(), tops = new Set(), said = [], camille_ = {pos:[-1.3, 0, 4.3], h:31 * PX, px:31, draw:(gg) => drawCamille(gg, 'ready')};
   const meshes = new Set(); // maillages des animations (camion de M. Ranvel)
   let weather = SUNNY, level = 0, day = 1, clients = [], people = new Map(), walkers = [], stand = [], standSpr = [], standBox = null, standMode = 'open', folded = null;
-  let bgKey = null, shadowOn = false, rainNow = false, twinkle = [];
+  let bgKey = null, shadowOn = false, rainNow = false, twinkle = [], obstacle = null; // obstacle : boîte interdite aux passants (avoidBox)
   const stats = {fps:0, drawMs:0, bgMs:0, slow:false};
   let frames = 0, tStart = 0, tFps = 0, fpsFrames = 0, drawAcc = 0;
 
@@ -341,13 +356,14 @@ export function createScene(canvas) {
     const nW = Math.min(walkers.length, stats.slow ? Math.ceil(L.walkers / 2) : L.walkers);
     for (let i = 0; i < nW; i++) {
       const w = walkers[i], d = w.v * minute, x = ((w.x0 + w.dir * d + 45) % 90 + 90) % 90 - 45;
-      w.spr.pos = [x, 0, w.lane]; w.spr.o.walk = Math.floor(d / 0.6) % 2 === 0; spr.push(w.spr);
+      w.spr.pos = [x, 0, avoidBox(x, w.lane, obstacle, w.lane < 7 ? -1 : 1)]; w.spr.o.walk = Math.floor(d / 0.6) % 2 === 0; spr.push(w.spr);
     }
     // clients de la chronologie
     const bubbles = [];
     for (const c of clients) {
       if (minute < c.arrive - 100 || minute > c.end + 100) continue;
       const p = clientPos(clients, c, minute); if (p.state === 'hidden') continue;
+      if (p.state !== 'queue') p.z = avoidBox(p.x, p.z, obstacle, -1); // les clients contournent le camion côté file
       let s = people.get(c.id); if (!s) { s = personSprite_(rndPerson(rng(c.id * 101 + day), {}), c.id * 7 + day); people.set(c.id, s); }
       s.pos = [p.x, 0, p.z]; s.o.walk = p.state !== 'queue' && p.step === 0; s.o.cup = p.cup;
       spr.push(s); if (p.bubble) bubbles.push([p, s.h, p.bubble]);
@@ -378,5 +394,5 @@ export function createScene(canvas) {
   return {setDay, setTimeline, draw, resize, project:(pt) => T.project(pt, cam), camF:cam.f, camPos:CAMERA.pos, get raining() { return rainNow; }, get sunny() { return shadowOn; },
     meshes:{add:(m) => meshes.add(m), remove:(m) => meshes.delete(m)}, sprites:{add:(s) => extern.add(s), remove:(s) => extern.delete(s)},
     overlays:{add:(f, top) => (top ? tops : overlays).add(f), remove:(f) => { overlays.delete(f); tops.delete(f); }},
-    bubbles:{add:(pt, text) => said.push([pt, text])}, setStandMode, camille:camille_, stats};
+    bubbles:{add:(pt, text) => said.push([pt, text])}, setStandMode, setObstacle:(box) => { obstacle = box || null; }, camille:camille_, stats};
 }

@@ -1,20 +1,23 @@
 // Camion de M. Ranvel (n° 72) : maquette 3D d'après le Citroën Type H de cdc/maquettes/digue3d.html (vanH3d),
-// sans logo de marque, avec l'inscription « Primeur Ranvel – Villers-sur-Mer ». Il arrive par la rue, monte
-// tout doucement la rampe d'accès, fait demi-tour au-delà de la file, se gare le long de la promenade derrière le stand
-// (étal et inscription vers la caméra), puis repart vers l'ouest.
-// truckPose et rampHeight sont purs ; vanMeshes, rampMeshes et lettering lisent les globaux des moteurs à l'appel.
+// sans logo de marque, avec l'inscription « Primeur Ranvel – Villers-sur-Mer ». Il arrive de la rue, entre sur la
+// promenade côté ville, monte tout doucement la rampe d'accès (dans le champ de la caméra, devant la file), fait
+// demi-tour au-delà du bout de la file, se gare le long de la promenade derrière le stand (étal et inscription vers
+// la caméra), puis repart vers l'ouest.
+// truckPose, rampHeight et truckBox sont purs ; vanMeshes, rampMeshes et lettering lisent les globaux des moteurs à l'appel.
 
 const LEN = 4.35, WID = 2, PIVOT = [2.2, 0, 1];    // longueur hors pare-chocs, largeur, centre du camion (repère local)
 const AXLE = 1.4;                                   // demi-empattement
-export const RAMP = {x0:3.2, x1:5.8, up:[-3.4, -2.4], top:0.22, down:[-2.0, -1.2]};
+const LANE = 0.9;                                   // voie du camion devant la file (z), côté ville
+// rampe d'accès en béton, côté ville de la promenade : montée en x (up), plateau plus long que le camion, descente (down), entre z0 et z1
+export const RAMP = {up:[7.6, 8.6], down:[11.6, 12.6], top:0.22, z0:LANE - 1.25, z1:LANE + 1.25};
 
-/** Hauteur de la rampe d'accès (bateau sur la bordure côté ville) à l'abscisse z. */
-export function rampHeight(z) {
-  const {up, down, top} = RAMP;
-  if (z <= up[0] || z >= down[1]) return 0;
-  if (z < up[1]) return top * (z - up[0]) / (up[1] - up[0]);
-  if (z <= down[0]) return top;
-  return top * (down[1] - z) / (down[1] - down[0]);
+/** Hauteur de la rampe d'accès au point (x, z). */
+export function rampHeight(x, z) {
+  const {up, down, top, z0, z1} = RAMP;
+  if (z < z0 || z > z1 || x <= up[0] || x >= down[1]) return 0;
+  if (x < up[1]) return top * (x - up[0]) / (up[1] - up[0]);
+  if (x <= down[0]) return top;
+  return top * (down[1] - x) / (down[1] - down[0]);
 }
 
 // trajet : segments {len, dur, ease, at(s) → [x, z, dx, dz]}
@@ -23,18 +26,17 @@ const line = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b
 // arc de centre c, rayon r, de l'angle f0 à f1 (radians)
 const arc = (c, r, f0, f1) => { const sg = Math.sign(f1 - f0);
   return {len:r * Math.abs(f1 - f0), at:(s) => { const f = f0 + sg * s / r; return [c[0] + r * Math.cos(f), c[1] + r * Math.sin(f), -sg * Math.sin(f), sg * Math.cos(f)]; }}; };
-const X = (RAMP.x0 + RAMP.x1) / 2;
-const ARRIVE = [
-  {...line([-12, -8.5], [X - 2, -8.5]), dur:3},                    // rue, hors champ, vers l'est
-  {...arc([X - 2, -6.5], 2, -Math.PI / 2, 0), dur:2},              // à gauche, vers la digue
-  {...line([X, -6.5], [X, -1.5]), dur:6},                          // montée de la rampe, tout doucement
-  {...arc([X + 2.5, -1.5], 2.5, Math.PI, Math.PI / 2), dur:4},     // à droite, au-delà de la file
-  {...line([X + 2.5, 1], [X + 4, 1]), dur:1.5},
-  {...arc([X + 4, 4], 3, -Math.PI / 2, Math.PI / 2), dur:7},       // demi-tour derrière la file
-  {...line([X + 4, 7], [2.5, 7]), dur:5, ease:'out'},              // se gare le long de la promenade
-];
+const TURN = 3.5, XS = 2.5, X0 = XS + TURN;           // entrée sur la promenade, début de la voie devant la file
+const UX = 14.2, UR = (7 - LANE) / 2;              // demi-tour : centre en x (au-delà de la 12e place de la file), rayon
 const PARK = [2.5, 7];
-const LEAVE = [{...line(PARK, [-18, 7]), dur:9, ease:'in'}];
+const ARRIVE = [
+  {...line([XS, -12], [XS, LANE - TURN]), dur:3},                     // rue, hors champ, vers la digue
+  {...arc([X0, LANE - TURN], TURN, Math.PI, Math.PI / 2), dur:3},      // à droite, sur la promenade, vers l'est
+  {...line([X0, LANE], [UX, LANE]), dur:10},                           // montée de la rampe, tout doucement, plateau, descente
+  {...arc([UX, LANE + UR], UR, -Math.PI / 2, Math.PI / 2), dur:7},     // demi-tour au-delà du bout de la file
+  {...line([UX, PARK[1]], PARK), dur:6, ease:'out'},                   // se gare le long de la promenade
+];
+const LEAVE = [{...line(PARK, [-18, PARK[1]]), dur:9, ease:'in'}];
 const total = (segs) => segs.reduce((s, x) => s + x.dur, 0);
 export const TRUCK = {tIn:total(ARRIVE), tOut:total(LEAVE), park:PARK};
 
@@ -56,8 +58,21 @@ export function truckPose(m, stay) {
   const {tIn, tOut} = TRUCK;
   if (m >= tIn && m < tIn + stay) return {x:PARK[0], y:0, z:PARK[1], yaw:Math.PI, pitch:0, phase:'parked', visible:true};
   const leave = m >= tIn + stay, [x, z, dx, dz] = leave ? follow(LEAVE, m - tIn - stay) : follow(ARRIVE, Math.max(0, m));
-  const hf = rampHeight(z + dz * AXLE), hr = rampHeight(z - dz * AXLE);
+  const hf = rampHeight(x + dx * AXLE, z + dz * AXLE), hr = rampHeight(x - dx * AXLE, z - dz * AXLE);
   return {x, z, y:(hf + hr) / 2, yaw:yawOf(dx, dz), pitch:Math.atan2(hf - hr, 2 * AXLE), phase:leave ? 'leave' : 'arrive', visible:!(leave && m >= tIn + stay + tOut)};
+}
+
+// repère local → monde (rotation ry autour du centre PIVOT, comme T.transform)
+const toWorld = (p, lx, lz) => { const a = lx - PIVOT[0], b = lz - PIVOT[2], c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+  return [p.x + a * c + b * s, p.z - a * s + b * c]; };
+
+/** Emprise au sol du camion à la pose p, pare-chocs compris, étal et auvent ouverts une fois garé :
+ *  {corners (4 coins [x, z]), cx, cz (centre), halfLen, halfWid, x0, x1, z0, z1 (boîte englobante)}. */
+export function truckBox(p) {
+  const l0 = -0.2, l1 = LEN + 0.2, w0 = -0.3, w1 = WID + (p.phase === 'parked' ? 0.8 : 0.1);
+  const corners = [[l0, w0], [l1, w0], [l1, w1], [l0, w1]].map(([a, b]) => toWorld(p, a, b)), [cx, cz] = toWorld(p, (l0 + l1) / 2, (w0 + w1) / 2);
+  const xs = corners.map((c) => c[0]), zs = corners.map((c) => c[1]);
+  return {corners, cx, cz, halfLen:(l1 - l0) / 2, halfWid:(w1 - w0) / 2, x0:Math.min(...xs), x1:Math.max(...xs), z0:Math.min(...zs), z1:Math.max(...zs)};
 }
 
 // ---------- maquette 3D (repère local : avant vers +x, flanc lettré en z = 0, étal en z = 2) ----------
@@ -105,12 +120,12 @@ export function vanMeshes(p, sunny) {
   const parts = [...cache.body, ...(p.phase === 'parked' ? cache.open : cache.shut), ...(sunny ? cache.shadow : [])];
   return parts.map((m) => place(m, p));
 }
-/** Rampe d'accès : bateau en béton posé sur la bordure côté ville. */
+/** Rampe d'accès : dos-d'âne en béton posé sur la promenade côté ville, devant la file, bordé de joints plus sombres. */
 export function rampMeshes() {
-  const {x0, x1, up, down, top} = RAMP, c = '#b9b5ab', s = '#a29e94';
-  const prof = [[up[0], 0.005], [up[1], top], [down[0], top], [down[1], 0.005]];
-  return [extrudeX(prof.map(([z, y]) => [z, y]).concat([[down[1], 0], [up[0], 0]]), x0, x1, c),
-    T.box([x0 - 0.12, 0, up[0]], [x0, 0.2, down[1]], s), T.box([x1, 0, up[0]], [x1 + 0.12, 0.2, down[1]], s)];
+  const {up, down, top, z0, z1} = RAMP, c = '#b9b5ab', s = '#9a968c';
+  const prof = [[up[0], 0], [up[0], 0.005], [up[1], top], [down[0], top], [down[1], 0.005], [down[1], 0]];
+  return [T.prism(prof, z0, z1, c), T.box([up[0], 0, z0 - 0.1], [down[1], 0.03, z0], s), T.box([up[0], 0, z1], [down[1], 0.03, z1 + 0.1], s),
+    T.box([up[1] - 0.04, top, z0], [up[1] + 0.04, top + 0.005, z1], s), T.box([down[0] - 0.04, top, z0], [down[0] + 0.04, top + 0.005, z1], s)];
 }
 
 /** Inscription peinte sur le flanc visible : sprite trié avec les faces, dessiné en perspective (transformation affine).
