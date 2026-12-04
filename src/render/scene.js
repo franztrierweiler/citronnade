@@ -249,6 +249,7 @@ export function createScene(canvas) {
   }
   const extern = new Set(), overlays = new Set(), tops = new Set(), said = [], camille_ = {pos:[-1.3, 0, 4.3], h:31 * PX, px:31, draw:(gg) => drawCamille(gg, 'ready')};
   const meshes = new Set(); // maillages des animations (camion de M. Ranvel)
+  let quiet = false; // bulles de la scène masquées pendant une question de Camille (bulle cliquable)
   let weather = SUNNY, level = 0, day = 1, clients = [], people = new Map(), walkers = [], stand = [], standSpr = [], standBox = null, standMode = 'open', folded = null;
   let bgKey = null, paintKey = null, flight = null, shadowOn = false, rainNow = false, obstacle = null; // obstacle : boîte interdite aux passants (avoidBox)
   const stats = {fps:0, drawMs:0, bgMs:0, bgFrame:0, slow:false, sea:seaLayer.stats, flyMs:0, flyMax:0, flyKind:null};
@@ -415,7 +416,7 @@ export function createScene(canvas) {
     for (const [p, h, text] of bubbles) { const q = project([p.x, h + 0.35, p.z]); if (q) list.push({x:q[0], y:q[1], text}); }
     for (const [pt, text] of said) { const q = project(pt); if (q) list.push({x:q[0], y:q[1], text}); }
     said.length = 0;
-    for (const b of placeBubbles(list)) bubbleHD(g, b.x, b.y, b.text, 18);
+    if (!quiet) for (const b of placeBubbles(list)) bubbleHD(g, b.x, b.y, b.text, 18);
     for (const f of tops) f(g, project);
     measure(now);
     if (!bgJob && performance.now() - now < 12) idle(4); // préparation du vol par morceaux
@@ -602,7 +603,7 @@ export function createScene(canvas) {
     for (const f of overlays) f(g, project);
     if (flight.path.bubbles) { // plan rapproché pendant un tour en skate : on lit la discussion
       const list = []; for (const [pt, text] of said) { const q = project(pt); if (q) list.push({x:q[0], y:Math.max(q[1], 150), text}); } // sous les bandeaux du haut
-      for (const b of placeBubbles(list)) bubbleHD(g, b.x, b.y, b.text, 18);
+      if (!quiet) for (const b of placeBubbles(list)) bubbleHD(g, b.x, b.y, b.text, 18);
     }
     said.length = 0; // sinon, pas de bulles vues du drone
     droneHud(flight.path.kind, now);
@@ -631,5 +632,5 @@ export function createScene(canvas) {
     fly, land, get flying() { return !!flight; }, get raining() { return rainNow; }, get sunny() { return shadowOn; },
     meshes:{add:(m) => meshes.add(m), remove:(m) => meshes.delete(m)}, sprites:{add:(s) => extern.add(s), remove:(s) => extern.delete(s)},
     overlays:{add:(f, top) => (top ? tops : overlays).add(f), remove:(f) => { overlays.delete(f); tops.delete(f); }},
-    bubbles:{add:(pt, text) => said.push([pt, text])}, setStandMode, setObstacle:(box) => { obstacle = box || null; }, camille:camille_, stats};
+    bubbles:{add:(pt, text) => said.push([pt, text])}, setQuiet:(on) => { quiet = !!on; }, setStandMode, setObstacle:(box) => { obstacle = box || null; }, camille:camille_, stats};
 }

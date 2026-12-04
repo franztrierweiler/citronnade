@@ -280,6 +280,7 @@ function frame(now) {
     stepSlateTour();
   }
   stepToasts(now);
+  scene.setQuiet(!suggestEl.hidden || !!document.querySelector(".ov.confirm")); // Camille pose une question : les autres bulles se taisent
   stepSuggest();
   stepExpress();
   stepFlight();
