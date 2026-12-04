@@ -3,6 +3,7 @@ import { gauss } from './rng.js';
 import { calendarFactor, seasonFactor } from './calendar.js';
 import { demandClass } from './weather.js';
 import { equipmentBonus, refBonus, adMultiplier } from './catalog.js';
+import { eventFactor } from './events.js';
 
 export const CLASS_FACTOR = [0, 1, 2, 3];
 export const BASE_POTENTIAL_PER_HOUR = 6.8; // Calée en Task 12 (tools/simulate-summer.js)
@@ -15,7 +16,8 @@ export function potentialPerHour(slot, day, slotIndex, state) {
     * calendarFactor(day) * seasonFactor(day)
     * (1 + equipmentBonus(eq) + awning)
     * adMultiplier(state.ads ?? [], day, slotIndex)
-    * (0.8 + 0.4 * state.reputation / 100);
+    * (0.8 + 0.4 * state.reputation / 100)
+    * eventFactor(state.seed, day, slotIndex);
 }
 
 export function heatBonus(t) {

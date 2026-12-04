@@ -1,0 +1,164 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  EVENTS, summerEvents, eventsOn, eventFactor, announcementsFor, deliveryByFor, lemonPriceFactor, reputationDelta,
+} from '../src/sim/events.js';
+import { potentialPerHour } from '../src/sim/demand.js';
+import { deliveryMinuteFor, initialState } from '../src/sim/game.js';
+import { dateOfDay, DAYS } from '../src/sim/calendar.js';
+import { franzLines } from '../src/ui/phone.js';
+import { BUBBLE_MAX } from '../src/render/anims.js';
+
+const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
+const big = (e) => !e.ambient;
+const dayOf = (seed, id) => summerEvents(seed).find((e) => e.id === id)?.day;
+// Lundi = début de semaine (jour 1 = jeudi)
+const weekOf = (day) => Math.floor((day + 2) / 7);
+
+test('fixes à leur date', () => {
+  for (const s of [1, 2, 3, 4, 5]) {
+    assert.ok(eventsOn(s, 14).some((e) => e.id === '14juillet'));
+    assert.ok(eventsOn(s, 46).some((e) => e.id === '15aout'));
+    assert.ok(eventsOn(s, 1).some((e) => e.id === 'arrivee'));
+    assert.ok(eventsOn(s, 4).some((e) => e.id === 'chateaux'));
+    assert.ok(eventsOn(s, 62).some((e) => e.id === 'journaliste'));
+  }
+});
+
+test('chaque événement reste dans sa semaine, une seule fois', () => {
+  for (const s of SEEDS) {
+    const list = summerEvents(s);
+    for (const ref of EVENTS) {
+      const placed = list.filter((e) => e.id === ref.id);
+      assert.equal(placed.length, 1, ref.id);
+      const e = placed[0];
+      assert.equal(weekOf(e.day), weekOf(ref.day), `${ref.id} graine ${s}`);
+      assert.equal(weekOf(e.day + e.span - 1), weekOf(ref.day), `${ref.id} graine ${s}`);
+    }
+  }
+});
+
+test('jamais deux grands le même jour', () => {
+  for (const s of SEEDS) for (let d = 1; d <= DAYS; d++) {
+    assert.ok(eventsOn(s, d).filter(big).length <= 1, `graine ${s}, jour ${d}`);
+  }
+});
+
+test('au moins un par semaine', () => {
+  for (const s of SEEDS) {
+    const weeks = new Set(summerEvents(s).filter(big).map((e) => weekOf(e.day)));
+    for (let w = weekOf(1); w <= weekOf(DAYS); w++) assert.ok(weeks.has(w), `graine ${s}, semaine ${w}`);
+  }
+});
+
+test('même graine, même été', () => {
+  assert.deepEqual(summerEvents(7), summerEvents(7));
+  assert.notDeepEqual(summerEvents(7).map((e) => e.day), summerEvents(8).map((e) => e.day));
+});
+
+test('événements tirés au hasard : une fois, sur un jour sans grand événement', () => {
+  for (const s of SEEDS) {
+    for (const id of ['coupure', 'hausse', 'marche']) {
+      const list = summerEvents(s).filter((e) => e.id === id);
+      assert.equal(list.length, 1, id);
+      const d = list[0].day;
+      assert.ok(d >= 2 && d <= DAYS - 1);
+      assert.deepEqual(eventsOn(s, d).filter(big).map((e) => e.id), [id]);
+    }
+    const cut = summerEvents(s).find((e) => e.id === 'coupure').cut;
+    assert.equal(cut.to - cut.from, 120);
+    assert.equal(Math.floor(cut.from / 240), Math.floor((cut.to - 1) / 240)); // dans une seule tranche
+  }
+});
+
+test('annonce la veille', () => {
+  for (const s of SEEDS) {
+    for (const e of summerEvents(s)) {
+      const msgs = announcementsFor(s, e.day - 1);
+      const found = msgs.some((m) => m.lines.join(' ') === e.text.join(' '));
+      if (e.announce) assert.ok(found, `${e.id} graine ${s}`);
+      if (['voilier', 'helico', 'poubelle'].includes(e.id)) {
+        assert.equal(e.announce, false);
+        assert.ok(!found);
+      }
+    }
+    for (let d = 0; d <= DAYS; d++) for (const m of announcementsFor(s, d)) {
+      assert.ok(typeof m.from === 'string' && m.from.length > 0);
+      assert.ok(m.lines.length > 0);
+    }
+  }
+});
+
+test('retard du primeur annoncé la veille', () => {
+  for (const s of SEEDS) for (let d = 2; d <= DAYS; d++) {
+    const late = deliveryMinuteFor({ seed: s, day: d }) > 0 && deliveryByFor({ seed: s, day: d }) === 'ranvel';
+    const said = announcementsFor(s, d - 1).some((m) => m.from === 'Primeur' && /retard/.test(m.lines.join(' ')));
+    assert.equal(said, late, `graine ${s}, jour ${d}`);
+  }
+});
+
+test('effet sur la demande : grève', () => {
+  const slot = { temp: 24, sky: 'sun', rain: 0, wind: 1 };
+  for (const s of SEEDS) {
+    const d = dayOf(s, 'greve');
+    const state = { ...initialState(s), day: d };
+    const other = SEEDS.map((x) => x + 100).find((x) => eventsOn(x, d).length === 0);
+    const ratio = potentialPerHour(slot, d, 1, state) / potentialPerHour(slot, d, 1, { ...state, seed: other });
+    const expected = dateOfDay(d).weekday === 6 ? 0.92 : 0.95;
+    assert.ok(Math.abs(ratio - expected) < 1e-9, `graine ${s} : ${ratio}`);
+    assert.equal(eventFactor(s, d, 0), expected);
+  }
+});
+
+test('effet sur la demande : tranches et cumul', () => {
+  for (const s of SEEDS) {
+    const c = dayOf(s, 'concert');
+    const near = (a, b) => Math.abs(a - b) < 1e-9;
+    assert.ok(near(eventFactor(s, c, 2) / eventFactor(s, c, 0), 1.25) && near(eventFactor(s, c, 1), eventFactor(s, c, 0)));
+    const m = dayOf(s, 'marche'); // une ambiance (Dickey, cirque) peut s'y ajouter
+    assert.ok(near(eventFactor(s, m, 0) / eventFactor(s, m, 1), 1.15) && near(eventFactor(s, m, 2), eventFactor(s, m, 1)));
+    // Cirque (ambiance) et client célèbre peuvent tomber le même jour : les effets se multiplient
+    for (let d = 1; d <= DAYS; d++) {
+      const expected = eventsOn(s, d).reduce((f, e) => f * (e.slots && !e.slots.includes(1) ? 1 : e.demand), 1);
+      if (!eventsOn(s, d).some((e) => e.id === 'greve')) assert.ok(Math.abs(eventFactor(s, d, 1) - expected) < 1e-9);
+    }
+  }
+  assert.equal(eventFactor(1, 0, 0), 1);
+});
+
+test('primeur absent : camionnette du grossiste, livraison entre 9 h 30 et 10 h 30 (plus un retard éventuel)', () => {
+  for (const s of SEEDS) {
+    const d = dayOf(s, 'primeur');
+    const m = deliveryMinuteFor({ seed: s, day: d });
+    assert.ok(Number.isInteger(m) && m >= 30 && m <= 90 + 180);
+    assert.equal(deliveryByFor({ seed: s, day: d }), 'grossiste');
+    assert.equal(deliveryByFor({ seed: s, day: d === 26 ? 27 : 26 }), 'ranvel');
+  }
+});
+
+test('hausse des citrons : +30 % le surlendemain de l\'annonce', () => {
+  for (const s of SEEDS) {
+    const d = dayOf(s, 'hausse');
+    for (let x = 1; x <= DAYS; x++) assert.equal(lemonPriceFactor(s, x), x === d + 1 ? 1.3 : 1);
+  }
+});
+
+test('réputation : maire le jour même, reportage le lendemain', () => {
+  for (const s of SEEDS) {
+    const maire = dayOf(s, 'maire'), rep = dayOf(s, 'reportage');
+    assert.equal(reputationDelta(s, maire), 3);
+    assert.equal(reputationDelta(s, rep + 1), 5);
+    assert.equal(reputationDelta(s, rep), 0);
+  }
+});
+
+test('messages courts', () => {
+  for (const e of EVENTS) {
+    assert.ok(e.label.length > 0 && e.label.length <= BUBBLE_MAX, e.id);
+    if (e.announce) assert.ok(e.text.length > 0, e.id);
+  }
+  for (const s of SEEDS) for (let d = 0; d <= DAYS; d++) for (const m of announcementsFor(s, d)) {
+    assert.deepEqual(franzLines(m.lines), m.lines);
+    for (const l of m.lines) assert.ok(l.length <= BUBBLE_MAX, `${l.length} > ${BUBBLE_MAX} : ${l}`);
+  }
+});

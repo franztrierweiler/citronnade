@@ -7,6 +7,7 @@ import {
 import { glassesPossible } from '../src/sim/stock.js';
 import { simulateDay } from '../src/sim/day.js';
 import { supplierPrices, orderCost } from '../src/sim/economy.js';
+import { deliveryByFor } from '../src/sim/events.js';
 
 const empty = { lemons: [], sugarKg: 0, iceKg: 0, cups: 0, luxe: 0 };
 
@@ -68,9 +69,10 @@ test('publicité : rang dégressif, pour le lendemain', () => {
   assert.equal(s.money, 80);
 });
 
-test('livraison tardive : 0 ou 60–180, déterministe', () => {
+test('livraison tardive : 0 ou 60–180, déterministe (hors jour de dépannage, voir events.test.js)', () => {
   let late = 0;
   for (let seed = 1; seed <= 200; seed++) for (let day = 1; day <= 62; day++) {
+    if (deliveryByFor({ seed, day }) === 'grossiste') continue;
     const m = deliveryMinuteFor({ seed, day });
     assert.ok(m === 0 || (m >= 60 && m <= 180));
     if (m > 0) late++;

@@ -5,6 +5,7 @@ import { createRng, randInt } from './rng.js';
 import { supplierPrices, orderCost, SUPPLY_MEAN } from './economy.js';
 import { STANDS, PRESSES, ITEMS, ADS, canBuy } from './catalog.js';
 import { DAYS } from './calendar.js';
+import { deliveryMinute } from './events.js';
 
 /** @typedef {{temp:number, rain:boolean}} Slot */
 /** @typedef {{pressure:'hausse'|'stable'|'baisse', wind:0|1|2|3|4, clouds:'cumulus'|'cirrus'|'stratus'|'cumulonimbus', sea:'calme'|'peu agitée'|'agitée'}} Bulletin */
@@ -89,10 +90,9 @@ export function stepPrice(state, delta) {
   return { ...state, price: cents / 100 };
 }
 
-// Retard du camion : 5 % des jours, entre 10 h et 12 h.
+// Retard du camion : 5 % des jours, entre 10 h et 12 h ; jour de dépannage (n° 209) : 9 h 30 à 10 h 30, plus le retard.
 export function deliveryMinuteFor(state) {
-  const rng = createRng(state.seed * 1000 + state.day + 500);
-  return rng() < 0.05 ? randInt(rng, 60, 180) : 0;
+  return deliveryMinute(state.seed, state.day);
 }
 
 /**
