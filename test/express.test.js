@@ -8,6 +8,7 @@ import { planDay, bubbleLines, BUBBLE_MAX, RANVEL_WALK } from '../src/render/ani
 import { TRUCK } from '../src/render/truck.js';
 import { createRng } from '../src/sim/rng.js';
 import { expressSums } from '../src/ui/phone.js';
+import { nextSuggestion } from '../src/sim/suggest.js';
 
 test('formulaire express : marchandises + 10 €, argent suffisant ou non', () => {
   const prices = { lemonsKg: 3, sugarKg: 1.5, iceKg: 1, cups100: 5 };
@@ -115,6 +116,16 @@ test('animation : second passage du camion (n° 72), cagettes posées à la livr
     assert.ok(a.t + a.dur <= b.t, `commande à ${at}`);
   }
   assert.equal(orderExpress(day, state, 30, ORDER).t, EXPRESS_AFTER_MORNING);
+});
+
+test('suggestions : une suggestion déjà faite laisse passer « Plus que 10 gobelets ! » (action order)', () => {
+  const st = { price: 1.5, reputation: 50, equipment: { stand: 0, press: 'main' }, stock: { lemons: [{ kg: 5, day: 1 }], sugarKg: 2, iceKg: 0, cups: 8, luxe: 0 } };
+  const ctx = { minute: 780, lastMinute: null, day: 6, state: st, forecastTemp: 22, temp: 22, events: [],
+    view: { state: st, report: { glassesSold: 4, lostReasons: { price: 6, stock: 0, wait: 0 } } } };
+  assert.equal(nextSuggestion(ctx).id, 'trop-cher');
+  const s = nextSuggestion({ ...ctx, skip: new Set(['trop-cher']) });
+  assert.equal(s.id, 'gobelets');
+  assert.equal(s.action.type, 'order');
 });
 
 test('resimulate {delivery} : livraison EXPRESS_DELAY minutes plus tard', () => {

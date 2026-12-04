@@ -25,8 +25,8 @@ export function createPhone(root) {
   wrap.className = 'phone-wrap';
   wrap.innerHTML = `<button type="button" class="phone-btn" aria-label="Téléphone">${icon('phone')}<span class="badge" hidden></span></button>`
     + '<div class="phone" hidden><div class="phone-screen"><header>' + APP_ICON + '<span class="app-name">' + MSG_APP + '</span><button type="button" class="close" aria-label="Fermer">×</button></header>'
-    + '<div class="checklist" hidden></div><div class="msgs"></div><div class="express" hidden></div>'
-    + '<button type="button" class="express-btn" hidden>Livraison express</button></div></div>';
+    + '<button type="button" class="express-btn" hidden>Livraison express</button>'
+    + '<div class="checklist" hidden></div><div class="msgs"></div><div class="express" hidden></div></div></div>';
   root.appendChild(wrap);
   const btn = wrap.querySelector('.phone-btn'), phone = wrap.querySelector('.phone'), badge = wrap.querySelector('.badge');
   const msgs = wrap.querySelector('.msgs'), list = wrap.querySelector('.checklist');
@@ -59,8 +59,8 @@ export function createPhone(root) {
       + `<p class="why" ${info.why || !s.enough ? '' : 'hidden'}>${esc(info.why ?? (s.enough ? '' : 'Pas assez d’argent : enlève quelque chose.'))}</p>`
       + `<div class="row"><button type="button" class="back">Retour</button><button type="button" class="send" ${info.open ? '' : 'disabled'}>Commander</button></div>`;
   };
-  function showExpress(on) {
-    if (on && !xpShown()) xpOrder = { lemonsKg: 0, sugarKg: 0, iceKg: 0, cups100: 0 };
+  function showExpress(on, preset = {}) {
+    if (on && !xpShown()) xpOrder = { lemonsKg: 0, sugarKg: 0, iceKg: 0, cups100: 0, ...preset };
     xpEl.hidden = !on; msgs.hidden = on; list.hidden = on || lastItems.length === 0;
     if (on) drawExpress();
     else if (list.hidden === false) drawList();
@@ -82,6 +82,7 @@ export function createPhone(root) {
       if (r?.ok) { showExpress(false); return; }
       const why = xpEl.querySelector('.why');
       why.hidden = false; why.textContent = r?.why ?? 'Commande impossible.';
+      xpEl.scrollTop = xpEl.scrollHeight;
     }
   });
 
@@ -142,8 +143,8 @@ export function createPhone(root) {
     },
     /** Livraison express : provider() -> null (bouton caché) ou {open, why, prices, money} ; submit(order) -> {ok, why}. */
     express(provider, submit) { xpProvider = provider; xpSubmit = submit; refreshExpressBtn(); },
-    /** Téléphone ouvert sur le formulaire express (suggestion « Plus que 10 gobelets ! »). */
-    openExpress() { open(true); showExpress(true); },
+    /** Téléphone ouvert sur le formulaire express, quantités préremplies (suggestion « Plus que 10 gobelets ! »). */
+    openExpress(preset) { open(true); showExpress(true, preset); },
     /** Formulaire express affiché (horloge arrêtée) ; refresh() le redessine (heure, argent). */
     get expressOpen() { return !phone.hidden && xpShown(); },
     refreshExpress() { if (xpShown()) drawExpress(); else refreshExpressBtn(); },

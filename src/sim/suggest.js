@@ -18,7 +18,7 @@ function priceLostShare(view, hourAgo) {
 }
 
 /**
- * @param {{minute:number, lastMinute:number|null, day:number, state:object, view:{state:object, report:object},
+ * @param {{minute:number, lastMinute:number|null, day:number, state:object, view:{state:object, report:object}, skip?:Set<string>,
  *   forecastTemp:number, temp:number, events:{demand?:number}[], hourAgo?:{report:object}}} ctx
  * @returns {{id:string, text:string, action:{type:'price', delta:number}|{type:'order'}|{type:'none'}}|null}
  */
@@ -28,20 +28,22 @@ export function nextSuggestion(ctx) {
   if (lastMinute != null && minute - lastMinute < 60) return null;
   const st = view.state;
   const stock = st.stock;
+  const skip = ctx.skip ?? new Set(); // suggestions déjà faites ce jour : on passe à la suivante
+  const ok = (id) => !skip.has(id);
 
-  if (temp - forecastTemp > 4 && st.price < referencePrice({ temp }, st) - 0.30) {
+  if (ok('chaleur') && temp - forecastTemp > 4 && st.price < referencePrice({ temp }, st) - 0.30) {
     return { id: 'chaleur', text: 'Il fait plus chaud que prévu : je pourrais monter mon prix !', action: { type: 'price', delta: 0.3 } };
   }
-  if (priceLostShare(view, hourAgo) > 0.30) {
+  if (ok('trop-cher') && priceLostShare(view, hourAgo) > 0.30) {
     return { id: 'trop-cher', text: 'Trop cher pour eux : je baisse un peu ?', action: { type: 'price', delta: -0.2 } };
   }
-  if (stock.luxe < 1 && stock.cups <= 10) {
+  if (ok('gobelets') && stock.luxe < 1 && stock.cups <= 10) {
     return { id: 'gobelets', text: 'Plus que 10 gobelets !', action: { type: 'order' } };
   }
-  if (lemonKg(stock) < 1) {
+  if (ok('citrons') && lemonKg(stock) < 1) {
     return { id: 'citrons', text: 'Presque plus de citrons !', action: { type: 'order' } };
   }
-  if (minute < 11 * 60 && events.some((e) => (e.demand ?? 1) >= 1.15)) {
+  if (ok('affluence') && minute < 11 * 60 && events.some((e) => (e.demand ?? 1) >= 1.15)) {
     return { id: 'affluence', text: "Beaucoup de monde aujourd'hui : je presse d'avance ?", action: { type: 'none' } };
   }
   return null;

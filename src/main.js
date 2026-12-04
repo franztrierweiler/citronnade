@@ -582,7 +582,7 @@ function stepSuggest() {
   const m = Math.floor(clock.minute);
   if (m === suggestMinute) return;
   suggestMinute = m;
-  const s = nextSuggestion(suggestionContext(today, game, m, lastSuggest));
+  const s = nextSuggestion({ ...suggestionContext(today, game, m, lastSuggest), skip: suggested });
   if (!s || suggested.has(s.id) || (s.action.type === 'price' && !slateReady())) return;
   suggested.add(s.id); lastSuggest = m;
   suggestion = { ...s, until: m + SUGGEST_MIN };
@@ -602,7 +602,7 @@ suggestEl.addEventListener('click', () => {
     replan();
     refreshHud(true);
   } else if (s.action.type === 'order') {
-    if (expressOffer()) phone.openExpress(); // livraison express, de 9 h 30 à 18 h
+    if (expressOffer()) phone.openExpress(s.id === 'gobelets' ? { cups100: 1 } : { lemonsKg: 2 }); // livraison express, de 9 h 30 à 18 h
     else if (!panelOpen && clock.minute >= TIMES.evening && clock.minute < TIMES.orderClose && game.day < DAYS) evening();
     else P.notice(ui, 'Ce soir, avant 18 h : commander plus pour demain.');
   }
@@ -615,7 +615,7 @@ import { orderExpress, expressInfo, EXPRESS_FROM, EXPRESS_UNTIL } from './flow.j
 import { euros } from './ui/hud.js';
 const expressHours = () => !!today && !parcoursOn && !night && !miniBusy() && clock.minute >= EXPRESS_FROM && clock.minute < EXPRESS_UNTIL;
 const expressOffer = () => expressHours() && !(today.deliveries ?? []).length;
-phone.express(() => (expressHours() ? expressInfo(today, game, clock.minute) : null), (order) => {
+phone.express(() => (expressOffer() ? expressInfo(today, game, clock.minute) : null), (order) => { // bouton caché une fois commandée
   if (!expressHours()) return { ok: false, why: 'Pas de livraison express maintenant.' };
   const r = orderExpress(today, game, clock.minute, order);
   if (!r.ok) return r;
