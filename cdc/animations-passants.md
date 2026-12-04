@@ -105,34 +105,34 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | N° | Animation | Quand | Effet |
 |---|---|---|---|
 | 73 | Les passants ouvrent leurs parapluies et courent se mettre à l'abri. | début de pluie | demande nulle |
-| 74 | Les parasols se ferment un à un sur la plage. | vent qui forcit | indice (vent) |
-| 75 | Une casquette s'envole, son propriétaire court après. | rafales | ambiance |
+| 74 | Les parasols se ferment un à un sur la plage. | vent qui forcit | indice (vent) (V3, fait) |
+| 75 | Une casquette s'envole, son propriétaire court après. | rafales | ambiance (V3, fait) |
 | 76 | Des gens s'éventent avec un chapeau, la file s'allonge. | plus de 32 °C | demande + |
-| 77 | La brume de mer cache les bateaux le matin, puis se lève. | matin humide | indice (météo) |
+| 77 | La brume de mer cache les bateaux le matin, puis se lève. | matin humide | indice (météo) (V3, fait) |
 | 78 | Les cabines de plage s'ouvrent une à une le matin. | ouverture | ambiance |
 | 79 | La marée monte et les serviettes reculent vers la digue. | marée haute | ambiance |
 | 80 | Coucher de soleil : les promeneurs s'arrêtent face à la mer. | soir | ambiance |
 | 81 | Les lampadaires s'allument un à un. | soir | ambiance |
-| 82 | Arc-en-ciel au-dessus de la mer après l'averse, les passants reviennent. | fin de pluie | demande reprend |
-| 212 | Tout au début de la journée, un joggeur passe sur la digue encore vide, salue Camille d'un signe de tête et continue sa course. | chaque matin, à l'ouverture | ambiance |
+| 82 | Arc-en-ciel au-dessus de la mer après l'averse, les passants reviennent. | fin de pluie | demande reprend (V3, fait) |
+| 212 | Tout au début de la journée, un joggeur passe sur la digue encore vide, salue Camille d'un signe de tête et continue sa course. | chaque matin, à l'ouverture | ambiance (V3, fait) |
 | 213 | Un matin, c'est tout un groupe de joggeurs qui passe à l'ouverture, en rang, au rythme d'un coach qui compte les foulées ; deux d'entre eux reviennent plus tard acheter une citronnade. | un matin dans l'été | client ×2 en fin de matinée |
 
 ## G. Événements rares et gags
 
 | N° | Animation | Quand | Effet |
 |---|---|---|---|
-| 83 | Un mime s'installe à côté et imite Camille qui presse ses citrons. | rare | demande + |
-| 84 | Un touriste se photographie à cheval sur la ligne du méridien de Greenwich, sur la digue. | aléatoire | ambiance |
-| 85 | Un passant déguisé en dinosaure (clin d'œil au Paléospace) distribue des prospectus. | rare | ambiance |
-| 86 | Un voilier tire un bord très près de la plage, l'équipage fait coucou. | mer belle | ambiance |
+| 83 | Un mime s'installe à côté et imite Camille qui presse ses citrons. | rare | demande + (V3, fait) |
+| 84 | Un touriste se photographie à cheval sur la ligne du méridien de Greenwich, sur la digue. | aléatoire | ambiance (V3, fait) |
+| 85 | Un passant déguisé en dinosaure (clin d'œil au Paléospace) distribue des prospectus. | rare | ambiance (V3, fait) |
+| 86 | Un voilier tire un bord très près de la plage, l'équipage fait coucou. | mer belle | ambiance (V3, fait) |
 | 87 | Une fanfare passe sur la digue. | 14 juillet, 15 août | demande + |
-| 88 | Un bateau des sauveteurs passe à toute allure. | mer agitée | indice (mer) |
-| 89 | Un passant trébuche sur le skate de Camille. | jour 1 | ambiance |
-| 90 | Une pluie de confettis lors d'un mariage sur la digue. | samedi | ambiance |
-| 91 | Le petit chien du n° 36 revient seul et attend devant le stand ; Camille lui donne de l'eau. | rare | ambiance |
+| 88 | Un bateau des sauveteurs passe à toute allure. | mer agitée | indice (mer) (V3, fait) |
+| 89 | Un passant trébuche sur le skate de Camille. | jour 1 | ambiance (V3, fait) |
+| 90 | Une pluie de confettis lors d'un mariage sur la digue. | samedi | ambiance (V3, fait) |
+| 91 | Le petit chien du n° 36 revient seul et attend devant le stand ; Camille lui donne de l'eau. | rare | ambiance (V3, fait) |
 | 92 | Un client célèbre en lunettes noires (incognito) achète un verre et signe un autographe. | rare | réputation ++ |
-| 93 | Un orage éclate au loin sur Le Havre, les gens regardent l'horizon. | orage annoncé | indice (météo) |
-| 94 | Un cerf-volant se prend dans l'auvent ; Camille le décroche. | vent, auvent | ambiance |
+| 93 | Un orage éclate au loin sur Le Havre, les gens regardent l'horizon. | orage annoncé | indice (météo) (V3, fait) |
+| 94 | Un cerf-volant se prend dans l'auvent ; Camille le décroche. | vent, auvent | ambiance (V3, fait) |
 | 101 | La Patrouille de France passe au-dessus de la plage en formation, fumées bleu-blanc-rouge ; tout le monde lève la tête. | 14 juillet, après-midi | demande + pendant le passage |
 | 204 | Un hélicoptère de la gendarmerie arrive au-dessus de la mer pour secourir un véliplanchiste en difficulté ; treuillage, toute la digue regarde puis applaudit. | vent fort, rare | ambiance, demande + pendant l'événement (badauds) |
 
@@ -284,30 +284,30 @@ Les animations de plage se voient surtout pendant la vue drone, quand la caméra
 | N° | Animation | Quand | Effet |
 |---|---|---|---|
 | 182 | La Patrouille de France fait un second passage, en dessinant un cœur de fumée. | 14 juillet | demande + |
-| 183 | Averse soudaine : tout le monde se réfugie sous l'auvent de Camille. | averse courte, auvent | réputation + |
-| 184 | Un coup de vent emporte des gobelets de la table ; Camille court après. | rafales | stock −1 à −3 |
-| 185 | Un brouillard épais tombe ; seules des silhouettes passent. | brume | demande − |
-| 186 | Un orage éclate ; Camille rentre le stand en catastrophe. | orage | fermeture anticipée |
-| 187 | Le thermomètre de la pharmacie affiche 34 °C. | plus de 32 °C | indice (température) |
-| 188 | Une montgolfière publicitaire passe lentement dans le ciel. | rare | ambiance |
-| 189 | La camionnette de colis (logo inventé) livre une grosse boîte : le nouvel équipement. | achat d'équipement | ambiance |
-| 190 | Camille déballe le nouveau presse-agrume, les yeux brillants. | achat d'un presse | ambiance |
+| 183 | Averse soudaine : tout le monde se réfugie sous l'auvent de Camille. | averse courte, auvent | réputation + (V3, fait) |
+| 184 | Un coup de vent emporte des gobelets de la table ; Camille court après. | rafales | stock −1 à −3 (V3, fait) |
+| 185 | Un brouillard épais tombe ; seules des silhouettes passent. | brume | demande − (V3, fait) |
+| 186 | Un orage éclate ; Camille rentre le stand en catastrophe. | orage | fermeture anticipée (V3, fait) |
+| 187 | Le thermomètre de la pharmacie affiche 34 °C. | plus de 32 °C | indice (température) (V3, fait) |
+| 188 | Une montgolfière publicitaire passe lentement dans le ciel. | rare | ambiance (V3, fait) |
+| 189 | La camionnette de colis (logo inventé) livre une grosse boîte : le nouvel équipement. | achat d'équipement | ambiance (V3, fait) |
+| 190 | Camille déballe le nouveau presse-agrume, les yeux brillants. | achat d'un presse | ambiance (V3, fait) |
 | 191 | Le drone se pose de travers sur sa base, puis se redresse tout seul. | drone | ambiance |
 | 192 | Un goéland poursuit le drone de livraison. | drone en vol | ambiance |
 | 193 | Le drone refuse de décoller, voyant rouge : trop de vent. | vent fort | livraisons arrêtées |
 | 194 | La batterie du drone clignote ; il rentre à sa base. | 10 livraisons sans batterie d'appoint | alerte |
-| 195 | Le primeur arrive en retard et s'excuse d'un coup de klaxon. | jour de retard | stock en retard |
-| 196 | Le primeur offre un citron « tout tordu » en cadeau. | aléatoire | ambiance |
+| 195 | Le primeur arrive en retard et s'excuse d'un coup de klaxon. | jour de retard | stock en retard (V3, fait) |
+| 196 | Le primeur offre un citron « tout tordu » en cadeau. | aléatoire | ambiance (V3, fait) |
 | 197 | Les grands-parents passent avec un pique-nique et une enveloppe. | don | argent + |
 | 198 | L'oncle Franz envoie un message depuis Paris, avec un cœur en forme de citron. | don ou conseil | ambiance |
-| 199 | Des clients fidèles brandissent une pancarte « Bravo Camille ! ». | réputation maximale | réputation + |
+| 199 | Des clients fidèles brandissent une pancarte « Bravo Camille ! ». | réputation maximale | réputation + (V3, fait) |
 | 200 | Le journaliste du magazine économique (titre inventé) photographie Camille. | 31 août | fin de partie |
 | 201 | Dernier soir : Camille regarde la mer, le stand plié à côté, et sourit. | 31 août, soir | fin de partie |
 | 203 | Vue depuis le cockpit d'un avion de la Patrouille de France : la plage de Villers défile ; à la radio, le pilote dit « C'est le petit garçon qui vend des citronnades ! » et l'ailier salue militairement tout en pilotant. | 14 juillet, pendant le passage | ambiance |
 | 205 | Un feu de poubelle se déclare sur la digue ; fumée noire, les passants s'écartent, les pompiers arrivent sirène hurlante, éteignent le feu et repartent. | rare | demande − pendant l'incident, puis normale |
 | 206 | Les Alpha Jet arrivent de face depuis la mer, puis passent au-dessus de la digue ; vue depuis Camille, de dos, qui lève la main au front pour saluer la patrouille (« Bravo la patrouille ! »). | 14 juillet | ambiance |
-| 207 | Grève du train Paris – Deauville : la radio l'annonce la veille ; le lendemain, un passant dit « Pas de train ce matin, mes cousins de Paris ne viendront pas ! » ; la digue est un peu moins fréquentée. | un jour dans l'été | demande − (faible) |
-| 208 | Le train Deauville – Villers est en panne : une famille arrive avec ses sacs de plage, un peu énervée (« On a pris le bus depuis Deauville ! »). | un jour dans l'été | demande − (très faible) |
+| 207 | Grève du train Paris – Deauville : la radio l'annonce la veille ; le lendemain, un passant dit « Pas de train ce matin, mes cousins de Paris ne viendront pas ! » ; la digue est un peu moins fréquentée. | un jour dans l'été | demande − (faible) (V3, fait) |
+| 208 | Le train Deauville – Villers est en panne : une famille arrive avec ses sacs de plage, un peu énervée (« On a pris le bus depuis Deauville ! »). | un jour dans l'été | demande − (très faible) (V3, fait) |
 | 209 | Le primeur ne peut pas livrer : un autre livreur arrive en camionnette blanche, descend les cagettes (« Je remplace le primeur aujourd'hui ! »). | jour sans primeur | livraison de dépannage |
 | 210 | Un rappeur s'installe sur la plage avec un gros radiocassette et met la musique à fond ; les vacanciers se plaignent, la police municipale arrive et l'emmène. | rare, après-midi | demande − pendant le bruit, puis normale |
 | 211 | Une camionnette rouge et jaune du cirque Ringer passe dans la rue derrière la promenade, haut-parleur sur le toit : « Ce soir, sous le chapiteau, le cirque Ringer ! » ; des enfants courent derrière. | quelques jours en août | ambiance |
@@ -321,15 +321,15 @@ Ces animations se produisent la veille, avant 18 h, pour que Camille puisse en t
 |---|---|---|---|
 | 223 | Le vendredi soir, des camping-cars et des voitures chargées de vélos arrivent dans la rue derrière la promenade. | Week-end de grands départs, plage pleine | demande + |
 | 224 | Des affiches d'un tournoi de beach-volley sont collées sur les lampadaires de la digue. | Tournoi sur la plage, joueurs et spectateurs | demande ++ l'après-midi |
-| 225 | Le maître-nageur dit à Camille : « Demain, drapeau rouge, ça va souffler. » | Vent fort, baignade interdite | demande − |
+| 225 | Le maître-nageur dit à Camille : « Demain, drapeau rouge, ça va souffler. » | Vent fort, baignade interdite | demande − (V3, fait) |
 | 226 | Le soir, les goélands se posent en masse sur la plage. | Mauvais temps qui arrive | demande − |
-| 227 | Coucher de soleil rouge dans un ciel dégagé. | Belle journée chaude | demande + |
+| 227 | Coucher de soleil rouge dans un ciel dégagé. | Belle journée chaude | demande + (V3, fait) |
 | 228 | Message du primeur sur le téléphone : « Les citrons vont augmenter demain. » | Prix du primeur en hausse | commander davantage ce soir |
 | 229 | Message du primeur : « Demain, livraison en retard. » | Pas de citrons avant midi | garder du stock de la veille |
-| 230 | Le camion du marché s'installe derrière la promenade en fin de journée. | Jour de marché, beaucoup de passage | demande + le matin |
+| 230 | Le camion du marché s'installe derrière la promenade en fin de journée. | Jour de marché, beaucoup de passage | demande + le matin (V3, fait) |
 | 231 | Un car de colonie de vacances arrive à l'hôtel voisin. | Groupe d'enfants le lendemain | client ×10 en fin de matinée |
 | 232 | Les employés de la mairie montent une scène près du casino. | Concert gratuit le lendemain soir | demande ++ en soirée |
-| 233 | La radio annonce une canicule pour le lendemain. | Plus de 32 °C | demande ++, glace à prévoir |
+| 233 | La radio annonce une canicule pour le lendemain. | Plus de 32 °C | demande ++, glace à prévoir (V3, fait) |
 | 234 | L'oncle Franz écrit depuis Paris : « Il paraît qu'il y a un marathon demain sur la digue. » | Coureurs assoiffés le matin | demande ++ le matin |
 | 235 | Le panneau des horaires de marée annonce une grande marée. | Estran découvert très loin, beaucoup de pêcheurs à pied | demande + tôt le matin |
 
