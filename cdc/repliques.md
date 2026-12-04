@@ -395,3 +395,52 @@ Règle (décidé) : les explications changent d'une semaine à l'autre. Chaque s
 | 9 | Chercher des fossiles | Le site est protégé : on ne creuse pas la falaise, on regarde les blocs tombés sur la plage. · Allez-y à marée basse, toujours avec un adulte. · Et si vous trouvez quelque chose d'extraordinaire, montrez-le au Paléospace ! | Moi j'ai trouvé un fossile l'an dernier ! |
 
 Remarque : les chiffres (160 millions d'années, six kilomètres) sont des ordres de grandeur à faire relire avant la publication du jeu.
+
+## 12. Grands événements de la ville et des fêtes (V3, `src/render/events-town.js`)
+
+Les répliques déjà listées plus haut (Dickey, cirque Ringer, journaliste, oncle Franz, maire) sont reprises telles quelles.
+
+| Personnage | Réplique | Quand |
+|---|---|---|
+| Camille | Un glacier ! À moi de bien servir. | n° 68, le marchand de glaces s'installe |
+| Marchand de glaces | Glaces ! Vanille, fraise, chocolat ! · Une bonne glace pour la plage ? | n° 68 |
+| Client du glacier | Une boule fraise, s'il vous plaît ! | n° 68 |
+| Rappeur | Yo ! Villers, ça va ou quoi ? · OK, OK… Je range ma musique. | n° 210 |
+| Vacanciers | Baissez le son, on ne s'entend plus ! · C'est la plage, pas une boîte de nuit ! | n° 210 |
+| Policier municipal | Monsieur, on baisse le son et on me suit. | n° 210 |
+| Camille | Ouf, le calme revient ! | n° 210, après le départ du rappeur |
+| Camille | Waouh, des voitures de collection ! | n° 239 |
+| Spectateurs | Bravo ! Quelle belle carrosserie ! · Regarde, un camion comme celui du primeur ! | n° 239 |
+| Enfant sur un trampoline | Plus haut ! Plus haut ! | n° 214 |
+| Camille | Un tournage, ici ? Génial ! | n° 240 |
+| Réalisateur | Moteur… Action ! · Coupez ! On la refait ! · C'est dans la boîte, merci à tous ! | n° 240 |
+| Acteur | Je t'attendrai toujours sur cette digue… | n° 240 |
+| Camille | La braderie ! Il y a du monde partout. | n° 171 |
+| Vendeurs de la braderie | Tout à un euro, profitez-en ! · Regardez, des livres anciens ! | n° 171 |
+| Chineur | Vous me le faites à deux euros ? | n° 171 |
+| Employé de la mairie | Attention, on monte la scène ! | n° 232, le matin |
+| Camille | Un concert ce soir près du casino ! | n° 232 |
+| Chanteuse | Bonsoir Villers ! On est là pour vous ! | n° 232, le soir |
+| Public | Une autre ! Une autre ! | n° 232 |
+| Enfant | Maman, on peut aller au cirque ? | n° 211 |
+| Procession | Des fleurs pour les marins disparus. | n° 181 |
+| Camille | C'est beau, toutes ces fleurs sur l'eau… | n° 181 |
+| Bénévoles | Encore une bouteille en plastique ! · Mon sac est déjà plein ! | n° 242, sur la plage |
+| Bénévoles | Six citronnades pour les bénévoles ! · Ça donne soif, le ramassage ! | n° 242, au stand |
+| Camille | Merci d'avoir nettoyé la plage ! | n° 242 |
+| Oncle Franz | Surprise ! Je suis venu de Paris te voir ! · Délicieuse ! Tu tiens bien ton commerce. | n° 71 |
+| Camille | Oncle Franz ! Une citronnade pour toi ? · Merci, tonton ! | n° 71 |
+| Vedette incognito | Une citronnade, s'il vous plaît. Chut ! · Incognito ! Tenez, un autographe. | n° 92 |
+| Camille | Mais… vous êtes… ? · Merci ! Je le garde précieusement ! | n° 92 |
+| Curieux | C'était elle ! Une citronnade, vite ! · Elle a bu ici ? Moi aussi, j'en veux une ! | n° 141 |
+| Camille | Bonjour monsieur le maire ! Une citronnade ? · Merci, monsieur le maire ! | n° 241 |
+| Maire | Délicieuse ! Bravo, Camille ! | n° 241 |
+| Journaliste de la presse locale | Bonjour ! Presse locale : un reportage sur la digue. · Merci ! L'article paraît demain. | n° 246 |
+| Camille | Ouistiti ! | n° 246, la photo |
+| Passant | C'est toi dans le journal ! | n° 246, le lendemain |
+| Camille | Oui, c'est moi ! Une citronnade ? | n° 246, le lendemain |
+| Enfant | Regarde, c'est le petit garçon qu'on a vu dans le journal ! | n° 246, le lendemain |
+| Journaliste de Cap Éco | Bonjour Camille ! Je suis journaliste à Cap Éco. · Bravo pour votre été, Camille ! | n° 200 |
+| Camille | Bien écouter la météo… et sourire ! | n° 200, réponse à « Camille, votre secret ? » |
+| Photographe | Une photo pour la couverture ! Souriez ! | n° 200 |
+| Camille | Quel bel été… Merci, Villers ! | n° 201, dernier soir, face à la mer |
