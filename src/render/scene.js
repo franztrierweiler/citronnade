@@ -4,6 +4,7 @@
 import { standMeshes, standSprites } from './stands.js';
 import { backingSize } from './dpr.js';
 import { seaState } from './sea.js';
+import { createSeaLayer } from './sea-layer.js';
 import { rainGear, drawPerson } from './people.js';
 import { drawCamille } from './camille.js';
 import { rampMeshes } from './truck.js';
@@ -217,6 +218,7 @@ export function createScene(canvas) {
   const cam = T.camera(CAMERA.pos, CAMERA.target, CAMERA.fov);
   const winFaces = [], seaFaces = []; M.forEach((m) => m.faces.forEach((f) => { if (f.c === V.win) winFaces.push(f); if (f.c === '#3a80b8' || f.c === '#3c84bc') seaFaces.push([f, f.c === '#3a80b8' ? 0 : 1]); }));
   const ramp = rampMeshes();
+  const seaLayer = createSeaLayer({T, cam, M, RW, RH, rng}); // vagues, moutons, ressac et reflets animés
   const lampHeads = [], lampMeshes = [];
   for (const x of LAMPS_X) {
     const z0 = LAMP_Z, z1 = LAMP_Z + 0.16;
@@ -226,8 +228,8 @@ export function createScene(canvas) {
   const extern = new Set(), overlays = new Set(), tops = new Set(), said = [], camille_ = {pos:[-1.3, 0, 4.3], h:31 * PX, px:31, draw:(gg) => drawCamille(gg, 'ready')};
   const meshes = new Set(); // maillages des animations (camion de M. Ranvel)
   let weather = SUNNY, level = 0, day = 1, clients = [], people = new Map(), walkers = [], stand = [], standSpr = [], standBox = null, standMode = 'open', folded = null;
-  let bgKey = null, shadowOn = false, rainNow = false, twinkle = [], obstacle = null; // obstacle : boîte interdite aux passants (avoidBox)
-  const stats = {fps:0, drawMs:0, bgMs:0, slow:false};
+  let bgKey = null, shadowOn = false, rainNow = false, obstacle = null; // obstacle : boîte interdite aux passants (avoidBox)
+  const stats = {fps:0, drawMs:0, bgMs:0, slow:false, sea:seaLayer.stats};
   let frames = 0, tStart = 0, tFps = 0, fpsFrames = 0, drawAcc = 0;
 
   // silhouette d'une personne (rndPerson), avec ombre au sol par beau temps
@@ -287,37 +289,14 @@ export function createScene(canvas) {
     for (const f of winFaces) { const lit = L.windows && rw() < 0.75; f.c = lit ? (rw() < 0.5 ? '#ffd77a' : '#ffc65a') : V.win; f.e = lit || undefined; f._rgb = undefined; }
     for (const h of lampHeads) for (const f of h.mesh.faces) { f.c = L.lamps ? '#fff3c0' : '#ffffff'; f.e = L.lamps || undefined; f._rgb = undefined; }
     shadowOn = L.shadow !== 0;
-    // mer du jour : couleur, vagues, moutons, ressac (sea.js) ; grise sous la pluie
+    // mer du jour : couleur (sea.js), grise sous la pluie ; vagues, moutons, ressac et reflets dans la couche animée
     const sea = seaState(weather, L.kind === 'rain');
     for (const [f, k] of seaFaces) { f.c = sea.colors[k]; f._rgb = undefined; }
     const all = M.concat(lampMeshes, ramp, shadowOn ? shadows(L.shadow) : []);
     const beach = BEACH_S.slice(0, Math.round(L.beach * BEACH_S.length));
-    T.render(bgg, all, cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:beach.concat(seaSprites(sea, L, rng(day * 17 + 5)))});
-    twinkle = [];
-    if (sea.glitter && L.phase === 'day') { const rt = rng(day * 5 + 1); for (let i = 0; i < 90; i++) { const q = T.project([-40 + rt() * 160, -2.55, 76 + rt() * rt() * 260], cam); if (q) twinkle.push([q[0], q[1], 1 + 120 / q[2], rt() * 7]); } }
-    if (L.glitter) { const sx = L.sun[0] * RW, sy = L.sun[1] * RH + 50; // scintillement de la mer sous le soleil
-      for (let i = 0; i < 260; i++) { const t = r(), y = sy + 12 + t * 70, x = sx + (r() - 0.5) * (30 + t * 260); bgg.fillStyle = 'rgba(255,240,200,' + (0.9 - t * 0.6) + ')'; bgg.fillRect(x, y, 4 + r() * 10, 1.5); } }
+    T.render(bgg, all, cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:beach});
+    seaLayer.rebuild(scale, L, sea, all, beach, day);
     stats.bgMs = performance.now() - t0;
-  }
-
-  // vagues (crêtes claires), moutons blancs et ressac : sprites posés sur la mer (1 unité = 10 cm), triés avec le décor
-  function seaSprites(sea, L, r) {
-    const out = [], night = L.phase === 'night' ? 0.35 : L.phase === 'dusk' ? 0.7 : 1, sp = (pos, draw) => ({pos, h:1, px:10, bias:3, draw});
-    for (let i = 0; i < sea.waves; i++) {
-      const len = 25 + r() * 35 + sea.wind * 6, a = (0.25 + r() * 0.25) * night;
-      out.push(sp([-60 + r() * 200, -2.55, 76 + r() * r() * 300], (gg) => {
-        gg.strokeStyle = 'rgba(20,40,70,' + (a * 0.6).toFixed(2) + ')'; gg.lineWidth = 2; gg.beginPath(); gg.moveTo(-len / 2, 1.2); gg.quadraticCurveTo(0, -1.5, len / 2, 1.2); gg.stroke();
-        gg.strokeStyle = 'rgba(235,245,250,' + a.toFixed(2) + ')'; gg.lineWidth = 1.6; gg.beginPath(); gg.moveTo(-len / 2, 0); gg.quadraticCurveTo(0, -2.5, len / 2, 0); gg.stroke();
-      }));
-    }
-    for (let i = 0; i < sea.whitecaps; i++) { const w = 6 + r() * 8;
-      out.push(sp([-50 + r() * 180, -2.55, 76 + r() * r() * 220], (gg) => { gg.globalAlpha = 0.85 * night; ell(gg, 0, -0.6, w, 1.6, '#f6fafc'); ell(gg, w * 0.3, -1.4, w * 0.5, 1, '#ffffff'); gg.globalAlpha = 1; })); }
-    const rows = Math.round(sea.surf * 3); // ressac : rouleaux d'écume parallèles au rivage
-    for (let k = 0; k < rows; k++) for (let x = -70; x < 140; x += 4) { const ww = 22 + r() * 18, hh = 1.2 + sea.surf * 2.2;
-      out.push(sp([x + r() * 2, -2.54, 73.4 + k * (1.6 + sea.surf)], (gg) => { gg.globalAlpha = (0.9 - k * 0.2) * night; rrect(gg, -ww, -hh, 2 * ww, hh, hh / 2, '#f4f8fa'); gg.globalAlpha = 1; })); }
-    if (sea.glitter) for (let i = 0; i < 120; i++) { const w = 3 + r() * 6;
-      out.push(sp([-40 + r() * 160, -2.55, 76 + r() * r() * 260], (gg) => { gg.fillStyle = 'rgba(255,250,225,0.85)'; gg.fillRect(-w / 2, -0.3, w, 0.6); })); }
-    return out;
   }
 
   // gouttes de pluie : positions fixes qui défilent avec le temps réel
@@ -346,11 +325,7 @@ export function createScene(canvas) {
     if (L.key !== bgKey) { bgg.setTransform(scale, 0, 0, scale, 0, 0); renderBackground(L); bgKey = L.key; }
     g.drawImage(bg, 0, 0, RW, RH);
     rainNow = L.kind === 'rain';
-    if (twinkle.length) { // scintillement de la mer calme
-      g.fillStyle = '#fffbe6';
-      for (const [x, y, w, ph] of twinkle) { const a = Math.sin(now * 0.004 + ph); if (a > 0.55) { g.globalAlpha = (a - 0.55) * 2.2; g.fillRect(x - w, y, 2 * w, 1.2); } }
-      g.globalAlpha = 1;
-    }
+    seaLayer.draw(g, now); // mer animée, sous le stand et les personnages
     const spr = [camille_, SIGN, ...(standMode === 'open' ? standSpr : [])];
     // promeneurs d'ambiance (moitié moins sur un appareil lent)
     const nW = Math.min(walkers.length, stats.slow ? Math.ceil(L.walkers / 2) : L.walkers);

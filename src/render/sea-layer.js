@@ -1,0 +1,123 @@
+// Couche animée de la mer : crêtes, moutons, ressac et reflets dessinés à chaque image (temps réel) par-dessus
+// le décor figé, dans une bande de l'image limitée à la mer et au sable mouillé.
+// Masque : silhouette des surfaces mer et sable mouillé (blanc) devant laquelle passent, en noir, les objets du décor
+// qui recouvrent la bande (digue, cabines, réverbères, vacanciers) ; rendu à chaque changement de décor dans un petit
+// canevas en mémoire, sans relire le décor.
+import { seaMotion, seaItems, crestAt, surfAt, glintAt, seaDim } from './sea.js';
+
+const SEA_C = ['#3a80b8', '#3c84bc'], WET = '#b9a57c', FOAM = '#f4f8fa', FOAM_WET = '#c9b68e';
+const SHORE = 73, SAND_Y = -2.52, SEA_Y = -2.55;
+
+/** T, cam : moteur et caméra ; M : décor ; RW, RH : repère interne ; rng : générateur du moteur. */
+export function createSeaLayer({T, cam, M, RW, RH, rng}) {
+  // surfaces au sol de la mer et du sable mouillé ; l'écume figée du rivage devient sable mouillé (le ressac la remplace)
+  const ground = M.filter((m) => m.faces.some((f) => SEA_C.includes(f.c) || f.c === WET || f.c === FOAM || f.c === FOAM_WET));
+  for (const m of ground) for (const f of m.faces) if (f.c === FOAM) { f.c = FOAM_WET; f._rgb = undefined; }
+  // bande de l'image (repère interne) : des éléments les plus lointains (z ≤ 380) au plus haut du ressac (z ≥ 68,5)
+  let top = RH, bot = 0;
+  for (let x = -200; x <= 600; x += 1) for (const z of [68, 420]) {
+    const q = T.project([x, -2.5, z], cam); if (!q || q[0] < -20 || q[0] > RW + 20) continue;
+    top = Math.min(top, q[1]); bot = Math.max(bot, q[1]);
+  }
+  top = Math.max(0, Math.floor(top) - 6); bot = Math.min(RH, Math.ceil(bot) + 4);
+  const H = bot - top;
+  const layer = document.createElement('canvas'), lg = layer.getContext('2d');
+  const mask = document.createElement('canvas'), mg = mask.getContext('2d');
+  const scratch = document.createElement('canvas'), sg = scratch.getContext('2d', {willReadFrequently:true});
+  let scale = 1, sea = null, m = null, items = null, dim = 1, fogFar = 1200, sunGlints = [], ok = false;
+  const stats = {ms:0, maskMs:0};
+  // copies blanches (sol) et noires (obstacles) des maillages, faces lumineuses : couleurs exactes sans éclairage
+  const paint = (mesh, c) => ({verts:mesh.verts, faces:mesh.faces.map((f) => ({i:f.i, ci:f.ci, c, e:true}))});
+  const groundW = ground.map((g) => paint(g, '#ffffff')), occ = new WeakMap();
+  const groundSet = new Set(ground);
+  // obstacle en noir si le maillage recouvre la bande à l'écran (calcul fait une fois par maillage)
+  function blackOf(mesh) {
+    if (occ.has(mesh)) return occ.get(mesh);
+    let lo = Infinity, hi = -Infinity, l = Infinity, r = -Infinity, any = false;
+    for (const v of mesh.verts) { const q = T.project(v, cam); if (!q) continue; any = true; lo = Math.min(lo, q[1]); hi = Math.max(hi, q[1]); l = Math.min(l, q[0]); r = Math.max(r, q[0]); }
+    const b = any && hi >= top && lo <= bot && r >= 0 && l <= RW ? paint(mesh, '#000000') : null;
+    occ.set(mesh, b); return b;
+  }
+
+  // à chaque rendu du décor : masque (all = maillages du décor, beach = vacanciers) et éléments du jour
+  function rebuild(sc, L, seaNow, all, beach, day) {
+    const t0 = performance.now();
+    scale = sc; sea = seaNow; m = seaMotion(sea); dim = seaDim(L.phase, sea.grey); fogFar = L.fogFar;
+    items = seaItems(sea, rng(day * 17 + 5));
+    const w = Math.round(RW * scale), y0 = Math.round(top * scale), h = Math.round(H * scale);
+    for (const c of [layer, mask, scratch]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    sg.setTransform(1, 0, 0, 1, 0, 0); sg.clearRect(0, 0, w, h);
+    sg.setTransform(scale, 0, 0, scale, 0, -y0);
+    const meshes = groundW.slice();
+    for (const mesh of all) if (!groundSet.has(mesh)) { const b = blackOf(mesh); if (b) meshes.push(b); }
+    T.render(sg, meshes, cam, {ambient:1, light:[0, 1, 0], sprites:beach});
+    const img = sg.getImageData(0, 0, w, h), b = img.data;
+    // blanc (même partiellement couvert, aux joints des dalles) : sol visible ; noir ou gris : obstacle
+    for (let i = 0; i < b.length; i += 4) { const white = b[i] > 235 && b[i + 1] > 235 && b[i + 2] > 235; b[i] = b[i + 1] = b[i + 2] = 255; b[i + 3] = white ? Math.min(255, b[i + 3] * 2) : 0; }
+    mg.putImageData(img, 0, 0);
+    // reflets du soleil bas sur la mer (matin), en coordonnées d'image
+    sunGlints = [];
+    if (L.glitter && L.sun) { const r = rng(day * 31 + 9), sx = L.sun[0] * RW, sy = L.sun[1] * RH + 50;
+      for (let i = 0; i < 200; i++) { const u = r(); sunGlints.push({x:sx + (r() - 0.5) * (30 + u * 260), y:sy + 12 + u * 70, w:4 + r() * 10, a:0.9 - u * 0.6, ph:r() * 7}); } }
+    ok = true; stats.maskMs = performance.now() - t0;
+  }
+
+  // dessin de la couche à l'instant now (ms, temps réel), puis collage sur g (repère interne déjà posé)
+  function draw(g, now) {
+    if (!ok) return;
+    const t0 = performance.now(), t = now / 1000, s0 = cam.f;
+    lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, layer.width, layer.height);
+    lg.setTransform(scale, 0, 0, scale, 0, -top * scale);
+    const fade = (q) => 1 - 0.85 * Math.min(1, q[2] / fogFar);
+    // ressac : bandes d'écume qui montent sur le sable et se retirent
+    const rows = Math.max(1, Math.round(sea.surf * 3)), band = 0.8 + sea.surf * 2.4;
+    lg.fillStyle = lg.strokeStyle = '#f4f8fa'; lg.lineWidth = 1.6;
+    for (let k = rows - 1; k >= 0; k--) {
+      const s = surfAt(m, t, k, rows), zf = SHORE + k * (1.2 + sea.surf * 1.5) - s.up, a = s.alpha * (1 - k * 0.22) * dim, front = [];
+      for (let x = -60; x <= 320; x += 5) { const q = T.project([x, SAND_Y, zf + Math.sin(x * 0.37 + k * 2 + t * 0.3) * 0.25], cam); if (q) front.push(q); }
+      if (front.length < 2) continue;
+      lg.beginPath(); front.forEach((q, i) => (i ? lg.lineTo(q[0], q[1]) : lg.moveTo(q[0], q[1])));
+      for (let x = 320; x >= -60; x -= 5) { const q = T.project([x, SAND_Y, zf + band], cam); if (q) lg.lineTo(q[0], q[1]); }
+      lg.closePath(); lg.globalAlpha = a * 0.55; lg.fill();
+      lg.beginPath(); front.forEach((q, i) => (i ? lg.lineTo(q[0], q[1]) : lg.moveTo(q[0], q[1]))); lg.globalAlpha = a; lg.stroke();
+    }
+    // crêtes : trait clair sur un trait sombre, regroupées par opacité
+    const buckets = new Map(), add = (key, v) => { let l = buckets.get(key); if (!l) buckets.set(key, l = []); l.push(v); };
+    for (const it of items.waves) {
+      const c = crestAt(it, m, t), a = it.a * m.crest * c.alpha * dim; if (a < 0.03) continue;
+      const q = T.project([c.x, SEA_Y, c.z], cam); if (!q || q[0] < -60 || q[0] > RW + 60) continue;
+      const af = Math.round(a * fade(q) * 20); if (af > 0) add(af, [q[0], q[1], it.len * 0.5 * s0 / q[2], 0.25 * s0 / q[2]]);
+    }
+    lg.lineWidth = 1.3;
+    for (const [af, l] of buckets) {
+      lg.globalAlpha = af / 20;
+      lg.strokeStyle = 'rgba(20,40,70,0.6)'; lg.beginPath();
+      for (const [x, y, h, c] of l) { lg.moveTo(x - h, y + c * 0.5); lg.quadraticCurveTo(x, y - c * 0.6, x + h, y + c * 0.5); } lg.stroke();
+      lg.strokeStyle = '#ebf5fa'; lg.beginPath();
+      for (const [x, y, h, c] of l) { lg.moveTo(x - h, y); lg.quadraticCurveTo(x, y - c, x + h, y); } lg.stroke();
+    }
+    // moutons : écume qui naît et s'efface vite
+    lg.fillStyle = '#f8fbfd';
+    for (const it of items.caps) {
+      const c = crestAt(it, m, t, 0.55), a = 0.85 * c.alpha * dim; if (a < 0.05) continue;
+      const q = T.project([c.x, SEA_Y, c.z], cam); if (!q || q[0] < -30 || q[0] > RW + 30) continue;
+      const k = s0 / q[2], rw = it.w * k * (0.6 + 0.4 * c.alpha);
+      lg.globalAlpha = a * fade(q); lg.beginPath(); lg.ellipse(q[0], q[1] - 0.06 * k, rw, Math.max(0.8, 0.22 * k), 0, 0, 7); lg.moveTo(q[0] + rw * 0.8, q[1] - 0.16 * k); lg.ellipse(q[0] + rw * 0.3, q[1] - 0.16 * k, rw * 0.5, Math.max(0.6, 0.12 * k), 0, 0, 7); lg.fill();
+    }
+    // reflets : mer calme, et soleil bas du matin
+    lg.fillStyle = '#fffbe6';
+    for (const gl of items.glints) {
+      const a = glintAt(gl, m, t); if (!a) continue;
+      const q = T.project([gl.x + Math.sin(t * 0.2 + gl.ph) * 0.6, SEA_Y, gl.z], cam); if (!q) continue;
+      const w = Math.max(1, gl.w * s0 / q[2]); lg.globalAlpha = a * 0.9 * dim; lg.fillRect(q[0] - w, q[1], 2 * w, 1.2);
+    }
+    lg.fillStyle = '#fff0c8';
+    for (const gl of sunGlints) { const a = 0.45 + 0.55 * glintAt(gl, m, t); lg.globalAlpha = gl.a * a; lg.fillRect(gl.x + Math.sin(t * 0.7 + gl.ph) * 2, gl.y, gl.w, 1.5); }
+    lg.globalAlpha = 1;
+    // découpe par le masque, puis collage
+    lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'destination-in'; lg.drawImage(mask, 0, 0); lg.globalCompositeOperation = 'source-over';
+    g.drawImage(layer, 0, top, RW, H);
+    stats.ms = stats.ms * 0.95 + (performance.now() - t0) * 0.05;
+  }
+  return {rebuild, draw, stats, band:{top, bot}};
+}
