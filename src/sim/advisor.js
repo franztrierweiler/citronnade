@@ -97,6 +97,16 @@ function itemLines(order) {
   return ['Voici ma commande, juste en dessous.'];
 }
 
+/** Quantités d'une commande sur une ligne, à côté du bouton « Reprendre ces quantités ». */
+export function quantityText(order) {
+  const items = [];
+  if (order.lemonsKg) items.push(`${order.lemonsKg} kg citrons`);
+  if (order.sugarKg) items.push(`${order.sugarKg} kg sucre`);
+  if (order.iceKg) items.push(`${order.iceKg} kg glace`);
+  if (order.cups100) items.push(`${order.cups100 * 100} gobelets`);
+  return items.length ? items.join(' · ') : 'rien à commander';
+}
+
 /** Conseil de commande pour demain, tiré du bulletin. @returns {{order:import('./game.js').Order, text:string[]}} */
 export function adviseOrder(state) {
   const d = state.day;

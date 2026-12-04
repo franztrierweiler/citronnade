@@ -208,8 +208,10 @@ export function rampMeshes() {
 }
 
 /** Inscription peinte sur le flanc visible : sprite trié avec les faces, dessiné en perspective (transformation affine).
- *  project(point) → [x, y, profondeur] dans le repère 960×540 ; camF = focale de la caméra. */
-export function lettering(p, project, camF, camPos) {
+ *  project(point) → [x, y, profondeur] dans le repère 960×540 ; camF = focale de la caméra.
+ *  paint = {top, sub, ink} : inscription et couleur du flanc lisse (camionnette du grossiste, n° 209). */
+const RANVEL_PAINT = {top:'PRIMEUR RANVEL', sub:'Villers-sur-Mer', ink:'#1f6b3e'};
+export function lettering(p, project, camF, camPos, paint = RANVEL_PAINT) {
   // flanc tourné vers la caméra : étal (volet fermé en roulant, bande sous l'étal une fois garé) ou flanc lisse
   const front = Math.sin(p.yaw) * (camPos[0] - p.x) + Math.cos(p.yaw) * (camPos[2] - p.z) > 0;
   const side = front ? (p.phase === 'parked' ? 'band' : 'shutter') : 'panel';
@@ -229,9 +231,9 @@ export function lettering(p, project, camF, camPos) {
     g.save(); g.scale(1 / k, 1 / k); g.translate(-q[0], -q[1]);
     g.transform((b[0] - a[0]) / 100, (b[1] - a[1]) / 100, (c[0] - a[0]) / 100, (c[1] - a[1]) / 100, a[0], a[1]);
     g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-    g.fillStyle = side === 'panel' ? '#1f6b3e' : '#f6f1dc';
-    g.font = '800 21px "Segoe UI", "Trebuchet MS", Arial, sans-serif'; g.fillText('PRIMEUR RANVEL', 0, 22, 225);
-    g.font = '600 15px "Segoe UI", "Trebuchet MS", Arial, sans-serif'; g.fillText('Villers-sur-Mer', 30, 44, 170);
+    g.fillStyle = side === 'panel' ? paint.ink : '#f6f1dc';
+    g.font = '800 21px "Segoe UI", "Trebuchet MS", Arial, sans-serif'; g.fillText(paint.top, 0, 22, 225);
+    g.font = '600 15px "Segoe UI", "Trebuchet MS", Arial, sans-serif'; g.fillText(paint.sub, 30, 44, 170);
     g.restore();
   }};
 }

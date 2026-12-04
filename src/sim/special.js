@@ -35,7 +35,8 @@ export function planSpecial(state, on) {
   return { ...state, specialDays: on ? [...others, day].sort((a, b) => a - b) : others };
 }
 
-const profit = (r) => round2(r.revenue - r.costs.total);
+// bénéfice du jour comme au bilan : recette et pourboires, moins les coûts
+const profit = (r) => round2(r.revenue + (r.tips ?? 0) - r.costs.total);
 
 /**
  * Bénéfice du Jour spécial `day` comparé à celui du jour non spécial le plus proche, de même classe de demande

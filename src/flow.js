@@ -6,6 +6,8 @@ import { liveDay } from './ui/hud.js';
 import { priceText } from './render/anims.js';
 import { TIMES } from './clock.js';
 import { previousSnapshot, clearDays } from './save.js';
+import { summerEvents, announcementsFor, eventsOn, lateMinute, deliveryByFor } from './sim/events.js';
+import { ESTIMATES, categoryOf } from './sim/advisor.js';
 
 /**
  * Matin : achats livrés, journée simulée d'avance avec la commande de la veille, puis commande remise à zéro
@@ -16,7 +18,35 @@ export function openDay(state) {
   const morning = startDay(state);
   const deliveryMinute = deliveryMinuteFor(morning);
   const result = simulateDay(morning, { deliveryMinute });
-  return { day: { morning, deliveryMinute, schedule: [], result }, state: { ...morning, order: ZERO_ORDER } };
+  return { day: { morning, deliveryMinute, schedule: [], visits: [], closed: [], result }, state: { ...morning, order: ZERO_ORDER } };
+}
+
+// Options de simulateDay d'une journée : tous les changements déjà faits (prix, visites, stand fermé).
+const dayOptions = (day) => ({ deliveryMinute: day.deliveryMinute, priceSchedule: day.schedule,
+  visits: day.visits ?? [], closed: day.closed ?? [] });
+
+/**
+ * Changement en cours de journée, à la minute donnée : change = {price} (nouveau prix affiché), {visits:[{t, qty, who}]}
+ * (acheteurs sûrs) ou {closed:[{from, to}]} (stand fermé). En vigueur à la minute entière suivante, jamais avant ;
+ * journée resimulée depuis l'état du matin avec tous les changements déjà faits (identique avant ce moment).
+ * Renvoie {day, state} ; day inchangé (même objet) si rien ne change. Le prix reste dans state.price pour le lendemain.
+ */
+export function resimulate(day, state, minute, change) {
+  const t = Math.min(720, Math.floor(minute) + 1);
+  let next = day, s = state;
+  if (change.price !== undefined) {
+    if (change.price === state.price) return { day, state };
+    next = { ...day, schedule: [...day.schedule.filter((p) => p.t < t), { t, price: change.price }] };
+    s = { ...state, price: change.price };
+  } else if (change.visits) {
+    if (!change.visits.length) return { day, state };
+    next = { ...day, visits: [...(day.visits ?? []), ...change.visits.map((v) => ({ ...v, t: Math.max(t, v.t) }))] };
+  } else if (change.closed) {
+    const spans = change.closed.map((c) => ({ from: Math.max(t, c.from), to: c.to })).filter((c) => c.to > c.from);
+    if (!spans.length) return { day, state };
+    next = { ...day, closed: [...(day.closed ?? []), ...spans] };
+  } else return { day, state };
+  return { day: { ...next, result: simulateDay(day.morning, dayOptions(next)) }, state: s };
 }
 
 /**
@@ -25,12 +55,7 @@ export function openDay(state) {
  * Le nouveau prix reste dans state.price pour le lendemain.
  */
 export function repriceDay(day, state, delta, minute) {
-  const next = stepPrice(state, delta);
-  if (next.price === state.price) return { day, state };
-  const t = Math.min(720, Math.floor(minute) + 1);
-  const schedule = [...day.schedule.filter((p) => p.t < t), { t, price: next.price }];
-  const result = simulateDay(day.morning, { deliveryMinute: day.deliveryMinute, priceSchedule: schedule });
-  return { day: { ...day, schedule, result }, state: next };
+  return resimulate(day, state, minute, { price: stepPrice(state, delta).price });
 }
 
 /**
@@ -102,3 +127,32 @@ export function closeDay(state, result) {
   const b = checkBankruptcy(s);
   return { state: b.bankrupt ? { ...s, over: 'bankrupt' } : s, bankrupt: b.bankrupt, reasons: b.reasons };
 }
+
+/**
+ * Annonces du soir de `day` pour demain (CDC § 9) : messages du téléphone (radio, journal, primeur, oncle Franz)
+ * et rappel d'une ligne au-dessus de la commande (« Demain : … »), vide sans annonce.
+ */
+export function eveningNews(seed, day) {
+  const messages = announcementsFor(seed, day);
+  if (!messages.length) return { messages: [], line: '' };
+  const next = day + 1;
+  const labels = summerEvents(seed).filter((e) => e.announce && e.day === next).map((e) => e.label);
+  if (lateMinute(seed, next) > 0 && deliveryByFor({ seed, day: next }) === 'ranvel') labels.push('livraison en retard');
+  return { messages, line: labels.length ? `Demain : ${labels.join(' · ')}` : '' };
+}
+
+const OPEN = 9 * 60; // nextSuggestion compte les minutes depuis minuit ; la journée, depuis 9 h
+/** Contexte de nextSuggestion (src/sim/suggest.js) à la minute de jeu (0 = 9 h) : vue du moment et d'il y a une heure, prévision du bulletin. */
+export function suggestionContext(day, state, minute, lastMinute) {
+  const slot = Math.min(2, Math.floor(minute / 240));
+  const w = state.weather[state.day - 1];
+  const cat = w.bulletin ? categoryOf(w.bulletin) : 'doux';
+  return {
+    minute: OPEN + minute, lastMinute: lastMinute == null ? null : OPEN + lastMinute, day: state.day, state,
+    view: liveView(day, state, minute), hourAgo: minute >= 60 ? liveView(day, state, minute - 60) : null,
+    forecastTemp: ESTIMATES[cat][slot].temp, temp: w.slots[slot].temp, events: eventsOn(state.seed, state.day),
+  };
+}
+
+/** Touchers + ou − de l'ardoise (10 centimes chacun) pour un changement de prix suggéré. */
+export const suggestionSteps = (delta) => Array(Math.round(Math.abs(delta) * 10)).fill(Math.sign(delta));

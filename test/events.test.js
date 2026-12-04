@@ -8,6 +8,10 @@ import { deliveryMinuteFor, initialState } from '../src/sim/game.js';
 import { dateOfDay, DAYS } from '../src/sim/calendar.js';
 import { franzLines } from '../src/ui/phone.js';
 import { BUBBLE_MAX } from '../src/render/anims.js';
+import { supplierPrices } from '../src/sim/economy.js';
+import { simulateDay } from '../src/sim/day.js';
+import { endDay } from '../src/sim/game.js';
+import { createRng } from '../src/sim/rng.js';
 
 const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
 const big = (e) => !e.ambient;
@@ -160,5 +164,49 @@ test('messages courts', () => {
   for (const s of SEEDS) for (let d = 0; d <= DAYS; d++) for (const m of announcementsFor(s, d)) {
     assert.deepEqual(franzLines(m.lines), m.lines);
     for (const l of m.lines) assert.ok(l.length <= BUBBLE_MAX, `${l.length} > ${BUBBLE_MAX} : ${l}`);
+  }
+});
+
+// ---------- branchement dans la partie (B1) ----------
+
+test('hausse des citrons : prix du primeur +30 % pour la livraison du surlendemain', () => {
+  for (const s of [1, 2, 3, 4]) {
+    const d = dayOf(s, 'hausse') + 1;
+    for (const x of [d - 1, d, d + 1]) {
+      const rng = createRng(s * 1000 + x);
+      const noise = 1 + (rng() * 0.4 - 0.2);
+      const august = dateOfDay(x).month === 8 ? 1.05 : 1;
+      const want = Math.round(3 * noise * august * (x === d ? 1.3 : 1) * 100) / 100;
+      assert.equal(supplierPrices(s, x, false).lemonsKg, want, `graine ${s}, jour ${x}`);
+    }
+  }
+});
+
+test('réputation : bonus d\'événement ajouté le soir', () => {
+  const s = 4;
+  const maire = dayOf(s, 'maire');
+  const st = { ...initialState(s), day: maire, slate: true };
+  const r = simulateDay(st, { deliveryMinute: 0 });
+  const next = endDay(st, r);
+  assert.equal(next.reputation, Math.min(100, r.reputation + 3));
+  assert.equal(next.history.at(-1).reputationEnd, next.reputation);
+  const other = { ...st, day: maire - 1 };
+  const r2 = simulateDay(other, { deliveryMinute: 0 });
+  assert.equal(endDay(other, r2).reputation, Math.min(100, r2.reputation + reputationDelta(s, other.day)));
+});
+
+test('coupure d\'électricité : pas de paiement par carte pendant 2 heures', () => {
+  for (const s of [1, 2, 3, 4, 5]) {
+    const e = summerEvents(s).find((x) => x.id === 'coupure');
+    const hot = { slots: [{ temp: 30, rain: false }, { temp: 31, rain: false }, { temp: 30, rain: false }], bulletin: null };
+    const st = { ...initialState(s), day: e.day, slate: true, weather: Array(62).fill(hot), reputation: 80,
+      equipment: { stand: 2, press: 'electrique', caisse: false, tpe: true, phone: false },
+      stock: { lemons: [{ kg: 30, day: e.day }], sugarKg: 10, iceKg: 0, cups: 900, luxe: 0 } };
+    const r = simulateDay(st, { deliveryMinute: 0 });
+    const buys = r.timeline.filter((x) => x.type === 'buy');
+    const during = (x) => x.t >= e.cut.from && x.t < e.cut.to;
+    assert.ok(buys.some(during), 'des ventes pendant la coupure');
+    assert.equal(buys.filter((x) => during(x) && x.pay === 'card').length, 0);
+    assert.ok(buys.some((x) => !during(x) && x.pay === 'card'), 'carte hors coupure');
   }
 });

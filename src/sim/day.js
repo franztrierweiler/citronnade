@@ -7,6 +7,7 @@ import { STANDS, PRESSES, ADS } from './catalog.js';
 import { potentialPerHour, referencePrice, drawClient, buys } from './demand.js';
 import { demandClass } from './weather.js';
 import { isSpecial, hasBonus, specialPrice, SPECIAL_BONUS, SPECIAL_REPUTATION } from './special.js';
+import { eventsOn } from './events.js';
 
 const DAY_MINUTES = 720;
 const SLOT_MINUTES = 240;
@@ -71,6 +72,7 @@ export function iceForSale(iceKg, qty, frigo) {
  * visits : acheteurs sûrs (prix sans importance), servis dès que leurs verres sont prêts, tant qu'il reste du stock.
  * closed : stand fermé de from (compris) à to (exclu) ; ni pressage ni vente, les passants repartent (motif 'away')
  * sans compter dans clientsLost ni dans la réputation ; les visites attendent la réouverture.
+ * Coupure d'électricité du calendrier (n° 243, cut:{from, to}) : TPE sans effet, ni ses clients en plus ni paiement par carte.
  * @returns {{stock, money:number, reputation:number, report:DayReport, timeline:TimelineEvent[]}}
  */
 export function simulateDay(state, opts) {
@@ -93,6 +95,10 @@ export function simulateDay(state, opts) {
   const visits = opts.visits ?? [];
   const closedSpans = opts.closed ?? [];
   const isClosed = (t) => closedSpans.some((c) => t >= c.from && t < c.to);
+  const cut = eq.tpe ? eventsOn(state.seed, day).find((e) => e.cut)?.cut : null;
+  const noTpe = cut ? { ...eq, tpe: false } : eq;
+  const stateNoTpe = cut ? { ...state, equipment: noTpe } : state;
+  let powerOff = false;
 
   let stock = state.stock;
   const timeline = [];
@@ -120,7 +126,7 @@ export function simulateDay(state, opts) {
       count.iced++;
     } else count.lukewarm++;
     ready.splice(0, qty);
-    const pay = c.who ? 'cash' : payMethod(rng, eq);
+    const pay = c.who ? 'cash' : payMethod(rng, powerOff ? noTpe : eq);
     timeline.push({ t, type: 'buy', clientId: c.id, foreign: c.foreign, qty, pay, price: paid, ...(c.who ? { who: c.who } : {}) });
     sold += qty;
     perHour[Math.floor(t / 60)] += qty;
@@ -140,6 +146,7 @@ export function simulateDay(state, opts) {
   for (let t = 0; t < DAY_MINUTES; t++) {
     for (const p of schedule) if (p.t === t) { price = p.price; paid = paidFor(price); }
     const closed = isClosed(t);
+    powerOff = !!cut && t >= cut.from && t < cut.to;
     const slotIndex = Math.floor(t / SLOT_MINUTES);
     const slot = slots[slotIndex];
     // Livraison avant la fonte : la glace livrée en début de tranche fond dès cette tranche
@@ -176,7 +183,7 @@ export function simulateDay(state, opts) {
       timeline.push({ t, type: 'press' });
     }
     // Arrivées
-    const n = poisson(rng, potentialPerHour(slot, day, slotIndex, state) * specialBonus / 60);
+    const n = poisson(rng, potentialPerHour(slot, day, slotIndex, powerOff ? stateNoTpe : state) * specialBonus / 60);
     const ref = referencePrice(slot, state);
     for (let i = 0; i < n; i++) {
       const c = { id: ++clientId, ...drawClient(rng, ref, month), arrival: t, decided: false };

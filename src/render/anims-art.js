@@ -19,6 +19,7 @@ export const FISHER = {...BASE, h:44, hair:'#e8e8e8', shirt:'#2b4a8a', pants:'#5
 export const JOGGER = {...BASE, shirt:'#e23b2e', pants:'#1a1a1a', extra:'band'};
 export const KID = {...BASE, h:28};
 export const RANVEL = {...BASE, h:46, shirt:'#2e9d5a', pants:'#5a3a2a', hair:'#5e3a1e', extra:'apron'};
+export const DRIVER = {...BASE, h:45, shirt:'#2a6fb5', pants:'#2b3046', hair:'#3a2a1a'}; // livreur du grossiste (n° 209)
 
 // accessoires dessinés par-dessus person() (repère : pieds en 0, tête vers y négatif, corps de -5 à 5)
 function extra(g, o) {
@@ -111,15 +112,50 @@ export function gull(pos, mode) {
 }
 
 // ---------- ardoise ----------
+// Ligne écrite à la craie, centrée en cx, réduite pour tenir dans maxW ; ~texte~ : barré (prix du Jour spécial).
+export function chalkLine(g, s, cx, y, maxW) {
+  const parts = String(s).split('~'), widths = parts.map((t) => g.measureText(t).width), total = widths.reduce((a, b) => a + b, 0);
+  const k = total > maxW ? maxW / total : 1, h = parseFloat(/([\d.]+)px/.exec(g.font)?.[1] ?? '10');
+  g.save(); g.translate(cx, y); g.scale(k, 1); g.textAlign = 'left';
+  let x = -total / 2;
+  parts.forEach((t, i) => {
+    g.fillText(t, x, 0);
+    if (i % 2 === 1 && t) g.fillRect(x, -h * 0.32, widths[i], Math.max(0.5, h * 0.09));
+    x += widths[i];
+  });
+  g.restore();
+}
 export function slate(pos, txt) {
   const lines = String(txt).split('\n'), big = lines[lines.length - 1];
   return spr(pos, 40, (g) => {
     P(g, -1, -30, 2, 30, '#6b4423'); P(g, -9, -2, 18, 2, '#6b4423');
     P(g, -16, -46, 32, 22, '#8a5a32'); P(g, -14, -44, 28, 18, '#2c3436');
-    g.save(); g.textAlign = 'center'; g.fillStyle = '#f4f1e8'; g.font = '600 4.6px "Segoe UI", Arial, sans-serif';
-    g.fillText(lines.length > 1 ? lines[0] : 'Citronnade', 0, -38.5);
-    g.fillStyle = '#ffe46a'; g.font = '800 8px "Segoe UI", Arial, sans-serif'; g.fillText(big, 0, -29.5); g.restore();
+    g.save(); g.fillStyle = '#f4f1e8'; g.font = '600 4.6px "Segoe UI", Arial, sans-serif';
+    chalkLine(g, lines.length > 1 ? lines[0] : 'Citronnade', 0, -38.5, 26);
+    g.fillStyle = '#ffe46a'; g.font = '800 8px "Segoe UI", Arial, sans-serif'; chalkLine(g, big, 0, -29.5, 26); g.restore();
   }, 1.3);
+}
+
+// affiche de l'événement du jour, collée sur un réverbère (2 lignes de 14 caractères environ)
+export function poster(pos, label) {
+  const lines = [''];
+  for (const w of String(label).split(' ')) {
+    const cur = lines[lines.length - 1];
+    if (cur && (cur + ' ' + w).length > 14 && lines.length < 2) lines.push(w); else lines[lines.length - 1] = cur ? cur + ' ' + w : w;
+  }
+  return spr(pos, 30, (g) => {
+    P(g, -12, -30, 24, 30, '#fff4c8'); P(g, -12, -30, 24, 7, '#d8312f'); P(g, -12, -1, 24, 1, '#c9b98a');
+    g.save(); g.fillStyle = '#ffffff'; g.font = '800 4.2px "Segoe UI", Arial, sans-serif'; chalkLine(g, 'AUJOURD’HUI', 0, -25, 21);
+    g.fillStyle = '#1f2a44'; g.font = '800 4px "Segoe UI", Arial, sans-serif';
+    lines.forEach((l, i) => chalkLine(g, l, 0, -15 + i * 6, 21)); g.restore();
+  }, 1.7, 0.3);
+}
+// banderole du Jour spécial, tendue sur le devant de la table
+export function banner(pos) {
+  return spr(pos, 10, (g) => {
+    P(g, -16, -10, 32, 10, '#d8312f'); P(g, -16, -10, 32, 1.2, '#ffd34e'); P(g, -16, -1.2, 32, 1.2, '#ffd34e');
+    g.save(); g.fillStyle = '#ffffff'; g.font = '800 5px "Segoe UI", Arial, sans-serif'; chalkLine(g, 'JOUR SPÉCIAL −30 %', 0, -3.3, 29); g.restore();
+  }, 0.4, 0.2);
 }
 
 // halo d'un lampadaire qui s'allume (q = point projeté [x, y, profondeur])
@@ -151,7 +187,7 @@ export function closeUp(g, lines, p) {
     const k = Math.max(0, Math.min(1, reveal - i)); if (k <= 0) return;
     const ly = y + step * (i + 0.85);
     g.save(); g.beginPath(); g.rect(x, ly - l.size, 40 + (w - 80) * k + 40, l.size * 1.4); g.clip();
-    g.font = '600 ' + l.size + 'px ' + chalk; g.fillStyle = l.c; g.textAlign = 'center'; g.fillText(l.s, x + w / 2, ly); g.restore();
+    g.font = '600 ' + l.size + 'px ' + chalk; g.fillStyle = l.c; chalkLine(g, l.s, x + w / 2, ly, w - 30); g.restore();
     if (k < 1) hand = [x + 40 + (w - 80) * k, ly - l.size * 0.3];
   });
   if (!hand && back === 0) hand = [x + w - 40, y + h - 40];

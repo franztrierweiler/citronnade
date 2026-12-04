@@ -5,7 +5,7 @@ import { createRng, randInt } from './rng.js';
 import { supplierPrices, orderCost, SUPPLY_MEAN } from './economy.js';
 import { STANDS, PRESSES, ITEMS, ADS, canBuy } from './catalog.js';
 import { DAYS } from './calendar.js';
-import { deliveryMinute } from './events.js';
+import { deliveryMinute, reputationDelta } from './events.js';
 
 /** @typedef {{temp:number, rain:boolean}} Slot */
 /** @typedef {{pressure:'hausse'|'stable'|'baisse', wind:0|1|2|3|4, clouds:'cumulus'|'cirrus'|'stratus'|'cumulonimbus', sea:'calme'|'peu agitée'|'agitée'}} Bulletin */
@@ -148,11 +148,14 @@ export function endDay(state, result) {
     messages.push({ day: state.day, from: gift.from, text: `Voilà ${gift.amount} € pour ta cagnotte !` });
   }
   const last = state.day >= DAYS;
+  // événements : visite du maire le jour même, article du reportage le lendemain
+  const reputation = Math.min(100, Math.max(0, result.reputation + reputationDelta(state.seed, state.day)));
+  report.reputationEnd = reputation;
   return {
     ...state,
     stock: { ...broken.stock, iceKg: 0 },
     money, gifts, messages,
-    reputation: result.reputation,
+    reputation,
     slate: true,
     history: [...state.history, report],
     day: last ? state.day : state.day + 1,

@@ -453,3 +453,17 @@ html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family
 .scr-ask { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.35); }
 .scr-end h2 { color: #2f6f4f; }
 .scr-final b { font-size: 1.2em; }
+
+/* ---------- B1 : actions suggérées, annonces de demain, Jour spécial ---------- */
+.suggest { position: absolute; transform: translate(-50%, -100%); max-width: 14em; padding: 0.45em 0.8em; border: 2px solid var(--gold);
+  border-radius: 1em; background: #fff; color: #1f2a44; font-weight: 700; font-size: 0.9em; line-height: 1.25; text-align: center;
+  box-shadow: 0 0.2em 0.6em rgba(0, 0, 0, 0.3); animation: suggest-in 0.3s ease-out; }
+.suggest::after { content: ''; position: absolute; left: 50%; bottom: -0.55em; margin-left: -0.45em; border: 0.45em solid transparent;
+  border-top-color: var(--gold); border-bottom: 0; }
+@keyframes suggest-in { from { transform: translate(-50%, -80%); opacity: 0; } }
+.evening .news { margin: 0 0 0.4em; padding: 0.35em 0.7em; border-radius: 0.5em; background: #fff4c8; color: #7a4a00; font-weight: 700; font-size: 0.9em; }
+.evening label.special { display: flex; align-items: center; gap: 0.5em; margin: 0.6em 0 0; font-weight: 700; color: #b8312f; cursor: pointer; }
+.evening label.special input { width: 1.2em; height: 1.2em; accent-color: #d8312f; }
+.special-warn { color: #b8312f; }
+.msg small.advice-qty { color: #1f6b3e; font-weight: 700; }
+.report .special-cmp { margin: 0.5em 0 0; font-weight: 700; color: #b8312f; }
