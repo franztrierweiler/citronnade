@@ -49,6 +49,9 @@ const scene = createScene(canvas);
 // tout changement de densité (fenêtre déplacée vers un autre écran, zoom) : requête refaite sur la densité courante
 let dprQuery = null;
 const fit = () => {
+  // hauteur visible réelle (mobile : barre d'adresse, clavier) pour le cadre 16:9 de la scène
+  const vv = globalThis.visualViewport;
+  document.documentElement.style.setProperty('--vh', `${(vv ? vv.height : innerHeight) / 100}px`);
   const dpr = globalThis.devicePixelRatio || 1;
   scene.resize(canvas.getBoundingClientRect().width, dpr);
   const q = resolutionQuery(dpr);
@@ -59,6 +62,7 @@ const fit = () => {
 };
 fit();
 addEventListener('resize', fit);
+globalThis.visualViewport?.addEventListener('resize', fit); // Chrome Android : la barre d'adresse apparaît ou disparaît
 let animRand = createRng(1); // tirages des animations, rejoués à l'identique pour un jour donné (replanification)
 const anims = createAnims(scene, () => animRand());
 anims.onSound = (k) => audio[k]?.(); // sons des animations (motos des motards)

@@ -3,9 +3,10 @@
   --muted: #b8c4d0; --red: #ff6b5a; --green: #3fae5a; --paper: #fbf8ef;
   --font: "Segoe UI", "Trebuchet MS", Arial, sans-serif; --chalk: "Segoe Print", "Comic Sans MS", cursive;
 }
-html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family: var(--font); overflow: hidden; }
+html, body { margin: 0; height: 100%; height: 100dvh; background: #111; color: #fff; font-family: var(--font); overflow: hidden; }
 /* scène 16:9 à la taille de l'écran ; l'interface suit la scène */
-#stage { position: absolute; left: 50%; top: 50%; width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9;
+/* 100dvh : hauteur visible réelle (barre d'adresse de Chrome Android comprise) ; --vh, posée par main.js, en secours */
+#stage { position: absolute; left: 50%; top: 50%; width: min(100vw, calc(100vh * 16 / 9)); width: min(100dvw, calc(var(--vh, 1dvh) * 100 * 16 / 9)); aspect-ratio: 16 / 9;
   transform: translate(-50%, -50%); container-type: size; }
 #scene { display: block; width: 100%; height: 100%; }
 #ui { position: absolute; inset: 0; pointer-events: none; font-size: 2.8cqh; overflow: hidden; }
