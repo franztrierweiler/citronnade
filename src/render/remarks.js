@@ -8,7 +8,7 @@ export const REMARK_GAP = 20;   // minutes de jeu au moins entre deux remarques
 export const REMARK_BUB = 6;    // durée de la bulle
 const WALK = 14;                // un promeneur parcourt 14 m avant de s'arrêter devant le stand, puis 14 m après
 const STOP_X = -2.2, LANES = [5.4, 5.9, 6.4];
-const FIRST = 40, LAST = 690;   // bulles entre 9 h 40 et 20 h 30
+const FIRST = 50, LAST = 690;   // bulles entre 9 h 50 et 20 h 30
 
 /** Situations possibles avec ce matériel, avec leur poids : la remarque disparaît quand l'équipement est acheté. */
 export function remarkKinds(eq = {}) {

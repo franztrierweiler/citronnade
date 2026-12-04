@@ -194,7 +194,7 @@ const badDay = (w) => !!w && w.slots.some((s) => s.rain || s.temp < 18);
 const sunsetMinute = (day) => Math.round((sunsetHour(day) - 9) * 60);
 
 // Dialogue d'un visiteur : arrivée à pied (VISIT minutes), répliques de BUB minutes, départ.
-export const VISIT = 8;
+export const VISIT = 12; // environ 0,8 m/s : on marche sans se presser
 // n° 72 : M. Ranvel descend du camion garé, porte les cagettes jusqu'au stand, parle, puis remonte (minutes de jeu)
 export const RANVEL_WALK = 3;
 export const ranvelStay = (lines) => 2 * RANVEL_WALK + BUB * (lines + 1) + 1;
@@ -281,7 +281,7 @@ export function planDay(day, state, report, timeline, ctx) {
   if (!slots[hottest].rain && slots[hottest].temp >= 30 && ambient(62))
     visit(62, 'mamie', hottest * 240 + pick(30, 150), [{who:'v', text:TX.gouter}, {who:'v', text:TX.cap}, {who:'c', text:TX.thxMamie}]);
   // passants : enfant au ballon (21), chien (36), mouettes (39), hors pluie
-  for (const n of [21, 36, 39]) { const t = pick(60, 600); if (!rainAt(t) && ambient(n)) add({n, t, dur:n === 39 ? 25 : 36}); }
+  for (const n of [21, 36, 39]) { const t = pick(60, 600); if (!rainAt(t) && ambient(n)) add({n, t, dur:n === 39 ? 25 : 55}); }
 
   // queue vide (103) ; caisse de la fin de matinée (104)
   const queueAt = (t) => clients.filter((c) => c.arrive <= t && c.end > t).length;
@@ -558,7 +558,7 @@ export function createAnims(scene, rng) {
       case 80: { // coucher de soleil : des promeneurs s'arrêtent face à la mer
         for (let i = 0; i < 4; i++) {
           const spr = actor(it.n * 10 + i, () => A.personSprite({}, 'sunset' + i)), to = [1 + i * 1.6, 9.6], from = [to[0] + 14, 7.2];
-          const k2 = Math.min(1, m / 7), p = [from[0] + (to[0] - from[0]) * k2, from[1] + (to[1] - from[1]) * k2];
+          const k2 = Math.min(1, m / 11), p = [from[0] + (to[0] - from[0]) * k2, from[1] + (to[1] - from[1]) * k2];
           spr.pos = [p[0], 0, p[1]]; spr.o.back = k2 >= 1; spr.o.walk = k2 < 1 && Math.floor(m * 4) % 2 === 0; extras.push(spr);
         }
         return;
@@ -675,17 +675,17 @@ export function createAnims(scene, rng) {
     spr.pos = [p[0], 0, p[1]]; spr.o.walk = walk && Math.floor(m * 8) % 2 === 0; extras.push(spr);
   }
   function kid(it, m) {
-    const spr = actor(it, () => A.personSprite(A.KID, 'kid')), x = LEFT + m * 1.2, z = 5.0;
+    const spr = actor(it, () => A.personSprite(A.KID, 'kid')), x = LEFT + m * 0.8, z = 5.0;
     spr.pos = [x, 0, z]; spr.o.walk = Math.floor(m * 3) % 2 === 0; extras.push(spr);
     extras.push(A.ball([x + 0.45, Math.abs(Math.sin(m * 2.2)) * 0.35, z - 0.1]));
     if (x > -4 && x < 2) say([x, spr.h + 0.35, z], TX.kid, 21);
   }
   function dogWalk(it, m) {
-    const man = actor(it, () => A.personSprite({}, 'dogman')), stopX = 0.9, x0 = 30, tStop = (x0 - stopX) / 1.0;
+    const man = actor(it, () => A.personSprite({}, 'dogman')), stopX = 0.9, x0 = 30, v = 0.65, tStop = (x0 - stopX) / v;
     let x, dog;
-    if (m < tStop) { x = x0 - m; dog = [x - 0.9, 5.0]; }
+    if (m < tStop) { x = x0 - m * v; dog = [x - 0.9, 5.0]; }
     else if (m < tStop + 5) { x = stopX; const k2 = Math.sin(Math.PI * (m - tStop) / 5); dog = [stopX - 0.9 + (-0.15 - stopX + 0.9) * k2, 5.0 + (3.5 - 5.0) * k2]; }
-    else { x = stopX - (m - tStop - 5); dog = [x - 0.9, 5.0]; }
+    else { x = stopX - (m - tStop - 5) * v; dog = [x - 0.9, 5.0]; }
     man.pos = [x, 0, 5.0]; man.o.walk = !(m >= tStop && m < tStop + 5) && Math.floor(m * 3) % 2 === 0; extras.push(man);
     extras.push(A.dog([dog[0], 0, dog[1]], m));
     leash = [[x + 0.3, man.h * 0.55, 5.0], [dog[0] + 0.25, 0.3, dog[1]]];
