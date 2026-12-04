@@ -38,12 +38,12 @@ test('lowStock : moins de 10 verres, glace < 1 kg au-dessus de 26 °C', () => {
 });
 
 test('priceControls : + coupé à 6,00 €, − coupé à 0,50 €, centimes flottants', () => {
-  assert.deepEqual(priceControls(6), { plus: false, minus: true, text: `6,00${NB}€` });
-  assert.deepEqual(priceControls(0.5), { plus: true, minus: false, text: `0,50${NB}€` });
-  assert.deepEqual(priceControls(0.1 * 3 + 0.2 + 5.5), { plus: false, minus: true, text: `6,00${NB}€` }); // 6,0000000001
-  assert.deepEqual(priceControls(0.49999999), { plus: true, minus: false, text: `0,50${NB}€` });
-  assert.deepEqual(priceControls(1.5), { plus: true, minus: true, text: `1,50${NB}€` });
-  assert.deepEqual(priceControls(NaN), { plus: true, minus: true, text: `1,50${NB}€` });
+  assert.deepEqual(priceControls(6), { plus: false, minus: true, text: `6,00${NB}€`, was: null });
+  assert.deepEqual(priceControls(0.5), { plus: true, minus: false, text: `0,50${NB}€`, was: null });
+  assert.deepEqual(priceControls(0.1 * 3 + 0.2 + 5.5), { plus: false, minus: true, text: `6,00${NB}€`, was: null }); // 6,0000000001
+  assert.deepEqual(priceControls(0.49999999), { plus: true, minus: false, text: `0,50${NB}€`, was: null });
+  assert.deepEqual(priceControls(1.5), { plus: true, minus: true, text: `1,50${NB}€`, was: null });
+  assert.deepEqual(priceControls(NaN), { plus: true, minus: true, text: `1,50${NB}€`, was: null });
 });
 
 test('breakEven : part remplie, franchi', () => {
@@ -338,4 +338,12 @@ test('citrons comptés : nombre dans la barre, nombre et masse ailleurs', async 
   assert.equal(lemonCount(2.5), 20);
   assert.match(lemonText(2.5), /^20\scitrons · 2,5\skg$/u);
   assert.match(lemonText(0.1), /^1\scitron · /u);
+});
+
+test('petite ardoise un Jour spécial : prix barré et prix bradé', () => {
+  const pc = priceControls(1.5, true);
+  assert.equal(pc.was, euros(1.5));
+  assert.equal(pc.text, euros(1.05));
+  assert.equal(priceControls(1.5).was, null);
+  assert.equal(priceControls(1.5).text, euros(1.5));
 });

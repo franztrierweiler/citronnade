@@ -227,3 +227,11 @@ test('suggestions : contexte du moment, prévision du bulletin du jour', () => {
   assert.deepEqual(suggestionSteps(0.3), [1, 1, 1]);
   assert.deepEqual(suggestionSteps(-0.2), [-1, -1]);
 });
+
+test('ardoise après un morpion un Jour spécial : prix barré et prix bradé', async () => {
+  const { slateNow } = await import('../src/flow.js');
+  const s = { ...initialState(2), price: 1.5 };
+  assert.equal(slateNow(s), '1,50 €');
+  const sp = { ...s, specialDays: [s.day] };
+  assert.equal(slateNow(sp), '~1,50 €~ Jour spécial\n1,05 €');
+});

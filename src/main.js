@@ -3,7 +3,7 @@
 // Parcours rapide : ?parcours=1 (bouton sur l'écran titre), &depuis=N pour n'en voir que la fin. Partie neuve : ?seed=N impose la graine.
 // Règles dans src/sim/ ; enchaînement d'une journée dans src/flow.js ; horloge dans src/clock.js.
 import { createScene } from './render/scene.js';
-import { createAnims, priceText, MINI_WALK } from './render/anims.js';
+import { createAnims, MINI_WALK } from './render/anims.js';
 import { initialState, newSummer, finalScore, placeOrder } from './sim/game.js';
 import { adviseOrder, eveningChecklist, orderReminderDue } from './sim/advisor.js';
 import { decideEvening } from './sim/strategies.js';
@@ -15,7 +15,7 @@ import { createPhone } from './ui/phone.js';
 import * as P from './ui/panels.js';
 import { createAudio } from './audio.js';
 import { step, nightEnd, TIMES } from './clock.js';
-import { openDay, closeDay, liveView, planState, slateZoomer, priceStep, slateOpen, adviceRefusal, afterBankruptcy, resimulate } from './flow.js';
+import { openDay, closeDay, liveView, planState, slateZoomer, priceStep, slateOpen, slateNow as slateTextOf, adviceRefusal, afterBankruptcy, resimulate } from './flow.js';
 import { createToastQueue, toastText, toastLines, notifHtml, adviceIntro, primeurAck } from './ui/toasts.js';
 import { showCarnet } from './ui/carnet.js';
 import { showBI } from './ui/bi.js';
@@ -26,7 +26,7 @@ import { createTour, tourDue, slateTourDue } from './ui/tour.js';
 import { flightPath, autoFlightDue, flightKind } from './render/drone-view.js';
 import { eveningNews, suggestionContext, suggestionSteps } from './flow.js';
 import { nextSuggestion } from './sim/suggest.js';
-import { isSpecial, specialComparison } from './sim/special.js';
+import { specialComparison } from './sim/special.js';
 import { slateText } from './render/anims.js';
 import { invitationFor, miniSession, BIG_GAMES, MINI_MINUTES, INVITES } from './sim/grey.js';
 import { showScrooble } from './games/scrooble-ui.js';
@@ -375,7 +375,7 @@ function finishMini() {
   const kind = mini.kind;
   mini = null;
   anims.mini(null);
-  if (kind === 'morpion' && !night && slateReady()) anims.zoom('slate', priceText(game.price));
+  if (kind === 'morpion' && !night && slateReady()) anims.zoom('slate', slateNow()); // Jour spécial : prix barré et prix bradé
 }
 
 // à chaque image : invitation à son heure ; partie : horloge poussée par les tours, éclaircie, client ; retour de Camille
@@ -569,7 +569,7 @@ async function playDay() {
 
 // ---------- événements, Jour spécial, actions suggérées (V2, B1) ----------
 // Texte de l'ardoise : prix, ou prix barré et prix bradé un Jour spécial.
-const slateNow = () => slateText(game.price, isSpecial(game, game.day) ? 'special' : null);
+const slateNow = () => slateTextOf(game);
 
 // 16 h : annonces des événements de demain (radio, journal, primeur, oncle Franz), avant la commande de 18 h.
 function postNews() {

@@ -3,7 +3,8 @@ import { startDay, deliveryMinuteFor, ZERO_ORDER, stepPrice, endDay, checkBankru
 import { simulateDay } from './sim/day.js';
 import { DAYS } from './sim/calendar.js';
 import { liveDay, euros } from './ui/hud.js';
-import { priceText } from './render/anims.js';
+import { priceText, slateText } from './render/anims.js';
+import { isSpecial } from './sim/special.js';
 import { TIMES } from './clock.js';
 import { previousSnapshot, clearDays } from './save.js';
 import { summerEvents, announcementsFor, eventsOn, lateMinute, deliveryByFor } from './sim/events.js';
@@ -136,9 +137,12 @@ export function slateZoomer(zoom, { delay = 1000, setTimer = setTimeout, clearTi
 /** Toucher + ou − de l'ardoise : journée resimulée (repriceDay) et plan rapproché demandé si le prix a changé. */
 export function priceStep(day, state, delta, minute, zoomer) {
   const r = repriceDay(day, state, delta, minute);
-  if (r.day !== day) zoomer.request(priceText(r.state.price));
+  if (r.day !== day) zoomer.request(slateNow(r.state)); // Jour spécial : prix barré et prix bradé
   return r;
 }
+
+/** Texte actuel de l'ardoise : prix, ou prix barré et prix bradé un Jour spécial. */
+export const slateNow = (state) => slateText(state.price, isSpecial(state, state.day) ? 'special' : null);
 
 /** Ardoise réglable : dès le jour 2, ou le jour 1 une fois fini le plan rapproché du maire (n° 256). */
 export function slateOpen(state, items, minute, zooming) {

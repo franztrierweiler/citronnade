@@ -6,6 +6,7 @@ import { iceForSale, FEE_RATE } from '../sim/day.js';
 import { formatDate, longDate } from '../sim/calendar.js';
 import { tempText } from './tour.js';
 import { tierGauge } from '../sim/challenges.js';
+import { isSpecial, specialPrice } from '../sim/special.js';
 
 const NB = ' ', THIN = ' ';
 const round2 = (x) => Math.round(x * 100) / 100;
@@ -50,10 +51,11 @@ export function lowStock(stock, press, temp) {
   };
 }
 
-/** Boutons de l'ardoise : + coupé à 6,00 €, − coupé à 0,50 € (prix lu en centimes entiers). */
-export function priceControls(price) {
+/** Boutons de l'ardoise : + coupé à 6,00 €, − coupé à 0,50 € (prix lu en centimes entiers).
+ *  Jour spécial : text = prix bradé, was = prix affiché (barré) ; sinon was = null. */
+export function priceControls(price, special = false) {
   const cents = Number.isFinite(price) ? Math.min(600, Math.max(50, Math.round(price * 100))) : 150;
-  return { plus: cents < 600, minus: cents > 50, text: euros(cents / 100) };
+  return { plus: cents < 600, minus: cents > 50, text: euros(special ? specialPrice(cents / 100) : cents / 100), was: special ? euros(cents / 100) : null };
 }
 
 /** Barre du point mort : part remplie et franchissement. */
@@ -264,9 +266,11 @@ export function createHud(root) {
       tier.hidden = false;
       last = [state, r, low];
       render();
-      const pc = priceControls(state.price);
+      const pc = priceControls(state.price, isSpecial(state, state.day));
       slate.hidden = !state.slate;
-      slate.querySelector('.chalk').textContent = pc.text;
+      const chalk = slate.querySelector('.chalk');
+      if (pc.was) chalk.innerHTML = `<s>${pc.was}</s> ${pc.text}`; // Jour spécial : prix barré, prix bradé
+      else chalk.textContent = pc.text;
       slate.querySelector('.plus').disabled = !pc.plus;
       slate.querySelector('.minus').disabled = !pc.minus;
     },

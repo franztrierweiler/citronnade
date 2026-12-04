@@ -54,6 +54,7 @@ html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family
 .slate { padding: 0.35em; border: 0; border-radius: 0.35em; background: #8a5a32; box-shadow: 0 0.2em 0.5em #0008; }
 .slate .chalk { display: block; min-width: 4.2em; padding: 0.25em 0.6em; background: #2c3436; border-radius: 0.2em;
   color: #f4f1e8; font: 600 1.35em var(--chalk); }
+.slate .chalk s { font-size: 0.7em; opacity: 0.75; text-decoration-thickness: 0.12em; }
 .slate-ctl .step { display: none; width: 2.4em; height: 2.4em; border-radius: 50%; border: 2px solid #fff; background: var(--green);
   color: #fff; font-size: 1.2em; font-weight: 800; line-height: 1; }
 .slate-ctl .step:disabled { background: #666; border-color: #999; opacity: 0.6; cursor: default; }
