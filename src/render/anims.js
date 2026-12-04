@@ -250,6 +250,10 @@ export function planDay(day, state, report, timeline, ctx) {
   const stay = ranvelStay(line.say.length);
   const r72 = add({n:72, t:tR, dur:TRUCK.tIn + stay + TRUCK.tOut, stay, say:line.say, reply:line.reply, ice:first, crates:first || orderToday !== 'none',
     by:sub ? 'grossiste' : 'ranvel'});
+  // n° 72 bis : livraison express, même trajet ; cagettes posées à la minute où le stock arrive
+  const xp = timeline.find((e) => e.type === 'express');
+  if (xp) { const xs = ranvelStay(1); add({n:72, express:true, t:Math.max(0, xp.t - TRUCK.tIn - RANVEL_WALK), dur:TRUCK.tIn + xs + TRUCK.tOut, stay:xs,
+    say:['Livraison express ! Ça fait 10 € de plus.'], reply:'Merci, vous me sauvez !', ice:xp.order.iceKg > 0, crates:true, by:'ranvel'}); }
   // n° 109 : glace livrée (le jour 1, M. Ranvel offre 3 kg)
   if ((first || state.order?.iceKg > 0) && ambient(109)) add({n:109, t:r72.t + TRUCK.tIn + stay - RANVEL_WALK, dur:12});
 

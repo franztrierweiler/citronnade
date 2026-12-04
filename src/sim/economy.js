@@ -29,3 +29,14 @@ export function orderCost(order, prices) {
   for (const item of ITEMS) total += (order[item] ?? 0) * prices[item];
   return round2(total);
 }
+
+// Livraison express (M. Ranvel repasse en journée) : marchandises au prix du jour, plus un supplément fixe.
+export const EXPRESS_FEE = 10;
+
+/** Prix du primeur pour le jour donné, comme placeOrder (chaleur annoncée par le bulletin de ce jour). */
+export function dayPrices(state, day) {
+  return supplierPrices(state.seed, day, state.weather[day - 1]?.bulletin?.pressure === 'hausse');
+}
+
+/** Coût d'une livraison express : commande aux prix donnés + supplément. */
+export const expressCost = (order, prices) => round2(orderCost(order, prices) + EXPRESS_FEE);
