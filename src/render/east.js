@@ -383,7 +383,7 @@ export function eastIdle(items, minute) {
 // ---------- décor fixe ----------
 const REDS = ['#9c4f46', '#984b43', '#a05349'];
 const hashI = (i) => { const s = Math.sin(i * 91.7 + 13.1) * 43758.5453; return s - Math.floor(s); };
-/** Décor fixe de l'est (maillages, construits une fois par appel) : promenade, rue et colline prolongées, cale, terre-plein,
+/** Décor fixe de l'est (maillages, construits une fois par appel) : promenade et rue prolongées, cale, terre-plein,
  *  terrain de pétanque et banc. Grandes pièces découpées (au plus 20 m), car le moteur ne dessine pas une face dont un
  *  sommet est derrière la caméra. */
 export function eastDecor(T) {
@@ -400,21 +400,17 @@ export function eastDecor(T) {
     for (let k = 0; k < n; k++) { const k2 = (k + 1) % n; faces.push({i:[k, k2, n + k2, n + k], c}); } return {verts, faces}; };
   const slices = (x0, x1, w, f) => { const xs = steps(x0, x1, w); for (let i = 0; i < xs.length - 1; i++) out.push(f(xs[i], xs[i + 1], i, xs.length - 2)); };
 
-  // promenade en enrobé rouge jusqu'au bout est (z de −2 à 10), bordure côté ville, rue et colline prolongées
-  group(grid(steps(40, PROM_X1, 4), [-2, 2, 6, 10], 0, (i, j) => REDS[Math.floor(hashI(i * 7 + j) * 3)]));
-  slices(40, 200, 20, (a, b) => box([a, 0, -2.4], [b, 0.15, -2], '#c9c3b3'));
-  slices(60, 200, 20, (a, b) => T.merge(...grid([a, a + 10, b], [-14, -8, -2.4], 0, (i, j) => ((i + j) % 2 ? '#7b7f86' : '#777b82'))));
-  const HILL = [[-14, 0], [-14, 4], [-40, 26], [-90, 34], [-90, 0]];
-  slices(60, 200, 20, (a, b, i, last) => extrude(HILL, a, b, '#5f8a4a', [false, i === last]));
+  // promenade en enrobé rouge jusqu'au bout est (z de −2 à 10), bordure côté ville, rue prolongée (la colline derrière la
+  // rue est celle de la ville, town.js) ; sol plat d'un seul tenant par matière (vu de loin en vol : jamais écarté comme un
+  // petit objet) et marqué seam (vol du drone : dessiné d'abord, sans joint clair, fly-render.js)
+  const flat = (parts) => { for (const q of parts) for (const f of q.faces) f.seam = true; group(parts); };
+  flat(grid(steps(40, PROM_X1, 4), [-2, 2, 6, 10], 0, (i, j) => REDS[Math.floor(hashI(i * 7 + j) * 3)]));
+  group(steps(40, 200, 20).slice(0, -1).map((a) => box([a, 0, -2.4], [Math.min(a + 20, 200), 0.15, -2], '#c9c3b3')));
+  flat(steps(60, 200, 20).slice(0, -1).flatMap((a) => grid([a, a + 10, a + 20], [-14, -8, -2.4], 0, (i, j) => ((i + j) % 2 ? '#7b7f86' : '#777b82'))));
   // au-delà de la promenade : parking en enrobé gris, puis prairie, mur de la digue jusqu'au sable
-  group(grid([PROM_X1, 86], [-2, 4, 10], 0, () => '#85888d'));
-  slices(86, 200, 19, (a, b) => T.merge(...grid([a, b], [-2, 4, 10], 0, (i, j) => (j ? '#93a865' : '#8aa05e'))));
-  slices(PROM_X1, 200, 20, (a, b, i, last) => extrude([[10.55, 0], [10.55, -2.5], [10, -2.5], [10, 0]], a, b, '#c9c1b1', [false, i === last]));
-  // arbres de la colline
-  { const r = createRng(270), trees = [];
-    for (let i = 0; i < 14; i++) { const x = 62 + r() * 134, z = -18 - r() * 22, y = 4 + (-14 - z) * 22 / 26, s = 3 + r() * 3;
-      trees.push(box([x, y - 1, z - 3], [x + s, y + 2 + r() * 3, z], r() < 0.5 ? '#4f7a3a' : '#456c34')); }
-    out.push(...trees); }
+  flat(grid([PROM_X1, 86], [-2, 4, 10], 0, () => '#85888d'));
+  flat(grid(steps(86, 200, 19), [-2, 4, 10], 0, (i, j) => (j ? '#93a865' : '#8aa05e')));
+  { const xs = steps(PROM_X1, 200, 20); group(xs.slice(0, -1).map((a, i) => extrude([[10.55, 0], [10.55, -2.5], [10, -2.5], [10, 0]], a, xs[i + 1], '#c9c1b1', [false, i === xs.length - 2]))); } // d'un seul tenant : gardé au loin en vol
 
   // mur de la digue et muret blanc jusqu'à la cale (comme monde3d.js, tronçons de 2 m)
   const PARW = [[10, 0], [10, 0.15], [10.55, 0.15], [10.55, -2.5], [10, -2.5]];

@@ -2,8 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
-import { buildTown, hillY, isOldTown, WIN, TOWN, EAST, GROUP, VILLA_LOTS, TOWN_LOD } from '../src/render/town.js';
+import { buildTown, hillY, isOldTown, colStrips, WIN, TOWN, GROUP, VILLA_LOTS, TOWN_LOD, LACETS, LACET_W, WEST_W,
+  VILLA_FAR, TERRAIN_LOD, HOUSE_LOD, HOUSE_FAR, GARDEN_FAR } from '../src/render/town.js';
 import { lodHidden, LOD_FAR } from '../src/render/decor.js';
+import { cliffSegment, cliffPoint, CLIFF, CAP_Z } from '../src/render/coast.js';
+import { eastDecor } from '../src/render/east.js';
+import { flyItems } from '../src/render/fly-list.js';
 
 // vrai décor de la digue : moteurs chargés comme dans index.html (scripts classiques), M et V rendus par une fonction
 const engine = (f) => readFileSync(new URL(`../src/engine/${f}.js`, import.meta.url), 'utf8');
@@ -15,7 +19,12 @@ const faces = (list) => list.reduce((s, m) => s + m.faces.length, 0);
 const single = (m) => { const c = m.faces[0]?.c; return c && m.faces.every((f) => f.c === c) ? c : null; };
 const bounds = (m) => { const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (const v of m.verts) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); } return {lo, hi}; };
-const radius = (m) => { const {lo, hi} = bounds(m); return Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2; };
+const all = (made) => made.flatMap((m) => [m, ...(m.lod || [])]);
+const ROAD = new Set(['#8e8b85', '#96938c']);
+// point (x, z) dans le polygone d'une face, vu d'en haut
+const covers = (m, f, x, z) => { let c = false; const P = f.i.map((k) => m.verts[k]);
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, , zi] = P[i], [xj, , zj] = P[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; }
+  return c; };
 
 test('ville : la colline, les arbres et les villas d\'origine sont remplacés, le reste du décor est gardé', () => {
   const {M, V} = world(), before = M.slice();
@@ -34,12 +43,12 @@ test('ville : la colline, les arbres et les villas d\'origine sont remplacés, l
   // une villa détaillée par lot, des vitres de la couleur V.win (winFaces de scene.js)
   assert.equal(WIN, V.win);
   assert.equal(made.filter((m) => m.town === 'villa').length, VILLA_LOTS.length);
-  assert.ok(VILLA_LOTS.length > 60);
+  assert.ok(VILLA_LOTS.length > 60 && VILLA_LOTS[VILLA_LOTS.length - 1] + 14 > 56, 'villas jusqu\'au terre-plein de la pétanque');
   const panes = made.flatMap((m) => m.faces.filter((f) => f.c === WIN));
   assert.ok(panes.length > 1000, `${panes.length} vitres`);
-  assert.ok(made.some((m) => m.town === 'houses') && made.some((m) => m.town === 'trees') && made.some((m) => m.town === 'terrain'));
+  for (const k of ['houses', 'gardens', 'terrain', 'glass']) assert.ok(made.some((m) => m.town === k), k);
   // faces valides pour le moteur : indices dans le maillage, trois premiers sommets non alignés
-  for (const m of made.concat(made.flatMap((m) => m.lod || []))) for (const f of m.faces) {
+  for (const m of all(made)) for (const f of m.faces) {
     assert.ok(f.i.every((k) => k >= 0 && k < m.verts.length) && (f.ci === undefined || f.ci < m.verts.length));
     const [a, b, c] = f.i.slice(0, 3).map((k) => m.verts[k]), u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]);
     assert.ok(Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) > 1e-9, `face dégénérée (${m.town})`);
@@ -47,24 +56,74 @@ test('ville : la colline, les arbres et les villas d\'origine sont remplacés, l
 });
 
 test('ville : la colline monte en s\'éloignant de la mer, du bord de la rue au sommet boisé', () => {
-  for (let x = TOWN.x0; x <= EAST.x1; x += 20) {
+  for (let x = TOWN.x0; x <= TOWN.xEnd; x += 20) {
     assert.equal(hillY(x, TOWN.front), 0, `bord de la rue en x = ${x}`);
     let prev = 0;
     for (let d = 2; d <= TOWN.depth; d += 2) {
       const y = hillY(x, TOWN.front - d);
       assert.ok(y >= prev - 1e-9, `x = ${x}, d = ${d} : ${y} < ${prev}`); prev = y;
     }
-    assert.ok(prev > 60, `sommet en x = ${x} : ${prev}`);
+    if (x >= TOWN.x0 + WEST_W && x <= 100) assert.ok(prev > 60, `sommet en x = ${x} : ${prev}`);
   }
   // pente douce près de la mer, puis plus forte
   const at = (d) => hillY(TOWN.xc, TOWN.front - d);
   assert.ok(at(20) < 2 && at(100) - at(80) > 2 * (at(20) - at(0)), 'douce puis plus forte');
-  // les sommets des dalles suivent le relief
+  // les sommets des dalles (détaillées et regroupées) suivent le relief ; dalles agrandies en vol (grow)
   const {M} = world(), made = buildTown(M);
-  for (const m of made.filter((m) => m.town === 'terrain')) for (const v of m.verts) assert.ok(Math.abs(v[1] - hillY(v[0], v[2])) < 1e-9);
+  for (const m of all(made).filter((m) => m.town === 'terrain' || m.town === 'terrain-far')) {
+    for (const v of m.verts) assert.ok(Math.abs(v[1] - hillY(v[0], v[2])) < 1e-9);
+    assert.ok(m.faces.every((f) => f.grow), 'dalles sans joint clair en vol');
+  }
 });
 
-test('ville : appel idempotent (la scène peut être créée plusieurs fois)', () => {
+test('ville : raccords de la colline, sans trou, des Vaches Noires (x = −1060) au bout est (x = 436)', () => {
+  const {M} = world(), made = all(buildTown(M));
+  // dalles détaillées et regroupées : chaque point de l'emprise est couvert
+  for (const kind of ['terrain', 'terrain-far']) {
+    const ts = made.filter((m) => m.town === kind);
+    for (let x = TOWN.x0 + 0.3; x < TOWN.xEnd; x += 7.3) for (let z = TOWN.front - 0.4; z > TOWN.front - TOWN.depth; z -= 5.1)
+      assert.ok(ts.some((m) => m.faces.some((f) => covers(m, f, x, z))), `${kind} : trou en (${x.toFixed(1)}, ${z.toFixed(1)})`);
+  }
+  // à l'ouest, la colline épouse le haut des Vaches Noires en x0 ; devant, le flanc est de la falaise ferme le relief
+  const top = [5, 6, 7].map((j) => cliffPoint(CLIFF.x0, j, true));
+  for (let z = CAP_Z; z >= TOWN.front - TOWN.depth; z -= 7) {
+    const i = z >= top[1][2] ? 0 : 1, [a, b] = [top[i], top[i + 1]], y = z <= top[2][2] ? top[2][1] : a[1] + (b[1] - a[1]) * (z - a[2]) / (b[2] - a[2]);
+    assert.ok(Math.abs(hillY(CLIFF.x0, z) - y) < 1e-9, `raccord en z = ${z}`);
+  }
+  const cap = cliffSegment(T, CLIFF.x0 - 60, CLIFF.x0, 30, false, true), capF = cap.faces[cap.faces.length - 1], cz = capF.i.map((k) => cap.verts[k][2]);
+  assert.ok(capF.i.every((k) => cap.verts[k][0] === CLIFF.x0) && Math.min(...cz) === CAP_Z && Math.max(...cz) >= 50, 'flanc est de la falaise');
+  for (let z = TOWN.front; z > CAP_Z; z -= 3) assert.ok(hillY(CLIFF.x0, z) <= cliffPoint(CLIFF.x0, 6, true)[1] + 1e-9, 'colline sous le flanc');
+  // côté ouest en pente douce (avant : 82 m en 45 m)
+  for (let x = TOWN.x0; x <= -700; x += 10) for (let d = 1; d < TOWN.depth; d += 3) {
+    const z = TOWN.front - d;
+    assert.ok(hillY(x, z - 1) - hillY(x, z + 1) < 2 * 0.6, `pente en (${x}, ${d})`);
+    assert.ok(Math.abs(hillY(x + 1, z) - hillY(x - 1, z)) < 2 * 0.3, `pente latérale en (${x}, ${d})`);
+  }
+  // à l'est : plus de colline raide propre au bout de la digue (east.js) ; la ville s'abaisse jusqu'à la prairie (y = 0)
+  assert.ok(!eastDecor(T).some((m) => m.faces.some((f) => f.c === '#5f8a4a')), 'colline de east.js retirée');
+  for (let d = 0; d <= TOWN.depth; d += 10) assert.ok(Math.abs(hillY(TOWN.xEnd, TOWN.front - d)) < 1e-9);
+  for (let x = 60; x <= 200; x += 10) assert.ok(hillY(x, TOWN.front - 150) > 30, `colline derrière la pétanque en x = ${x}`);
+});
+
+test('ville : rues qui montent étroites (rue derrière le casino), bordées d\'arbres', () => {
+  const casino = LACETS.find((l) => l.a === -8);
+  assert.ok(casino && LACET_W <= 5);
+  assert.deepEqual(colStrips(-8, 4).map((s) => [s[0], s[1], s[2]]), [[-8, -4, false], [-4, 0, true], [0, 4, false]]);
+  const {M} = world(), made = buildTown(M), ts = made.filter((m) => m.town === 'terrain');
+  let roads = 0;
+  for (const m of ts) for (const f of m.faces) {
+    const xs = f.i.map((k) => m.verts[k][0]), zs = f.i.map((k) => m.verts[k][2]);
+    if (!ROAD.has(f.c) || Math.min(...xs) < -8 - 1e-6 || Math.max(...xs) > 4 + 1e-6 || Math.max(...zs) - Math.min(...zs) < 5) continue; // hors rues horizontales
+    roads++; assert.ok(Math.max(...xs) - Math.min(...xs) <= LACET_W + 1e-6, 'chaussée de la rue qui monte');
+  }
+  assert.ok(roads >= 5, `${roads} dalles de la rue derrière le casino`);
+  // arbres des deux côtés de la chaussée, de près
+  const gardens = made.filter((m) => m.town === 'gardens');
+  const near = (x) => gardens.some((m) => m.verts.some((v) => Math.abs(v[0] - x) < 0.01 && v[2] < -20 && v[2] > -60));
+  assert.ok(near(-8 + (12 - LACET_W) / 4) && near(4 - (12 - LACET_W) / 4), 'arbres le long de la rue');
+});
+
+test('ville : idempotent (la scène peut être créée plusieurs fois)', () => {
   const {M} = world(), made = buildTown(M), copy = M.slice();
   const again = buildTown(M);
   assert.equal(again, made);
@@ -73,34 +132,62 @@ test('ville : appel idempotent (la scène peut être créée plusieurs fois)', (
 });
 
 test('ville : plafond de faces (décor de la vue de jeu, vue drone au loin)', () => {
-  const {M} = world(), f0 = faces(M), old = faces(M.filter(isOldTown)), made = buildTown(M);
+  const {M} = world(), f0 = faces(M), made = buildTown(M);
   const game = faces(M) - f0;
   assert.ok(game <= 15000, `${game} faces de plus dans le décor de la vue de jeu`);
-  // vu de loin : version simple des villas, sans arbres des jardins (petits blocs laissés de côté au-delà de 250 m)
-  const far = faces(made.filter((m) => m.town !== 'villa' && m.town !== 'gardens')) + faces(made.flatMap((m) => m.lod || []));
-  assert.ok(far <= 12000, `${far} faces vues de loin (ville d'origine : ${old})`);
+  // vu de très loin : dalles regroupées, maisons en rangées, villas en blocs, sans vitres ni arbres des jardins
+  const far = faces(all(made).filter((m) => ['terrain-far', 'houses-row', 'villas-block'].includes(m.town)));
+  assert.ok(far <= 3500, `${far} faces vues de très loin`);
 });
 
-test('ville : niveaux de détail du vol (villas détaillées de près, simples au-delà de LOD_FAR)', () => {
+test('ville : niveaux de détail du vol (villas, maisons de la pente par îlots, dalles, jardins)', () => {
   const {M} = world(), made = buildTown(M);
   assert.equal(TOWN_LOD, LOD_FAR);
-  const villas = made.filter((m) => m.town === 'villa'), fars = villas.flatMap((m) => m.lod || []);
-  assert.equal(fars.length, Math.ceil(VILLA_LOTS.length / GROUP));
-  for (const f of fars) {
-    assert.equal(f.town, 'villas-far'); assert.equal(f.lodRole, 'orig'); assert.ok(!M.includes(f));
-    const group = villas.filter((v) => v.lodC === f.lodC);
-    assert.ok(group.length >= 1 && group.length <= GROUP);
-    for (const v of group) assert.equal(v.lodRole, 'detail');
-    assert.ok(faces([f]) < faces(group) / 2, 'version simple plus légère');
-    // près du groupe : détaillé seul ; loin : simple seul
-    const near = [f.lodC[0], f.lodC[1] + 10, f.lodC[2] + 30], away = [f.lodC[0], f.lodC[1] + 40, f.lodC[2] + 120];
-    assert.ok(group.every((v) => !lodHidden(v, near)) && lodHidden(f, near));
-    assert.ok(group.every((v) => lodHidden(v, away)) && !lodHidden(f, away));
+  assert.ok(LOD_FAR < VILLA_FAR && HOUSE_LOD < HOUSE_FAR && GARDEN_FAR < HOUSE_LOD && GARDEN_FAR < TERRAIN_LOD);
+  const at = (m, d) => [m.lodC[0], m.lodC[1] + d * 0.3, m.lodC[2] + d * Math.sqrt(1 - 0.09)];
+  const shown = (list, pos) => list.filter((m) => !lodHidden(m, pos)).map((m) => m.town);
+  // villas : détaillées, puis simples (par groupe), puis en blocs ; vitres du groupe jusqu'aux blocs
+  const villas = made.filter((m) => m.town === 'villa'), heads = villas.filter((m) => m.lod);
+  assert.equal(heads.length, Math.ceil(VILLA_LOTS.length / GROUP));
+  for (const h of heads) {
+    const group = villas.filter((v) => v.lodC === h.lodC), glass = made.find((m) => m.town === 'glass' && m.lodC === h.lodC);
+    assert.ok(group.length >= 1 && group.length <= GROUP && glass);
+    assert.deepEqual(h.lod.map((m) => m.town), ['villas-far', 'villas-block']);
+    const [far, block] = h.lod;
+    assert.ok(!M.includes(far) && !M.includes(block));
+    assert.ok(faces([block]) < faces([far]) / 2 && faces([far]) < faces(group) / 2, 'versions de plus en plus légères');
+    const list = [...group, far, block, glass];
+    assert.deepEqual([...new Set(shown(list, at(h, 20)))], ['villa', 'glass']);
+    assert.deepEqual(shown(list, at(h, (LOD_FAR + VILLA_FAR) / 2)), ['villas-far', 'glass']);
+    assert.deepEqual(shown(list, at(h, VILLA_FAR + 50)), ['villas-block']);
   }
-  // vitres, maisons de la pente, bois, dalles : toujours dessinés, en blocs de plus de 25 m (gardés au loin en vol) ;
-  // arbres des jardins en petits blocs (laissés de côté au loin en vol)
-  for (const m of made.filter((m) => m.town !== 'villa')) {
-    assert.ok(!m.lodRole && !lodHidden(m, [0, 50, 100]));
-    if (m.town === 'gardens') assert.ok(radius(m) < 25, 'jardins'); else if (m.town !== 'glass') assert.ok(radius(m) >= 25, m.town);
+  // maisons de la pente par îlots : détaillées, simples, puis en rangées ; dalles détaillées puis regroupées
+  const houses = made.filter((m) => m.town === 'houses');
+  assert.ok(houses.length > 40);
+  let rows = 0;
+  for (const h of houses) {
+    const list = [h, ...h.lod];
+    assert.equal(h.lodRole, 'detail'); assert.ok(h.flyKeep && h.lod.every((m) => m.flyKeep), 'îlots gardés au loin en vol');
+    assert.deepEqual(shown(list, at(h, HOUSE_LOD - 10)), ['houses']);
+    const far = shown(list, at(h, (HOUSE_LOD + HOUSE_FAR) / 2)), row = shown(list, at(h, HOUSE_FAR + 50));
+    assert.ok(far.length <= 1 && row.length <= 1 && !far.includes('houses') && !row.includes('houses'));
+    if (far.length) assert.equal(far[0], 'houses-far');
+    if (row.length) { assert.equal(row[0], 'houses-row'); rows++; }
+    const s = h.lod.find((m) => m.town === 'houses-far'), r = h.lod.find((m) => m.town === 'houses-row');
+    if (s) assert.ok(faces([s]) < faces([h]), 'maisons simples plus légères');
+    if (r && s) assert.ok(faces([r]) <= faces([s]), 'rangées pas plus lourdes');
   }
+  assert.ok(rows > 40, `${rows} îlots en rangées`);
+  for (const t of made.filter((m) => m.town === 'terrain')) {
+    const [s] = t.lod;
+    assert.equal(s.town, 'terrain-far'); assert.ok(faces([s]) < faces([t]));
+    assert.deepEqual(shown([t, s], at(t, TERRAIN_LOD - 10)), ['terrain']);
+    assert.deepEqual(shown([t, s], at(t, TERRAIN_LOD + 10)), ['terrain-far']);
+  }
+  // arbres des jardins et des rues : écartés au-delà de GARDEN_FAR
+  for (const g of made.filter((m) => m.town === 'gardens')) {
+    assert.ok(!lodHidden(g, at(g, GARDEN_FAR - 10)) && lodHidden(g, at(g, GARDEN_FAR + 10)));
+  }
+  // en vol, les îlots de maisons et les dalles ne sont jamais écartés comme de petits objets
+  for (const it of flyItems(all(made).filter((m) => /^(houses|terrain)/.test(m.town)))) assert.ok(!it.small, it.m.town);
 });

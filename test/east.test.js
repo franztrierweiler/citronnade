@@ -37,10 +37,9 @@ test('décor de l\'est : maillages légers, cale du haut de la promenade jusqu\'
   assert.ok(faces < 2500, `${faces} faces`);
   let rampTop = Infinity, rampBottom = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const m of ms) {
-    const xs = m.verts.map((v) => v[0]);
-    assert.ok(Math.max(...xs) - Math.min(...xs) <= 40.01, 'pièce trop longue');
     for (const f of m.faces) {
-      const v = f.i.map((k) => m.verts[k]);
+      const v = f.i.map((k) => m.verts[k]), xs = v.map((p) => p[0]);
+      assert.ok(Math.max(...xs) - Math.min(...xs) <= 40.01, 'face trop longue (moteur : face écartée si un sommet est derrière la caméra)');
       if (v.every((p) => p[0] >= RAMP.x0 && p[0] <= RAMP.x1 && p[2] >= RAMP.z0 && p[2] <= RAMP.z1) && !v.every((p) => p[1] === v[0][1]) && !v.every((p) => p[0] === v[0][0])) { // dalles en pente (ni murets ni sol plat)
         for (const p of v) { rampTop = Math.min(rampTop, p[2]); rampBottom = Math.max(rampBottom, p[2]); minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); }
       }

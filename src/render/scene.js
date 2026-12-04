@@ -233,7 +233,8 @@ export function createScene(canvas) {
   let view = cam; // caméra courante : celle du jeu, ou celle du drone pendant un vol
   buildTown(M); // Villers sur sa colline : villas du front de mer, maisons étagées, arbres, église (avant winFaces)
   replaceCliffs(M, T); M.push(...farCoast(T)); // Vaches Noires détaillées, côte jusqu'à Deauville et Trouville
-  const winFaces = [], seaFaces = []; M.forEach((m) => m.faces.forEach((f) => { if (f.c === V.win) winFaces.push(f); if (f.c === '#3a80b8' || f.c === '#3c84bc') seaFaces.push([f, f.c === '#3a80b8' ? 0 : 1]); }));
+  const winFaces = [], seaFaces = []; // versions de loin (m.lod) comprises : vitres allumées la nuit en vol aussi
+  M.forEach((m) => [m, ...(m.lod || [])].forEach((q) => q.faces.forEach((f) => { if (f.c === V.win) winFaces.push(f); if (f.c === '#3a80b8' || f.c === '#3c84bc') seaFaces.push([f, f.c === '#3a80b8' ? 0 : 1]); })));
   const PAVE = new Set(['#9c4f46', '#984b43', '#a05349', '#7b7f86', '#777b82']);
   const isPavement = (m) => m.faces.length > 1 && m.verts.every((v) => v[1] === 0) && m.faces.every((f) => PAVE.has(f.c));
   const isGround = (m) => m.verts.every((v) => v[1] <= -2.49) && m.faces.every((f) => GROUND.has(f.c));
@@ -250,7 +251,7 @@ export function createScene(canvas) {
   const meshes = new Set(); // maillages des animations (camion de M. Ranvel)
   let weather = SUNNY, level = 0, day = 1, clients = [], people = new Map(), walkers = [], stand = [], standSpr = [], standBox = null, standMode = 'open', folded = null;
   let bgKey = null, paintKey = null, flight = null, shadowOn = false, rainNow = false, obstacle = null; // obstacle : boîte interdite aux passants (avoidBox)
-  const stats = {fps:0, drawMs:0, bgMs:0, bgFrame:0, slow:false, sea:seaLayer.stats, flyMs:0, flyMax:0};
+  const stats = {fps:0, drawMs:0, bgMs:0, bgFrame:0, slow:false, sea:seaLayer.stats, flyMs:0, flyMax:0, flyKind:null};
   let frames = 0, tStart = 0, tFps = 0, fpsFrames = 0, drawAcc = 0;
 
   // silhouette d'une personne (rndPerson), avec ombre au sol par beau temps
@@ -515,6 +516,13 @@ export function createScene(canvas) {
       for (let i = 0; i < items.length; i += 1500) { c.push(...flyCandidates(items.slice(i, i + 1500), ps)); yield; }
       candCache.set(kind, c);
     }
+    // préchauffage (première image du vol sans à-coup) : image du vol allouée, tampons du moteur à leur taille, code du
+    // moteur compilé, sur la première pose des survols
+    fl.width = Math.round(RW * FLY_RES); fl.height = Math.round(RH * FLY_RES); flg.fillStyle = '#000'; flg.fillRect(0, 0, 1, 1);
+    for (const kind of ['survol', 'est']) {
+      const q = flightPath(kind, day).at(0), v = T.camera(q.pos, q.target, q.fov);
+      fr.begin(v, {minArea:1}); for (const m of flySelect(candCache.get(kind), v, flySel, lodHidden)) fr.add(m, true); fr.sort(); yield;
+    }
   }
   let prepJob = flyPrep();
   function idle(budget) { // travail de préparation tant qu'il reste du temps dans l'image
@@ -608,7 +616,7 @@ export function createScene(canvas) {
   function fly(path) {
     if (flight) return flight.promise;
     let resolve; const promise = new Promise((r) => { resolve = r; });
-    flight = {path, t0:performance.now(), resolve, promise};
+    flight = {path, t0:performance.now(), resolve, promise}; stats.flyKind = path.kind; // vérification : type du dernier vol
     return promise;
   }
   /** Vol abrégé (un toucher) : retour en douceur à la vue de jeu. */
