@@ -6,3 +6,4 @@ import './catalog-beach.js';
 import './delivery-drone.js';
 import './bastille.js';
 import './catalog-weather.js';
+import './events-town.js';
