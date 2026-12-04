@@ -19,6 +19,7 @@ import { openDay, closeDay, liveView, planState, slateZoomer, priceStep, slateOp
 import { createToastQueue, toastText, adviceIntro, primeurAck } from './ui/toasts.js';
 import { resolutionQuery } from './render/dpr.js';
 import { createTour, tourDue } from './ui/tour.js';
+import { flightPath, autoFlightDue, flightKind } from './render/drone-view.js';
 
 const q = new URLSearchParams(location.search), ui = document.getElementById('ui');
 const showError = (msg) => { const p = document.createElement('pre'); p.className = 'error'; p.textContent = msg; ui.appendChild(p); };
@@ -89,7 +90,10 @@ const SPEAKER = '<path d="M-8-3h4l5-5v16l-5-5h-4z" fill="#fff"/>';
 const ctrl = document.createElement('div');
 ctrl.className = 'ctrl';
 ctrl.innerHTML = '<button type="button" class="pause" aria-label="Pause">II</button><button type="button" class="fast" aria-label="Avance rapide">×4</button>'
-  + '<button type="button" class="mute" aria-label="Couper le son"><svg class="ico" viewBox="-11 -14 22 26"></svg></button>';
+  + '<button type="button" class="mute" aria-label="Couper le son"><svg class="ico" viewBox="-11 -14 22 26"></svg></button>'
+  + '<button type="button" class="drone" aria-label="Vue drone"><svg class="ico" viewBox="-12 -12 24 24"><path d="M-7-7L7 7M7-7L-7 7" stroke="#fff" stroke-width="2"/>'
+  + '<rect x="-3.5" y="-3" width="7" height="6" rx="2" fill="#fff"/><g fill="none" stroke="#fff" stroke-width="1.6"><circle cx="-7" cy="-7" r="3.5"/><circle cx="7" cy="-7" r="3.5"/>'
+  + '<circle cx="-7" cy="7" r="3.5"/><circle cx="7" cy="7" r="3.5"/></g></svg></button>';
 ui.appendChild(ctrl);
 const reorder = document.createElement('button');
 reorder.type = 'button'; reorder.className = 'btn reorder'; reorder.textContent = 'Commander avant 18 h'; reorder.hidden = true;
@@ -118,7 +122,26 @@ ctrl.addEventListener('click', (e) => {
   }
   if (b.matches('.fast')) { fast = !fast; b.classList.toggle('on', fast); }
   if (b.matches('.mute')) { audio.setMuted(!audio.muted); drawMute(); }
+  if (b.matches('.drone')) { if (scene.flying) scene.land(); else if (!flightBlocked()) startFlight('survol'); }
 });
+
+// ---------- vue drone : bouton, vol automatique au plus une fois par 2 heures de jeu ; un toucher l'abrège ----------
+let lastFlight = 0, flights = 0;
+const flightBlocked = () => !today || parcoursOn || zoomWait || anims.zooming || panelOpen || userPause || tour.active || portrait.matches;
+function startFlight(kind) {
+  lastFlight = clock.minute; flights++;
+  scene.fly(flightPath(kind, game.day));
+}
+const droneBtn = ctrl.querySelector('.drone');
+function stepFlight() {
+  droneBtn.hidden = !today || parcoursOn;
+  droneBtn.classList.toggle('on', scene.flying);
+  if (scene.flying) { if (flightBlocked()) scene.land(); return; } // plan rapproché, panneau, pause : retour à la vue de jeu
+  if (today && autoFlightDue({ minute: clock.minute, lastFlight, zooming: zoomWait || anims.zooming, panelOpen: panelOpen || phone.isOpen,
+    paused: userPause || portrait.matches, tourActive: tour.active, miniGame: false, parcours: parcoursOn, night }))
+    startFlight(flightKind(flights));
+}
+canvas.addEventListener('pointerdown', () => scene.land());
 
 // ---------- état de la boucle ----------
 let game = null;          // GameState de la partie en cours (ou du parcours rapide)
@@ -200,6 +223,7 @@ function frame(now) {
     refreshHud(false);
   }
   stepToasts(now);
+  stepFlight();
   scene.draw(clock.minute);
   if (clock.reached && resolveClock) { const r = resolveClock; resolveClock = null; clock = { ...clock, target: null }; r(); }
   requestAnimationFrame(frame);
@@ -281,6 +305,7 @@ function beginDay(state) {
   prevReport = game.history[game.history.length - 1] ?? null;
   scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day);
   clock = { ...clock, minute: 0, target: null };
+  lastFlight = 0; flights = 0;
   replan();
   refreshHud(true);
   helpBtn.hidden = parcoursOn;

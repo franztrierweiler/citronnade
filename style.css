@@ -237,6 +237,10 @@ html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family
   font-weight: 800; display: grid; place-items: center; padding: 0; }
 .ctrl button.on { background: var(--gold); color: #222; }
 .ctrl .ico { width: 1.4em; height: 1.6em; }
+.ctrl button[hidden] { display: none; }
+.ctrl .drone .ico { width: 1.6em; height: 1.6em; }
+.ctrl .drone.on .ico * { stroke: #222; }
+.ctrl .drone.on .ico rect { fill: #222; }
 .reorder { position: absolute; left: 50%; bottom: 4.2em; transform: translateX(-50%); background: #c0392b; box-shadow: 0 0 0.8em #ff3b2a; }
 .parcours-btn { position: absolute; right: 1em; top: 1em; background: #5a6c85; }
 #ui > pre.error { position: absolute; left: 0; top: 3em; z-index: 9; margin: 0; padding: 4px; color: #f55; background: #000c; font-size: 0.6em; }
