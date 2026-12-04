@@ -81,8 +81,9 @@ function replay(state, timeline, minute) {
   };
   for (const e of timeline) {
     if (e.t > minute) break;
-    melt(e.t, e.type === 'delivery');
-    if (e.type === 'delivery') { stock = addDelivery(stock, state.order, state.day); melt(e.t, false); }
+    const delivery = e.type === 'delivery' || e.type === 'express';
+    melt(e.t, delivery);
+    if (delivery) { stock = addDelivery(stock, e.type === 'express' ? e.order : state.order, state.day); melt(e.t, false); }
     else if (e.type === 'press') {
       const before = stock;
       stock = consumeGlass(stock, press, false, frigo);
@@ -130,11 +131,12 @@ export function liveDay(state, report, timeline, minute) {
   const p = supplierPrices(state.seed, state.day, false);
   const goods = round2(used.lemonsKg * p.lemonsKg + used.sugarKg * p.sugarKg + (used.iceKg + melted) * p.iceKg + used.cups * p.cups100 / 100);
   const ads = round2(state.ads.filter((a) => a.day === state.day).reduce((s, a) => s + ADS[a.type].cost, 0));
-  const total = round2(goods + ads + fees);
+  const express = report.costs?.express ?? 0; // livraison express : payée à la commande
+  const total = round2(goods + ads + fees + express);
   return {
     report: { ...report, revenue, glassesSold: glasses, tips, fees, lostReasons: lost,
       clientsLost: lost.price + lost.stock + lost.wait, lastHour, payments,
-      costs: { goods, ads, fees, total }, breakEvenGlasses: Math.ceil(total / price - 1e-9) },
+      costs: { goods, ads, fees, express, total }, breakEvenGlasses: Math.ceil(total / price - 1e-9) },
     stock,
     money: round2(state.money + revenue + tips - fees),
   };

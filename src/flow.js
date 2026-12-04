@@ -2,13 +2,14 @@
 import { startDay, deliveryMinuteFor, ZERO_ORDER, stepPrice, endDay, checkBankruptcy, newSummer } from './sim/game.js';
 import { simulateDay } from './sim/day.js';
 import { DAYS } from './sim/calendar.js';
-import { liveDay } from './ui/hud.js';
+import { liveDay, euros } from './ui/hud.js';
 import { priceText } from './render/anims.js';
 import { TIMES } from './clock.js';
 import { previousSnapshot, clearDays } from './save.js';
 import { summerEvents, announcementsFor, eventsOn, lateMinute, deliveryByFor } from './sim/events.js';
 import { ESTIMATES, categoryOf } from './sim/advisor.js';
 import { loyalVisits, markLoyalUsed } from './sim/grey.js';
+import { dayPrices, expressCost } from './sim/economy.js';
 
 /**
  * Matin : achats livrés, journée simulée d'avance avec la commande de la veille, puis commande remise à zéro
@@ -26,13 +27,14 @@ export function openDay(state) {
 }
 
 
-// Options de simulateDay d'une journée : tous les changements déjà faits (prix, visites, stand fermé).
+// Options de simulateDay d'une journée : tous les changements déjà faits (prix, visites, stand fermé, livraison express).
 const dayOptions = (day) => ({ deliveryMinute: day.deliveryMinute, priceSchedule: day.schedule,
-  visits: day.visits ?? [], closed: day.closed ?? [] });
+  visits: day.visits ?? [], closed: day.closed ?? [], deliveries: day.deliveries ?? [] });
 
 /**
  * Changement en cours de journée, à la minute donnée : change = {price} (nouveau prix affiché), {visits:[{t, qty, who}]}
- * (acheteurs sûrs) ou {closed:[{from, to}]} (stand fermé). En vigueur à la minute entière suivante, jamais avant ;
+ * (acheteurs sûrs), {closed:[{from, to}]} (stand fermé) ou {delivery: commande} (livraison express, au stock
+ * EXPRESS_DELAY minutes plus tard). En vigueur à la minute entière suivante, jamais avant ;
  * journée resimulée depuis l'état du matin avec tous les changements déjà faits (identique avant ce moment).
  * Renvoie {day, state} ; day inchangé (même objet) si rien ne change. Le prix reste dans state.price pour le lendemain.
  */
@@ -56,8 +58,46 @@ export function resimulate(day, state, minute, change) {
     }
     if (!changed) return { day, state };
     next = { ...day, closed: closed.sort((a, b) => a.from - b.from) };
+  } else if (change.delivery) {
+    const arrival = Math.min(DAY_END - 1, Math.floor(minute) + EXPRESS_DELAY);
+    next = { ...day, deliveries: [...(day.deliveries ?? []), { t: arrival, order: { ...change.delivery } }] };
   } else return { day, state };
   return { day: { ...next, result: simulateDay(day.morning, dayOptions(next)) }, state: s };
+}
+
+// ---------- livraison express : M. Ranvel repasse en journée, 10 € de plus ----------
+export const EXPRESS_FROM = 30;    // 9 h 30
+export const EXPRESS_UNTIL = TIMES.orderClose; // 18 h (exclu)
+export const EXPRESS_DELAY = 60;   // minutes de jeu entre la commande et l'arrivée du camion
+const DAY_END = TIMES.close;
+const ORDER_KEYS = ['lemonsKg', 'sugarKg', 'iceKg', 'cups100'];
+
+/** Formulaire express à la minute : {open, why, prices, money} ; why = raison du refus (null si ouvert). */
+export function expressInfo(day, state, minute) {
+  const prices = dayPrices(state, state.day);
+  const money = liveView(day, state, minute).state.money; // caisse du moment, recette du jour comprise
+  let why = null;
+  if ((day.deliveries ?? []).length) why = 'M. Ranvel est déjà repassé aujourd’hui : une seule livraison express par jour.';
+  else if (minute < EXPRESS_FROM) why = 'La livraison express ouvre à 9 h 30.';
+  else if (minute >= EXPRESS_UNTIL) why = 'Trop tard : pas de livraison express après 18 h.';
+  else if (minute < day.deliveryMinute) why = 'M. Ranvel n’est pas encore passé ce matin.';
+  return { open: why === null, why, prices, money };
+}
+
+/**
+ * Livraison express commandée à la minute : refus {ok:false, why} (heure, déjà commandée, quantité vide, argent),
+ * sinon argent débité tout de suite et journée resimulée avec la livraison : {ok:true, day, state, cost, t}.
+ */
+export function orderExpress(day, state, minute, order) {
+  const info = expressInfo(day, state, minute);
+  if (!info.open) return { ok: false, why: info.why };
+  const valid = ORDER_KEYS.every((k) => Number.isInteger(order[k]) && order[k] >= 0);
+  if (!valid || ORDER_KEYS.every((k) => order[k] === 0)) return { ok: false, why: 'Choisis d’abord ce qu’il te faut.' };
+  const cost = expressCost(order, info.prices);
+  if (cost > info.money + 1e-9) return { ok: false, why: `Pas assez d’argent : il faut ${euros(cost)} et tu as ${euros(info.money)}.` };
+  const r = resimulate(day, state, minute, { delivery: order });
+  const t = r.day.deliveries[r.day.deliveries.length - 1].t;
+  return { ok: true, day: r.day, state: { ...r.state, money: Math.round((r.state.money - cost) * 100) / 100 }, cost, t };
 }
 
 /**

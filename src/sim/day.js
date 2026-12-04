@@ -1,7 +1,7 @@
 // Simulation d'une journée de vente, minute par minute (0 = 9 h, 720 = 21 h).
 import { createRng, randInt } from './rng.js';
 import { dateOfDay } from './calendar.js';
-import { supplierPrices } from './economy.js';
+import { supplierPrices, dayPrices, expressCost } from './economy.js';
 import { glassesPossible, consumeGlass, meltIce, addDelivery, icePerGlass } from './stock.js';
 import { STANDS, PRESSES, ADS } from './catalog.js';
 import { potentialPerHour, referencePrice, drawClient, buys, crowdAt } from './demand.js';
@@ -75,6 +75,8 @@ export function iceForSale(iceKg, qty, frigo) {
  * closed : stand fermé de from (compris) à to (exclu) ; ni pressage ni vente, les passants repartent (motif 'away')
  * sans compter dans clientsLost ni dans la réputation ; les visites attendent la réouverture.
  * Coupure d'électricité du calendrier (n° 243, cut:{from, to}) : TPE sans effet, ni ses clients en plus ni paiement par carte.
+ * deliveries : livraisons express [{t, order}] (au plus une par jour), ajoutées au stock à la minute t (événement 'express') ;
+ * leur coût (prix du jour + supplément) va dans report.costs.express, la commande dans report.express.
  * @returns {{stock, money:number, reputation:number, report:DayReport, timeline:TimelineEvent[]}}
  */
 export function simulateDay(state, opts) {
@@ -95,6 +97,7 @@ export function simulateDay(state, opts) {
   const paidFor = (p) => (special ? specialPrice(p) : p);
   let paid = paidFor(price);
   const visits = opts.visits ?? [];
+  const deliveries = opts.deliveries ?? [];
   const closedSpans = opts.closed ?? [];
   const isClosed = (t) => closedSpans.some((c) => t >= c.from && t < c.to);
   const cut = eq.tpe ? eventsOn(state.seed, day).find((e) => e.cut)?.cut : null;
@@ -155,6 +158,11 @@ export function simulateDay(state, opts) {
     if (t === opts.deliveryMinute) {
       stock = addDelivery(stock, state.order, day);
       timeline.push({ t, type: 'delivery' });
+    }
+    for (const d of deliveries) {
+      if (d.t !== t) continue;
+      stock = addDelivery(stock, d.order, day);
+      timeline.push({ t, type: 'express', order: d.order });
     }
     if (t % SLOT_MINUTES === 0) {
       const melt = meltIce(stock, slot.temp, frigo);
@@ -246,7 +254,9 @@ export function simulateDay(state, opts) {
   revenue = round2(revenue);
   tips = round2(tips);
   fees = round2(fees);
-  const total = round2(goods + ads + fees);
+  const xp = dayPrices(state, day);
+  const express = round2(deliveries.reduce((s, d) => s + expressCost(d.order, xp), 0));
+  const total = round2(goods + ads + fees + express);
 
   const reputation = clamp(reputationAfter(state.reputation, count, served) + (special ? SPECIAL_REPUTATION : 0));
   const end = stock;
@@ -256,7 +266,8 @@ export function simulateDay(state, opts) {
     lostReasons: { price: count.price, stock: count.stock, wait: count.wait },
     away: count.away,
     tips, fees,
-    costs: { goods, ads, fees, total },
+    costs: { goods, ads, fees, express, total },
+    express: deliveries.length ? { ...deliveries[0].order } : null,
     breakEvenGlasses: Math.ceil(total / paid - EPS),
     wasted: { glasses: wastedGlasses, lemonsKg: 0, iceKg: Math.round(meltedKg * 1e6) / 1e6, luxe: 0 },
     reputationEnd: reputation,
