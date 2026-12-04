@@ -58,6 +58,7 @@ test('température : une seule espace (insécable) avant °C', () => {
 test('série de l\'ardoise : l\'ardoise puis + et −, lancée le jour 1 une fois l\'ardoise ouverte', async () => {
   const { slateTourDue } = await import('../src/ui/tour.js');
   assert.deepEqual(targets('slate'), ['.slate-ctl .slate', '.slate-ctl .plus']);
+  assert.equal(SERIES.slate[1].open, 'slate', "+ et − montrés pendant l'étape");
   assert.equal(slateTourDue(1, false, true, false), true);
   assert.equal(slateTourDue(1, false, false, false), false, 'ardoise encore cachée');
   assert.equal(slateTourDue(1, false, true, true), false, 'déjà montrée');
