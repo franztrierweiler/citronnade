@@ -354,7 +354,7 @@ Décisions :
 - [ ] **Step 4 :** lancer `npm test`.
 - [ ] **Step 5 :** commit « Branche les événements, le Jour spécial et les suggestions ».
 
-### Task B2 : carnet, défis, Business Intelligence, bruitages
+### Task B2 : carnet, défis, Business Intelligence, bruitages, messages du téléphone
 
 **Files :** Modify `src/main.js`, `src/ui/hud.js`, `src/ui/panels.js`, `style.css` ; Test `test/ui.test.js`.
 
@@ -372,7 +372,18 @@ Décisions :
   - `rain` pendant les tranches de pluie.
   - Le bruit de page existe déjà.
 
-- [ ] **Step 1 : tests** — dans `test/ui.test.js` : `message de défi réussi` (la fonction pure des messages du soir contient le défi passé à fait) ; `commentaire BI au plus une fois par semaine`.
+- **Messages du téléphone** (demande de l'utilisateur du 4 décembre 2026) :
+  - le bandeau d'arrivée d'un message (`toasts.js`, `.toast`) doit se voir comme une notification de téléphone :
+    - carte arrondie claire posée dans un petit cadre de téléphone qui glisse depuis le haut ;
+    - icône de la messagerie inventée (bulle verte, sans vraie marque) ;
+    - nom de la messagerie, expéditeur et « maintenant » ;
+    - texte du message en bulle ;
+  - à l'ouverture, le téléphone garde le même style de messagerie.
+- **Message de 17 h** : un message s'affiche avec exactement ce texte : « 17h, c'est l'heure de préparer la journée de demain ». Il arrive avant le conseil de l'oncle Franz, avec le bip.
+
+- [ ] **Step 1 : tests** — dans `test/toasts.test.js` : `message de 17 h` (le texte exact, en premier dans la file à 17 h).
+
+  Dans `test/ui.test.js` : `message de défi réussi` (la fonction pure des messages du soir contient le défi passé à fait) ; `commentaire BI au plus une fois par semaine`.
 - [ ] **Step 2 :** lancer les tests ; échec attendu.
 - [ ] **Step 3 :** écrire le code ; capture par CDP de la barre dépliée, du carnet et de la BI dans le vrai jeu.
 - [ ] **Step 4 :** lancer `npm test`.
