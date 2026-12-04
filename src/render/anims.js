@@ -492,7 +492,7 @@ export function createAnims(scene, rng) {
     day = d; ctx.force = force; ctx.rides = fixedRides;
     const r = planDay(d, state, report, timeline || [], ctx);
     items = r.items.map((it) => ({...it}));
-    clients = buildClients(r.timeline);
+    clients = buildClients(r.timeline, {queue:true}); // file visible : mêmes positions que la scène
     scene.setTimeline(r.timeline);
     // gestes de Camille d'après la chronologie, ses animations (103, 104, 106) et son repas
     const POSES = {103:'wipe', 104:'count', 106:'align', 263:'count'};
