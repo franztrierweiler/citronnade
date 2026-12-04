@@ -544,7 +544,7 @@ export function createScene(canvas) {
     flg.fillStyle = sk; flg.fillRect(0, 0, RW, RH);
     const ts = now / 1000;
     // faces de moins d'un pixel réel écartées
-    fr.begin(view, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar * 2.5, minArea:1 / (res * res)});
+    fr.begin(view, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar * 2.5, minArea:1 / (res * res), seam:1.5 / res}); // dalles du sol agrandies : pas de joint clair
     for (const m of flyMeshes(view)) fr.add(m, true);
     for (const m of standMode === 'open' ? stand : folded) fr.add(m, true);
     for (const m of meshes) fr.add(m);
