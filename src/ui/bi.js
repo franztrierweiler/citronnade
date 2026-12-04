@@ -127,7 +127,7 @@ function drawMoney(g, days, w, h, sel) {
     g.fillText(euros(v, 0), PAD_L - 6, yy);
   }
   g.strokeStyle = COL.muted; g.beginPath(); g.moveTo(PAD_L, Math.round(y(0)) + 0.5); g.lineTo(w - PAD_R, Math.round(y(0)) + 0.5); g.stroke();
-  const bw = Math.max(3, Math.min(9, DAY_W / 2 - 3));
+  const bw = Math.max(3, Math.min(14, DAY_W / 2 - 3));
   days.forEach((d, i) => {
     const cx = PAD_L + DAY_W * (i + 0.5);
     if (sel === i) { g.fillStyle = 'rgba(0,0,0,0.07)'; g.fillRect(cx - DAY_W / 2, top, DAY_W, plotH); }
@@ -210,7 +210,8 @@ export function showBI(root, state, ctx = {}) {
   root.appendChild(o);
   let done;
   const promise = new Promise((res) => { done = res; });
-  const close = () => { if (!o.isConnected) return; o.remove(); document.removeEventListener('keydown', onKey, true); done(); };
+  let ro = null;
+  const close = () => { if (!o.isConnected) return; ro?.disconnect(); o.remove(); document.removeEventListener('keydown', onKey, true); done(); };
   const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
   document.addEventListener('keydown', onKey, true);
   o.querySelector('.bi-close').addEventListener('click', close);
@@ -220,9 +221,10 @@ export function showBI(root, state, ctx = {}) {
 
   const mc = o.querySelector('.bi-money'), sc = o.querySelector('.bi-stocks'), detail = o.querySelector('.bi-detail');
   const scroll = o.querySelector('.bi-scroll');
-  let sel = null;
+  let sel = null, lastW = -1;
   const draw = () => {
-    DAY_W = Math.max(24, Math.min(40, (scroll.clientWidth - PAD_L - PAD_R) / days.length));
+    lastW = scroll.clientWidth;
+    DAY_W = Math.max(24, (scroll.clientWidth - PAD_L - PAD_R) / days.length); // pleine largeur ; défilement au-delà de 24 px par jour
     const w = PAD_L + PAD_R + DAY_W * days.length;
     const hm = Math.max(200, Math.min(300, o.clientHeight * 0.4)), hs = Math.max(130, Math.min(220, o.clientHeight * 0.26));
     drawMoney(setupCanvas(mc, w, hm), days, w, hm, sel);
@@ -237,6 +239,19 @@ export function showBI(root, state, ctx = {}) {
   mc.addEventListener('pointerdown', pick); sc.addEventListener('pointerdown', pick);
   draw();
   scroll.scrollLeft = scroll.scrollWidth;
+  // largeur remesurée après la mise en page (barre de défilement apparue) et à chaque redimensionnement : graphes pleine largeur
+  // redessin à l'image suivante : pas de boucle de ResizeObserver (le canvas redimensionné change la mise en page)
+  let queued = false;
+  ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+    if (queued || scroll.clientWidth === lastW) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      if (!o.isConnected || scroll.clientWidth === lastW) return;
+      draw(); scroll.scrollLeft = scroll.scrollWidth;
+    });
+  }) : null;
+  ro?.observe(scroll);
   const text = franzChartComment(series);
   if (text) ctx.franz?.(text);
   return promise;

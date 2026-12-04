@@ -50,3 +50,14 @@ test('drone caché : absent de challengeStatus', () => {
   assert.equal(get(avec([]), 'drone'), undefined);
   assert.equal(challengeStatus(avec([])).length, 4);
 });
+
+test('aide-mémoire du grand-père : chaque règle est un bulletin de la table, phrases courtes', async () => {
+  const { MEMO_RULES } = await import('../src/ui/carnet.js');
+  const { generateSummer, truthOf } = await import('../src/sim/weather.js');
+  const key = (b) => [b.pressure, b.clouds, b.wind, b.sea].join('|');
+  const real = new Set(generateSummer(3).map((d) => key(truthOf(d))));
+  assert.ok(MEMO_RULES.length >= 4);
+  for (const r of MEMO_RULES) assert.ok(r.text.length <= 42, r.text);
+  // toutes les combinaisons observées pendant un été ont leur règle
+  for (const k of real) assert.ok(MEMO_RULES.some((r) => key(r) === k), k);
+});

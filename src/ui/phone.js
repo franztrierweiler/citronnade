@@ -1,5 +1,6 @@
 // Téléphone de Camille : messages, liste du soir, conseil de l'oncle Franz avec bouton, vibration.
 import { icon } from './hud.js';
+import { APP_ICON, MSG_APP } from './toasts.js';
 
 /** Messages de l'oncle Franz : 3 lignes au plus. */
 export const franzLines = (lines) => lines.slice(0, 3);
@@ -11,7 +12,7 @@ export function createPhone(root) {
   const wrap = document.createElement('div');
   wrap.className = 'phone-wrap';
   wrap.innerHTML = `<button type="button" class="phone-btn" aria-label="Téléphone">${icon('phone')}<span class="badge" hidden></span></button>`
-    + '<div class="phone" hidden><div class="phone-screen"><header><span>Messages</span><button type="button" class="close" aria-label="Fermer">×</button></header>'
+    + '<div class="phone" hidden><div class="phone-screen"><header>' + APP_ICON + '<span class="app-name">' + MSG_APP + '</span><button type="button" class="close" aria-label="Fermer">×</button></header>'
     + '<div class="checklist" hidden></div><div class="msgs"></div></div></div>';
   root.appendChild(wrap);
   const btn = wrap.querySelector('.phone-btn'), phone = wrap.querySelector('.phone'), badge = wrap.querySelector('.badge');
@@ -55,6 +56,8 @@ export function createPhone(root) {
     open() { open(true); },
     close() { open(false); },
     message(from, lines) { add(from, lines); onArrive?.(from, lines, !phone.hidden); },
+    /** Message posté sans bip ni bandeau (l'appelant montre lui-même le bandeau : message de 17 h). */
+    post(from, lines) { add(from, lines); },
     /** Liste du soir (16 h 30) : items = eveningChecklist(...) ; ouvre le téléphone (mise à jour sans rouvrir une fois repliée).
      *  fresh : nouvelle soirée, liste dépliée et téléphone ouvert. */
     checklist(items, fresh = false) {

@@ -172,3 +172,12 @@ test('commande : +5 % chez le primeur si le bulletin généré de demain annonce
   assert.ok(Math.abs(a.state.money - (500 - orderCost(o, supplierPrices(1, day + 1, true)))) < 1e-9);
   assert.notEqual(orderCost(o, supplierPrices(1, day + 1, true)), orderCost(o, supplierPrices(1, day + 1, false)));
 });
+
+test('report.bought : achats d’équipement du soir gardés dans le bilan du jour (repère de la BI)', () => {
+  const s0 = { ...initialState(1), money: 500 };
+  const s = buy(s0, 'tpe').state;
+  const e = endDay(s, simulateDay(s, { deliveryMinute: 0 }));
+  assert.deepEqual(e.history.at(-1).bought, ['tpe']);
+  const e2 = endDay(s0, simulateDay(s0, { deliveryMinute: 0 }));
+  assert.deepEqual(e2.history.at(-1).bought, []);
+});

@@ -5,6 +5,7 @@ import { ADS } from '../sim/catalog.js';
 import { iceForSale, FEE_RATE } from '../sim/day.js';
 import { formatDate, longDate } from '../sim/calendar.js';
 import { tempText } from './tour.js';
+import { tierGauge } from '../sim/challenges.js';
 
 const NB = ' ', THIN = ' ';
 const round2 = (x) => Math.round(x * 100) / 100;
@@ -170,6 +171,13 @@ export function seaIcon(sea) {
   return `<svg class="ico" viewBox="-11 -14 22 26" aria-hidden="true">${s}</svg>`;
 }
 
+/** Boutons de la barre dépliée : carnet de bord et Business Intelligence (B2). */
+export const dashTools = () => '<div class="dash-tools"><button type="button" class="tool" data-tool="carnet">Carnet</button>'
+  + '<button type="button" class="tool" data-tool="bi">Business Intelligence</button></div>';
+
+/** Petite jauge du palier sous la barre repliée ; g = tierGauge(state). */
+export const tierMiniHtml = (g) => `<span class="tm-title">${g.title}</span><span class="tm-gauge"><i style="width:${Math.round(100 * g.ratio)}%"></i></span>`;
+
 // ---------- DOM ----------
 
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -190,17 +198,24 @@ export function createHud(root) {
   const slate = el('div', 'slate-ctl');
   slate.hidden = true;
   slate.innerHTML = '<button type="button" class="step minus" aria-label="Baisser le prix">−</button><button type="button" class="slate"><span class="chalk"></span></button><button type="button" class="step plus" aria-label="Monter le prix">+</button>';
-  hud.append(status, bar, dash, slate);
+  const tier = el('div', 'tier-mini');
+  tier.hidden = true;
+  tier.setAttribute('aria-label', 'Palier de la couverture du magazine');
+  hud.append(status, bar, tier, dash, slate);
   root.appendChild(hud);
 
-  let priceCb = null, last = null, shown = '', statusHtml = '';
+  let priceCb = null, toolCb = null, last = null, shown = '', statusHtml = '', tierHtml = '';
   const render = () => { // ne réécrit le tableau que s'il change
     if (!last || dash.hidden) return;
     const h = dashHtml(...last);
     if (h !== shown) { dash.innerHTML = h; shown = h; }
   };
   bar.addEventListener('click', () => { dash.hidden = !dash.hidden; bar.classList.toggle('open', !dash.hidden); shown = ''; render(); });
-  dash.addEventListener('click', () => { dash.hidden = true; bar.classList.remove('open'); });
+  dash.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-tool]');
+    dash.hidden = true; bar.classList.remove('open');
+    if (t) toolCb?.(t.dataset.tool);
+  });
   slate.querySelector('.slate').addEventListener('click', () => slate.classList.toggle('open'));
   slate.querySelector('.minus').addEventListener('click', () => priceCb?.(-1));
   slate.querySelector('.plus').addEventListener('click', () => priceCb?.(1));
@@ -215,6 +230,8 @@ export function createHud(root) {
   return {
     el: hud,
     onPriceStep(cb) { priceCb = cb; },
+    /** Bouton de la barre dépliée : cb('carnet' | 'bi'). */
+    onTool(cb) { toolCb = cb; },
     update(state, report, minute) {
       const slot = state.weather[state.day - 1]?.slots[slotAt(minute)] ?? { temp: 20, rain: false };
       const wx = slot.rain ? 'rain' : slot.temp < 20 ? 'cloud' : 'sun';
@@ -231,6 +248,9 @@ export function createHud(root) {
       set('c', st.luxe >= 1 ? `${st.luxe} luxe` : String(st.cups), '', low.cups);
       set('i', kgText(st.iceKg), '', low.ice);
       bar.classList.toggle('alert', low.lemons || low.sugar || low.cups || low.ice);
+      const th = tierMiniHtml(tierGauge(state));
+      if (th !== tierHtml) { tier.innerHTML = th; tierHtml = th; }
+      tier.hidden = false;
       last = [state, r, low];
       render();
       const pc = priceControls(state.price);
@@ -271,5 +291,6 @@ function dashHtml(state, r, low) {
     + `<p class="be-label">Point mort : ${r.breakEvenGlasses ?? '—'} verres</p>`
     + `<div class="be ${be.passed ? 'passed' : ''}"><i style="width:${(be.ratio * 100).toFixed(0)}%"></i><span>${be.passed ? 'franchi !' : `${r.glassesSold} / ${r.breakEvenGlasses ?? 0}`}</span></div>`
     + `<p class="be-label">Stocks</p><div class="stocks">${stocks.map(([k, v, l]) => `<span class="${l ? 'low' : ''}">${icon(k)}<b>${v}</b></span>`).join('')}</div>`
+    + dashTools()
     + '<p class="fold-up">▴ replier</p>';
 }

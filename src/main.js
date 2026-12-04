@@ -10,13 +10,17 @@ import { PROFILES } from './sim/strategies.js';
 import { createRng } from './sim/rng.js';
 import { DAYS } from './sim/calendar.js';
 import { saveGame, loadGame, loadRecord, saveRecord, importGame, exportGame, clearDays, resetGame } from './save.js';
-import { createHud } from './ui/hud.js';
+import { createHud, slotAt } from './ui/hud.js';
 import { createPhone } from './ui/phone.js';
 import * as P from './ui/panels.js';
 import { createAudio } from './audio.js';
 import { step, nightEnd, TIMES } from './clock.js';
 import { openDay, closeDay, liveView, planState, slateZoomer, priceStep, slateOpen, adviceRefusal, afterBankruptcy } from './flow.js';
-import { createToastQueue, toastText, adviceIntro, primeurAck } from './ui/toasts.js';
+import { createToastQueue, toastText, toastLines, notifHtml, adviceIntro, primeurAck } from './ui/toasts.js';
+import { showCarnet } from './ui/carnet.js';
+import { showBI } from './ui/bi.js';
+import { franzEveningNotes } from './ui/franz.js';
+import { eventsOn } from './sim/events.js';
 import { resolutionQuery } from './render/dpr.js';
 import { createTour, tourDue } from './ui/tour.js';
 import { flightPath, autoFlightDue, flightKind } from './render/drone-view.js';
@@ -62,14 +66,12 @@ toastEl.type = 'button'; toastEl.className = 'toast'; toastEl.hidden = true;
 ui.appendChild(toastEl);
 toastEl.addEventListener('click', () => { toasts.dismiss(); toastEl.hidden = true; phone.open(); });
 // Tout message attend la fermeture des panneaux ; téléphone ouvert au moment de l'afficher : bip et geste sans bandeau.
-phone.onMessage((from, lines) => toasts.push({ from, text: toastText(lines) }));
+phone.onMessage((from, lines) => toasts.push({ from, text: toastText(lines), lines: toastLines(lines) }));
 function stepToasts(now) {
   const s = toasts.step(now, panelOpen || zoomWait || tour.active || userPause);
   if (s.started) {
     if (!phone.isOpen) {
-      toastEl.innerHTML = `<b></b><span></span>`;
-      toastEl.querySelector('b').textContent = s.started.from;
-      toastEl.querySelector('span').textContent = s.started.text;
+      toastEl.innerHTML = notifHtml(s.started); // notification de téléphone (messagerie Papote), texte échappé
       toastEl.hidden = false;
     }
     audio.beep(); anims.phone(s.started.ms ?? TOAST_MS);
@@ -84,6 +86,31 @@ helpBtn.type = 'button'; helpBtn.className = 'help-btn'; helpBtn.textContent = '
 helpBtn.hidden = true; // seulement pendant une journée du joueur (ni écran titre, ni parcours rapide)
 hud.el.appendChild(helpBtn);
 helpBtn.addEventListener('click', () => { if (today) { refreshHud(true); tour.start(); } });
+
+// ---------- B2 : carnet et Business Intelligence (barre dépliée), horloge arrêtée pendant ces panneaux ;
+// bruitages de la journée ; messages du soir de l'oncle Franz (défis réussis, commentaire d'un graphe) ----------
+hud.onTool(async (kind) => {
+  if (!game || !today || parcoursOn || panelOpen || tour.active || userPause) return;
+  panelOpen = true;
+  try {
+    if (kind === 'carnet') await showCarnet(ui, liveView(today, game, clock.minute).state);
+    else await showBI(ui, game, { eventsOf: (d) => eventsOn(game.seed, d) });
+  } finally { panelOpen = false; }
+});
+const PRESS_GAP_MS = 2000; // presse-agrume : au plus un son toutes les 2 s réelles
+let lastPressSound = -Infinity, soundDay = false;
+function daySounds(prev, minute, now) {
+  for (const e of today.result.timeline) {
+    if (e.t <= prev) continue;
+    if (e.t > minute) break;
+    if (e.type === 'press' && now - lastPressSound >= PRESS_GAP_MS) { lastPressSound = now; audio.press(); }
+    else if (e.type === 'buy' && e.pay === 'card') audio.tpe();
+  }
+  const slot = game.weather[game.day - 1]?.slots[slotAt(minute)];
+  audio.rain(soundDay && !!slot?.rain);
+}
+// Bilan du soir : messages de Franz ajoutés à l'état (mémoire des annonces) puis postés dans le téléphone avec les dons.
+const withFranzNotes = (before, c) => ({ ...c, state: { ...c.state, messages: [...c.state.messages, ...franzEveningNotes(before, c.state)] } });
 
 // ---------- commandes : pause, avance rapide, son ; commande de rattrapage avant 18 h ----------
 const SPEAKER = '<path d="M-8-3h4l5-5v16l-5-5h-4z" fill="#fff"/>';
@@ -136,6 +163,7 @@ const droneBtn = ctrl.querySelector('.drone');
 function stepFlight() {
   droneBtn.hidden = !today || parcoursOn;
   droneBtn.classList.toggle('on', scene.flying);
+  audio.drone(scene.flying);
   if (scene.flying) { if (flightBlocked()) scene.land(); return; } // plan rapproché, panneau, pause : retour à la vue de jeu
   if (today && autoFlightDue({ minute: clock.minute, lastFlight, zooming: zoomWait || anims.zooming, panelOpen: panelOpen || phone.isOpen,
     paused: userPause || portrait.matches, tourActive: tour.active, miniGame: false, parcours: parcoursOn, night }))
@@ -220,6 +248,7 @@ function frame(now) {
     const z = anims.update(clock.minute);
     if (z && !zoomWait) { zoomWait = true; z.then(() => { zoomWait = false; }); }
     if (today.result.timeline.some((e) => e.type === 'buy' && e.t > prev && e.t <= clock.minute)) audio.till();
+    daySounds(prev, clock.minute, now);
     refreshHud(false);
   }
   stepToasts(now);
@@ -311,6 +340,8 @@ function beginDay(state) {
   helpBtn.hidden = parcoursOn;
   audio.jingle();
   audio.ambience(true);
+  soundDay = true;
+  if (prevReport?.bought?.includes('stand5') && !parcoursOn) setTimeout(() => audio.horn(), 2200); // arrivée du triporteur
 }
 
 async function playDay() {
@@ -331,12 +362,13 @@ async function playDay() {
   await runTo(nightEnd(game.day));
   night = false;
   audio.ambience(false);
+  soundDay = false; audio.rain(false);
 
   const before = game.messages.length;
-  const c = closeDay(game, today.result);
+  const c = withFranzNotes(game, closeDay(game, today.result));
   panelOpen = true;
   await P.showReport(ui, c.state.history[c.state.history.length - 1]);
-  for (const m of c.state.messages.slice(before)) phone.message(m.from, [m.text]);
+  for (const m of c.state.messages.slice(before)) phone.message(m.from, m.text.split('\n'));
   if (c.bankrupt) {
     const b = afterBankruptcy(await P.showBankruptcy(ui, c.reasons), c.state, storage);
     if (b.notice) P.notice(ui, b.notice, 6000);
@@ -384,6 +416,7 @@ async function parcours(seed, from) {
     await P.showDateFlip(ui, s.day - 1, s.day);
   }
   audio.ambience(false);
+  soundDay = false; audio.rain(false);
   await P.showEnd(ui, finalScore(s), null, false); // pas de record dans le parcours rapide
   today = null; game = null; parcoursOn = false; helpBtn.hidden = true;
 }
