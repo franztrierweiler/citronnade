@@ -104,6 +104,7 @@ function runSummer(days, seed = 3) {
     const stock = day === 6 ? {lemons:[{kg:0.3, day:6}], sugarKg:1, iceKg:2, cups:60, luxe:0} : {...bigStock, lemons:[{kg:40, day}]}; // jour 6 : rupture
     const state = {...base, day, price, stock, history, reputation:80, slate:day > 1,
       prepareTarget:day === 2 ? 0 : 10,                                // jour 2 : pressage à la demande, la file s'allonge
+      ads:day === 2 ? [{type:'avion', day:2, eff:1}, {type:'voiture', day:2, eff:1}] : [], // jour 2 : foule de l'après-midi
       order:{lemonsKg:day === 6 ? 0 : 2, sugarKg:1, iceKg:day % 2 ? 5 : 0, cups100:1}};
     const {timeline, report} = simulateDay(state, {deliveryMinute:day === 5 ? 90 : 0});
     const r = planDay(day, state, prev, timeline, ctx);

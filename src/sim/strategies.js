@@ -2,7 +2,7 @@
 import {
   initialState, startDay, deliveryMinuteFor, ZERO_ORDER, placeOrder, buy, buyAd, stepPrice, endDay, checkBankruptcy,
 } from './game.js';
-import { simulateDay } from './day.js';
+import { simulateDay, FEE_RATE } from './day.js';
 import { adviseOrder, categoryOf, ESTIMATES, phi } from './advisor.js';
 import { potentialPerHour, referencePrice } from './demand.js';
 import { supplierPrices } from './economy.js';
@@ -10,6 +10,7 @@ import { glassesPerKg, icePerGlass, glassesPossible, addDelivery } from './stock
 import { STANDS, PRESSES, ITEMS, ADS } from './catalog.js';
 import { createRng, gauss } from './rng.js';
 import { DAYS, dateOfDay } from './calendar.js';
+import { canPlanSpecial, planSpecial, specialPrice, SPECIAL_BONUS } from './special.js';
 
 export const EXPERT_PURCHASES = ['phone', 'stand1', 'luxe', 'manivelle', 'stand2', 'tpe', 'caisse',
   'stand3', 'colonne', 'stand4', 'stand5', 'electrique'];
@@ -83,18 +84,25 @@ function unitCost(s, cat) {
     + (s.stock.luxe >= 1 ? 0 : p.cups100 / 100) + icePerGlass(s.equipment.stand === 5) * p.iceKg;
 }
 
+const PRESS_SHARE = 0.85; // part de la presse utile sur une tranche (affluence inégale selon l'heure)
 const pBuy = (price, ref) => 1 - phi(Math.log(price / ref) / 0.25);
 
-// Prix qui maximise la marge attendue sur la tranche de midi estimée, arrondi à 0,10 €.
+// Prix affiché qui maximise la marge attendue de demain, presse comprise (pas de file d'attente qu'elle ne suit pas),
+// arrondi à 0,10 € ; un Jour spécial, la marge porte sur le prix bradé et les passants de la banderole comptent.
 function bestPrice(s, cat) {
-  const slot = ESTIMATES[cat][1];
-  const ref = referencePrice(slot, s);
+  const special = s.specialDays.includes(s.day + 1);
   const c = unitCost(s, cat);
+  const cap = PRESS_SHARE * PRESSES[s.equipment.press].perHour * 4;
+  const slots = ESTIMATES[cat].map((slot, k) => ({
+    ref: referencePrice(slot, s),
+    n: 4 * potentialPerHour(slot, s.day + 1, k, s) * (special ? SPECIAL_BONUS : 1),
+  }));
   let best = 1.5, gain = -Infinity;
   for (let cents = 50; cents <= 600; cents += 10) {
-    const p = cents / 100;
-    const g = (p - c) * pBuy(p, ref);
-    if (g > gain + 1e-12) { gain = g; best = p; }
+    const paid = special ? specialPrice(cents / 100) : cents / 100;
+    let g = 0;
+    for (const { ref, n } of slots) g += (paid - c) * Math.min(cap, n * pBuy(paid, ref));
+    if (g > gain + 1e-9) { gain = g; best = cents / 100; }
   }
   return best;
 }
@@ -130,12 +138,48 @@ function expertAds(s, cat, reserve) {
   }
 }
 
+// Jour spécial de l'expert : un par semaine, le premier jour annoncé chaud, sinon le dimanche (ou le dernier jour).
+function expertSpecial(s, cat) {
+  if (!canPlanSpecial(s).bonus) return s;
+  const last = dateOfDay(s.day + 1).weekday === 0 || s.day + 1 === DAYS;
+  return cat === 'chaud' || last ? planSpecial(s, true) : s;
+}
+
+// Ventes prévues par l'expert (publicité, Jour spécial et prix bradé compris), plafonnées par la presse.
+function expertDemand(s, cat) {
+  const special = s.specialDays.includes(s.day + 1);
+  const paid = special ? specialPrice(s.price) : s.price;
+  const press = PRESSES[s.equipment.press].perHour * 4;
+  let e = 0;
+  ESTIMATES[cat].forEach((slot, k) => {
+    const n = 4 * potentialPerHour(slot, s.day + 1, k, s) * (special ? SPECIAL_BONUS : 1);
+    e += Math.min(press, n * pBuy(paid, referencePrice(slot, s)));
+  });
+  return e;
+}
+
+// Commande de l'expert : marge de 30 % (glace : 50 %, même sous la pluie), jamais moins que la moitié d'un jour doux (bulletin trompeur).
+function expertOrder(s, cat) {
+  const e = 1.4 * Math.max(expertDemand(s, cat), expertDemand(s, 'doux'));
+  const press = s.equipment.press;
+  const usable = s.stock.lemons.filter((l) => l.day >= s.day - 1).reduce((sum, l) => sum + l.kg, 0);
+  return {
+    lemonsKg: Math.max(0, Math.ceil(e / glassesPerKg(press) - usable)),
+    sugarKg: Math.max(0, Math.ceil(e * 0.01 - s.stock.sugarKg)),
+    iceKg: Math.ceil(e * icePerGlass(s.equipment.stand === 5) * 1.5), // un verre tiède coûte de la réputation
+    cups100: s.stock.luxe >= 1 ? 0 : Math.max(0, Math.ceil((e - s.stock.cups) / 100)),
+  };
+}
+
 function expert(s) {
   const cat = tomorrow(s);
-  let out = setPrice(s, bestPrice(s, cat));
-  out = order(out, adviseOrder(out).order);
+  let out = expertSpecial(s, cat);
+  out = setPrice(out, bestPrice(out, cat));
+  out = order(out, expertOrder(out, cat));
   out = buyInOrder(out, EXPERT_PURCHASES, 80);
-  return expertAds(out, cat, 80);
+  out = expertAds(out, cat, 80);
+  out = setPrice(out, bestPrice(out, cat)); // prix et commande revus avec la publicité
+  return order(out, expertOrder(out, cat));
 }
 
 function applique(s, rng) {
@@ -179,6 +223,30 @@ function depensier(s) {
   return out;
 }
 
+const EVENING = 480; // 17 h : la soirée s'ouvre (TIMES.evening, src/clock.js)
+const round2 = (x) => Math.round(x * 100) / 100;
+
+// Recette, pourboires et frais encaissés jusqu'à la minute t.
+function tillAt(timeline, t) {
+  let m = 0;
+  for (const e of timeline) {
+    if (e.t > t) continue;
+    if (e.type === 'buy') m += e.qty * e.price * (1 - FEE_RATE[e.pay]);
+    else if (e.type === 'tip') m += e.qty;
+  }
+  return m;
+}
+
+/**
+ * Décisions du soir d'un profil, vues comme dans le jeu : stock du soir et caisse de 17 h (result = simulateDay du jour).
+ * Renvoie l'état à passer à endDay (qui ajoute ensuite toute la recette du jour) et l'argent au plus bas de la soirée.
+ */
+export function decideEvening(s, result, profile, rng) {
+  const till = tillAt(result.timeline, EVENING);
+  const out = PROFILES[profile]({ ...s, order: ZERO_ORDER, stock: result.stock, money: round2(s.money + till) }, rng);
+  return { state: { ...out, money: round2(out.money - till) }, low: out.money };
+}
+
 /** Décisions du soir : (état après la vente, commande remise à zéro, rng) → état. */
 export const PROFILES = { expert, applique, negligent, depensier };
 
@@ -188,7 +256,6 @@ export const PROFILES = { expert, applique, negligent, depensier };
  *   purchases:{day:number, item:string}[]}}
  */
 export function playSummer(seed, profile) {
-  const decide = PROFILES[profile];
   const rng = createRng(seed * 104729 + 17);
   let s = initialState(seed);
   let triporteurDay = null, minMoney = s.money;
@@ -200,10 +267,11 @@ export function playSummer(seed, profile) {
     s = { ...s, order: ZERO_ORDER };
     if (s.day < DAYS) {
       const before = s.pending.length;
-      s = decide(s, rng);
+      const e = decideEvening(s, result, profile, rng);
+      s = e.state;
+      minMoney = Math.min(minMoney, e.low);
       for (const item of s.pending.slice(before)) purchases.push({ day: s.day, item });
     }
-    minMoney = Math.min(minMoney, s.money);
     s = endDay(s, result);
     minMoney = Math.min(minMoney, s.money);
     if (s.over === 'finished') return { state: s, bankrupt: false, triporteurDay, minMoney, purchases };

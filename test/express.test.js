@@ -18,9 +18,9 @@ test('formulaire express : marchandises + 10 €, argent suffisant ou non', () =
 });
 
 const hot = { slots: [{ temp: 28, rain: false }, { temp: 31, rain: false }, { temp: 27, rain: false }], bulletin: null };
-// stock bas : 20 gobelets, rupture en fin de matinée
+// stock bas : 10 gobelets, rupture en fin de matinée
 const lowDay = (money = 80) => ({ ...initialState(5), day: 6, slate: true, money, weather: Array(62).fill(hot),
-  stock: { lemons: [{ kg: 3, day: 5 }], sugarKg: 2, iceKg: 0, cups: 20, luxe: 0 }, order: { lemonsKg: 0, sugarKg: 0, iceKg: 0, cups100: 0 } });
+  stock: { lemons: [{ kg: 3, day: 5 }], sugarKg: 2, iceKg: 0, cups: 10, luxe: 0 }, order: { lemonsKg: 0, sugarKg: 0, iceKg: 0, cups100: 0 } });
 const ORDER = { lemonsKg: 2, sugarKg: 0, iceKg: 0, cups100: 1 };
 
 test('express : stock ajouté à la minute de livraison, ventes reprises ensuite', () => {

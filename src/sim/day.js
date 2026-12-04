@@ -240,7 +240,7 @@ export function simulateDay(state, opts) {
       let done = false;
       if (!c.decided) {
         const icedNow = stock.iceKg + EPS >= iceGlass;
-        if (!buys(c, price, icedNow)) { leave(t, c, 'price'); done = true; } else c.decided = true;
+        if (!buys(c, paid, icedNow)) { leave(t, c, 'price'); done = true; } else c.decided = true;
       }
       if (!done && ready.length > 0) { sell(t, c); done = true; }
       if (!done && t >= c.serveAt + (c.held ? HELD_WAIT : MAX_WAIT)) {

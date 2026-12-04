@@ -42,6 +42,15 @@ test('chaque événement reste dans sa semaine, une seule fois', () => {
   }
 });
 
+test('cerfs-volants, course à pied et course cycliste un samedi ou un dimanche', () => {
+  for (let s = 1; s <= 200; s++) {
+    for (const id of ['cerfs', 'course', 'cycliste']) {
+      const { weekday } = dateOfDay(dayOf(s, id));
+      assert.ok(weekday === 0 || weekday === 6, `${id} graine ${s} : jour de semaine ${weekday}`);
+    }
+  }
+});
+
 test('jamais deux grands le même jour', () => {
   for (const s of SEEDS) for (let d = 1; d <= DAYS; d++) {
     assert.ok(eventsOn(s, d).filter(big).length <= 1, `graine ${s}, jour ${d}`);

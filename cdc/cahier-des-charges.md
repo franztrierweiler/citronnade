@@ -132,7 +132,7 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 ## 8. Météo et bulletin
 
 - La météo évolue par tranches de 4 heures.
-- Été équilibré : la météo des 62 jours est tirée au hasard selon la graine de la partie, mais bornée pour que la chance ne pèse pas plus que le talent. Le nombre de tranches à demande importante ou exceptionnelle reste dans une fourchette fixée par simulation ; jamais plus de 4 jours de pluie d'affilée ; au moins 2 beaux jours par semaine. La simulation a montré qu'un été entièrement au hasard pouvait diviser le bénéfice d'un bon joueur par deux (été pourri) ou le multiplier par 2,5 (canicule).
+- Été équilibré : la météo des 62 jours est tirée au hasard selon la graine de la partie, mais bornée pour que la chance ne pèse pas plus que le talent. Été un peu plus chaud que la côte réelle (V2) : maximale médiane vers 25 °C. Le nombre de tranches à demande importante ou exceptionnelle reste dans une fourchette fixée par simulation, 35 à 60 sur les 186 de l'été ; jamais plus de 4 jours de pluie d'affilée ; au moins 2 beaux jours par semaine. La simulation a montré qu'un été entièrement au hasard pouvait diviser le bénéfice d'un bon joueur par deux (été pourri) ou le multiplier par 2,5 (canicule).
 - Demande selon la tranche :
 
 | Conditions | Demande |
@@ -151,7 +151,9 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 
 ### Nombre de clients potentiels
 
-Population de base × facteur météo de la tranche × calendrier (week-end, fériés) × (1 + somme des bonus d'équipement) × publicité × réputation × hasard. Les bonus sont détaillés aux § 11 à 13.
+Population de base × facteur météo de la tranche × affluence selon l'heure × calendrier (week-end, fériés) × (1 + somme des bonus d'équipement) × publicité × réputation × événements × hasard. Les bonus sont détaillés aux § 11 à 13.
+
+Affluence selon l'heure (moyenne 1 sur la journée) : peu de monde le matin (× 0,3 à 9 h), de plus en plus vers midi, digue chargée l'après-midi, et la plus grosse affluence vers 17 h (× 1,65), quand tout le monde quitte la plage ; puis × 1,2 à 18 h et × 0,85 à 20 h.
 
 Combinaison des bonus : les bonus d'équipement (stand, TPE, paiement par téléphone) s'additionnent entre eux ; par exemple stand +40 %, TPE +30 % et téléphone +15 % donnent +85 %. Ce total est ensuite multiplié par la météo, le calendrier, la publicité et la réputation.
 
@@ -166,7 +168,7 @@ Règles :
 - Environ un grand événement tous les deux jours sur les 62 journées, en plus de l'ambiance quotidienne.
 - Tout événement qui modifie la demande est annoncé la veille (radio, journal, affiche, message), avant la commande de 18 h ; seuls les incidents imprévisibles (voilier échoué, feu de poubelle, hélicoptère de secours) arrivent sans annonce.
 - Jamais deux grands événements le même jour, au moins un par semaine.
-- Les événements à date fixe restent à leur date ; les autres sont mélangés à l'intérieur de leur semaine selon la graine de la partie, pour qu'une deuxième partie ne soit pas identique.
+- Les événements à date fixe restent à leur date ; les autres sont mélangés à l'intérieur de leur semaine selon la graine de la partie, pour qu'une deuxième partie ne soit pas identique. Le festival de cerfs-volants, la course à pied et la course cycliste tombent toujours un samedi ou un dimanche.
 - Une même animation d'ambiance ne revient pas avant 3 jours.
 
 Calendrier de référence (numéros du catalogue `animations-passants.md`) :
@@ -369,7 +371,7 @@ Rendu du décor :
 5. Le conseiller, l'oncle Franz depuis Paris, envoie des messages tout l'été.
 6. Conseil du soir : chaque soir, après le bulletin, l'oncle Franz envoie un message de conseil pour la commande du lendemain, tout l'été. Il commente la météo annoncée (« Demain, la pression monte : il devrait faire chaud ») et suggère des quantités (« Je prendrais 4 kg de citrons et 8 kg de glace ») ; un bouton du message reporte ces quantités dans la commande, que le joueur ajuste ou non. Ses conseils sont bons mais pas parfaits : un joueur qui décode bien le bulletin fait mieux que lui.
 7. Action suggérée en journée : quand une action serait utile, le jeu la suggère par une bulle de Camille ou un message. Exemples : « Il fait plus chaud que prévu : je pourrais monter mon prix ! », « Un car de touristes arrive : je presse des verres d'avance ? », « Plus que 10 gobelets ! ». Au plus une suggestion par heure de jeu ; un toucher sur la suggestion fait l'action.
-8. Objectifs de fin d'été : pour que les dernières semaines gardent un but après le triporteur. Défis affichés dans le carnet : record de recette d'une journée, 100 verres dans la journée, drone remboursé, réputation maximale, palier de la couverture du magazine ; la jauge du palier est visible en cours de partie et le conseiller annonce chaque défi réussi.
+8. Objectifs de fin d'été : pour que les dernières semaines gardent un but après le triporteur. Défis affichés dans le carnet : plus de 200 € de recette en un jour, 80 verres dans la journée, réputation à 90, couverture « Entrepreneur de l'été », drone remboursé (V3) ; seuils **[Hypothèse]** calés par simulation : le profil expert les atteint presque toujours, un joueur appliqué au moins deux ; la jauge du palier est visible en cours de partie et le conseiller annonce chaque défi réussi.
 
 Un seul niveau de difficulté.
 
@@ -414,7 +416,8 @@ Pendant une partie (Scrooble ou 7 familles) : une partie fait avancer l'horloge 
 
 ## 20. Laissé au constructeur
 
-- Population de base : environ 16 clients potentiels par tranche de 4 heures, par temps modéré, avant les bonus **[Hypothèse]** (calée par simulation sur l'objectif ci-dessous) ; été équilibré : entre 10 et 18 tranches à demande importante ou exceptionnelle sur les 186 de l'été **[Hypothèse]** ; rendement du presse manuel, formules exactes de la demande et des bonus, dans le respect des ordres de grandeur ci-dessus ; une simulation d'un été complet doit vérifier que le triporteur est atteignable vers la mi-août par un joueur qui gère bien.
+- Population de base : environ 9,4 clients potentiels par tranche de 4 heures (2,35 par heure, répartis selon l'affluence de l'heure), par temps modéré, au plus fort de la saison, avant les bonus **[Hypothèse]** (calée en V2 par simulation sur les objectifs ci-dessous) ; été équilibré : entre 35 et 60 tranches à demande importante ou exceptionnelle sur les 186 de l'été **[Hypothèse]** ; rendement du presse manuel, formules exactes de la demande et des bonus, dans le respect des ordres de grandeur ci-dessus ; une simulation d'un été complet doit vérifier que le triporteur est atteignable vers la mi-août par un joueur qui gère bien.
+- Calage de la V2 (`node tools/simulate-summer.js`, 200 étés par profil) **[Hypothèse]** : population de base ci-dessus, prix du catalogue inchangés, seuils du magazine inchangés. Profil expert : triporteur au jour médian 47 (mi-août), aucune faillite, bénéfice médian environ 5 000 €, « Le roi de la citronnade normande » un été sur deux environ ; joueur appliqué (suit le conseil de l'oncle Franz) : bénéfice médian environ 2 700 €, « Commerçant prometteur » ; négligent environ 1 500 € ; dépensier environ 300 €, faillite dans environ 5 % des étés. Un Jour spécial le jour le plus chaud annoncé de la semaine rapporte en moyenne une quarantaine d'euros de plus qu'un jour comparable. Le conseil de l'oncle Franz commande avec une marge de 40 % (glace 50 %), jamais moins que la moitié d'un jour doux.
 - Table de correspondance bulletin → météo réelle, et générateur de météo des 62 jours, borné (été équilibré, § 8).
 - Découpage du code, format de sauvegarde, dessin des sprites et décors, bruitages.
 - Dictionnaire du Scrooble : liste de mots français courants, sous licence libre compatible avec un dépôt public.

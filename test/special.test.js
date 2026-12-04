@@ -25,6 +25,15 @@ test('prix bradé : −30 % au centime, compté dans la recette', () => {
   assert.ok(special.reputation > normal.reputation || special.reputation === 100);
 });
 
+test('les clients décident sur le prix bradé : 3,00 € affichés un Jour spécial = 2,10 € un jour normal (sans bonus)', () => {
+  const ice = { stock: { ...big, iceKg: 20 } };
+  const special = simulateDay(base({ ...ice, price: 3, specialDays: [5, 6] }), { deliveryMinute: 0 }); // 2e de la semaine
+  const normal = simulateDay(base({ ...ice, price: 2.1 }), { deliveryMinute: 0 });
+  assert.ok(normal.report.glassesSold > 0);
+  assert.equal(special.report.glassesSold, normal.report.glassesSold);
+  assert.equal(special.report.lostReasons.price, normal.report.lostReasons.price);
+});
+
 test('prix bradé suit le prix changé en cours de journée', () => {
   const r = simulateDay(base({ specialDays: [6] }), { deliveryMinute: 0, priceSchedule: [{ t: 300, price: 2.3 }] });
   const late = buysOf(r).filter((b) => b.t >= 300);

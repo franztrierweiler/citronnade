@@ -6,10 +6,10 @@ import { simulateDay } from '../src/sim/day.js';
 import { createRng } from '../src/sim/rng.js';
 import { buildClients } from '../src/render/scene.js';
 
-// journée chaude simulée : beaucoup de ventes ; eq : matériel du stand
+// journée chaude simulée : beaucoup de ventes (glace en stock) ; eq : matériel du stand
 function busyDay(seed = 3, eq = {}) {
   const s = initialState(seed);
-  const st = {...s, equipment:{...s.equipment, ...eq}, weather:s.weather.map((w) => ({...w, slots:w.slots.map(() => ({temp:29, rain:false}))}))};
+  const st = {...s, stock:{...s.stock, iceKg:10}, equipment:{...s.equipment, ...eq}, weather:s.weather.map((w) => ({...w, slots:w.slots.map(() => ({temp:29, rain:false}))}))};
   return simulateDay(st, {deliveryMinute:0}).timeline;
 }
 const PAY = ['coin', 'change', 'card', 'qr'];
