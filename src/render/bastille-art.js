@@ -174,20 +174,25 @@ export function drawFireworks(g, project, f) {
     if (b) { g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(q[0], q[1]); g.stroke(); }
     g.fillStyle = '#fff4c0'; g.fillRect(q[0] - 1.2, q[1] - 1.2, 2.4, 2.4);
   }
+  let alpha = -1, color = null; // étincelles groupées par couleur (fireworksAt) : peu de changements d'état
   for (const s of f.sparks) {
     const q = project(s.p);
     if (!inView(q, 4)) continue;
-    const z = Math.max(2, Math.min(4.5, 900 / q[2]));
-    g.globalAlpha = Math.min(1, s.a * 1.5); g.fillStyle = s.c; g.fillRect(q[0] - z / 2, q[1] - z / 2, z, z);
+    const z = Math.max(2, Math.min(4.5, 900 / q[2])), a = Math.min(1, s.a * 1.5);
+    if (a !== alpha) g.globalAlpha = alpha = a;
+    if (s.c !== color) g.fillStyle = color = s.c;
+    g.fillRect(q[0] - z / 2, q[1] - z / 2, z, z);
   }
-  for (const fl of f.flashes) { // reflet sur la mer sous le bouquet, et léger éclair du ciel
+  let sky = null;
+  for (const fl of f.flashes) { // reflet sur la mer sous le bouquet
     const q = project([fl.x, -2.4, fl.z]);
     if (inView(q)) {
       g.globalAlpha = 0.35 * fl.a; g.fillStyle = fl.c;
       for (let k = 0; k < 6; k++) g.fillRect(q[0] - 10 + Math.sin(k * 2.3 + fl.a * 9) * 4, q[1] + k * 2.2, 20 - k * 2, 1.2);
     }
-    g.globalAlpha = 0.07 * fl.a; g.fillStyle = fl.c; g.fillRect(0, 0, 960, 540);
+    if (!sky || fl.a > sky.a) sky = fl;
   }
+  if (sky) { g.globalAlpha = 0.07 * sky.a; g.fillStyle = sky.c; g.fillRect(0, 0, 960, 540); } // un seul éclair du ciel par image
   g.restore();
 }
 

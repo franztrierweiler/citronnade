@@ -157,7 +157,8 @@ export function fireworksAt(it, m) {
     if (tau < 1) flashes.push({x:sh.x, z:sh.z, c:sh.c1, a:1 - tau});
     if (a <= 0.01) continue;
     const n = Math.min(sh.n, per), e = sh.r * (1 - Math.exp(-tau * 1.8)), drop = (sh.kind === 'saule' ? 1.5 : 0.8) * tau * tau;
-    for (let k = 0; k < n; k++) {
+    for (let j = 0; j < n; j++) { // indices pairs puis impairs : étincelles groupées par couleur (moins de changements d'état au dessin)
+      const k = j < Math.ceil(n / 2) ? 2 * j : 2 * (j - Math.ceil(n / 2)) + 1;
       let dx, dy, dz;
       if (sh.kind === 'anneau') { const ang = 2 * Math.PI * k / n; dx = Math.cos(ang) * R[0]; dz = Math.cos(ang) * R[1]; dy = Math.sin(ang); }
       else { const i = k + 0.5, phi = Math.acos(1 - 2 * i / n), th = GOLDEN * i; dx = Math.cos(th) * Math.sin(phi); dy = Math.cos(phi); dz = Math.sin(th) * Math.sin(phi); }
