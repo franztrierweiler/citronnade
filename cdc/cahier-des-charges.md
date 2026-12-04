@@ -115,6 +115,7 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 - Stock : 2 kg de citrons (80 verres), 1 kg de sucre (100 verres). Les 50 gobelets limitent volontairement le premier jour à 50 verres : les clients disent « Plus de verres ? » et le joueur apprend à équilibrer sa commande.
 - Affichage des prix : Camille n'a pas d'ardoise au départ. Le premier jour, le policier municipal lui rappelle qu'il faut afficher ses prix, puis le maire lui offre une ardoise (n° 256). L'ardoise affiche ensuite le prix du jour.
 - Glace : aucune commande n'a pu être passée la veille ; le premier matin, M. Ranvel passe sur la digue et offre 3 kg de glace (30 verres) pour souhaiter bonne chance à Camille.
+- Premier matin : M. Ranvel vient à pied, sans son camion, car il n'y a rien à livrer (les citrons et le sucre du départ viennent des grands-parents). Il se présente, raconte un peu son métier de primeur (le marché, les citrons qu'il choisit, ses tournées du matin) et explique tout à Camille : commander avant 18 h la veille, livraison vers 9 h, glace qui fond, citrons qui se gardent 3 jours.
 - Le 1er juillet, Camille arrive sur la digue en skateboard avec son matériel.
 
 ## 7. Production
