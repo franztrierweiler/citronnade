@@ -165,7 +165,7 @@ ctrl.addEventListener('click', (e) => {
   }
   if (b.matches('.fast')) { fast = !fast; b.classList.toggle('on', fast); }
   if (b.matches('.mute')) { audio.setMuted(!audio.muted); drawMute(); }
-  if (b.matches('.drone')) { if (scene.flying) scene.land(); else if (!flightBlocked()) startFlight('survol'); }
+  if (b.matches('.drone')) { if (scene.flying) scene.land(); else if (!flightBlocked()) startFlight(flights % 2 ? 'est' : 'survol'); } // survols de l'ouest et de l'est en alternance
 });
 
 // ---------- vue drone : bouton, vol automatique au plus une fois par 2 heures de jeu ; un toucher l'abrège ----------
@@ -749,7 +749,7 @@ async function start() {
 }
 
 // accès en lecture pour les vérifications (console, navigateur piloté)
-globalThis.citronnade = { get state() { return game; }, get today() { return today; }, get minute() { return clock.minute; },
+globalThis.citronnade = { get state() { return game; }, get today() { return today; }, get minute() { return clock.minute; }, get stats() { return scene.stats; },
   get mini() { return mini && { kind: mini.kind, phase: mini.phase }; }, get invitation() { return invite; },
   // vérification : invitation tout de suite (jeu 'scrooble', 'familles' ou 'morpion')
   invite(kind) { if (today && !parcoursOn && !mini && !asking) offer({ game: kind, at: clock.minute, ...INVITES[kind], sent: true }); } };

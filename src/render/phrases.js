@@ -187,6 +187,18 @@ export const PHRASES = {
     'Tu sais à quelle heure est la marée ?', 'C\'est loin, le casino ?', 'Tu as vu passer un chien blanc ?',
     'Tu fais des gaufres, aussi ?', 'Tu gardes les sous pour quoi faire ?', 'On t\'a déjà vu à la télé, non ?',
   ],
+  // pétanque au bout de la digue (n° 272, east.js) : retraités, puis familles
+  petanque: [
+    'Elle est devant !', 'Tu tires ou tu pointes ?', 'Oh, le beau carreau !', 'Mesure, mesure !', 'Le point est pour nous !',
+    'Pointe-moi ça doucement…', 'Elle embrasse le cochonnet !', 'Trop longue, celle-là !', 'Allez, tire-la !',
+    'Elle est courte…', 'Té, regarde-moi ça !', 'Ça se joue au millimètre !', 'Tu as le point, à toi de jouer.',
+    'Encore une mène et on rentre.', 'Celle-là, elle est pour la photo !', 'Elle roule, elle roule…',
+    'Ah, elle a tapé la bordure !', 'Il est où, le cochonnet ?', 'Belle boule, mon vieux !', 'On n\'a pas encore perdu !',
+  ],
+  petanque_kids: [
+    'Papa, c\'est à moi de lancer !', 'J\'ai le point ! J\'ai le point !', 'Elle est où, ma boule ?', 'Vas-y, lance-la doucement.',
+    'Bravo, en plein sur le cochonnet !', 'Je peux lancer le cochonnet ?',
+  ],
 };
 
 // Situations principales (au moins 20 répliques chacune) : listes de PHRASES qui les composent.
@@ -194,7 +206,7 @@ export const SITUATIONS = {
   ask:['ask'], order:['order', 'order2'], price:['price'], lukewarm:['lukewarm'], wait:['wait'], stock:['stock'],
   compliment:['fresh', 'taste', 'stand', 'seller'], weather:['hot', 'wind', 'cloud'], thanks:['thanks'],
   foreign:['en_order', 'en_order2', 'en_thanks', 'de_order', 'de_order2', 'de_thanks', 'nl_order', 'nl_order2', 'nl_thanks'],
-  away:['away'], remark:['nocaisse', 'small', 'kids', 'curious'],
+  away:['away'], remark:['nocaisse', 'small', 'kids', 'curious'], petanque:['petanque', 'petanque_kids'],
 };
 
 export const LANGS = ['en', 'en', 'de', 'nl']; // langue d'un client étranger : LANGS[id % 4]

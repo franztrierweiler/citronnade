@@ -11,6 +11,7 @@ import { drawCamille } from './camille.js';
 import { rampMeshes } from './truck.js';
 import { landingPath, mastMeshes, flagMeshes, flagMesh, postMeshes, postFlagTop, beachLife, lifeguardFlag, FLAG_COLOR, POST } from './drone-view.js';
 import { replacePlanters } from './planter.js';
+import { eastDecor } from './east.js';
 import { phraseAt } from './phrases.js';
 
 import { CAMERA } from './camera.js';
@@ -226,6 +227,7 @@ export function createScene(canvas) {
   const winFaces = [], seaFaces = []; M.forEach((m) => m.faces.forEach((f) => { if (f.c === V.win) winFaces.push(f); if (f.c === '#3a80b8' || f.c === '#3c84bc') seaFaces.push([f, f.c === '#3a80b8' ? 0 : 1]); }));
   const planters = replacePlanters(M); // jardinières fleuries à la place des caisses grises du décor
   const ramp = rampMeshes(); // posée à plat sur les grandes dalles du sol : dessinée après le décor
+  const east = eastDecor(T); // bout est de la digue : cale de mise à l'eau, terre-plein, terrain de pétanque (east.js)
   const seaLayer = createSeaLayer({T, cam, M, RW, RH, rng}); // vagues, moutons, ressac et reflets animés
   const lampHeads = [], lampMeshes = [];
   for (const x of LAMPS_X) {
@@ -306,7 +308,7 @@ export function createScene(canvas) {
     }
     // fenêtres, réverbères, couleur de la mer ; vagues, moutons, ressac et reflets dans la couche animée
     const sea = paintDecor(L);
-    const all = M.concat(lampMeshes, shadowOn ? shadows(L.shadow) : []);
+    const all = M.concat(lampMeshes, east, shadowOn ? shadows(L.shadow) : []);
     const beach = BEACH_S.slice(0, Math.round(L.beach * BEACH_S.length));
     T.render(bgg, all, cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:beach});
     T.render(bgg, ramp, cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar});
@@ -426,7 +428,7 @@ export function createScene(canvas) {
       if (m.verts.length !== 9 || !m.faces.every((f) => TREES.has(f.c)) || m.verts.some((v) => v[2] > -14)) return m;
       const bottom = Math.min(...m.verts.map((v) => v[1])), dy = hillTop(m.verts[8][2]) - 1 - bottom;
       return Math.abs(dy) < 0.5 ? m : {verts:m.verts.map((v) => [v[0], v[1] + dy, v[2]]), faces:m.faces};
-    }).concat(lampMeshes, ramp, mastMeshes(T), post);
+    }).concat(lampMeshes, ramp, east, mastMeshes(T), post);
     return list.map((m) => {
       const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
       for (const v of m.verts) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); }
