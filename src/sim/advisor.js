@@ -38,7 +38,10 @@ export function phi(x) {
   return 0.5 * (1 + (x < 0 ? -erf : erf));
 }
 
-// Lignes de quantités (40 caractères au plus) ; coupe entre articles.
+export const ADVICE_INTRO = 'J’ai regardé le bulletin météo :';
+
+// Ligne de quantités (40 caractères au plus) : le message de l'oncle Franz tient en 3 lignes,
+// après l'introduction et le titre ; trop longue, elle renvoie aux quantités du bouton.
 function itemLines(order) {
   for (const de of [' de', '']) {
     const items = [];
@@ -56,9 +59,9 @@ function itemLines(order) {
       if (cur !== undefined && (cur + ' ' + p).length <= 40) lines[lines.length - 1] = cur + ' ' + p;
       else lines.push(p);
     }
-    if (lines.length <= 2) return lines;
+    if (lines.length <= 1) return lines;
   }
-  return ['Je te laisse composer la commande.'];
+  return ['Voici ma commande, juste en dessous.'];
 }
 
 /** Conseil de commande pour demain, tiré du bulletin. @returns {{order:import('./game.js').Order, text:string[]}} */
@@ -83,7 +86,7 @@ export function adviseOrder(state) {
     iceKg: iced ? Math.ceil(e * icePerGlass(state.equipment.stand === 5) * 1.1) : 0,
     cups100: state.stock.luxe >= 1 ? 0 : Math.max(0, Math.ceil((e - state.stock.cups) / 100)),
   };
-  return { order, text: [HEADLINES[cat], ...itemLines(order)] };
+  return { order, text: [ADVICE_INTRO, HEADLINES[cat], ...itemLines(order)] };
 }
 
 /** Niveau d'aide selon le jour : jours 1-2, 3-4, 5, puis rien. */

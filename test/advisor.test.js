@@ -53,6 +53,12 @@ test('liste du soir', () => {
 test('été généré : les bulletins réels donnent plusieurs catégories', () => {
   const s = initialState(1);
   const headlines = new Set();
-  for (let day = 1; day < 62; day++) headlines.add(adviseOrder({ ...s, day }).text[0]);
+  for (let day = 1; day < 62; day++) headlines.add(adviseOrder({ ...s, day }).text[1]);
   assert.ok(headlines.size >= 2, [...headlines].join(' / '));
+});
+
+test('conseil du soir : commence par le bulletin regardé', () => {
+  const a = adviseOrder(initialState(2));
+  assert.equal(a.text[0], 'J’ai regardé le bulletin météo :');
+  assert.equal(a.text.length, 3);
 });
