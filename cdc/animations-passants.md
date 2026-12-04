@@ -143,12 +143,12 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | 95 | **Vue drone** : la caméra s'élève et survole la digue ; Camille presse ses citrons, la file se forme, les cabines et la plage défilent. | assez souvent, de lui-même ; à tout moment par un petit bouton à l'écran | ambiance |
 | 96 | Vue drone de nuit le 14 juillet : feu d'artifice vu d'en haut, le triporteur éclairé. | 14 juillet | ambiance |
 | 97 | Gros plan sur les mains de Camille qui pressent un citron (jus qui gicle). | changement de presse-agrume | ambiance |
-| 98 | Le drone de livraison décolle de la table, survole les serviettes et dépose un verre. Animation à soigner (voir ci-dessous). | drone acheté | client premium |
+| 98 | Le drone de livraison décolle de la table, survole les serviettes et dépose un verre. Animation à soigner (voir ci-dessous). | drone acheté | client premium — V3, fait |
 | 99 | Vue depuis la mer : le stand de Camille au milieu de la digue, l'auvent qui ressort. | stand niveau 4 et plus | ambiance |
 | 100 | Fin de journée : la caméra recule, Camille plie le stand et rentre en skate (casque et sac au dos). Un jour où il est venu à pied (n° 273), il reprend son skate sous le bras et repart à pied par l'allée, parapluie ouvert s'il pleut encore. | chaque soir | ambiance |
 | 202 | Plan rapproché du drone : le drone quitte le survol, s'approche du stand et filme Camille au travail (cadre de caméra, voyant « REC »). | de temps en temps, pendant la vue drone | ambiance |
 
-## Drone de livraison — séquence détaillée (à soigner)
+## Drone de livraison — séquence détaillée (à soigner) — V3, fait (`src/render/delivery-drone.js`)
 
 Proposition de découpage, à valider :
 
@@ -210,7 +210,7 @@ Proposition de découpage, à valider :
 | 133 | Un client demande « c'est fait maison ? » ; Camille montre le presse-agrume. | aléatoire | réputation + |
 | 134 | Un groupe de scouts se cotise pour un pichet. | semaine | client (grande commande) |
 | 135 | Un client repart à cause du prix, puis revient, assoiffé. | prix élevé, forte chaleur | client |
-| 136 | Une commande par drone tombe pendant que la file attend ; tout le monde regarde le drone partir. | drone acheté | ambiance |
+| 136 | Une commande par drone tombe pendant que la file attend ; tout le monde regarde le drone partir. | drone acheté | ambiance — V3, fait |
 | 137 | Le terminal affiche « Refusé » ; le client paie en pièces. | TPE | ambiance |
 | 138 | Un client sans casquette demande s'il peut rester à l'ombre de l'auvent. | plus de 30 °C, auvent | client |
 | 139 | Une cliente laisse un mot gentil sur une serviette en papier. | réputation haute | ambiance |
@@ -292,10 +292,10 @@ Les animations de plage se voient surtout pendant la vue drone, quand la caméra
 | 188 | Une montgolfière publicitaire passe lentement dans le ciel. | rare | ambiance |
 | 189 | La camionnette de colis (logo inventé) livre une grosse boîte : le nouvel équipement. | achat d'équipement | ambiance |
 | 190 | Camille déballe le nouveau presse-agrume, les yeux brillants. | achat d'un presse | ambiance |
-| 191 | Le drone se pose de travers sur sa base, puis se redresse tout seul. | drone | ambiance |
-| 192 | Un goéland poursuit le drone de livraison. | drone en vol | ambiance |
-| 193 | Le drone refuse de décoller, voyant rouge : trop de vent. | vent fort | livraisons arrêtées |
-| 194 | La batterie du drone clignote ; il rentre à sa base. | 10 livraisons sans batterie d'appoint | alerte |
+| 191 | Le drone se pose de travers sur sa base, puis se redresse tout seul. | drone | ambiance — V3, fait |
+| 192 | Un goéland poursuit le drone de livraison. | drone en vol | ambiance — V3, fait |
+| 193 | Le drone refuse de décoller, voyant rouge : trop de vent. | vent fort | livraisons arrêtées — V3, fait |
+| 194 | La batterie du drone clignote ; il rentre à sa base. | 10 livraisons sans batterie d'appoint | alerte — V3, fait |
 | 195 | Le primeur arrive en retard et s'excuse d'un coup de klaxon. | jour de retard | stock en retard |
 | 196 | Le primeur offre un citron « tout tordu » en cadeau. | aléatoire | ambiance |
 | 197 | Les grands-parents passent avec un pique-nique et une enveloppe. | don | argent + |
