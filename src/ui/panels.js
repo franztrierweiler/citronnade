@@ -141,11 +141,42 @@ export function notice(root, text, ms = 4000, cls = '') {
   if (ms > 0) setTimeout(() => n.remove(), ms);
   return n;
 }
+/** Question oui/non dans le jeu ; résout true sur « Oui ». */
+export function confirmBox(root, text, yes = 'Oui', no = 'Non') {
+  const o = overlay(root, 'confirm', `<div class="box"><p>${esc(text)}</p><div class="row">`
+    + `<button type="button" class="btn alt no">${esc(no)}</button><button type="button" class="btn yes">${esc(yes)}</button></div></div>`);
+  o.querySelector('.no').focus();
+  return new Promise((resolve) => {
+    o.addEventListener('click', (e) => {
+      const b = e.target.closest('.yes, .no');
+      if (!b) return;
+      o.remove(); resolve(b.matches('.yes'));
+    });
+  });
+}
+
+/** Menu de pause ; résout 'restart' si le joueur confirme « Recommencer l'été », 'resume' sinon (toucher hors du menu compris). */
+export function showPause(root) {
+  const o = overlay(root, 'pause', '<div class="box"><h2>Pause</h2><button type="button" class="btn resume">Reprendre</button>'
+    + '<button type="button" class="link restart">Recommencer l’été</button></div>');
+  o.querySelector('.resume').focus();
+  return new Promise((resolve) => {
+    o.addEventListener('click', async (e) => {
+      if (e.target.closest('.restart')) {
+        o.hidden = true;
+        if (await confirmBox(root, 'Effacer la partie et recommencer l’été le 1er juillet ?')) { o.remove(); resolve('restart'); return; }
+        o.hidden = false; o.querySelector('.resume').focus(); return;
+      }
+      if (e.target.closest('.resume') || !e.target.closest('.box')) { o.remove(); resolve('resume'); }
+    });
+  });
+}
+
 export const saveWarning = (root) => notice(root, 'La partie ne pourra pas être sauvegardée sur cet appareil', 0, 'warn');
 
 /**
  * Écran titre ; un toucher (hors crédits et boutons de partie) le ferme.
- * ctx = {onExport(), onImport(file), onNew()} : boutons « Exporter ma partie », « Importer une partie », « Nouvelle partie ».
+ * ctx = {onExport(), onImport(file), onNew()} : boutons « Exporter ma partie », « Importer une partie », « Recommencer l’été ».
  */
 export function showTitle(root, record, ctx = {}) {
   const rec = record ? `<p class="record">Record : ${euros(record.profit, 0)} · ${esc(record.title ?? '')}</p>` : '';
@@ -154,7 +185,7 @@ export function showTitle(root, record, ctx = {}) {
     + '<footer><span>D’après Citronnade, Hebdogiciel 1985 (Exelvision EXL100)</span><button type="button" class="link credits-btn">Crédits</button><span class="version">' + VERSION + '</span>'
     + '<span class="save-tools"><button type="button" class="link export-btn">Exporter ma partie</button>'
     + '<button type="button" class="link import-btn">Importer une partie</button><input type="file" accept=".json,application/json" hidden>'
-    + '<button type="button" class="link new-btn">Nouvelle partie</button></span></footer>'
+    + '<button type="button" class="btn alt new-btn">Recommencer l’été</button></span></footer>'
     + '<div class="credits" hidden><h2>Crédits</h2><p>Camille, 8 ans, vient de Nantes passer l’été chez ses grands-parents à Villers-sur-Mer.</p>'
     + '<p>L’oncle Franz, depuis Paris, le conseille par message.</p><p>D’après le programme « Citronnade » paru dans Hebdogiciel en 1985, catégorie Exelvision EXL100.</p>'
     + '<button type="button" class="btn close">Fermer</button></div>');

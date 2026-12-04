@@ -263,3 +263,13 @@ html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family
 .tour small { color: #777; font-size: 0.75em; }
 .it.demo b { color: var(--red); }
 .title .version { color: #bbb; }
+
+/* menu de pause et question oui/non */
+.ov .box { min-width: 15em; max-width: 24em; padding: 1em 1.4em; border-radius: 0.9em; background: #f6f3ea; color: #2a2a2a;
+  box-shadow: 0 0.5em 2em #000a; display: flex; flex-direction: column; align-items: center; gap: 0.8em; text-align: center; }
+.ov .box h2 { margin: 0; font-size: 1.3em; }
+.ov .box p { margin: 0; }
+.ov .box .row { display: flex; gap: 1em; }
+.ov.pause .link { color: #b5402e; }
+.ov.confirm { z-index: 7; }
+.ov[hidden] { display: none; }

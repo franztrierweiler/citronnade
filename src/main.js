@@ -9,7 +9,7 @@ import { adviseOrder, eveningChecklist, orderReminderDue } from './sim/advisor.j
 import { PROFILES } from './sim/strategies.js';
 import { createRng } from './sim/rng.js';
 import { DAYS } from './sim/calendar.js';
-import { saveGame, loadGame, loadRecord, saveRecord, importGame, exportGame, clearDays } from './save.js';
+import { saveGame, loadGame, loadRecord, saveRecord, importGame, exportGame, clearDays, resetGame } from './save.js';
 import { createHud } from './ui/hud.js';
 import { createPhone } from './ui/phone.js';
 import * as P from './ui/panels.js';
@@ -63,7 +63,7 @@ toastEl.addEventListener('click', () => { toasts.dismiss(); toastEl.hidden = tru
 // Tout message attend la fermeture des panneaux ; téléphone ouvert au moment de l'afficher : bip et geste sans bandeau.
 phone.onMessage((from, lines) => toasts.push({ from, text: toastText(lines) }));
 function stepToasts(now) {
-  const s = toasts.step(now, panelOpen || zoomWait || tour.active);
+  const s = toasts.step(now, panelOpen || zoomWait || tour.active || userPause);
   if (s.started) {
     if (!phone.isOpen) {
       toastEl.innerHTML = `<b></b><span></span>`;
@@ -96,6 +96,11 @@ reorder.type = 'button'; reorder.className = 'btn reorder'; reorder.textContent 
 ui.appendChild(reorder);
 
 let userPause = false, fast = false;
+function setPause(on) {
+  userPause = on;
+  const b = ctrl.querySelector('.pause');
+  b.textContent = on ? '▶' : 'II'; b.classList.toggle('on', on);
+}
 const portrait = matchMedia('(orientation: portrait)'); // écran « Tourne ta tablette » : temps en pause
 const drawMute = () => {
   ctrl.querySelector('.mute svg').innerHTML = SPEAKER + (audio.muted ? '<path d="M4-4l6 7M10-4l-6 7" stroke="#ff6b5a" stroke-width="2"/>'
@@ -106,7 +111,11 @@ drawMute();
 ctrl.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.matches('.pause')) { userPause = !userPause; b.textContent = userPause ? '▶' : 'II'; b.classList.toggle('on', userPause); }
+  if (b.matches('.pause')) {
+    if (ui.querySelector('.ov.pause')) return; // menu déjà ouvert (Espace ou Entrée sur le bouton caché)
+    setPause(!userPause);
+    if (userPause && today && !parcoursOn) P.showPause(ui).then((c) => (c === 'restart' ? restartSummer() : setPause(false)));
+  }
   if (b.matches('.fast')) { fast = !fast; b.classList.toggle('on', fast); }
   if (b.matches('.mute')) { audio.setMuted(!audio.muted); drawMute(); }
 });
@@ -370,7 +379,7 @@ function resumeOrNew() {
   return summer(initialState(freshSeed()));
 }
 
-// Écran titre : export et import de la partie sauvegardée, nouvelle partie.
+// Écran titre : export et import de la partie sauvegardée, recommencer l'été.
 function exportSave() {
   const saved = loadGame(storage);
   if (!saved) { P.notice(ui, 'Aucune partie à exporter'); return; }
@@ -387,11 +396,15 @@ async function importSave(file) {
   if (!saveGame(storage, s).ok) { P.notice(ui, 'La partie ne peut pas être sauvegardée sur cet appareil'); return; }
   P.notice(ui, `Partie importée : jour ${s.day}`);
 }
-function newGame() {
-  if (!confirm('Effacer la partie en cours et commencer un nouvel été ?')) return;
-  clearDays(storage);
-  saveGame(storage, initialState(freshSeed()));
-  P.notice(ui, 'Nouvel été prêt');
+async function newGame() {
+  if (!await P.confirmBox(ui, 'Effacer la partie et recommencer l’été le 1er juillet ?')) return;
+  if (resetGame(storage, freshSeed())) P.notice(ui, 'Nouvel été prêt');
+  else P.notice(ui, 'La partie ne peut pas être sauvegardée sur cet appareil');
+}
+// Remise à zéro en cours de partie : nouvel été sauvegardé, puis retour à l'écran titre (rechargement de la page).
+function restartSummer() {
+  if (!resetGame(storage, freshSeed())) { P.notice(ui, 'La partie ne peut pas être effacée sur cet appareil'); setPause(false); return; }
+  location.reload();
 }
 
 async function title() {
