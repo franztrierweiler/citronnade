@@ -6,6 +6,7 @@ import { glassesPossible, consumeGlass, meltIce, addDelivery, icePerGlass } from
 import { STANDS, PRESSES, ADS } from './catalog.js';
 import { potentialPerHour, referencePrice, drawClient, buys } from './demand.js';
 import { demandClass } from './weather.js';
+import { isSpecial, hasBonus, specialPrice, SPECIAL_BONUS, SPECIAL_REPUTATION } from './special.js';
 
 const DAY_MINUTES = 720;
 const SLOT_MINUTES = 240;
@@ -64,8 +65,12 @@ export function iceForSale(iceKg, qty, frigo) {
 }
 
 /**
- * opts = {deliveryMinute, priceSchedule?:[{t, price}]} : prix en vigueur à partir de la minute t (triés par t) ;
- * sans calendrier, state.price toute la journée. Les ventes portent leur prix (buy.price).
+ * opts = {deliveryMinute, priceSchedule?:[{t, price}], visits?:[{t, qty, who}], closed?:[{from, to}]}.
+ * priceSchedule : prix affiché à partir de la minute t (triés par t) ; sans calendrier, state.price toute la journée.
+ * Un Jour spécial (state.specialDays), le prix payé vaut le prix affiché × 0,7 ; les ventes portent le prix payé (buy.price).
+ * visits : acheteurs sûrs (prix sans importance), servis dès que leurs verres sont prêts, tant qu'il reste du stock.
+ * closed : stand fermé de from (compris) à to (exclu) ; ni pressage ni vente, les passants repartent (motif 'away')
+ * sans compter dans clientsLost ni dans la réputation ; les visites attendent la réouverture.
  * @returns {{stock, money:number, reputation:number, report:DayReport, timeline:TimelineEvent[]}}
  */
 export function simulateDay(state, opts) {
@@ -81,6 +86,13 @@ export function simulateDay(state, opts) {
   const readyMax = STANDS[eq.stand].readyMax;
   const aheadMax = Math.min(state.prepareTarget, readyMax);
   const asking = day === 1 && !state.slate;
+  const special = isSpecial(state, day);
+  const specialBonus = hasBonus(state, day) ? SPECIAL_BONUS : 1;
+  const paidFor = (p) => (special ? specialPrice(p) : p);
+  let paid = paidFor(price);
+  const visits = opts.visits ?? [];
+  const closedSpans = opts.closed ?? [];
+  const isClosed = (t) => closedSpans.some((c) => t >= c.from && t < c.to);
 
   let stock = state.stock;
   const timeline = [];
@@ -88,7 +100,7 @@ export function simulateDay(state, opts) {
   const queue = []; // clients en attente
   const buyTimes = []; // minutes des achats, pour suivre la demande
   const used = { lemonsKg: 0, sugarKg: 0, iceKg: 0, cups: 0 };
-  const count = { arrivals: 0, price: 0, stock: 0, wait: 0, lukewarm: 0, iced: 0 };
+  const count = { arrivals: 0, price: 0, stock: 0, wait: 0, away: 0, lukewarm: 0, iced: 0 };
   const perHour = Array(12).fill(0);
   let pressClock = 0, clientId = 0, sold = 0, served = 0, revenue = 0, tips = 0, fees = 0, wastedGlasses = 0, meltedKg = 0;
 
@@ -97,10 +109,10 @@ export function simulateDay(state, opts) {
     count[reason]++;
   };
 
-  const sell = (t, c) => {
-    const qty = Math.min(c.qty, ready.length);
+  // Vente de qty verres prêts ; une visite paie en espèces, sans pourboire ni tirage (le reste de la journée ne bouge pas).
+  const sell = (t, c, qty = Math.min(c.qty, ready.length)) => {
     const { iced, kg } = iceForSale(stock.iceKg, qty, frigo);
-    if (!iced && !buys(c, price, false)) return leave(t, c, 'price');
+    if (!iced && !buys(c, paid, false)) return leave(t, c, 'price');
     if (iced) {
       const before = stock.iceKg;
       stock = { ...stock, iceKg: Math.max(0, Math.round((stock.iceKg - kg) * 1e6) / 1e6) };
@@ -108,12 +120,14 @@ export function simulateDay(state, opts) {
       count.iced++;
     } else count.lukewarm++;
     ready.splice(0, qty);
-    const pay = payMethod(rng, eq);
-    timeline.push({ t, type: 'buy', clientId: c.id, foreign: c.foreign, qty, pay, price });
+    const pay = c.who ? 'cash' : payMethod(rng, eq);
+    timeline.push({ t, type: 'buy', clientId: c.id, foreign: c.foreign, qty, pay, price: paid, ...(c.who ? { who: c.who } : {}) });
     sold += qty;
     perHour[Math.floor(t / 60)] += qty;
-    revenue += qty * price;
-    fees += qty * price * FEE_RATE[pay];
+    revenue += qty * paid;
+    fees += qty * paid * FEE_RATE[pay];
+    c.qty -= qty;
+    if (c.who) return;
     served++;
     buyTimes.push(t);
     if (rng() < 0.1) {
@@ -124,7 +138,8 @@ export function simulateDay(state, opts) {
   };
 
   for (let t = 0; t < DAY_MINUTES; t++) {
-    for (const p of schedule) if (p.t === t) price = p.price;
+    for (const p of schedule) if (p.t === t) { price = p.price; paid = paidFor(price); }
+    const closed = isClosed(t);
     const slotIndex = Math.floor(t / SLOT_MINUTES);
     const slot = slots[slotIndex];
     // Livraison avant la fonte : la glace livrée en début de tranche fond dès cette tranche
@@ -150,7 +165,7 @@ export function simulateDay(state, opts) {
     const waiting = queue.reduce((s, c) => s + (c.decided ? c.qty : 0), 0);
     const cap = Math.min(readyMax, ahead + waiting);
     pressClock = Math.min(pressClock + 1, pressEvery + 1);
-    while (pressClock >= pressEvery && ready.length < cap && glassesPossible(stock, eq.press) >= 1) {
+    while (!closed && pressClock >= pressEvery && ready.length < cap && glassesPossible(stock, eq.press) >= 1) {
       const before = stock;
       stock = consumeGlass(stock, eq.press, false, frigo);
       used.lemonsKg += lemonKg(before) - lemonKg(stock);
@@ -161,7 +176,7 @@ export function simulateDay(state, opts) {
       timeline.push({ t, type: 'press' });
     }
     // Arrivées
-    const n = poisson(rng, potentialPerHour(slot, day, slotIndex, state) / 60);
+    const n = poisson(rng, potentialPerHour(slot, day, slotIndex, state) * specialBonus / 60);
     const ref = referencePrice(slot, state);
     for (let i = 0; i < n; i++) {
       const c = { id: ++clientId, ...drawClient(rng, ref, month), arrival: t, decided: false };
@@ -171,10 +186,30 @@ export function simulateDay(state, opts) {
       if (c.serveAt > t) timeline.push({ t, type: 'ask', clientId: c.id });
       queue.push(c);
     }
+    for (const v of visits) {
+      if (v.t !== t || !(v.qty > 0)) continue;
+      const c = { id: ++clientId, maxPrice: Infinity, foreign: false, qty: v.qty, who: v.who, arrival: t, decided: true, serveAt: t };
+      timeline.push({ t, type: 'arrive', clientId: c.id, foreign: false, who: v.who });
+      queue.push(c);
+    }
     // Service, client le plus ancien d'abord
     for (let i = 0; i < queue.length; i++) {
       const c = queue[i];
+      if (closed) {
+        if (!c.who) { leave(t, c, 'away'); queue.splice(i--, 1); }
+        continue;
+      }
       if (t < c.serveAt) continue;
+      if (c.who) {
+        // Visite : tous ses verres d'un coup (par plateau de readyMax), ou ce qui reste quand le stock est épuisé
+        const empty = glassesPossible(stock, eq.press) < 1;
+        const need = Math.min(c.qty, readyMax);
+        if (ready.length >= need) sell(t, c, need);
+        else if (empty && ready.length > 0) sell(t, c, ready.length);
+        else if (empty) { leave(t, c, 'stock'); c.qty = 0; }
+        if (c.qty <= 0) queue.splice(i--, 1);
+        continue;
+      }
       let done = false;
       if (!c.decided) {
         const icedNow = stock.iceKg + EPS >= iceGlass;
@@ -204,19 +239,24 @@ export function simulateDay(state, opts) {
   fees = round2(fees);
   const total = round2(goods + ads + fees);
 
-  const reputation = reputationAfter(state.reputation, count, served);
+  const reputation = clamp(reputationAfter(state.reputation, count, served) + (special ? SPECIAL_REPUTATION : 0));
+  const end = stock;
   const report = {
     day, revenue, glassesSold: sold,
     clientsLost: count.price + count.stock + count.wait,
     lostReasons: { price: count.price, stock: count.stock, wait: count.wait },
+    away: count.away,
     tips, fees,
     costs: { goods, ads, fees, total },
-    breakEvenGlasses: Math.ceil(total / price - EPS),
+    breakEvenGlasses: Math.ceil(total / paid - EPS),
     wasted: { glasses: wastedGlasses, lemonsKg: 0, iceKg: Math.round(meltedKg * 1e6) / 1e6, luxe: 0 },
     reputationEnd: reputation,
     remarks: remarksOf(count, eq.stand, served),
     deliveryMinute: opts.deliveryMinute,
     perHour,
+    special,
+    stockEnd: { lemonsKg: Math.round(lemonKg(end) * 1e6) / 1e6, sugarKg: end.sugarKg, cups: end.cups, iceKg: end.iceKg },
+    middle: { temp: slots[1].temp, demandClass: demandClass(slots[1]) },
   };
   return { stock, money: state.money + revenue + tips - fees, reputation, report, timeline };
 }
