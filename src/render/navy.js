@@ -96,8 +96,10 @@ export function spectatorPose(s, m, dur) {
 // points clés (minute, position monde), interpolés en Catmull-Rom ; de 12 à 22 : hors de vue (virage au-dessus du Havre)
 const BOW = toWorld([133, DECK_Y + 2, 4]);
 const RAF_KEYS = [[2, BOW], [4, [1450, 160, 3120]], [8, [1100, 700, 5000]], [12, [2600, 1500, 9000]], [22, [7000, 900, 9500]],
-  [28, [4600, 380, 4700]], [34, [2600, 180, 2500]], [40, [1050, 78, 830]], [44, [420, 56, 190]], [47, [55, 48, 42]], [49, [-200, 52, 32]],
-  [52, [-620, 105, 60]], [56, [-1400, 380, 250]], [60, [-2400, 900, 600]], [64, [-3400, 1400, 1100]]]; // passage le long de la plage, vers l'ouest
+  [28, [4600, 380, 4700]], [34, [2600, 180, 2500]], [40, [1300, 70, 700]], [44, [520, 36, 230]], [47, [60, 32, 185]], [49, [-260, 38, 190]],
+  [52, [-700, 100, 230]], [56, [-1500, 380, 380]], [60, [-2500, 900, 700]], [64, [-3500, 1400, 1100]]];
+// passage bas le long du bord de l'eau, d'est en ouest, à 30 m : il traverse le ciel de la vue de jeu (au-dessus de la plage même,
+// il passerait au-dessus du cadre de la caméra de jeu)
 function catmull(keys, m) {
   let i = 0; while (i < keys.length - 2 && m > keys[i + 1][0]) i++;
   const p0 = keys[Math.max(0, i - 1)][1], p1 = keys[i][1], p2 = keys[i + 1][1], p3 = keys[Math.min(keys.length - 1, i + 2)][1];
@@ -123,7 +125,7 @@ export function rafalePose(m) {
 }
 
 // ---------- appontages ----------
-export const TD0 = 8, TD_GAP = 2.6, ROLL = 0.5, PARK = 2.4;
+export const TD0 = 8, TD_GAP = 2.6, ROLL = 4 / 3, PARK = 2.4; // ROLL : arrêt en 80 m depuis 120 m par minute de jeu
 export const deckDur = (jets) => TD0 + TD_GAP * (jets - 1) + PARK + 1.5;
 /** Avions de l'appontage à la minute m : [{k, pos, dir, pitch, gear, landed}] (absents avant l'approche et après le parcage). */
 export function deckPose(it, m) {
@@ -132,7 +134,7 @@ export function deckPose(it, m) {
     const td = TD0 + TD_GAP * k, dt = m - td;
     if (dt < -TD0 || dt > PARK) continue;
     if (dt < 0) { // approche : en ligne sur la pente de 4°, de 2,8 km derrière la poupe
-      const d = -dt * 350;
+      const u = -dt / TD0, d = 960 * u + 1840 * u * u; // 2,8 km en 8 minutes, en ralentissant jusqu'à 120 m par minute au toucher
       out.push({k, pos:[TOUCH[0] - LAND_DIR[0] * d, TOUCH[1] + d * GLIDE, TOUCH[2] - LAND_DIR[2] * d], dir:LAND_DIR, pitch:0.12, gear:true, landed:false});
     } else { // toucher, la crosse accroche un brin : arrêt en 80 m, puis roulage lent vers l'avant
       const s = dt < ROLL ? 80 * (1 - (1 - dt / ROLL) ** 2) : 80 + (dt - ROLL) * 12;
@@ -214,6 +216,9 @@ function arrivalAt(i) { let t = 0; for (let k = 1; k <= i; k++) { t += Math.abs(
 const T3 = () => globalThis.CAM.P3;
 const cache = new Map();
 const once = (key, make) => { let v = cache.get(key); if (v === undefined) { v = make(); cache.set(key, v); } return v; };
+// versions cuites : une par lumière (heure, temps) ; les plus anciennes sont oubliées
+const baked = new Map();
+const onceLit = (key, make) => { let v = baked.get(key); if (v === undefined) { if (baked.size >= 24) baked.delete(baked.keys().next().value); v = make(); baked.set(key, v); } return v; };
 const HAZE = {sun:0.42, cloud:0.55, rain:0.8};
 const lightOf = (it, m, api) => lightAt(api.day(), it.w || FALLBACK_W, it.t + m);
 const FALLBACK_W = {slots:[{temp:24, rain:false, sky:'sun'}, {temp:24, rain:false, sky:'sun'}, {temp:24, rain:false, sky:'sun'}]};
@@ -221,10 +226,10 @@ const hazeOf = (L) => (L.phase === 'night' ? 0.75 : L.phase === 'dusk' ? 0.55 : 
 const place = (mesh, p) => T3().transform(mesh, {ry:yawOf(p.dir), rz:p.pitch || 0, rx:p.roll || 0, t:p.pos});
 const EYE = [-10, 5.2, -6];
 /** Porte-avions de loin, cuit pour la lumière L (mis en cache par heure). */
-const farCarrier = (L, lod) => once(`cdg|${lod}|${L.key}`, () => bake(T3().transform(lod === 'mid' ? cdgMid(T3()) : cdgFar(T3()), {ry:Math.PI, t:SHIP}), EYE,
+const farCarrier = (L, lod) => onceLit(`cdg|${lod}|${L.key}`, () => bake(T3().transform(lod === 'mid' ? cdgMid(T3()) : cdgFar(T3()), {ry:Math.PI, t:SHIP}), EYE,
   {light:L.light, ambient:L.ambient, fog:L.fog, haze:hazeOf(L)}));
 const litCarrier = (lod) => once(`cdg-lit|${lod}`, () => T3().transform(lod === 'full' ? cdgMesh(T3()) : cdgMid(T3()), {ry:Math.PI, t:SHIP}));
-const farJet = (L, ab) => once(`jet|${ab}|${L.key}`, () => bake(rafaleFar(T3(), ab), [0, 30, -60], {light:L.light, ambient:L.ambient, fog:L.fog, haze:hazeOf(L)}));
+const farJet = (L, ab) => onceLit(`jet|${ab}|${L.key}`, () => bake(rafaleFar(T3(), ab), [0, 30, -60], {light:L.light, ambient:L.ambient, fog:L.fog, haze:hazeOf(L)}));
 const nearJet = (ab, gear) => once(`jet-near|${ab}|${gear}`, () => rafaleMesh(T3(), ab, gear));
 const midJet = (ab) => once(`jet-mid|${ab}`, () => rafaleFar(T3(), ab));
 const WARM = [() => litCarrier('mid'), () => midJet(false), () => midJet(true), () => nearJet(false, true), () => nearJet(true, true), () => nearJet(true, false), () => litCarrier('full')];
@@ -325,10 +330,8 @@ function steamPuff(g) { g.globalAlpha = 0.7; g.fillStyle = '#ffffff'; g.beginPat
 function drawDeck(it, m, api) {
   const L = lightOf(it, m, api), jets = deckPose(it, m);
   if (jets.length) solid(api, L, jets.map((j) => jetMesh(api, L, j)));
-  const landed = jets.filter((j) => j.landed);
   if (!api.flying()) { // les jumelles suivent l'avion qui approche, puis le pont
-    const next = jets.find((j) => !j.landed);
-    binoculars(api, (g) => insetRender(g, L, next ? lerpV(TOUCH, next.pos, 0.6) : (landed[0]?.pos || TOUCH), jets));
+    binoculars(api, (g) => insetRender(g, L, deckAim(it, m, jets), jets));
   }
   // le curieux aux jumelles commente le premier appontage
   const first = TD0 + 0.6;
@@ -368,9 +371,16 @@ function binoculars(api, render) {
     g.restore();
   });
 }
-const INSET_EYE = [2.3, 2.2, 9.6];
+const INSET_EYE = [2.3, 2.2, 9.6], INSET_FOV = 6.5;
+/** Visée des jumelles : l'avion suivi (le premier qui n'a pas fini de rouler), puis le pont quand il en approche. */
+export function deckAim(it, m, jets = deckPose(it, m)) {
+  const j = jets.find((x) => !x.landed || m - (TD0 + TD_GAP * x.k) < ROLL);
+  if (!j) return TOUCH;
+  const d = Math.hypot(j.pos[0] - TOUCH[0], j.pos[2] - TOUCH[2]);
+  return lerpV(j.pos, TOUCH, j.landed ? 0.5 : Math.max(0, Math.min(0.5, (600 - d) / 1200)));
+}
 function insetRender(g, L, target, jets) {
-  const T = T3(), cam = T.camera(INSET_EYE, target, 4.2);
+  const T = T3(), cam = T.camera(INSET_EYE, target, INSET_FOV);
   const sk = g.createLinearGradient(0, 0, 0, 540); L.sky.forEach((c, i) => sk.addColorStop(i / (L.sky.length - 1), c));
   g.fillStyle = sk; g.fillRect(0, 0, 960, 540);
   const dir = norm([target[0] - INSET_EYE[0], 0, target[2] - INSET_EYE[2]]), hz = T.project([INSET_EYE[0] + dir[0] * 9000, -2.55, INSET_EYE[2] + dir[2] * 9000], cam);
@@ -458,13 +468,13 @@ function drawVendor(it, m, api) {
 export function navyFlight(it, m) {
   if (it.kind === 'nh90' && m >= NH.down && m < NH.down + 14) return frameFlight([HOVER[0], 4.5, HOVER[2]], {from:[-16, 7, 8], fov:56, hold:6, kind:'nh90'});
   if (it.kind === 'rafale' && m >= RAF.pass - 14 && m < RAF.pass - 6) return chaseFlight(it);
-  if (it.kind === 'deck' && it.film && m >= 1 && m < 4) return frameFlight(toWorld([-60, 14, -10]), {from:toWorld([-330, 70, 170]), fov:42, hold:7, kind:'appontage'});
+  if (it.kind === 'deck' && it.film && m >= 1 && m < 4) return frameFlight(toWorld([-150, 22, -10]), {from:toWorld([-260, 55, 330]), fov:45, hold:7, kind:'appontage'});
   return null;
 }
 
 // Vol du passage du Rafale : le drone se poste au-dessus de la plage, suit l'avion des yeux jusqu'à ce qu'il soit passé
 // (minute du jeu lue au dessin de l'item : juste en avance rapide aussi), puis revient à la caméra de jeu.
-export const CHASE_AT = {pos:[-70, 22, 150], fov:62}, CHASE_IN = 2.5, CHASE_OUT = 2.5, CHASE_MAX = 16;
+export const CHASE_AT = {pos:[-60, 18, 95], fov:62}, CHASE_IN = 2.5, CHASE_OUT = 2.5, CHASE_MAX = 16;
 const smooth = (u) => { const k = Math.max(0, Math.min(1, u)); return k * k * (3 - 2 * k); };
 // La durée se lit à chaque image : le vol finit CHASE_OUT secondes après le passage (ou au bout de CHASE_MAX secondes).
 // Le temps écoulé vient de l'horloge réelle (clock) : la scène échantillonne aussi le trajet (choix du décor en vol).

@@ -5,9 +5,10 @@ import { readFileSync } from 'node:fs';
 import { planDay, createAnims, bubbleLines, BUBBLE_MAX } from '../src/render/anims.js';
 import { unregisterAnimations, registered, moduleRng, flightRegistered, soundRegistered } from '../src/render/registry.js';
 import { planNavy, rafalePose, deckPose, nhPose, vendorPose, spectatorPose, navyFlight, navyTexts, heliPoint,
-  SHIP, TOUCH, HOVER, RAF, NH, DAY_END, NAVY_N, deckDur, TD0, TD_GAP, drawNavy, chaseFlight, CHASE_OUT } from '../src/render/navy.js';
+  SHIP, TOUCH, HOVER, RAF, NH, DAY_END, NAVY_N, deckDur, TD0, TD_GAP, deckAim, drawNavy, chaseFlight, CHASE_OUT } from '../src/render/navy.js';
 import { rafaleMesh, rafaleFar, cdgMesh, cdgMid, cdgFar, nh90Body, nh90Rotor, bake, NH_DOOR } from '../src/render/navy-art.js';
 import { summerEvents } from '../src/sim/events.js';
+import { CAMERA } from '../src/render/camera.js';
 import { initialState } from '../src/sim/game.js';
 import { simulateDay } from '../src/sim/day.js';
 import { createRng } from '../src/sim/rng.js';
@@ -89,8 +90,11 @@ test('Rafale : catapulté depuis la proue, hors de vue au-dessus du Havre, passa
   assert.equal(rafalePose(16).phase, 'off');
   let best = Infinity, at = 0;
   for (let m = 22; m < RAF.end; m += 0.05) { const p = rafalePose(m); assert.equal(p.phase, 'air');
-    const d = Math.hypot(p.pos[0], p.pos[2] - 30); if (d < best) { best = d; at = m; } }
-  assert.ok(best < 60, `passe au-dessus de la plage (${best.toFixed(0)} m)`);
+    const d = Math.hypot(p.pos[0], p.pos[2] - 4); if (d < best) { best = d; at = m; } }
+  assert.ok(best < 220 && rafalePose(at).pos[2] > 72, `passe le long du bord de l'eau, devant le stand (${best.toFixed(0)} m)`);
+  const cam = T.camera(CAMERA.pos, CAMERA.target, CAMERA.fov), on = [];
+  for (let m = RAF.pass - 3; m < RAF.pass + 1; m += 0.25) { const q = T.project(rafalePose(m).pos, cam); if (q && q[0] > 0 && q[0] < 960 && q[1] > 60 && q[1] < 200) on.push(m); }
+  assert.ok(on.length >= 6, `traverse le ciel de la vue de jeu (${on.length})`);
   assert.ok(Math.abs(at - RAF.pass) < 1.5, `au plus près vers la minute ${RAF.pass} (${at.toFixed(1)})`);
   const low = rafalePose(at);
   assert.ok(low.pos[1] > 30 && low.pos[1] < 80, `basse altitude (${low.pos[1].toFixed(0)} m)`);
@@ -115,6 +119,12 @@ test('appontages : en ligne sur la pente, toucher à l\'arrière du pont, arrêt
   assert.ok(deckPose(it, last - 0.1).some((j) => j.k === 2 && !j.landed));
   assert.deepEqual(deckPose(it, deckDur(3) - 0.01), [], 'tous rangés avant la fin');
   assert.ok(deckPose(it, TD0 + TD_GAP - 1).filter((j) => !j.landed).length >= 1 && deckPose(it, TD0 + 0.1).some((j) => j.landed), 'en ligne : l\'un a touché, l\'autre suit');
+  // jumelles : elles suivent l'avion qui approche, puis visent le pont au toucher
+  const far = deckPose(it, 1).find((j) => j.k === 0), aim = deckAim(it, 1);
+  assert.ok(Math.hypot(aim[0] - far.pos[0], aim[2] - far.pos[2]) < 1, 'loin : sur l\'avion');
+  const at = deckAim(it, TD0 + 0.2); assert.ok(Math.hypot(at[0] - TOUCH[0], at[2] - TOUCH[2]) < 60, 'au toucher : sur le pont');
+  const v0 = (deckPose(it, TD0 - 0.01)[0].pos[0] - TOUCH[0]) / 0.01, v1 = (TOUCH[0] - deckPose(it, TD0 + 0.01)[0].pos[0]) / 0.01;
+  assert.ok(Math.abs(v0 - v1) < 15 && v0 > 100 && v0 < 140, `vitesse continue au toucher (${v0.toFixed(0)}, ${v1.toFixed(0)} m/min)`);
 });
 
 test('NH90 : stationnaire au-dessus de la plage, commandos à la corde, tous remontés avant le départ', () => {
