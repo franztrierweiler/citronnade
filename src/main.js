@@ -22,7 +22,7 @@ import { showBI } from './ui/bi.js';
 import { franzEveningNotes } from './ui/franz.js';
 import { eventsOn } from './sim/events.js';
 import { resolutionQuery } from './render/dpr.js';
-import { createTour, tourDue } from './ui/tour.js';
+import { createTour, tourDue, slateTourDue } from './ui/tour.js';
 import { flightPath, autoFlightDue, flightKind } from './render/drone-view.js';
 import { eveningNews, suggestionContext, suggestionSteps } from './flow.js';
 import { nextSuggestion } from './sim/suggest.js';
@@ -226,6 +226,15 @@ function replan() {
 // Ardoise réglable : dès le jour 2, ou le jour 1 après le plan rapproché du maire (acquis pour la journée).
 let slateOn = false;
 const slateReady = () => (slateOn ||= slateOpen(game, anims.items, clock.minute, anims.zooming));
+// Jour 1 : explications de l'ardoise dès qu'elle s'ouvre (après le maire), horloge arrêtée pendant la série.
+let slateTourShown = false;
+function stepSlateTour() {
+  if (!today || tour.active || zoomWait || anims.zooming || panelOpen || asking || mini?.phase === 'play' || userPause || night) return;
+  if (!slateTourDue(game.day, parcoursOn, slateReady(), slateTourShown)) return;
+  slateTourShown = true;
+  refreshHud(true); // ardoise visible avant la bulle
+  tour.start('slate');
+}
 
 function refreshHud(force) {
   if (!today) return;
@@ -268,6 +277,7 @@ function frame(now) {
     if (today.result.timeline.some((e) => e.type === 'buy' && e.t > prev && e.t <= clock.minute)) audio.till();
     daySounds(prev, clock.minute, now);
     refreshHud(false);
+    stepSlateTour();
   }
   stepToasts(now);
   stepSuggest();
@@ -488,7 +498,7 @@ reorder.addEventListener('click', () => { if (!panelOpen && clock.minute < TIMES
 // ---------- journée ----------
 function beginDay(state) {
   slateZoom.cancel();
-  slateOn = false;
+  slateOn = false; slateTourShown = false;
   const o = openDay(state);
   today = o.day; game = o.state;
   prevReport = game.history[game.history.length - 1] ?? null;

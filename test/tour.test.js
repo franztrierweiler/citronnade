@@ -54,3 +54,13 @@ test('explications : le jour 1, aide « explications », hors parcours rapide', 
 test('température : une seule espace (insécable) avant °C', () => {
   assert.match(tempText(21.4), /^21\s°C$/u); assert.doesNotMatch(tempText(21), /\s\s/);
 });
+
+test('série de l\'ardoise : l\'ardoise puis + et −, lancée le jour 1 une fois l\'ardoise ouverte', async () => {
+  const { slateTourDue } = await import('../src/ui/tour.js');
+  assert.deepEqual(targets('slate'), ['.slate-ctl .slate', '.slate-ctl .plus']);
+  assert.equal(slateTourDue(1, false, true, false), true);
+  assert.equal(slateTourDue(1, false, false, false), false, 'ardoise encore cachée');
+  assert.equal(slateTourDue(1, false, true, true), false, 'déjà montrée');
+  assert.equal(slateTourDue(1, true, true, false), false, 'parcours rapide');
+  assert.equal(slateTourDue(2, false, true, false), false, 'jour 2');
+});
