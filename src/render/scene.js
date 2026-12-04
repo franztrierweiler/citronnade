@@ -10,6 +10,7 @@ import { drawCamille } from './camille.js';
 import { rampMeshes } from './truck.js';
 import { landingPath, mastMeshes, flagMeshes, flagMesh, postMeshes, postFlagTop, beachLife, lifeguardFlag, FLAG_COLOR, POST } from './drone-view.js';
 import { replacePlanters } from './planter.js';
+import { phraseAt } from './phrases.js';
 
 import { CAMERA } from './camera.js';
 export { CAMERA };
@@ -17,7 +18,8 @@ const GAME_MIN_S = 300 / 720;          // secondes réelles par minute de jeu (u
 export const SPEED = 1.2 * GAME_MIN_S; // 1,2 m/s en mètres par minute de jeu
 const STEP = 1.2 / SPEED;              // durée pour avancer d'une place dans la file
 const DUSK_H = 0.75;                   // crépuscule de 45 minutes
-const REASONS = {price:'Trop cher !', stock:'Plus de verres ?', wait:'J\'ai attendu longtemps !'};
+const REASONS = {price:'price', stock:'stock', wait:'wait', away:'away'}; // motif de départ -> situation (phrases.js)
+const reasonSay = (c) => (REASONS[c.reason] ? phraseAt(REASONS[c.reason], c.id) : null);
 
 // ---------- lumière ----------
 
@@ -177,7 +179,7 @@ export function clientPos(cs, c, m) {
   const target = [queueX(cs, c, c.arrive), QUEUE_Z], pin = [[target[0] + c.side * 40, c.lane], [target[0], c.lane], target];
   const t0 = c.arrive - lenOf(pin) / SPEED;
   const res = (p, state, d) => ({x:p[0], z:p[1], state, cup:state === 'leave' && c.outcome === 'buy',
-    bubble:state === 'leave' && c.outcome === 'leave' && m - c.end < 6 ? (c.say !== undefined ? c.say : REASONS[c.reason]) || null : null, step:Math.floor(d / 0.6) % 2});
+    bubble:state === 'leave' && (c.outcome === 'leave' || c.say) && m - c.end < 6 ? (c.say !== undefined ? c.say : reasonSay(c)) || null : null, step:Math.floor(d / 0.6) % 2});
   if (m < t0) return res(pin[0], 'hidden', 0);
   if (m < c.arrive) { const d = (m - t0) * SPEED; return res(along(pin, d), 'walk', d); }
   if (m < c.end) return res([queueX(cs, c, m), QUEUE_Z], 'queue', 0);

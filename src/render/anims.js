@@ -7,6 +7,7 @@ import { truckPose, truckBox, TRUCK, vanMeshes, lettering } from './truck.js';
 import { planGestures, gestureAt, planLunch } from './gestures.js';
 import { drawCamille, mealAt } from './camille.js';
 import { rainGear } from './people.js';
+import { pickPhrase, langOf } from './phrases.js';
 
 export const ANIM_NUMBERS = [1, 2, 3, 4, 5, 8, 9, 15, 20, 21, 36, 39, 42, 48, 61, 62, 65, 66, 72, 73, 76, 78, 80, 81, 100, 103, 104, 106, 109, 110, 112, 256];
 // animations d'ambiance planifiées : pas deux fois en moins de 3 jours ; forcées après 6 jours d'absence
@@ -168,6 +169,8 @@ const dialogueDur = (steps) => 2 * VISIT + steps.reduce((s, st) => s + (st.zoom 
  */
 export function planDay(day, state, report, timeline, ctx) {
   const rand = ctx.rand, items = [], used = new Set(), says = new Map();
+  // répliques des clients (phrases.js) : générateur à part, le plan des animations ne change pas
+  const pr = createRng((state.seed | 0) * 13 + day * 7 + 3), memo = {}, ph = (k) => pickPhrase(k, pr, {memo});
   for (const [n, days] of ctx.last) ctx.last.set(n, days.filter((d) => d < day)); // replanifier un jour efface ses traces
   const slots = state.weather[day - 1].slots, tomorrow = state.weather[day];
   const rainAt = (t) => slots[slotOf(t)].rain;
@@ -199,7 +202,7 @@ export function planDay(day, state, report, timeline, ctx) {
     visit(256, 'maire', 300, [{who:'v', text:TX.maire[0]}, {who:'v', text:TX.maire[1]}, {who:'c', text:TX.maire[2]}, {zoom:true}, {who:'v', text:TX.maire[3]}],
       {zoom:true, zoomAt:300 + VISIT + 3 * BUB, text:priceText(state.price)});
     let lastAsk = -Infinity; // « C'est combien ? » avant l'ardoise, un toutes les 15 minutes au plus
-    for (const e of timeline) if (e.type === 'ask' && e.t < 300 && e.t - lastAsk >= 15 && !used.has(e.clientId)) { lastAsk = e.t; add({n:256, kind:'ask', clientId:e.clientId, t:e.t, dur:4}); }
+    for (const e of timeline) if (e.type === 'ask' && e.t < 300 && e.t - lastAsk >= 15 && !used.has(e.clientId)) { lastAsk = e.t; add({n:256, kind:'ask', clientId:e.clientId, t:e.t, dur:4, text:ph('ask')}); }
   }
 
   // n° 72 : livraison de M. Ranvel, une réplique différente chaque jour
@@ -249,7 +252,7 @@ export function planDay(day, state, report, timeline, ctx) {
   // début de pluie (73) ; plus de 32 °C (76)
   slots.forEach((s, k) => {
     if (s.rain && (k === 0 || !slots[k - 1].rain)) add({n:73, t:k * 240 + 2, dur:16});
-    if (!s.rain && s.temp > 32) { let best = k * 240 + 60; for (let t = k * 240 + 20; t < k * 240 + 200; t++) if (queueAt(t) > queueAt(best)) best = t; add({n:76, t:best, dur:20}); }
+    if (!s.rain && s.temp > 32) { let best = k * 240 + 60; for (let t = k * 240 + 20; t < k * 240 + 200; t++) if (queueAt(t) > queueAt(best)) best = t; add({n:76, t:best, dur:20, text:ph('hot')}); }
   });
   // rupture de stock (112)
   const out = clients.find((c) => c.outcome === 'leave' && c.reason === 'stock');
@@ -287,9 +290,9 @@ export function planDay(day, state, report, timeline, ctx) {
     if (c && Math.abs(c.arrive - lucienT) <= 40) add({n:20, clientId:c.id, t:Math.max(0, c.end - BUB), dur:BUB + 3});
   }
   // touriste anglais (15)
-  for (const c of buyers.filter((x) => x.foreign && free(x)).slice(0, 2)) add({n:15, clientId:c.id, t:Math.max(0, c.end - 5), dur:6, text:qty.get(c.id) > 1 ? TX.en2 : TX.en1});
+  for (const c of buyers.filter((x) => x.foreign && free(x)).slice(0, 2)) add({n:15, clientId:c.id, t:Math.max(0, c.end - 5), dur:6, text:ph(langOf(c.id) + (qty.get(c.id) > 1 ? '_order2' : '_order'))});
   // verre de luxe (5)
-  if (state.stock?.luxe > 0) { const c = buyers.find(free); if (c) add({n:5, clientId:c.id, t:c.end, dur:BUB}); }
+  if (state.stock?.luxe > 0) { const c = buyers.find(free); if (c) add({n:5, clientId:c.id, t:c.end, dur:BUB, text:ph('taste')}); }
   // réputation haute : un client revient avec un ami (4)
   const rep = report ? report.reputationEnd : state.reputation;
   if (rep >= 70) {
@@ -297,14 +300,14 @@ export function planDay(day, state, report, timeline, ctx) {
     if (c) add({n:4, clientId:c.id, t:Math.max(0, c.end - BUB), dur:BUB});
   }
   // client qui hésite puis achète (1)
-  for (const c of buyers.filter(free).filter((_, i) => i % 7 === 3).slice(0, 2)) add({n:1, clientId:c.id, t:Math.max(0, c.end - 5), dur:6});
+  for (const c of buyers.filter(free).filter((_, i) => i % 7 === 3).slice(0, 2)) add({n:1, clientId:c.id, t:Math.max(0, c.end - 5), dur:6, text:ph(qty.get(c.id) > 1 ? 'order2' : 'order')});
   // file longue : le dernier abandonne (3)
   const leaves = clients.filter((c) => c.outcome === 'leave' && free(c));
-  for (const c of leaves.filter((x) => x.reason === 'wait' && queueAt(x.end - 0.5) >= 3).slice(0, 2)) { add({n:3, clientId:c.id, t:c.end, dur:BUB}); says.set(c.id, TX.wait); }
+  for (const c of leaves.filter((x) => x.reason === 'wait' && queueAt(x.end - 0.5) >= 3).slice(0, 2)) { add({n:3, clientId:c.id, t:c.end, dur:BUB}); says.set(c.id, ph('wait')); }
   // trop cher (2) ; sans TPE, pas de monnaie (8)
   const pricey = leaves.filter((x) => x.reason === 'price' && free(x));
   if (!state.equipment?.tpe && pricey.length && rand() < 0.5) { const c = pricey.shift(); add({n:8, clientId:c.id, t:c.end, dur:BUB}); says.set(c.id, TX.nochange); }
-  for (const c of pricey.slice(0, 3)) { add({n:2, clientId:c.id, t:c.end, dur:BUB}); says.set(c.id, TX.price); }
+  for (const c of pricey.slice(0, 3)) { add({n:2, clientId:c.id, t:c.end, dur:BUB}); says.set(c.id, ph('price')); }
 
   // repas de midi (gestes de Camille) ; certains jours, la grand-mère l'apporte (si elle n'est pas déjà venue)
   const lunch = planLunch(timeline, rand);
@@ -313,7 +316,17 @@ export function planDay(day, state, report, timeline, ctx) {
     lunch.t = Math.max(lunch.t, it.t + it.dur - VISIT);
   } else lunch.mamie = false;
   items.sort((a, b) => a.t - b.t);
-  const annotated = timeline.map((e) => (e.type === 'leave' && says.has(e.clientId) ? {...e, say:says.get(e.clientId)} : e));
+  // autres départs : réplique du motif ; un acheteur sur quatre remercie ou parle du temps (un étranger, dans sa langue)
+  const windy = (state.weather[day - 1].bulletin?.wind || 0) >= 3;
+  for (const c of clients) {
+    if (says.has(c.id) || used.has(c.id)) continue;
+    if (c.outcome === 'leave' && ['price', 'stock', 'wait', 'away'].includes(c.reason)) says.set(c.id, ph(c.reason));
+    else if (c.outcome === 'buy' && pr() < 0.25) {
+      const s = slots[slotOf(c.end)], sky = s.temp >= 30 ? 'hot' : s.temp < 20 ? 'cloud' : windy ? 'wind' : 'thanks';
+      says.set(c.id, c.foreign ? ph(langOf(c.id) + '_thanks') : ph(!s.rain && pr() < 0.4 ? sky : 'thanks'));
+    }
+  }
+  const annotated = timeline.map((e) => ((e.type === 'leave' || e.type === 'buy') && says.has(e.clientId) ? {...e, say:says.get(e.clientId)} : e));
   return {items, timeline:annotated, lunch};
 }
 
@@ -390,7 +403,7 @@ export function createAnims(scene, rng) {
       const p = along(path, d); cam.pos = [p[0], 0, p[1]]; if (d < L) cam.draw = A.camilleSkate;
       return;
     }
-    if (it.n === 256 && k === 'ask') { const c = clients.find((x) => x.id === it.clientId); if (c) { const p = clientPos(clients, c, it.t + m); if (p.state !== 'hidden') say([p.x, clientH(c.id) + 0.35, p.z], TX.ask, c.id); } return; }
+    if (it.n === 256 && k === 'ask') { const c = clients.find((x) => x.id === it.clientId); if (c) { const p = clientPos(clients, c, it.t + m); if (p.state !== 'hidden') say([p.x, clientH(c.id) + 0.35, p.z], it.text || TX.ask, c.id); } return; }
     if (it.n === 256 && (k === 'police' || k === 'maire')) {
       const spr = actor(it, () => A.personSprite(k === 'police' ? A.POLICE : A.MAIRE, k));
       visitor(it, m, spr, it.steps);
@@ -451,7 +464,7 @@ export function createAnims(scene, rng) {
           spr.pos = [x, 0, z]; spr.o.walk = Math.floor(m * 2) % 2 === 0; extras.push(spr);
           extras.push(A.fan([x + 0.12, spr.h * 0.72, z - 0.05], m + i)); if (!firstQ) firstQ = [x, spr.h + 0.35, z];
         }
-        if (m < BUB + 2) say(firstQ, TX.hot, 76);
+        if (m < BUB + 2) say(firstQ, it.text || TX.hot, 76);
         return;
       }
       case 80: { // coucher de soleil : des promeneurs s'arrêtent face à la mer
@@ -519,9 +532,9 @@ export function createAnims(scene, rng) {
     const p = clientPos(clients, c, it.t + m); if (p.state === 'hidden') return;
     const head = [p.x, clientH(c.id) + 0.35, p.z];
     switch (it.n) {
-      case 1: say(head, TX.buy, c.id); return;
+      case 1: say(head, it.text || TX.buy, c.id); return;
       case 4: say(head, TX.friend, c.id); return;
-      case 5: say(head, TX.luxe, c.id); extras.push(A.thumb([p.x + 0.25, clientH(c.id) * 0.85, p.z - 0.05])); return;
+      case 5: say(head, it.text || TX.luxe, c.id); extras.push(A.thumb([p.x + 0.25, clientH(c.id) * 0.85, p.z - 0.05])); return;
       case 9: say(camHead(), TX.thanks, 'camille'); if (m < 2.5) extras.push(A.coin([p.x + (-1.0 - p.x) * m / 2.5, TABLE_Y + 0.6 * Math.sin(Math.PI * m / 2.5), 3.4])); extras.push(A.jar([-0.75, TABLE_Y, 3.35])); return;
       case 15: say(head, it.text, c.id); return;
       case 20: if (m < BUB) say(head, TX.usual, c.id); if (m >= 3) say(camHead(), TX.lucien, 'camille'); return;

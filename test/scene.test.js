@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sunsetHour, nightLevel, skyKind, lightAt, buildClients, clientPos, queueSlot, SPEED, placeBubbles, bubbleLines, avoidBox } from '../src/render/scene.js';
+import { PHRASES } from '../src/render/phrases.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≉ ${b}`);
 
@@ -64,7 +65,7 @@ test('client : arrive de ±40 m à 1,2 m/s, attend, avance dans la file, repart 
   near(clientPos(cs, c2, 104 + 2.4).x, 1.5); // a avancé d'une place en 2,4 min
   const mid = clientPos(cs, c2, 104 + 1.2).x; assert.ok(mid > 1.5 && mid < 2.6);
   const out = clientPos(cs, c1, 110); assert.equal(out.state, 'leave'); assert.equal(out.cup, true); near(Math.abs(out.x - 1.5) + Math.abs(out.z - 3.4), 3, 1e-6); // recule vers l'allée puis longe la promenade
-  assert.equal(clientPos(cs, c3, 108).cup, false); assert.equal(clientPos(cs, c3, 108).bubble, 'Trop cher !');
+  assert.equal(clientPos(cs, c3, 108).cup, false); assert.ok(PHRASES.price.includes(clientPos(cs, c3, 108).bubble)); // réplique du motif (phrases.js)
   assert.equal(clientPos(cs, c1, 104 + 200).state, 'hidden');
 });
 

@@ -1,0 +1,189 @@
+// Répliques des clients, rangées par situation (cdc/repliques.md § 2 à 5, enrichies).
+// Données pures, sans dépendance : lues par la scène (bulles) et par la simulation (remarques du bilan).
+// Chaque réplique tient en deux lignes de 42 caractères au plus (bubbleLines, scene.js).
+
+export const PHRASES = {
+  // demander le prix (jour 1, avant l'ardoise)
+  ask: [
+    'C\'est combien ?', 'Combien, le verre ?', 'Ça coûte combien ?', 'Elle est à combien, ta citronnade ?',
+    'Bonjour ! C\'est combien, un verre ?', 'Combien je te dois pour un verre ?', 'Tu la vends combien ?',
+    'Il n\'y a pas de prix ? C\'est combien ?', 'Un verre, ça fait combien ?', 'Quel est le prix, s\'il te plaît ?',
+    'Dis, c\'est combien la citronnade ?', 'Je n\'ai pas vu le prix… Combien ?', 'Combien pour deux verres ?',
+    'C\'est cher, ou pas cher ?', 'Tu fais quel prix, jeune homme ?', 'J\'ai mes pièces. Ça fait combien ?',
+    'Combien de sous pour un verre ?', 'Tu as oublié d\'écrire le prix !', 'Et c\'est combien, tout ça ?',
+    'On paye combien, mon grand ?', 'Un verre coûte combien, monsieur ?', 'Je cherche le prix… C\'est combien ?',
+    'Ça vaut combien, un grand verre ?', 'Le prix, c\'est un secret ?', 'Combien ? J\'ai juste une pièce.',
+    'Elle coûte combien, ta limonade ?',
+  ],
+  // commander un verre (poli, pressé, enfant, grand-parent…)
+  order: [
+    'Une citronnade, s\'il te plaît !', 'Un verre, s\'il te plaît.', 'Bonjour ! Une citronnade, merci.',
+    'J\'en voudrais une, s\'il te plaît.', 'Une bien fraîche, s\'il te plaît !', 'Un verre, vite, j\'ai soif !',
+    'Je veux une citronnade !', 'Une petite citronnade pour moi.', 'Bonjour jeune homme, un verre !',
+    'Mets-m\'en une, mon grand.', 'Un verre, et que ça saute !', 'J\'ai couru jusqu\'ici ! Un verre !',
+    'Une citronnade pour la mamie !', 'Une pour moi, s\'il vous plaît.', 'Il m\'en faut une, tout de suite !',
+    'Allez, je me laisse tenter !', 'Un verre pour la route.', 'Ça sent bon ! J\'en prends une.',
+    'Une citronnade, la plus jaune !', 'Bonjour ! Je peux avoir un verre ?', 'Maman a dit oui ! Une citronnade !',
+    'Pour moi, ce sera une citronnade.', 'Une, s\'il te plaît, avec le sourire !', 'J\'ai gardé mes sous pour ça ! Un verre !',
+    'Un verre, comme hier !', 'Une citronnade bien froide, merci !', 'Je prends un verre, j\'ai la gorge sèche.',
+    'Une pour le papi, s\'il te plaît.', 'Je meurs de soif ! Une, vite !',
+  ],
+  // commander deux verres
+  order2: [
+    'Deux citronnades, s\'il te plaît !', 'Deux verres, un pour chacun.', 'Une pour moi, une pour ma sœur.',
+    'Deux, s\'il te plaît, on a soif !', 'Deux verres pour les amoureux !', 'Une pour mon papa et une pour moi !',
+    'Deux bien fraîches, merci !', 'On en prend deux, jeune homme.', 'Deux citronnades pour la plage !',
+    'Deux verres, on ne partage pas !', 'Une pour Mamie, une pour moi.', 'Deux, on a couru tout le long !',
+  ],
+  // trop cher
+  price: [
+    'Trop cher !', 'C\'est trop cher pour moi.', 'Oh là là, c\'est cher !', 'À ce prix-là, je bois de l\'eau !',
+    'Hum… un peu cher, quand même.', 'Je n\'ai pas assez de sous.', 'Trop cher pour un petit verre !',
+    'Tu exagères un peu, non ?', 'Ma tirelire dit non !', 'C\'est le prix d\'une glace, ça !',
+    'Je reviendrai quand ce sera moins cher.', 'Cher ! Je vais réfléchir.', 'Aïe, mon porte-monnaie a peur !',
+    'C\'est hors de prix !', 'Ah non, c\'est trop pour moi.', 'Il est en or, ton citron ?',
+    'Bon… une autre fois, peut-être.', 'Pour ce prix, il faudrait deux verres !', 'Trop cher pour mon argent de poche.',
+    'Je préfère garder mes pièces.', 'Houlà, ce prix me donne chaud !', 'Mamie dit que c\'est trop cher.',
+    'Ça fait beaucoup, pour une citronnade.', 'Moins cher, et je reviens !', 'C\'est cher, quand même…',
+    'Avec ce prix, j\'ai moins soif !',
+  ],
+  // tiède (plus de glace)
+  lukewarm: [
+    'Elle est tiède…', 'Elle n\'est pas très fraîche.', 'Brr… non, elle est chaude !', 'Il manque des glaçons !',
+    'Pas assez froide, dommage.', 'Une citronnade tiède, bof…', 'Elle a pris le soleil, on dirait.',
+    'Tu n\'as plus de glace ?', 'Elle est presque chaude !', 'J\'aime quand c\'est bien glacé…',
+    'Hum, tiède comme mon bain !', 'Avec un glaçon, ce serait mieux.', 'Elle est bonne, mais pas froide.',
+    'Pas fraîche du tout, aujourd\'hui.', 'Oh, elle est tiédasse !', 'Il fait chaud, et elle aussi !',
+    'Un peu de glace, la prochaine fois ?', 'Elle ne rafraîchit pas beaucoup.', 'Je la voulais plus froide.',
+    'Tiède… comme l\'eau de la mer !', 'Où sont passés les glaçons ?', 'Moins bonne quand elle n\'est pas froide.',
+  ],
+  // attente trop longue
+  wait: [
+    'J\'ai attendu longtemps !', 'J\'ai assez attendu, je m\'en vais !', 'C\'est long, trop long !',
+    'Je n\'ai pas toute la journée !', 'Tant pis, j\'abandonne.', 'Ça n\'avance pas, cette file !',
+    'Mes amis m\'attendent, j\'y vais.', 'Ouh là, quelle queue !', 'Je reviendrai plus tard…',
+    'À force d\'attendre, j\'ai encore plus soif !', 'Ma glace va fondre, je pars !', 'On attend depuis des heures !',
+    'Trop de monde, je passe mon tour.', 'Je ne vais pas attendre tout l\'après-midi.', 'J\'ai mal aux pieds, j\'abandonne.',
+    'Ma serviette m\'attend sur la plage.', 'Je reviendrai quand il y aura moins de monde.', 'Pfff, c\'est long !',
+    'Le bus part, je ne peux plus attendre.', 'Il faudrait presser plus vite !',
+    'J\'aurais eu le temps de faire un château de sable !', 'Je m\'endors dans cette file !',
+    'Ça fait dix minutes que j\'attends !', 'Les citrons poussent moins vite que ça !',
+  ],
+  // plus de verres ni de stock
+  stock: [
+    'Plus de verres ?', 'Plus rien ? Oh non !', 'Il n\'y en a plus ? Dommage !', 'Déjà tout vendu ?',
+    'Zut, j\'arrive trop tard !', 'Ton pichet est vide !', 'Plus de citronnade ? Snif !', 'Tu n\'as plus de citrons ?',
+    'J\'aurais dû venir plus tôt !', 'Rien du tout ? Même pas un fond ?', 'Tout le monde a tout bu !',
+    'Je reviendrai demain, alors.', 'Pas de chance, c\'est fini !', 'Plus une goutte ?',
+    'Il faut prévoir plus de citrons !', 'Oh, la table est vide !', 'Tu as tout vendu ? Bravo… mais zut !',
+    'C\'est fini pour aujourd\'hui ?', 'Mon fils voulait goûter… tant pis.', 'Plus de gobelets ? Dommage !',
+    'Tout est parti ? Quel succès !', 'Demain, garde-m\'en un, d\'accord ?',
+  ],
+  // compliments : fraîche, bon goût, joli stand, gentil vendeur
+  fresh: [
+    'Bien fraîche !', 'Ah, qu\'elle est fraîche !', 'Glacée, comme j\'aime !', 'Ça rafraîchit, merci !',
+    'Fraîche comme la mer !', 'Brr, bien froide, parfait !', 'Avec des glaçons, c\'est le top !',
+    'Ça fait du bien, avec ce soleil !', 'Délicieusement fraîche !', 'La plus fraîche de la digue !',
+    'Mmm, toute froide !', 'Ça me donne des frissons, super !',
+  ],
+  taste: [
+    'Mmm, délicieux !', 'Elle est trop bonne !', 'Juste assez sucrée !', 'Le meilleur citron de la côte !',
+    'Comme celle de ma grand-mère !', 'Un vrai goût de citron !', 'Elle pique un peu, j\'adore !',
+    'Tu as une recette secrète ?', 'J\'en reprendrais bien une !', 'Miam ! C\'est fait maison ?',
+    'Elle est super bonne, bravo !', 'Ça, c\'est de la citronnade !',
+  ],
+  stand: [
+    'Super stand !', 'Quel beau stand !', 'Il est joli, ton stand !', 'C\'est toi qui as tout installé ?',
+    'On dirait une vraie boutique !', 'Bravo pour la décoration !', 'Le plus beau stand de Villers !',
+    'Ta table est très chic !', 'Il brille, ton stand !', 'Quelle jolie boutique !',
+  ],
+  seller: [
+    'Merci, jeune homme, tu es poli !', 'Quel gentil vendeur !', 'Tu es courageux, mon grand !',
+    'Bravo, tu travailles bien !', 'Un vendeur avec le sourire !', 'Tu feras un grand commerçant !',
+    'Tu es très sérieux, bravo !', 'Ton service est rapide, merci !', 'Quel garçon aimable !',
+    'Tu travailles tout l\'été ?',
+  ],
+  // remarques d'ambiance : chaleur, vent, nuages
+  hot: [
+    'Quelle chaleur !', 'Il fait chaud, hein ?', 'Ouf, ce soleil tape fort !', 'On cuit, sur cette digue !',
+    'Il fait au moins mille degrés !', 'Vivement l\'ombre !', 'Le sable brûle les pieds !',
+    'Même les mouettes ont chaud !', 'Enfin de l\'ombre !', 'Il fait un temps magnifique !',
+  ],
+  wind: [
+    'Quel vent, aujourd\'hui !', 'Attention, ton gobelet s\'envole !', 'Mon chapeau ! Il veut partir !',
+    'Ça souffle, sur la plage !', 'Idéal pour les cerfs-volants !', 'Le vent m\'a décoiffé !',
+    'Tiens bien ta pancarte !', 'Brr, ce vent frais…',
+  ],
+  cloud: [
+    'Pas beaucoup de soleil, hein ?', 'Les nuages cachent le soleil.', 'Il va pleuvoir, tu crois ?',
+    'Un peu gris, aujourd\'hui…', 'Le soleil joue à cache-cache.', 'Pas de bronzage aujourd\'hui !',
+    'Tiens, un nuage en forme de citron !', 'Un peu frais, pour une citronnade !',
+  ],
+  // remerciements et au revoir
+  thanks: [
+    'Merci, au revoir !', 'Merci beaucoup !', 'Bonne journée, jeune homme !', 'Merci, et bon courage !',
+    'À demain, peut-être !', 'Merci, c\'était parfait.', 'Au revoir, Camille !', 'Merci, mon grand !',
+    'Je reviendrai, promis !', 'Garde la monnaie !', 'Merci, bonne vente !', 'Allez, à bientôt !',
+    'Merci ! Je file à la plage.', 'Bonne fin de journée !', 'Merci ! Je le dirai à mes amis.',
+    'Salut, et merci !', 'Je repasse ce soir !', 'Merci, tu es un champion !', 'Ciao, et merci !',
+    'Merci, ça m\'a fait plaisir.', 'Au revoir, petit commerçant !', 'Merci, et à l\'année prochaine !',
+    'À la prochaine !', 'Merci ! Elle est super !',
+  ],
+  // clients étrangers : anglais, allemand, néerlandais
+  en_order: ['One lemonade, please!', 'Hello! One glass, please.', 'A lemonade for me, please!', 'Can I have a lemonade?', 'One cold lemonade, please!'],
+  en_order2: ['Two lemonades, please!', 'Two glasses, please!', 'Two cold ones, please!'],
+  en_thanks: ['Lovely, thank you!', 'Thank you, goodbye!', 'Delicious, thanks!', 'Is it homemade?', 'Thanks, young man!', 'Very refreshing!'],
+  de_order: ['Eine Limonade, bitte!', 'Hallo! Eine Limonade, bitte.', 'Einmal Limonade, bitte!'],
+  de_order2: ['Zwei Limonaden, bitte!', 'Eins, zwei… zwei, bitte!'],
+  de_thanks: ['Danke schön!', 'Sehr gut!', 'Lecker, danke!', 'Vielen Dank, tschüss!', 'Wunderbar!'],
+  nl_order: ['Een limonade, alstublieft!', 'Hallo! Een limonade, graag.', 'Eén glas, alstublieft!'],
+  nl_order2: ['Twee limonades, alstublieft!', 'Twee glazen, graag!'],
+  nl_thanks: ['Dank je wel!', 'Lekker!', 'Heerlijk, dank je!', 'Tot ziens!', 'Heel lekker, hoor!'],
+  // stand fermé un moment (motif 'away', « Je reviens vite ! »)
+  away: [
+    'Ah, c\'est fermé…', 'Il n\'y a personne ?', 'Le vendeur est parti ?', 'Zut, il n\'est pas là !',
+    'Je repasserai plus tard.', 'Oh, le stand est vide !', 'Camille ? Tu es où ?', 'Fermé ? Dommage !',
+    'Il est parti déjeuner, peut-être.', 'Bon, je reviendrai.', 'Personne pour me servir ?',
+    '« Je reviens vite »… d\'accord !', 'Pas de chance, c\'est fermé.', 'Il reviendra quand, le petit ?',
+    'J\'avais tellement soif…', 'Tant pis, j\'irai me baigner.', 'On dirait qu\'il fait une pause.',
+    'Hé ho ! Il y a quelqu\'un ?', 'Je reviens dans un moment, alors.', 'Le stand fait la sieste ?',
+    'Oh non, pas maintenant !', 'Je repasserai après la plage.',
+  ],
+};
+
+// Situations principales (au moins 20 répliques chacune) : listes de PHRASES qui les composent.
+export const SITUATIONS = {
+  ask:['ask'], order:['order', 'order2'], price:['price'], lukewarm:['lukewarm'], wait:['wait'], stock:['stock'],
+  compliment:['fresh', 'taste', 'stand', 'seller'], weather:['hot', 'wind', 'cloud'], thanks:['thanks'],
+  foreign:['en_order', 'en_order2', 'en_thanks', 'de_order', 'de_order2', 'de_thanks', 'nl_order', 'nl_order2', 'nl_thanks'],
+  away:['away'],
+};
+
+export const LANGS = ['en', 'en', 'de', 'nl']; // langue d'un client étranger : LANGS[id % 4]
+export const langOf = (clientId) => LANGS[clientId % LANGS.length];
+
+/**
+ * Réplique d'une situation, tirée avec rng (générateur de l'appelant : même graine, même suite).
+ * kind : clé de PHRASES ou de SITUATIONS (tirage dans toutes ses listes).
+ * ctx.memo (objet de l'appelant) garde la dernière réplique de chaque situation : jamais deux fois de suite la même.
+ * Un seul appel à rng par tirage.
+ */
+export function pickPhrase(kind, rng, ctx = {}) {
+  const list = PHRASES[kind] || (SITUATIONS[kind] || []).flatMap((k) => PHRASES[k]);
+  if (!list.length) return '';
+  const memo = ctx.memo, last = memo ? memo[kind] : ctx.avoid;
+  const k = list.indexOf(last);
+  let i;
+  if (k < 0 || list.length === 1) i = Math.floor(rng() * list.length);
+  else { i = Math.floor(rng() * (list.length - 1)); if (i >= k) i++; }
+  if (memo) memo[kind] = list[i];
+  return list[i];
+}
+
+// Réplique fixe pour un numéro (client) : sans état ni aléa, pour les fonctions appelées à chaque image.
+export function phraseAt(kind, n) {
+  const list = PHRASES[kind] || [];
+  return list.length ? list[((n % list.length) + list.length) % list.length] : '';
+}
+
+export function allPhrases() { return Object.values(PHRASES).flat(); }
