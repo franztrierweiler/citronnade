@@ -24,6 +24,10 @@ import { eventsOn } from './sim/events.js';
 import { resolutionQuery } from './render/dpr.js';
 import { createTour, tourDue } from './ui/tour.js';
 import { flightPath, autoFlightDue, flightKind } from './render/drone-view.js';
+import { eveningNews, suggestionContext, suggestionSteps } from './flow.js';
+import { nextSuggestion } from './sim/suggest.js';
+import { isSpecial, specialComparison } from './sim/special.js';
+import { slateText } from './render/anims.js';
 
 const q = new URLSearchParams(location.search), ui = document.getElementById('ui');
 const showError = (msg) => { const p = document.createElement('pre'); p.className = 'error'; p.textContent = msg; ui.appendChild(p); };
@@ -221,7 +225,7 @@ function refreshHud(force) {
 
 // n° 110 : plan rapproché de l'ardoise une seconde après le dernier toucher, ou quand l'ardoise se referme ;
 // l'horloge s'arrête pendant le plan rapproché (frame).
-const slateZoom = slateZoomer((text) => { if (today && !parcoursOn) anims.zoom('slate', text); });
+const slateZoom = slateZoomer(() => { if (today && !parcoursOn) anims.zoom('slate', slateNow()); });
 hud.onPriceStep((delta) => {
   if (!today || parcoursOn || !slateReady() || clock.minute >= TIMES.close) return;
   const r = priceStep(today, game, delta, clock.minute, slateZoom);
@@ -252,6 +256,7 @@ function frame(now) {
     refreshHud(false);
   }
   stepToasts(now);
+  stepSuggest();
   stepFlight();
   scene.draw(clock.minute);
   if (clock.reached && resolveClock) { const r = resolveClock; resolveClock = null; clock = { ...clock, target: null }; r(); }
@@ -283,7 +288,7 @@ async function evening(intro = false) {
   toasts.dismiss(); toastEl.hidden = true;
   phone.open(); // le conseil reste lisible à côté de la soirée
   const view = liveView(today, game, clock.minute).state;
-  const r = await P.showEvening(ui, view, { onReady: ({ setOrder }) => {
+  const r = await P.showEvening(ui, view, { news: eveningNews(game.seed, game.day).line, onReady: ({ setOrder }) => {
     panelSetOrder = setOrder;
     if (pending) setOrder(pending);
   } });
@@ -298,6 +303,7 @@ async function evening(intro = false) {
   phone.close(); // la scène reste visible ; la liste et le conseil restent dans le téléphone
   panelOpen = false;
   ackOrder();
+  announceSpecial(r.special);
 }
 // Accusé de réception du primeur (bandeau dès la fermeture du panneau).
 function ackOrder() {
@@ -335,6 +341,7 @@ function beginDay(state) {
   scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day);
   clock = { ...clock, minute: 0, target: null };
   lastFlight = 0; flights = 0;
+  resetDayB1();
   replan();
   refreshHud(true);
   helpBtn.hidden = parcoursOn;
@@ -349,6 +356,8 @@ async function playDay() {
   const final = game.day >= DAYS; // pas de lendemain : ni liste, ni soirée
   flags = { heardBulletin: false, checkedStock: false, ordered: false, choseAd: false, validated: false };
   if (tourDue(game.day, parcoursOn)) { await runTo(2); refreshHud(true); await tour.start(); }
+  await runTo(TIMES.checklist - 30);
+  if (!final) postNews();
   await runTo(TIMES.checklist);
   if (!final) checklist(true);
   await runTo(TIMES.evening);
@@ -367,8 +376,10 @@ async function playDay() {
   const before = game.messages.length;
   const c = withFranzNotes(game, closeDay(game, today.result));
   panelOpen = true;
-  await P.showReport(ui, c.state.history[c.state.history.length - 1]);
-  for (const m of c.state.messages.slice(before)) phone.message(m.from, m.text.split('\n'));
+  const report = c.state.history[c.state.history.length - 1];
+  await P.showReport(ui, report, { comparison: specialComparison(c.state.history, report.day) });
+  for (const m of c.state.messages.slice(before)) phone.message(m.from, m.text.split('
+'));
   if (c.bankrupt) {
     const b = afterBankruptcy(await P.showBankruptcy(ui, c.reasons), c.state, storage);
     if (b.notice) P.notice(ui, b.notice, 6000);
@@ -389,6 +400,77 @@ async function playDay() {
   }
   panelOpen = false;
 }
+
+// ---------- événements, Jour spécial, actions suggérées (V2, B1) ----------
+// Texte de l'ardoise : prix, ou prix barré et prix bradé un Jour spécial.
+const slateNow = () => slateText(game.price, isSpecial(game, game.day) ? 'special' : null);
+
+// 16 h : annonces des événements de demain (radio, journal, primeur, oncle Franz), avant la commande de 18 h.
+function postNews() {
+  for (const m of eveningNews(game.seed, game.day).messages) phone.message(m.from, m.lines);
+}
+
+// Jour spécial choisi le soir : Camille écrit l'annonce sur l'ardoise (plan rapproché), gardée jusqu'à la nuit ;
+// décoché : l'ardoise reprend le prix.
+let eveShown = false;
+function announceSpecial(on) {
+  if (on && !eveShown && !parcoursOn) {
+    eveShown = true;
+    anims.zoom('slate', slateText(game.price, 'eve')).then(() => anims.setEve(eveShown));
+  } else if (!on && eveShown) { eveShown = false; anims.setEve(false); replan(); }
+}
+
+// Actions suggérées : bulle de Camille au plus une fois par heure de jeu (chacune une fois par jour) ;
+// un toucher fait l'action (prix sur l'ardoise, commande du soir), sinon elle disparaît après 30 minutes de jeu.
+const SUGGEST_MIN = 30;
+const suggestEl = document.createElement('button');
+suggestEl.type = 'button'; suggestEl.className = 'suggest'; suggestEl.hidden = true;
+ui.appendChild(suggestEl);
+let suggestion = null, lastSuggest = null, suggestMinute = -1;
+const suggested = new Set();
+function resetDayB1() {
+  suggestion = null; lastSuggest = null; suggestMinute = -1; suggested.clear(); suggestEl.hidden = true;
+  eveShown = false; anims.setEve(false);
+}
+function placeSuggest() {
+  const q = scene.project([-1.3, 1.75, 4.3]), r = canvas.getBoundingClientRect(), u = ui.getBoundingClientRect();
+  if (!q) return false;
+  suggestEl.style.left = `${r.left - u.left + q[0] / 960 * r.width}px`;
+  suggestEl.style.top = `${r.top - u.top + q[1] / 540 * r.height}px`;
+  return true;
+}
+function stepSuggest() {
+  const blocked = !today || parcoursOn || panelOpen || userPause || tour.active || zoomWait || anims.zooming || scene.flying
+    || night || portrait.matches || clock.minute >= TIMES.close;
+  if (suggestion && (blocked || clock.minute >= suggestion.until)) { suggestion = null; suggestEl.hidden = true; }
+  if (blocked || suggestion) return;
+  const m = Math.floor(clock.minute);
+  if (m === suggestMinute) return;
+  suggestMinute = m;
+  const s = nextSuggestion(suggestionContext(today, game, m, lastSuggest));
+  if (!s || suggested.has(s.id) || (s.action.type === 'price' && !slateReady())) return;
+  suggested.add(s.id); lastSuggest = m;
+  suggestion = { ...s, until: m + SUGGEST_MIN };
+  suggestEl.textContent = s.text;
+  suggestEl.hidden = !placeSuggest();
+}
+suggestEl.addEventListener('click', () => {
+  const s = suggestion;
+  suggestion = null; suggestEl.hidden = true;
+  if (!s || !today || parcoursOn) return;
+  if (s.action.type === 'price') {
+    if (!slateReady() || clock.minute >= TIMES.close) return;
+    for (const d of suggestionSteps(s.action.delta)) {
+      const r = priceStep(today, game, d, clock.minute, slateZoom);
+      if (r.day !== today) { today = r.day; game = r.state; }
+    }
+    replan();
+    refreshHud(true);
+  } else if (s.action.type === 'order') {
+    if (!panelOpen && clock.minute >= TIMES.evening && clock.minute < TIMES.orderClose && game.day < DAYS) evening();
+    else P.notice(ui, 'Ce soir, avant 18 h : commander plus pour demain.');
+  }
+});
 
 // ---------- parcours rapide : profil expert, 10 s par jour, sans sauvegarde ----------
 const PARCOURS_SCENE_MS = 7800; // + 2,2 s de bascule de date = 10 s par jour

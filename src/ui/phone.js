@@ -1,6 +1,7 @@
 // Téléphone de Camille : messages, liste du soir, conseil de l'oncle Franz avec bouton, vibration.
 import { icon } from './hud.js';
 import { APP_ICON, MSG_APP } from './toasts.js';
+import { quantityText } from '../sim/advisor.js';
 
 /** Messages de l'oncle Franz : 3 lignes au plus. */
 export const franzLines = (lines) => lines.slice(0, 3);
@@ -75,9 +76,11 @@ export function createPhone(root) {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'apply'; b.textContent = 'Reprendre ces quantités';
       b.addEventListener('click', () => { if (onApply(advice.order) === false) return; b.textContent = 'Quantités reprises ✓'; b.disabled = true; });
+      const qty = document.createElement('small');
+      qty.className = 'advice-qty'; qty.textContent = quantityText(advice.order); // quantités à côté du bouton
       const hint = document.createElement('small');
       hint.textContent = 'Tu peux les modifier ensuite dans la commande.';
-      m.append(b, hint);
+      m.append(b, qty, hint);
       folded = true; list.dataset.foldable = '1'; drawList();
       if (opts.open !== false) open(true);
     },

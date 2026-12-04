@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { euros, kgText, lowStock, priceControls, breakEven, stockAt, liveDay, slotAt } from '../src/ui/hud.js';
-import { tomorrowPrices, stepQty, eveningCost, applyEvening, catalog, coverText, helpLines, prepareMax } from '../src/ui/panels.js';
+import { tomorrowPrices, stepQty, eveningCost, applyEvening, catalog, coverText, helpLines, prepareMax, specialChoice, specialLine } from '../src/ui/panels.js';
+import { quantityText } from '../src/sim/advisor.js';
 import { franzLines } from '../src/ui/phone.js';
 import { initialState, placeOrder, buy, buyAd } from '../src/sim/game.js';
 import { simulateDay } from '../src/sim/day.js';
@@ -292,4 +293,41 @@ test('jauge du palier sous la barre repliée : titre, part remplie', () => {
   const h = tierMiniHtml(g);
   assert.ok(h.includes(g.title));
   assert.ok(h.includes(`width:${Math.round(100 * g.ratio)}%`));
+});
+
+// ---------- B1 : Jour spécial, quantités du conseil, bilan comparé ----------
+
+test('applyEvening : Jour spécial choisi seulement si toute la soirée passe', () => {
+  const s = evening();
+  const ok = applyEvening(s, { order: { lemonsKg: 2, sugarKg: 0, iceKg: 0, cups100: 0 }, purchases: [], ads: [], special: true });
+  assert.deepEqual(ok.state.specialDays, [7]);
+  const off = applyEvening(ok.state, { order: { lemonsKg: 2, sugarKg: 0, iceKg: 0, cups100: 0 }, purchases: [], ads: [], special: false });
+  assert.deepEqual(off.state.specialDays, []);
+  const refused = applyEvening(s, { order: { lemonsKg: 50, sugarKg: 0, iceKg: 0, cups100: 0 }, purchases: [], ads: [], special: true });
+  assert.equal(refused.ok, false);
+  assert.deepEqual(refused.state.specialDays, [], 'jamais à moitié');
+  assert.deepEqual(applyEvening(s, { order: { lemonsKg: 0, sugarKg: 0, iceKg: 0, cups100: 0 }, purchases: [], ads: [] }).state.specialDays, []);
+});
+
+test('specialChoice : case du Jour spécial et avertissement si le bonus de la semaine est pris', () => {
+  const s = evening(); // jour 6 (mardi 6 juillet) : demain mercredi 7
+  assert.deepEqual(specialChoice(s), { checked: false, warning: '' });
+  const taken = { ...s, specialDays: [5] }; // lundi 5 juillet, même semaine
+  assert.match(specialChoice(taken).warning, /déjà/i);
+  assert.equal(specialChoice({ ...s, specialDays: [7] }).checked, true);
+  assert.equal(specialChoice({ ...s, specialDays: [7] }).warning, '');
+});
+
+test('quantités du conseil sur une ligne, à côté du bouton', () => {
+  assert.equal(quantityText({ lemonsKg: 4, sugarKg: 1, iceKg: 5, cups100: 2 }), '4 kg citrons · 1 kg sucre · 5 kg glace · 200 gobelets');
+  assert.equal(quantityText({ lemonsKg: 0, sugarKg: 0, iceKg: 3, cups100: 0 }), '3 kg glace');
+  assert.equal(quantityText({ lemonsKg: 0, sugarKg: 0, iceKg: 0, cups100: 0 }), 'rien à commander');
+});
+
+test('bilan du Jour spécial : bénéfice comparé à un jour comparable', () => {
+  assert.equal(specialLine({ special: false }, null), '');
+  assert.match(specialLine({ special: true }, null), /pas encore de jour comparable/);
+  const l = specialLine({ special: true }, { special: 42, reference: 35.5, delta: 6.5, referenceDay: 12 });
+  assert.match(l, /42,00/); assert.match(l, /35,50/); assert.match(l, /12 juillet/); assert.match(l, /\+6,50/);
+  assert.match(specialLine({ special: true }, { special: 20, reference: 30, delta: -10, referenceDay: 40 }), /−10,00|-10,00/);
 });

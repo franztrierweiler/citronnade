@@ -8,6 +8,8 @@ import { planGestures, gestureAt, planLunch } from './gestures.js';
 import { drawCamille, mealAt } from './camille.js';
 import { rainGear } from './people.js';
 import { pickPhrase, langOf } from './phrases.js';
+import { eventsOn } from '../sim/events.js';
+import { isSpecial, specialPrice } from '../sim/special.js';
 
 export const ANIM_NUMBERS = [1, 2, 3, 4, 5, 8, 9, 15, 20, 21, 36, 39, 42, 48, 61, 62, 65, 66, 72, 73, 76, 78, 80, 81, 100, 103, 104, 106, 109, 110, 112, 256];
 // animations d'ambiance planifiées : pas deux fois en moins de 3 jours ; forcées après 6 jours d'absence
@@ -31,6 +33,7 @@ const TX = {
   rain:'Il pleut… tant pis, je range.', hot:'Quelle chaleur !', open:'C\'est parti !', bye:'À demain !',
   call:'Citronnade fraîche ! Qui veut une citronnade ?', morning:'Ouf, quelle matinée !', empty:'Désolé, il n\'y en a plus !', ask:'C\'est combien ?',
   police:['Bonjour jeune homme ! Un commerçant doit toujours afficher ses prix.', 'Je n\'ai rien pour écrire mes prix…', 'Ce n\'est pas une amende, c\'est un conseil !'],
+  sub:'Je remplace le primeur aujourd\'hui !', subReply:'Merci beaucoup !', cut:'Coupure de courant : espèces seulement !',
   maire:['Bonjour Camille ! On m\'a dit qu\'un jeune commerçant s\'installait sur la digue.', 'Voici une ardoise et une craie, pour afficher tes prix.',
     'Merci, monsieur le maire !', 'Villers a besoin de jeunes entrepreneurs comme toi. Bon courage !'],
 };
@@ -149,6 +152,21 @@ export function allTexts() {
 }
 export const priceText = (p) => p.toFixed(2).replace('.', ',') + ' €';
 
+// ---------- B1 : ardoise du Jour spécial, affiche de l'événement, livraison de dépannage ----------
+/**
+ * Texte de l'ardoise (lignes séparées par \n ; la dernière en gros ; ~texte~ : barré).
+ * mode 'eve' : la veille d'un Jour spécial ; 'special' : le jour même, prix barré et prix bradé ; sinon le prix.
+ */
+export function slateText(price, mode) {
+  if (mode === 'eve') return 'Demain : Jour spécial,\n−30 % !';
+  if (mode === 'special') return `~${priceText(price)}~ Jour spécial\n${priceText(specialPrice(price))}`;
+  return priceText(price);
+}
+// pas d'affiche : affaires du primeur, visites privées, incidents sans annonce
+const NO_POSTER = new Set(['arrivee', 'hausse', 'primeur', 'oncle', 'celebre', 'journaliste']);
+const posterOf = (seed, day) => eventsOn(seed, day).find((e) => e.announce && !NO_POSTER.has(e.id))?.label ?? null;
+const substituteDay = (seed, day) => eventsOn(seed, day).some((e) => e.id === 'primeur');
+
 // ---------- planification ----------
 const slotOf = (t) => Math.min(2, Math.floor(t / 240));
 const badDay = (w) => !!w && w.slots.some((s) => s.rain || s.temp < 18);
@@ -214,12 +232,14 @@ export function planDay(day, state, report, timeline, ctx) {
   const orderToday = first ? null : orderKind(state.order); // la commande d'hier, livrée ce matin (avant sa remise à zéro)
   const infos = [];
   for (let d = 1; d <= day; d++) {
-    const w = state.weather[d - 1].slots, late = d === day ? tR > 0 && !first : (state.history?.[d - 1]?.deliveryMinute || 0) > 0;
+    const w = state.weather[d - 1].slots, late = !substituteDay(state.seed, d) && (d === day ? tR > 0 && !first : (state.history?.[d - 1]?.deliveryMinute || 0) > 0);
     infos.push({late, rain:w.some((s) => s.rain), hot:Math.max(...w.map((s) => s.temp)) >= 30, order:d === day ? orderToday : null, stand:standInfo(d)});
   }
-  const line = ranvelLines(state.seed, infos)[day - 1];
+  const sub = substituteDay(state.seed, day); // n° 209 : la camionnette du grossiste et son livreur remplacent M. Ranvel
+  const line = sub ? {say:[TX.sub], reply:TX.subReply} : ranvelLines(state.seed, infos)[day - 1];
   const stay = ranvelStay(line.say.length);
-  const r72 = add({n:72, t:tR, dur:TRUCK.tIn + stay + TRUCK.tOut, stay, say:line.say, reply:line.reply, ice:first, crates:first || orderToday !== 'none'});
+  const r72 = add({n:72, t:tR, dur:TRUCK.tIn + stay + TRUCK.tOut, stay, say:line.say, reply:line.reply, ice:first, crates:first || orderToday !== 'none',
+    by:sub ? 'grossiste' : 'ranvel'});
   // n° 109 : glace livrée (le jour 1, M. Ranvel offre 3 kg)
   if ((first || state.order?.iceKg > 0) && ambient(109)) add({n:109, t:r72.t + TRUCK.tIn + stay - RANVEL_WALK, dur:12});
 
@@ -270,13 +290,20 @@ export function planDay(day, state, report, timeline, ctx) {
   // n° 110 : le prix a changé depuis l'ardoise de la veille, gardée par jour (inconnue après un rechargement :
   // pas de plan rapproché). En jeu, le changement de prix en cours de journée lance n° 110 (main.js).
   ctx.slates = ctx.slates || new Map();
-  const txt = priceText(state.price);
+  const special = isSpecial(state, day);
+  const txt = slateText(state.price, special ? 'special' : null);
   if (!first) {
     const before = ctx.slates.get(day - 1);
     if (before && before !== txt) add({n:110, t:1, dur:2, zoom:true, zoomAt:1, text:txt});
   }
   ctx.slates.set(day, txt);
   ctx.slateText = txt;
+  // Jour spécial : banderole sur le stand ; événement du jour : affiche sur un réverbère ; coupure : espèces seulement
+  if (special) add({n:'banderole', kind:'banner', t:0, dur:CLOSE});
+  const poster = posterOf(state.seed, day);
+  if (poster) add({n:'affiche', kind:'poster', t:0, dur:CLOSE, text:poster});
+  const cut = state.equipment?.tpe ? eventsOn(state.seed, day).find((e) => e.cut)?.cut : null;
+  if (cut) add({n:243, t:cut.from, dur:BUB, text:TX.cut});
 
   // ---------- animations de clients (chronologie) ----------
   const buyers = clients.filter((c) => c.outcome === 'buy' && !used.has(c.id));
@@ -337,6 +364,12 @@ const LANE = 5.8, LEFT = -12;                  // allée derrière le stand, ent
 const SLATE_POS = [-3.2, 0, 3.4];
 const TABLE_Y = 0.9;
 const CRATES_POS = [-0.05, 0, 3.75];           // cagettes posées au bout de la table, côté file
+const POSTER_POS = [LAMPS_X[0] - 0.1, 1.3, LAMP_Z - 0.12]; // affiche du jour sur le premier réverbère
+const BANNER_POS = [-1.3, 0.26, 3.04];          // banderole du Jour spécial, sur le devant de la table
+// camionnette du grossiste (n° 209) : même gabarit que le camion de M. Ranvel, repeinte en blanc, étal bleu
+const WHITE = {'#a9ada8':'#eeeeea', '#b4b8b3':'#f7f7f3', '#a0a49f':'#e2e2dc', '#959993':'#d2d2cc', '#2e9d5a':'#2a6fb5', '#24804a':'#205a94'};
+const repaint = (m) => ({...m, faces:m.faces.map((f) => (WHITE[f.c] ? {...f, c:WHITE[f.c]} : f))});
+const GROSSISTE = {top:'NORMANDIE PRIMEURS', sub:'Grossiste · Caen', ink:'#205a94'};
 
 // point à la distance d le long d'une ligne brisée de points [x, z]
 function along(pts, d) {
@@ -354,6 +387,7 @@ export function createAnims(scene, rng) {
   const ctx = {rand, last:new Map(), slateText:null, force:undefined};
   let items = [], clients = [], day = 1, slateOn = false, lastMinute = 0, zoomState = null, bubbles = [], extras = [], sprites = [];
   const cam = scene.camille;
+  let eve = false; // veille d'un Jour spécial annoncée : l'ardoise l'affiche jusqu'à la fin de la journée
   let gestures = [], phoneUntil = 0, meshes = [], obstacle = null, fixed = new Set(); // obstacle : emprise du camion ; fixed : sprites qui ne le contournent pas
   const people = new Map(); // apparence des visiteurs, par animation
 
@@ -409,6 +443,9 @@ export function createAnims(scene, rng) {
       visitor(it, m, spr, it.steps);
       return;
     }
+    if (k === 'poster') { extras.push(A.poster(POSTER_POS, it.text)); return; }
+    if (k === 'banner') { extras.push(A.banner(BANNER_POS)); return; }
+    if (it.n === 243) { if (m < BUB) say(camHead(), it.text, 'camille'); return; }
     if (it.steps) { // visiteurs : grand-père, grand-mère, boulanger
       const look = {papi:A.PAPI, mamie:A.MAMIE, lunch:A.MAMIE, baker:A.BAKER}[k];
       visitor(it, m, actor(it, () => A.personSprite(look, k)), it.steps);
@@ -483,13 +520,16 @@ export function createAnims(scene, rng) {
 
   // n° 72 : le camion monte la rampe, se gare ; M. Ranvel apporte les cagettes, parle, remonte ; le camion repart
   function ranvel(it, m) {
-    const p = truckPose(m, it.stay);
-    if (p.visible) { meshes.push(...vanMeshes(p, scene.sunny)); const l = lettering(p, scene.project, scene.camF, scene.camPos); fixed.add(l); extras.push(l); }
+    const p = truckPose(m, it.stay), sub = it.by === 'grossiste';
+    if (p.visible) {
+      meshes.push(...(sub ? vanMeshes(p, scene.sunny).map(repaint) : vanMeshes(p, scene.sunny)));
+      const l = lettering(p, scene.project, scene.camF, scene.camPos, sub ? GROSSISTE : undefined); fixed.add(l); extras.push(l);
+    }
     // M. Ranvel descend côté stand, juste devant l'étal ouvert
     const u = m - TRUCK.tIn - 0.5, talk = BUB * (it.say.length + 1), door = [TRUCK.park[0] - 0.6, TRUCK.park[1] - 2.05], spot = [0.9, 4.6];
     const lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
     if (u >= 0 && u < 2 * RANVEL_WALK + talk) {
-      const man = actor('ranvel', () => A.personSprite(A.RANVEL, 'ranvel'));
+      const man = sub ? actor('grossiste', () => A.personSprite(A.DRIVER, 'grossiste')) : actor('ranvel', () => A.personSprite(A.RANVEL, 'ranvel'));
       let q, walking = true;
       if (u < RANVEL_WALK) q = lerp(door, spot, u / RANVEL_WALK);
       else if (u < RANVEL_WALK + talk) { q = spot; walking = false; }
@@ -567,7 +607,7 @@ export function createAnims(scene, rng) {
     }
     const maire = items.find((x) => x.kind === 'maire'); // jour 1 : l'ardoise existe dès que Camille l'a écrite
     if (maire && minute >= maire.t + VISIT + 3 * BUB) slateOn = true;
-    if (slateOn && ctx.slateText) extras.push(A.slate(SLATE_POS, ctx.slateText));
+    if (slateOn && ctx.slateText) extras.push(A.slate(SLATE_POS, eve && !zoomState ? slateText(0, 'eve') : ctx.slateText));
     // une seule bulle à la fois par personnage : la plus récente
     const byWho = new Map(); for (const b of bubbles) byWho.set(b.who, b); bubbles = [...byWho.values()];
     if (obstacle) for (const s of extras) if (!fixed.has(s) && s.pos) s.pos = [s.pos[0], s.pos[1], avoidBox(s.pos[0], s.pos[2], obstacle, s.pos[2] < 7 ? -1 : 1)];
@@ -600,5 +640,8 @@ export function createAnims(scene, rng) {
   /** n° 111 : Camille sort son téléphone et le regarde pendant ms millisecondes (temps réel). */
   function phone(ms) { phoneUntil = performance.now() + ms; }
 
-  return {plan, update, zoom, phone, get items() { return items; }, get zooming() { return !!zoomState; }, get gestures() { return gestures; }};
+  /** Veille d'un Jour spécial : on = true après le plan rapproché de l'annonce ; false au matin. */
+  function setEve(on) { eve = !!on; }
+
+  return {plan, update, zoom, phone, setEve, get items() { return items; }, get zooming() { return !!zoomState; }, get gestures() { return gestures; }};
 }

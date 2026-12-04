@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ANIM_NUMBERS, AMBIENT, allTexts, bubbleLines, BUBBLE_MAX, ranvelLines, RANVEL_PLAIN, orderKind, planDay, priceText } from '../src/render/anims.js';
+import { ANIM_NUMBERS, AMBIENT, allTexts, bubbleLines, BUBBLE_MAX, ranvelLines, RANVEL_PLAIN, orderKind, planDay, priceText, slateText } from '../src/render/anims.js';
+import { summerEvents, eventsOn } from '../src/sim/events.js';
 import { initialState } from '../src/sim/game.js';
 import { simulateDay } from '../src/sim/day.js';
 import { createRng } from '../src/sim/rng.js';
@@ -216,4 +217,83 @@ test('plans rapprochés : minute de déclenchement connue (maire, n° 110)', () 
   const maire = d1.items.find((i) => i.kind === 'maire');
   assert.ok(maire.zoomAt > maire.t && maire.zoomAt < maire.t + maire.dur);
   for (const d of runSummer(6)) for (const i of d.items.filter((x) => x.n === 110)) assert.equal(i.zoomAt, i.t);
+});
+
+// ---------- B1 : Jour spécial, affiche de l'événement, livraison de dépannage, coupure ----------
+
+test('ardoise du Jour spécial : textes de la veille et du jour, 2 lignes au plus', () => {
+  const plainText = (s) => s.replace(/~/g, '');
+  const eve = slateText(1.5, 'eve'), day = slateText(1.5, 'special'), normal = slateText(1.5);
+  assert.equal(normal, '1,50 €');
+  assert.equal(plainText(eve).replace('\n', ' '), 'Demain : Jour spécial, −30 % !');
+  assert.match(day, /~1,50 €~/);          // prix barré
+  assert.match(day, /1,05 €$/);           // prix bradé, en gros
+  for (const s of [eve, day]) {
+    const lines = s.split('\n');
+    assert.ok(lines.length <= 2, s);
+    for (const l of lines) assert.ok(plainText(l).length <= BUBBLE_MAX, l);
+  }
+});
+
+const daySetup = (seed, day, extra = {}) => {
+  const {base} = summer10();
+  return {...base, seed, day, price:2, history:[], slate:true, reputation:60,
+    stock:{lemons:[{kg:20, day}], sugarKg:5, iceKg:5, cups:300, luxe:0}, order:{lemonsKg:3, sugarKg:1, iceKg:4, cups100:1}, ...extra};
+};
+
+test('Jour spécial : ardoise réécrite le matin, banderole sur le stand', () => {
+  const ctx = {rand:createRng(1), last:new Map(), slateText:null};
+  planDay(9, daySetup(7, 9), null, [], ctx);
+  const st = daySetup(7, 10, {specialDays:[10]});
+  const items = planDay(10, st, null, simulateDay(st, {deliveryMinute:0}).timeline, ctx).items;
+  const z = items.find((i) => i.n === 110);
+  assert.equal(z.text, slateText(2, 'special'));
+  assert.ok(items.some((i) => i.kind === 'banner' && i.t === 0 && i.dur >= 720));
+  // jour ordinaire : pas de banderole
+  assert.ok(!planDay(11, daySetup(7, 11), null, [], ctx).items.some((i) => i.kind === 'banner'));
+});
+
+test('affiche de l\'événement du jour sur un réverbère', () => {
+  for (const seed of [1, 2, 3]) {
+    const ev = summerEvents(seed);
+    const greve = ev.find((e) => e.id === 'greve').day;
+    const ctx = {rand:createRng(1), last:new Map(), slateText:null};
+    const poster = planDay(greve, daySetup(seed, greve), null, [], ctx).items.find((i) => i.kind === 'poster');
+    assert.equal(poster.text, 'Grève du train');
+    assert.ok(poster.t === 0 && poster.dur >= 720);
+    // incident sans annonce, hausse des citrons (affaire du primeur) : pas d'affiche
+    for (const id of ['voilier', 'hausse']) {
+      const d = ev.find((e) => e.id === id).day;
+      const items = planDay(d, daySetup(seed, d), null, [], {rand:createRng(1), last:new Map(), slateText:null}).items;
+      assert.ok(!items.some((i) => i.kind === 'poster' && eventsOn(seed, d).every((e) => e.label !== i.text)), id);
+      assert.ok(!items.some((i) => i.kind === 'poster' && i.text === ev.find((e) => e.id === id).label), id);
+    }
+  }
+});
+
+test('livraison de dépannage : la camionnette du grossiste et son livreur', () => {
+  for (const seed of [1, 2, 3]) {
+    const d = summerEvents(seed).find((e) => e.id === 'primeur').day;
+    const ctx = {rand:createRng(1), last:new Map(), slateText:null};
+    const st = daySetup(seed, d);
+    const r72 = planDay(d, st, null, simulateDay(st, {deliveryMinute:45}).timeline, ctx).items.find((i) => i.n === 72);
+    assert.equal(r72.by, 'grossiste');
+    assert.deepEqual(r72.say, ['Je remplace le primeur aujourd\'hui !']);
+    assert.equal(r72.t, 45);
+    // le lendemain, M. Ranvel revient, sans réplique de retard
+    const st2 = daySetup(seed, d + 1, {history:Array.from({length:d}, (_, i) => ({day:i + 1, deliveryMinute:i + 1 === d ? 45 : 0}))});
+    const next = planDay(d + 1, st2, null, simulateDay(st2, {deliveryMinute:0}).timeline, ctx).items.find((i) => i.n === 72);
+    assert.notEqual(next.by, 'grossiste');
+    assert.doesNotMatch(next.say[0], /retard/);
+  }
+});
+
+test('coupure d\'électricité : Camille prévient, espèces seulement (avec le TPE)', () => {
+  const seed = 2, e = summerEvents(seed).find((x) => x.id === 'coupure');
+  const ctx = {rand:createRng(1), last:new Map(), slateText:null};
+  const withTpe = daySetup(seed, e.day, {equipment:{stand:1, press:'main', caisse:false, tpe:true, phone:false}});
+  const it = planDay(e.day, withTpe, null, [], ctx).items.find((i) => i.n === 243);
+  assert.equal(it.t, e.cut.from);
+  assert.ok(allTexts().includes(it.text));
+  assert.ok(!planDay(e.day, daySetup(seed, e.day), null, [], ctx).items.some((i) => i.n === 243), 'sans TPE, rien à dire');
 });

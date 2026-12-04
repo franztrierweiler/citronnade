@@ -71,6 +71,9 @@ test('comparaison avec un jour comparable', () => {
     rep(6, 60, 10, 28, true),  // spécial : jamais une référence
   ];
   assert.deepEqual(specialComparison(history, 5), { special: 80, reference: 50, delta: 30, referenceDay: 4 });
+  // bénéfice comme au bilan du soir : pourboires compris
+  const tipped = history.map((r) => (r.day === 5 ? { ...r, tips: 2.5 } : r));
+  assert.deepEqual(specialComparison(tipped, 5), { special: 82.5, reference: 50, delta: 32.5, referenceDay: 4 });
   assert.equal(specialComparison(history, 4), null); // jour non spécial
   assert.equal(specialComparison(history, 9), null); // jour absent
   assert.equal(specialComparison([rep(5, 120, 40, 30, true)], 5), null); // aucun jour comparable
