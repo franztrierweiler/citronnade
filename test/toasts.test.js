@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createToastQueue, toastText } from '../src/ui/toasts.js';
+import { createToastQueue, toastText, adviceIntro, primeurAck, ADVICE_LEAD_MS } from '../src/ui/toasts.js';
 
 test('messages : affichés un par un, quelques secondes chacun', () => {
   const q = createToastQueue(4000);
@@ -25,4 +25,50 @@ test('messages : texte court, une ligne', () => {
   assert.equal(toastText('Voilà 20 € pour ta cagnotte !'), 'Voilà 20 € pour ta cagnotte !');
   assert.ok(toastText('x'.repeat(80)).length <= 48);
   assert.ok(toastText('x'.repeat(80)).endsWith('…'));
+});
+
+test('messages : un message arrivé pendant un panneau attend sa fermeture (bip, geste de Camille)', () => {
+  const q = createToastQueue(4000), m = {from:'Mamie', text:'Voilà 20 € !'};
+  q.push(m);
+  for (const t of [0, 1000, 9000]) assert.equal(q.step(t, true).started, null);
+  assert.ok(q.has(m));
+  const s = q.step(9500, false);
+  assert.equal(s.started.from, 'Mamie');
+  assert.equal(q.step(13499, false).started, null); assert.equal(q.current.from, 'Mamie'); // durée comptée depuis l'affichage
+});
+
+test('messages : durée propre à un message, has() jusqu\'à la fin de son affichage', () => {
+  const q = createToastQueue(4000), m = {from:'Oncle Franz', text:'Demain il fait chaud.', ms:3000};
+  q.push(m);
+  assert.ok(q.has(m));
+  q.step(100, false); assert.ok(q.has(m));
+  q.step(3099, false); assert.ok(q.has(m));
+  q.step(3100, false); assert.equal(q.has(m), false);
+});
+
+const fakePhone = () => {
+  const log = [];
+  return { log, close() { log.push('close'); }, advice(a, cb, o) { log.push(['advice', a.text[0], o]); } };
+};
+
+test('17 h : conseil de Franz en bandeau (téléphone fermé), environ 3 s, puis la soirée', async () => {
+  const q = createToastQueue(4000), phone = fakePhone(), advice = {text:['Demain il fera chaud.', 'Prends 4 kg.'], order:{}};
+  let now = 0;
+  const until = async (cond) => {
+    for (;;) {
+      const s = q.step(now, false);
+      if (s.started) phone.log.push(['toast', s.started.from, s.started.text]);
+      if (cond()) return;
+      now += 100;
+    }
+  };
+  await adviceIntro(advice, {phone, toasts:q, until, onApply:() => true});
+  assert.deepEqual(phone.log, ['close', ['advice', 'Demain il fera chaud.', {open:false}], ['toast', 'Oncle Franz', 'Demain il fera chaud.']]);
+  assert.equal(now, ADVICE_LEAD_MS); // la soirée s'ouvre à la fin du bandeau
+  assert.ok(ADVICE_LEAD_MS >= 2500 && ADVICE_LEAD_MS <= 3500);
+});
+
+test('primeur : accusé de réception après une commande validée, rien sans commande', () => {
+  assert.deepEqual(primeurAck(true), {from:'M. Ranvel', lines:['Commande bien reçue, à demain 9 h !']});
+  assert.equal(primeurAck(false), null);
 });
