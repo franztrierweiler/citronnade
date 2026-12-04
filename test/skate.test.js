@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { planRides, ridePose, rideTimes, rideDistance, rideClosures, rideAt, gearAt, rideWeather, ridePair,
-  MIN_MIN, MAX_MIN, MAX_DIST, GEAR, TALK, RIDE_N } from '../src/render/skate.js';
-import { planDay, bubbleLines, BUBBLE_MAX } from '../src/render/anims.js';
-import { buildClients } from '../src/render/scene.js';
+  MIN_MIN, MAX_MIN, MAX_DIST, GEAR, TALK, RIDE_N, QUIET, HOLD_MIN, WALK_T, RIDE_V, RIDE_BUB } from '../src/render/skate.js';
+import { planDay, bubbleLines, BUBBLE_MAX, rideAdjust, VISIT } from '../src/render/anims.js';
+import { buildClients, SPEED } from '../src/render/scene.js';
 import { PHRASES } from '../src/render/phrases.js';
 import { flightPath, CAMILLE_AT } from '../src/render/drone-view.js';
 import { initialState } from '../src/sim/game.js';
@@ -13,61 +13,94 @@ import { resimulate } from '../src/flow.js';
 import { createRng } from '../src/sim/rng.js';
 
 const dayOf = (s, d) => ({...s, day:d});
-const planOf = (state, d, timeline) => planDay(d, state, null, timeline, {rand:createRng(state.seed * 13 + d), last:new Map()});
+const ctxOf = (state, d, extra = {}) => ({rand:createRng(state.seed * 13 + d), last:new Map(), ...extra});
 
-// tous les tours de quelques étés, avec leur journée
+// tous les tours de quelques étés, avec leur journée (beaux jours seulement : les autres n'en ont pas, voir plus bas)
+let FINE = 0;
 function sample(seeds = 30) {
   const out = [];
   for (let seed = 1; seed <= seeds; seed++) {
     const s = initialState(seed);
-    for (let d = 1; d <= 62; d++) {
-      const state = dayOf(s, d), timeline = simulateDay(state, {deliveryMinute:0}).timeline, r = planOf(state, d, timeline);
+    for (let d = 2; d <= 62; d++) {
+      if (!rideWeather(s.weather[d - 1])) continue;
+      FINE++;
+      const state = dayOf(s, d), timeline = simulateDay(state, {deliveryMinute:0}).timeline, r = planDay(d, state, null, timeline, ctxOf(state, d));
       out.push({seed, d, state, timeline, items:r.items, rides:r.rides});
     }
   }
   return out;
 }
 const SAMPLE = sample();
+const RIDES = SAMPLE.filter((x) => x.rides.length);
 
-test('tour en skate : un beau jour seulement, au plus deux par jour, jamais le jour 1', () => {
-  let days = 0, total = 0;
+test('tour en skate : un beau jour seulement, au plus deux par jour, environ un tous les 2 ou 3 beaux jours', () => {
+  let total = 0;
   for (const {d, state, rides} of SAMPLE) {
     assert.ok(rides.length <= 2, `jour ${d}`);
     if (!rides.length) continue;
-    days++; total += rides.length;
+    total += rides.length;
     assert.ok(d > 1);
     assert.ok(rideWeather(state.weather[d - 1]), `graine ${state.seed}, jour ${d}`);
-    const w = state.weather[d - 1].slots;
-    assert.ok(w.every((s) => !s.rain && s.temp >= 20));
-    if (rides.length === 2) assert.ok(rides[1].out - rides[0].out >= 90);
+    assert.ok(state.weather[d - 1].slots.every((s) => !s.rain && s.temp >= 20));
+    if (rides.length === 2) assert.ok(rides[1].out - rides[0].out >= 120);
   }
-  assert.ok(days > 100 && total > days, `${days} jours, ${total} tours`); // de temps en temps
+  const fine = FINE;
+  for (let seed = 1; seed <= 5; seed++) { // ni le jour 1, ni un jour qui n'est pas beau
+    const s = initialState(seed);
+    for (let d = 1; d <= 62; d++) if (d === 1 || !rideWeather(s.weather[d - 1])) {
+      const state = dayOf(s, d), r = planDay(d, state, null, simulateDay(state, {deliveryMinute:0}).timeline, ctxOf(state, d));
+      assert.equal(r.rides.length, 0);
+    }
+  }
+  assert.ok(total >= 300 && total <= 600, `${total} tours, ${fine} beaux jours`);
+  assert.ok(fine / total >= 1.5 && fine / total <= 3.5, `${fine} beaux jours pour ${total} tours`);
 });
 
-test('tour en skate : dans un creux, sans client dans la file ni attendu dans les 10 minutes, hors des visites', () => {
-  for (const {timeline, items, rides} of SAMPLE) {
+test('tour en skate : dans un creux, sans client dans la file ni attendu dans les 15 minutes ; ni livraison, ni motards, ni repas', () => {
+  assert.equal(QUIET, 15);
+  for (const {timeline, items, rides} of RIDES) {
     const clients = buildClients(timeline);
     for (const it of rides) {
-      const end = Math.max(it.out + 10, it.back);
-      assert.ok(!clients.some((c) => c.arrive <= end && c.end >= it.out), `tour de ${it.out}`);
+      assert.ok(!clients.some((c) => c.arrive < it.out + QUIET && c.end > it.out - 1), `tour de ${it.out}`);
       assert.ok(it.out >= 60 && it.back <= 450, `${it.out}`); // avant la liste du soir (TIMES.checklist)
-      for (const o of items) { // visiteurs, livraison, motards : jamais en même temps
-        if (o.kind === 'ride' || !(o.steps || o.n === 72 || o.kind === 'bikers')) continue;
-        assert.ok(it.back <= o.t || it.out >= o.t + o.dur, `tour ${it.out}-${it.back} et n° ${o.n} ${o.t}-${o.t + o.dur}`);
+      for (const o of items) {
+        if (o.n === 72 || o.kind === 'bikers' || o.kind === 'lunch' || o.zoom) assert.ok(it.back <= o.t || it.out >= o.t + o.dur, `tour ${it.out}-${it.back} et n° ${o.n}`);
+        if (o.steps && o.kind !== 'ride' && !o.hold) assert.ok(!(o.t + VISIT < it.out && o.t + o.dur - VISIT > it.out), 'pas de départ en pleine conversation');
       }
     }
   }
 });
 
-test('tour en skate : au plus 30 m du stand, de 8 à 15 minutes de jeu', () => {
-  for (const {rides} of SAMPLE) for (const it of rides) {
+test('tour en skate : une visite attend le retour de Camille, les remarques et ses gestes au stand sautent', () => {
+  let held = 0;
+  for (const {d, state, timeline, items, rides} of RIDES) {
+    const none = planDay(d, state, null, timeline, ctxOf(state, d, {rides:[]})).items;
+    assert.deepEqual(rideAdjust(none, rides), items.filter((it) => it.kind !== 'ride'));
+    for (const it of items) if (it.hold) {
+      held++;
+      const r = rides.find((x) => it.t + VISIT >= x.out && it.t + VISIT < x.back);
+      assert.ok(r && it.t + VISIT + it.hold >= r.back, 'la conversation commence au retour');
+    }
+    for (const it of items) if (it.kind === 'remark') {
+      const w = it.walker ? (it.dur - 6) / 2 : 0;
+      assert.ok(!rides.some((r) => it.t + w < r.back && it.t + w + 6 > r.out), 'pas de remarque devant le stand vide');
+    }
+  }
+  assert.ok(held > 0, 'au moins une visite qui attend');
+});
+
+test('tour en skate : allure calme, 15 à 20 m à l\'aller, au plus 30 m du stand, bulles de 7 minutes', () => {
+  const s = 300 / 720; // secondes réelles par minute de jeu
+  assert.ok(RIDE_V / s >= 2 && RIDE_V / s <= 3, `skate ${RIDE_V / s} m/s à l'écran`);
+  assert.ok(Math.abs(WALK_T * SPEED - 3.89) < 0.05, 'il marche jusqu\'à son skate à la vitesse des promeneurs');
+  assert.ok(RIDE_BUB >= 6 && RIDE_BUB <= 8 && MAX_DIST === 30 && HOLD_MIN === 20);
+  for (const {rides} of RIDES) for (const it of rides) {
     const total = it.back - it.out;
     assert.ok(total >= MIN_MIN && total <= MAX_MIN, `${total}`);
-    assert.ok(MIN_MIN === 8 && MAX_MIN === 15 && MAX_DIST === 30);
-    assert.ok(rideDistance(it) <= MAX_DIST && rideDistance(it) >= 5, `${rideDistance(it)}`);
+    assert.ok(it.x1 - 0.8 >= 14.9 && it.x1 - 0.8 <= 20.1, `aller ${it.x1 - 0.8}`);
+    assert.ok(rideDistance(it) <= MAX_DIST && rideDistance(it) >= 15, `${rideDistance(it)}`);
     assert.ok(Math.abs(total - rideTimes(it.x1).total) < 1e-9);
-    // Camille ne s'éloigne jamais de plus de 30 m pendant tout le tour
-    for (let m = it.out; m < it.back; m += 0.25) {
+    for (let m = it.out; m < it.back; m += 0.5) { // Camille ne s'éloigne jamais de plus de 30 m
       const p = ridePose(it, m).cam;
       assert.ok(p && Math.hypot(p.x + 1.3, p.z - 4.3) <= MAX_DIST);
     }
@@ -76,8 +109,8 @@ test('tour en skate : au plus 30 m du stand, de 8 à 15 minutes de jeu', () => {
   }
 });
 
-test('tour en skate : casque, aller, deux bulles avec le passant, retour', () => {
-  const it = SAMPLE.flatMap((x) => x.rides)[0];
+test('tour en skate : il marche, met son casque, roule, deux bulles avec le passant, retour', () => {
+  const it = RIDES[0].rides[0];
   const said = [], modes = new Set();
   for (let m = it.t; m < it.t + it.dur; m += 0.1) {
     const p = ridePose(it, m);
@@ -88,12 +121,14 @@ test('tour en skate : casque, aller, deux bulles avec le passant, retour', () =>
   }
   assert.deepEqual(said, it.steps.map((st) => st.text));
   assert.deepEqual(it.steps.map((st) => st.who), ['v', 'c']);
-  for (const k of ['walk', 'ride', 'stop']) assert.ok(modes.has(k), k);
+  for (const k of ['walk', 'stand', 'ride', 'stop']) assert.ok(modes.has(k), k);
 });
 
 test('tour en skate : skate et casque posés toute la journée, sauf pendant le tour, avant l\'arrivée du jour 1 et après le départ du soir', () => {
-  const it = SAMPLE.flatMap((x) => x.rides)[0], rides = [it];
+  const it = RIDES[0].rides[0], rides = [it];
+  assert.ok(GEAR > WALK_T);
   assert.deepEqual(gearAt(rides, it.out - 1), {skate:true, helmet:true});
+  assert.deepEqual(gearAt(rides, it.out + 1), {skate:true, helmet:true}); // il marche encore vers son skate
   assert.deepEqual(gearAt(rides, it.out + GEAR + 1), {skate:false, helmet:false});
   assert.deepEqual(gearAt(rides, it.out + GEAR + rideTimes(it.x1).ride + TALK / 2), {skate:false, helmet:false});
   assert.deepEqual(gearAt(rides, it.back + 0.1), {skate:true, helmet:true});
@@ -105,50 +140,51 @@ test('tour en skate : skate et casque posés toute la journée, sauf pendant le 
   assert.equal(rideAt(rides, it.back), null);
 });
 
-test('tour en skate : générateur à part, les autres animations ne changent pas', () => {
-  for (const {d, state, timeline, items} of SAMPLE.slice(0, 400)) {
-    const none = planDay(d, state, null, timeline, {rand:createRng(state.seed * 13 + d), last:new Map(), rides:[]});
-    assert.deepEqual(none.items, items.filter((it) => it.kind !== 'ride'));
+test('tour en skate : générateur à part, les autres animations ne changent pas les jours sans tour', () => {
+  for (const {d, state, timeline, items, rides} of SAMPLE.slice(0, 200)) {
+    const none = planDay(d, state, null, timeline, ctxOf(state, d, {rides:[]}));
     assert.equal(none.rides.length, 0);
+    if (!rides.length) assert.deepEqual(none.items, items);
   }
 });
 
-test('tour en skate : stand fermé pendant le tour, sans perte de réputation ; un client arrivé attend le retour', () => {
+test('tour en skate : stand fermé pendant le tour (20 minutes d\'attente, puis les passants repartent), réputation jamais plus basse', () => {
   let checked = 0;
-  for (const {state, rides} of SAMPLE) {
-    if (!rides.length) continue;
+  for (const {state, rides} of RIDES) {
+    const cl = rideClosures(rides);
+    assert.equal(cl.length, 2 * rides.length);
+    for (const [k, it] of rides.entries()) {
+      assert.deepEqual(cl[2 * k], {from:Math.floor(it.out), to:Math.floor(it.out) + HOLD_MIN, hold:true, until:Math.ceil(it.back)});
+      assert.deepEqual(cl[2 * k + 1], {from:Math.floor(it.out) + HOLD_MIN, to:Math.ceil(it.back), ride:true});
+    }
     const open = simulateDay(state, {deliveryMinute:0});
     const day = {morning:state, deliveryMinute:0, schedule:[], visits:[], closed:[], result:open};
-    const r = resimulate(day, state, 0, {closed:rideClosures(rides)});
-    assert.deepEqual(r.day.closed, rideClosures(rides).sort((a, b) => a.from - b.from));
+    const r = resimulate(day, state, 0, {closed:cl});
+    assert.deepEqual(r.day.closed, [...cl].sort((a, b) => a.from - b.from));
     const tl = r.day.result.timeline;
     for (const c of r.day.closed) assert.equal(tl.filter((e) => (e.type === 'press' || e.type === 'buy') && e.t >= c.from && e.t < c.to).length, 0);
-    assert.equal(r.day.result.report.away, 0);
-    assert.ok(r.day.result.report.reputationEnd >= open.report.reputationEnd - 0.5, `${r.day.result.report.reputationEnd} / ${open.report.reputationEnd}`);
-    // tour annulé avant son départ (livraison express, main.js) : fermeture vidée, stand ouvert
-    const c0 = r.day.closed[0], undo = resimulate(r.day, r.state, c0.from - 5, {closed:[{from:c0.from, to:c0.from, hold:true}]});
-    assert.equal(undo.day.closed[0].to, c0.from);
-    if (++checked >= 40) break;
+    assert.ok(r.day.result.report.reputationEnd >= open.report.reputationEnd, `graine ${state.seed} jour ${state.day} : ${r.day.result.report.reputationEnd} / ${open.report.reputationEnd}`);
+    // tour annulé avant son départ (livraison express, main.js) : fermetures vidées, stand ouvert
+    const undo = resimulate(r.day, r.state, cl[0].from - 5, {closed:rideClosures([rides[0]]).map((c) => ({...c, to:c.from}))});
+    assert.ok(undo.day.closed.filter((c) => c.from < cl[0].from + HOLD_MIN + 1).every((c) => c.to === c.from));
+    if (++checked >= 50) break;
   }
-  assert.ok(checked >= 20);
-  // client qui arrive pendant le tour (fermeture forcée en pleine affluence) : servi au retour, pas d'« away »
-  const s = dayOf(initialState(3), 20), base = simulateDay(s, {deliveryMinute:0});
-  const busy = base.timeline.find((e) => e.type === 'arrive' && e.t > 200).t;
-  const held = simulateDay(s, {deliveryMinute:0, closed:[{from:busy - 2, to:busy + 10, hold:true}]});
-  const arrived = held.timeline.filter((e) => e.type === 'arrive' && e.t >= busy - 2 && e.t < busy + 10).map((e) => e.clientId);
-  assert.ok(arrived.length > 0);
-  assert.equal(held.report.away, 0);
-  for (const id of arrived) {
-    const done = held.timeline.find((e) => (e.type === 'buy' || e.type === 'leave') && e.clientId === id);
-    assert.ok(done.t >= busy + 10, 'servi (ou parti) après le retour');
-    assert.notEqual(done.reason, 'away');
-  }
-  const plain = simulateDay(s, {deliveryMinute:0, closed:[{from:busy - 2, to:busy + 10}]});
-  assert.ok(plain.report.away > 0, 'sans hold, les passants repartent');
+  assert.ok(checked >= 50, `${checked}`);
+  // fermeture forcée en pleine affluence : les passants des 20 premières minutes attendent le retour, les suivants repartent
+  const s = dayOf(initialState(5), 30), base = simulateDay(s, {deliveryMinute:0});
+  const t0 = base.timeline.find((e) => e.type === 'arrive' && e.t > 200).t - 2, back = t0 + 60;
+  const sim = simulateDay(s, {deliveryMinute:0, closed:[{from:t0, to:t0 + HOLD_MIN, hold:true, until:back}, {from:t0 + HOLD_MIN, to:back, ride:true}]});
+  const first = sim.timeline.filter((e) => e.type === 'arrive' && e.t >= t0 && e.t < t0 + HOLD_MIN).map((e) => e.clientId);
+  const later = sim.timeline.filter((e) => e.type === 'arrive' && e.t >= t0 + HOLD_MIN && e.t < back).map((e) => e.clientId);
+  assert.ok(first.length > 0 && later.length > 0);
+  const end = (id) => sim.timeline.find((e) => (e.type === 'buy' || e.type === 'leave') && e.clientId === id);
+  for (const id of first) { assert.ok(end(id).t >= back, 'il attend le retour de Camille'); assert.notEqual(end(id).reason, 'wait'); }
+  assert.ok(first.some((id) => end(id).type === 'buy'), 'servi au retour');
+  for (const id of later) assert.equal(end(id).reason, 'away');
 });
 
 test('tour en skate : rien dans le parcours rapide', () => {
-  const {state, d} = SAMPLE.find((x) => x.rides.length);
+  const {state, d} = RIDES[0];
   assert.deepEqual(planRides(d, state, [], [], null, {off:true}), []);
   const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(src, /anims\.setRides\(parcoursOn \? \[\] : undefined\)/);

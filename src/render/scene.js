@@ -500,7 +500,7 @@ export function createScene(canvas) {
     const project = (pt) => T.project(pt, view);
     for (const f of overlays) f(g, project);
     if (flight.path.bubbles) { // plan rapproché pendant un tour en skate : on lit la discussion
-      const list = []; for (const [pt, text] of said) { const q = project(pt); if (q) list.push({x:q[0], y:q[1], text}); }
+      const list = []; for (const [pt, text] of said) { const q = project(pt); if (q) list.push({x:q[0], y:Math.max(q[1], 150), text}); } // sous les bandeaux du haut
       for (const b of placeBubbles(list)) bubbleHD(g, b.x, b.y, b.text, 18);
     }
     said.length = 0; // sinon, pas de bulles vues du drone

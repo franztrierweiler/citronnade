@@ -14,6 +14,7 @@ const DAY_MINUTES = 720;
 const SLOT_MINUTES = 240;
 const GLASS_LIFE = 30; // minutes avant qu'un verre pressé soit perdu
 const MAX_WAIT = 3;
+const HELD_WAIT = 10; // tour en skate : un passant qui a attendu le retour de Camille patiente encore le temps du pressage
 const TREND_MINUTES = 30; // fenêtre des acheteurs récents pour presser d'avance
 const ASK_UNTIL = 300; // jour 1 sans ardoise : « C'est combien ? » avant 14 h
 export const FEE_RATE = { cash: 0, card: 0.01, phone: 0.02 };
@@ -74,13 +75,17 @@ export function iceForSale(iceKg, qty, frigo) {
  * visits : acheteurs sûrs (prix sans importance), servis dès que leurs verres sont prêts, tant qu'il reste du stock.
  * closed : stand fermé de from (compris) à to (exclu) ; ni pressage ni vente, les passants repartent (motif 'away')
  * sans compter dans clientsLost ni dans la réputation ; les visites attendent la réouverture.
- * Fermeture {from, to, hold:true} (tour en skate, n° 'balade') : les passants arrivés pendant la fermeture attendent
- * la réouverture (leur attente compte à partir de to), sans perte de réputation.
+ * Fermeture {from, to, hold:true, until?} (tour en skate, n° 'balade') : les passants arrivés de from à to attendent
+ * la réouverture à until (to par défaut), même pendant une fermeture suivante ; s'ils ne sont pas servis dans les
+ * HELD_WAIT minutes après, ils repartent (motif 'away'). Fermeture {ride:true} (suite du tour) : les passants repartent.
+ * Avec ces fermetures, la réputation du soir n'est jamais plus basse que celle de la même journée sans elles.
  * Coupure d'électricité du calendrier (n° 243, cut:{from, to}) : TPE sans effet, ni ses clients en plus ni paiement par carte.
  * deliveries : livraisons express [{t, order}] (au plus une par jour), ajoutées au stock à la minute t (événement 'express') ;
  * leur supplément va dans report.costs.express (les marchandises comptent comme les autres, à la consommation), la commande dans report.express.
  * @returns {{stock, money:number, reputation:number, report:DayReport, timeline:TimelineEvent[]}}
  */
+const rideSpan = (c) => !!(c.hold || c.ride); // fermetures d'un tour en skate (src/render/skate.js)
+
 export function simulateDay(state, opts) {
   const rng = createRng(state.seed * 1000 + state.day);
   const { day, equipment: eq } = state;
@@ -217,8 +222,8 @@ export function simulateDay(state, opts) {
       const c = queue[i];
       if (closed) {
         const span = closedAt(t);
-        if (span.hold) c.serveAt = Math.max(c.serveAt, span.to); // il attend le retour de Camille
-        else if (!c.who) { leave(t, c, 'away'); queue.splice(i--, 1); }
+        if (span.hold) { c.serveAt = Math.max(c.serveAt, span.until ?? span.to); c.held = true; } // il attend le retour de Camille
+        else if (!c.who && !c.held) { leave(t, c, 'away'); queue.splice(i--, 1); }
         continue;
       }
       if (t < c.serveAt) continue;
@@ -238,8 +243,8 @@ export function simulateDay(state, opts) {
         if (!buys(c, price, icedNow)) { leave(t, c, 'price'); done = true; } else c.decided = true;
       }
       if (!done && ready.length > 0) { sell(t, c); done = true; }
-      if (!done && t >= c.serveAt + MAX_WAIT) {
-        leave(t, c, glassesPossible(stock, eq.press) < 1 ? 'stock' : 'wait');
+      if (!done && t >= c.serveAt + (c.held ? HELD_WAIT : MAX_WAIT)) {
+        leave(t, c, c.held ? 'away' : glassesPossible(stock, eq.press) < 1 ? 'stock' : 'wait');
         done = true;
       }
       if (done) queue.splice(i--, 1);
@@ -264,7 +269,9 @@ export function simulateDay(state, opts) {
   const express = round2(deliveries.length * EXPRESS_FEE);
   const total = round2(goods + ads + fees + express);
 
-  const reputation = clamp(reputationAfter(state.reputation, count, served) + (special ? SPECIAL_REPUTATION : 0));
+  let reputation = clamp(reputationAfter(state.reputation, count, served) + (special ? SPECIAL_REPUTATION : 0));
+  // tour en skate : jamais moins de réputation que la même journée sans le tour
+  if (closedSpans.some(rideSpan)) reputation = Math.max(reputation, simulateDay(state, { ...opts, closed: closedSpans.filter((c) => !rideSpan(c)) }).reputation);
   const end = stock;
   const report = {
     day, revenue, glassesSold: sold,

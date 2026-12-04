@@ -16,22 +16,28 @@ export const HELMET_POS = [-0.2, 0, 2.45];      // casque posé à côté
 export const RIDE_Z = 2.3;                      // couloir de la promenade devant le stand et la file, côté ville
 const AROUND = [[-1.3, 4.3], [0.85, 4.05], [0.85, 2.7], [SKATE_POS[0] + 0.3, 2.55]]; // il contourne la table par le bout côté file
 
-// durées (minutes de jeu ; une minute de jeu ≈ 0,42 s)
-export const GEAR = 1.6;       // aller jusqu'au skate, mettre le casque (ou l'inverse au retour)
-export const HELMET_AT = 0.8;  // part de GEAR où le casque passe du sol à la tête (il court jusque-là)
-export const RIDE_V = 5;       // mètres par minute de jeu sur le skate
-export const RIDE_BUB = 4;     // durée d'une bulle pendant la discussion
+// durées (minutes de jeu ; une minute de jeu ≈ 0,42 s) : tout le monde va à l'allure de la promenade, à l'écran
+const AROUND_LEN0 = AROUND.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - AROUND[i][0], p[1] - AROUND[i][1]), 0);
+export const WALK_T = AROUND_LEN0 / SPEED; // Camille marche jusqu'à son skate à la vitesse des promeneurs (environ 12 minutes)
+export const HELM = 1;         // mettre (ou enlever) le casque
+export const GEAR = WALK_T + HELM;         // aller jusqu'au skate et mettre le casque (ou l'inverse au retour)
+export const HELMET_AT = (WALK_T + HELM / 2) / GEAR; // part de GEAR où le casque passe du sol à la tête
+export const RIDE_V = 1.15;    // mètres par minute de jeu sur le skate : environ 2,8 m/s à l'écran, allure calme
+export const RIDE_BUB = 7;     // durée d'une bulle pendant la discussion (environ 3 s)
 export const TALK = 2 * RIDE_BUB + 0.5;
 export const MAX_DIST = 30;    // distance au stand au plus (m)
-export const MIN_MIN = 8, MAX_MIN = 15; // durée du tour (départ du stand → retour derrière la table)
-const OUT_MIN = 6, OUT_MAX = 8;      // longueur roulée à l'aller (m)
+export const MIN_MIN = 55, MAX_MIN = 80; // durée du tour (départ du stand → retour derrière la table)
+const OUT_MIN = 15, OUT_MAX = 20;    // longueur roulée à l'aller (m)
 const WALK_IN = 9, WALK_OUT = 9;     // le passant marche 9 m avant et après la discussion
-const FROM = 60, TO = 430;           // départ entre 10 h et 16 h 10 : retour avant la liste du soir (16 h 30) et ses panneaux
-const GAP = 90;                      // minutes au moins entre deux tours
+const FROM = 60, TO = 370;           // départ entre 10 h et 15 h 10 : retour avant la liste du soir (16 h 30) et ses panneaux
+const GAP = 120;                     // minutes au moins entre deux départs
+const WANT = [0.45, 0.92];           // tirage du nombre de tours voulus : 0, 1 ou 2 (environ un tour tous les 2 ou 3 beaux jours)
 const PAD = 3;                       // marge autour des autres animations
-const QUIET = 10;                    // aucun client attendu dans les 10 minutes après le départ
-// animations qui ne concernent ni Camille ni l'emplacement devant le stand : un tour peut les croiser
-const AMBIENT_OK = new Set([39, 42, 76, 80, 81, 109, 'affiche', 'banderole']);
+export const QUIET = 15;             // aucun client attendu dans les 15 minutes après le départ
+export const HOLD_MIN = 20;          // fermeture : les passants des 20 premières minutes attendent son retour, les suivants repartent
+// Animations incompatibles avec un tour : livraison du matin ou express (n° 72), motards, fin de journée, plans rapprochés,
+// repas de midi. Les visites attendent Camille, les remarques et ses petits gestes au stand sautent (anims.js : rideAdjust).
+const HARD = (it) => it.n === 72 || it.kind === 'bikers' || it.kind === 'lunch' || it.n === 100 || it.zoom;
 
 const lenOf = (pts) => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
 function along(pts, d) {
@@ -56,17 +62,17 @@ export function rideTimes(x1) {
 /** Distance au stand la plus grande du tour (m). */
 export const rideDistance = (it) => Math.hypot(it.x1 - CAM_POS[0], RIDE_Z - CAM_POS[2]);
 
-// Fenêtres où Camille est occupé (ou attendu devant le stand) d'après les animations du jour.
-function busyWindows(items, lunch) {
-  const out = [];
+// Fenêtres interdites pendant tout le tour (hard), et conversations en cours au stand où il ne peut pas partir (talks).
+function busyWindows(items, lunch, visit) {
+  const hard = [], talks = [];
   for (const it of items) {
-    if (AMBIENT_OK.has(it.n) || it.kind === 'ride') continue;
-    if (it.kind === 'remark' && it.walker) { const w = (it.dur - 6) / 2; out.push([it.t + w, it.t + w + 6]); continue; } // bulle devant le stand
-    out.push([it.t, it.t + it.dur]);
+    if (it.kind === 'ride') continue;
+    if (HARD(it)) hard.push([it.t, it.t + it.dur]);
+    else if (it.steps) talks.push([it.t + visit, it.t + it.dur - visit]);
   }
-  if (lunch) out.push([lunch.t - 2, lunch.t + 20]); // repas de midi (gestures.js : 2 × 8 minutes de bouchées)
-  else out.push([LUNCH_FROM, LUNCH_TO + 20]);
-  return out;
+  if (lunch) hard.push([lunch.t - 2, lunch.t + 20]); // repas de midi (gestures.js : 2 × 8 minutes de bouchées)
+  else hard.push([LUNCH_FROM, LUNCH_TO + 20]);
+  return {hard, talks};
 }
 
 /** Réplique du passant et réponse de Camille, tirées ensemble (phrases.js : balade_v et balade_c, même rang). */
@@ -79,21 +85,23 @@ export function ridePair(r, memo) {
  * Tours en skate d'une journée : [{n, kind:'ride', t, dur, out, back, x1, kid, steps}] (au plus 2), triés.
  * out : départ de Camille (minute de jeu), back : retour derrière la table ; t et dur couvrent aussi le passant.
  * clients : buildClients(chronologie) ; items : autres animations du jour ; lunch : repas (planLunch).
- * Rien le jour 1, ni un jour sans beau temps, ni dans le parcours rapide (opts.off).
+ * Rien le jour 1, ni un jour sans beau temps, ni dans le parcours rapide (opts.off). opts.visit : marche d'un visiteur (anims.js).
  */
 export function planRides(day, state, clients, items, lunch, opts = {}) {
   if (opts.off || day <= 1 || !rideWeather(state.weather[day - 1])) return [];
   const r = createRng(((state.seed | 0) * 6151 + day * 3571 + 41) >>> 0), memo = {};
-  const u = r(), want = u < 0.35 ? 0 : u < 0.8 ? 1 : 2;
-  const busy = busyWindows(items, lunch), out = [];
-  const freeAt = (a, b) => !clients.some((c) => c.arrive < b + 1 && c.end > a - 1) // personne dans la file, ni attendu
-    && !busy.some(([x, y]) => a < y + PAD && b > x - PAD);
+  const u = r(), want = u < WANT[0] ? 0 : u < WANT[1] ? 1 : 2;
+  const {hard, talks} = busyWindows(items, lunch, opts.visit ?? 12), out = [];
+  // personne dans la file au départ, ni attendu dans les QUIET minutes ; ni livraison, ni motards, ni repas pendant le tour ;
+  // pas de départ en pleine conversation avec un visiteur
+  const freeAt = (a, b) => !clients.some((c) => c.arrive < a + QUIET && c.end > a - 1)
+    && !hard.some(([x, y]) => a < y + PAD && b > x - PAD) && !talks.some(([x, y]) => a < y + PAD && a > x - PAD);
   for (let tries = 0; tries < 60 && out.length < want; tries++) {
     const len = OUT_MIN + r() * (OUT_MAX - OUT_MIN), x1 = Math.round((SKATE_POS[0] + 0.6 + len) * 10) / 10;
     const t0 = FROM + Math.floor(r() * (TO - FROM)), {ride, total} = rideTimes(x1);
     const kid = r() < 0.3, steps = ridePair(r, memo);
     if (total > MAX_MIN || total < MIN_MIN) continue;
-    if (!freeAt(t0, Math.max(t0 + QUIET, t0 + total))) continue;
+    if (!freeAt(t0, t0 + total)) continue;
     if (out.some((o) => Math.abs(o.out - t0) < GAP)) continue;
     const talk = t0 + GEAR + ride, pre = WALK_IN / SPEED, post = WALK_OUT / SPEED;
     out.push({n:RIDE_N, kind:'ride', t:talk - pre, dur:pre + TALK + post, out:t0, back:t0 + total, x1, kid, steps});
@@ -101,8 +109,15 @@ export function planRides(day, state, clients, items, lunch, opts = {}) {
   return out.sort((a, b) => a.out - b.out);
 }
 
-/** Fermetures du stand pendant les tours (resimulate, flow.js) : {from, to, hold:true}. */
-export const rideClosures = (rides) => rides.map((it) => ({from:Math.floor(it.out), to:Math.ceil(it.back), hold:true}));
+/** Fermetures du stand pendant les tours (resimulate, flow.js) : HOLD_MIN minutes où les passants attendent le retour
+ *  de Camille ({hold:true, until}), puis le reste du tour où ils repartent (motif 'away'), sans perte de réputation. */
+export const rideClosures = (rides) => rides.flatMap((it) => {
+  const from = Math.floor(it.out), back = Math.ceil(it.back), mid = Math.min(back, from + HOLD_MIN);
+  return [{from, to:mid, hold:true, until:back}, ...(mid < back ? [{from:mid, to:back, ride:true}] : [])];
+});
+
+/** Minute où commence la discussion avec le passant. */
+export const rideTalkAt = (it) => it.out + GEAR + rideTimes(it.x1).ride;
 
 /** Tour en cours à la minute (Camille parti du stand), ou null. */
 export const rideAt = (rides, minute) => rides.find((it) => minute >= it.out && minute < it.back) || null;
@@ -117,10 +132,10 @@ export function ridePose(it, minute) {
   const tTalk = GEAR + ride, tBack = tTalk + TALK, tGear = tBack + ride, total = tGear + GEAR;
   let cam = null, skate = true, helmet = true, say = null;
   if (u >= 0 && u < total) {
-    if (u < GEAR) { // il fait le tour de la table, prend son casque
-      const p = along(AROUND, AROUND_LEN * Math.min(1, u / (GEAR * HELMET_AT)));
+    if (u < GEAR) { // il fait le tour de la table en marchant, puis met son casque
+      const p = along(AROUND, AROUND_LEN * Math.min(1, u / WALK_T));
       helmet = u < GEAR * HELMET_AT;
-      cam = {x:p[0], z:p[1], mode:'walk', dir:1, helmet:!helmet};
+      cam = {x:p[0], z:p[1], mode:u < WALK_T ? 'walk' : 'stand', dir:1, helmet:!helmet};
     } else if (u < tTalk) {
       const p = along(line, L * (u - GEAR) / ride); skate = false; helmet = false;
       cam = {x:p[0], z:p[1], mode:'ride', dir:1, helmet:true};
@@ -133,7 +148,7 @@ export function ridePose(it, minute) {
       const p = along(line, L * (1 - (u - tBack) / ride)); skate = false; helmet = false;
       cam = {x:p[0], z:p[1], mode:'ride', dir:-1, helmet:true};
     } else { // il repose skate et casque, puis revient derrière la table
-      const v = u - tGear, k = v < GEAR * (1 - HELMET_AT) ? 0 : (v - GEAR * (1 - HELMET_AT)) / (GEAR * HELMET_AT);
+      const v = u - tGear, k = v < HELM ? 0 : (v - HELM) / WALK_T;
       const p = along([...AROUND].reverse(), AROUND_LEN * k);
       cam = {x:p[0], z:p[1], mode:k === 0 ? 'stand' : 'walk', dir:-1, helmet:false};
     }

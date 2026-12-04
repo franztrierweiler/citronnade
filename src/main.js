@@ -636,9 +636,10 @@ function stepExpress() {
 
 // ---------- tour en skate : un beau jour, dans un creux, Camille fait un tour sur la digue (src/render/skate.js) ----------
 // Tours planifiés au matin avec les animations, puis fixés pour la journée ; stand fermé pendant chaque tour (fermeture
-// {hold:true} : un client arrivé attend le retour de Camille, sans perte de réputation). Jamais dans le parcours rapide ;
-// jamais un jour gris (mini-jeux), ni pendant la livraison du matin ; une livraison express annule le tour qu'elle croise.
-import { rideClosures, rideAt, GEAR as RIDE_GEAR } from './render/skate.js';
+// mixte : les passants des 20 premières minutes attendent le retour de Camille, les suivants repartent, sans perte de réputation).
+// Jamais dans le parcours rapide, ni un jour gris (mini-jeux), ni pendant la livraison du matin, les motards ou le repas ;
+// une livraison express annule le tour qu'elle croise.
+import { rideClosures, rideAt, rideTalkAt } from './render/skate.js';
 import { AUTO_EVERY } from './render/drone-view.js';
 import { TRUCK } from './render/truck.js';
 import { ranvelStay, RANVEL_WALK } from './render/anims.js';
@@ -656,10 +657,10 @@ function setupRides() {
 function rideNow() { return today && !parcoursOn ? rideAt(rides, clock.minute) : null; }
 /** Position de Camille, suivie par le plan rapproché du drone. */
 function rideFocus() { return scene.camille.pos; }
-/** Vol du drone avancé au départ d'un tour, s'il était dû dans l'heure : plan rapproché qui suit Camille, bulles comprises. */
+/** Vol du drone avancé juste avant la discussion d'un tour, s'il était dû dans l'heure : plan rapproché qui suit Camille, bulles comprises. */
 function rideFlightDue() {
   const it = rideNow();
-  if (!it || rideFlown.has(it.out) || clock.minute < it.out + RIDE_GEAR / 2 || flightBlocked() || phone.isOpen || night) return false;
+  if (!it || rideFlown.has(it.out) || clock.minute < rideTalkAt(it) - 3 || flightBlocked() || phone.isOpen || night) return false;
   rideFlown.add(it.out);
   return clock.minute - lastFlight >= AUTO_EVERY - 60;
 }
@@ -670,7 +671,7 @@ function dropRidesFor(arrival) {
   if (!gone.length) return;
   rides = rides.filter((it) => !gone.includes(it));
   anims.setRides(rides);
-  changeDay({ closed: gone.map((it) => ({ from: Math.floor(it.out), to: Math.floor(it.out), hold: true })) });
+  changeDay({ closed: rideClosures(gone).map((c) => ({ ...c, to: c.from })) }); // fermetures vidées
 }
 
 // ---------- parcours rapide : profil expert, 10 s par jour, sans sauvegarde ----------

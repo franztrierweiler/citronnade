@@ -10,7 +10,7 @@ import { rainGear } from './people.js';
 import { pickPhrase, langOf } from './phrases.js';
 import { planRemarks, remarkWalker } from './remarks.js';
 import { planBikers, bikerPose } from './bikers.js';
-import { planRides, ridePose, gearAt, alongPath, pathLength, SKATE_POS, HELMET_POS, RIDE_Z, LEAVE_WALK, leaveLine, GEAR, HELMET_AT } from './skate.js';
+import { planRides, ridePose, gearAt, alongPath, pathLength, SKATE_POS, HELMET_POS, RIDE_Z, LEAVE_WALK, leaveLine, GEAR, HELMET_AT, WALK_T, HELM, RIDE_V } from './skate.js';
 import { eventsOn } from '../sim/events.js';
 import { isSpecial, specialPrice } from '../sim/special.js';
 import { isGreyDay } from '../sim/grey.js';
@@ -23,7 +23,8 @@ const COOLDOWN = 3, FORCE_GAP = 6, NEVER = -2;
 const BUB = 6;          // durée d'une bulle (minutes de jeu, environ 2,5 s)
 const FOLD = 6;         // n° 100 : temps pour plier le stand
 const CLOSE = 720;      // fermeture du stand (21 h)
-const ARRIVE = 7;       // jour 1 : minute où Camille arrive en skate derrière son stand (n° 256)
+const ARRIVE_X = -12;   // jour 1 : Camille arrive en skate de la gauche, à l'allure calme du skate (n° 256)
+const ARRIVE = (Math.hypot(0.6, 0.3) + (SKATE_POS[0] - 0.6 - ARRIVE_X)) / RIDE_V; // minute où il arrive à côté de son stand
 const EVENING_END = 840;
 
 // ---------- textes ----------
@@ -238,7 +239,7 @@ export function planDay(day, state, report, timeline, ctx) {
   // jour 1 : arrivée en skate, M. Ranvel à pied (n° 72 sans camion), policier vers 10 h, maire vers 14 h (ardoise)
   const first = day === 1;
   if (first) {
-    add({n:256, kind:'skate', t:0, dur:10});
+    add({n:256, kind:'skate', t:0, dur:ARRIVE + HELM + WALK_T}); // puis il marche jusqu'à sa table
     visit(72, 'ranvel', 12, R_J1);
     visit(256, 'police', 60, [{who:'v', text:TX.police[0]}, {who:'c', text:TX.police[1]}, {who:'v', text:TX.police[2]}]);
     visit(256, 'maire', 300, [{who:'v', text:TX.maire[0]}, {who:'v', text:TX.maire[1]}, {who:'c', text:TX.maire[2]}, {zoom:true}, {who:'v', text:TX.maire[3]}],
@@ -412,10 +413,30 @@ export function planDay(day, state, report, timeline, ctx) {
   const bk = planBikers(day, state); // n° 268 : les motards (bikers.js), un ou deux beaux jours de l'été
   if (bk) { bk.t = reserve(bk.t, bk.dur); items.push(bk); }
   // tours en skate (skate.js), dans les creux de la chronologie ; ctx.rides : tours déjà fixés (main.js), [] : aucun
-  const rides = ctx.rides ?? planRides(day, state, clients, items, lunch);
-  items.push(...rides.map((it) => ({...it})));
-  items.sort((a, b) => a.t - b.t);
-  return {items, timeline:annotated, lunch, rides};
+  const rides = ctx.rides ?? planRides(day, state, clients, items, lunch, {visit:VISIT});
+  const kept = rideAdjust(items, rides);
+  kept.push(...rides.map((it) => ({...it})));
+  kept.sort((a, b) => a.t - b.t);
+  return {items:kept, timeline:annotated, lunch, rides};
+}
+
+// Pendant un tour en skate : un visiteur qui arrive au stand attend le retour de Camille (hold : minutes d'attente sur place) ;
+// les remarques des passants et les petits gestes de Camille au stand sautent.
+const RIDE_SKIP = new Set([48, 103, 104, 106, 243, 263]);
+export function rideAdjust(items, rides) {
+  if (!rides.length) return items;
+  const during = (a, b) => rides.find((r) => a < r.back && b > r.out);
+  const out = [];
+  for (const it of items) {
+    if (it.kind === 'remark') { const w = it.walker ? (it.dur - 6) / 2 : 0; if (during(it.t + w, it.t + w + 6)) continue; }
+    else if (RIDE_SKIP.has(it.n) && during(it.t, it.t + it.dur)) continue;
+    else if (it.steps && it.kind !== 'lunch' && it.n !== 72) {
+      const ts = it.t + VISIT, r = rides.find((x) => ts >= x.out && ts < x.back);
+      if (r) { const hold = Math.ceil(r.back - ts) + 1; out.push({...it, hold, dur:it.dur + hold}); continue; }
+    }
+    out.push(it);
+  }
+  return out;
 }
 
 // ---------- lecture dans la scène ----------
@@ -478,13 +499,14 @@ export function createAnims(scene, rng) {
   // visiteur : entre par l'allée, parle au bout de la table, repart ; renvoie l'étape en cours
   function visitor(it, m, spr, steps) {
     const path = [[LEFT, LANE], [SPOT[0], LANE], SPOT], tIn = VISIT, speed = pathLen(path) / VISIT;
-    const talk = steps.reduce((s, st) => s + (st.zoom ? 1 : BUB), 0);
+    const talk = steps.reduce((s, st) => s + (st.zoom ? 1 : BUB), 0), hold = it.hold || 0; // hold : il attend le retour de Camille
     let p, stepIdx = -1, walking = true;
     if (m < tIn) p = along(path, m * speed);
-    else if (m < tIn + talk) {
+    else if (m < tIn + hold) { p = SPOT; walking = false; }
+    else if (m < tIn + hold + talk) {
       p = SPOT; walking = false;
-      let acc = tIn; for (let k = 0; k < steps.length; k++) { const d = steps[k].zoom ? 1 : BUB; if (m < acc + d) { stepIdx = k; break; } acc += d; }
-    } else p = along([...path].reverse(), (m - tIn - talk) * speed);
+      let acc = tIn + hold; for (let k = 0; k < steps.length; k++) { const d = steps[k].zoom ? 1 : BUB; if (m < acc + d) { stepIdx = k; break; } acc += d; }
+    } else p = along([...path].reverse(), (m - tIn - hold - talk) * speed);
     spr.pos = [p[0], 0, p[1]]; spr.o.walk = walking && Math.floor(m * speed / 0.6) % 2 === 0;
     extras.push(spr);
     const st = steps[stepIdx];
@@ -496,9 +518,9 @@ export function createAnims(scene, rng) {
   function render(it, m) {
     const k = it.kind;
     if (it.n === 256 && k === 'skate') { // il arrive en skate, pose skate et casque derrière le stand, puis va à sa table
-      const path = [[LEFT - 2, RIDE_Z], [SKATE_POS[0] - 0.8, RIDE_Z], [SKATE_POS[0], SKATE_POS[2]]];
+      const path = [[ARRIVE_X, RIDE_Z], [SKATE_POS[0] - 0.6, RIDE_Z], [SKATE_POS[0], SKATE_POS[2]]];
       if (m < ARRIVE) { const p = along(path, m * pathLen(path) / ARRIVE); cam.pos = [p[0], 0, p[1]]; cam.draw = A.camilleSkate(m, 1); return; }
-      const back = [...LEAVE_WALK].reverse(), u = Math.min(1, (m - ARRIVE - 0.4) / (it.dur - ARRIVE - 0.4));
+      const back = [...LEAVE_WALK].reverse(), u = Math.min(1, (m - ARRIVE - HELM) / WALK_T);
       if (u >= 1) return;
       const p = u <= 0 ? back[0] : along(back, u * pathLen(back)); cam.pos = [p[0], 0, p[1]]; cam.draw = A.camilleRide(u <= 0 ? 'stand' : 'walk', m, -1, false);
       return;
@@ -535,9 +557,9 @@ export function createAnims(scene, rng) {
         if (m >= BUB + FOLD / 2) scene.setStandMode('folded');
         if (m < BUB + FOLD) { cam.pos = [CAM_POS[0] + 0.3 * Math.sin(m * 2), 0, CAM_POS[2]]; return; }
         const u = m - BUB - FOLD; // il va chercher son skate, met son casque et s'en va vers la gauche
-        if (u < GEAR) { const p = alongPath(LEAVE_WALK, pathLength(LEAVE_WALK) * Math.min(1, u / (GEAR * HELMET_AT))); cam.pos = [p[0], 0, p[1]];
-          cam.draw = A.camilleRide(u < GEAR * HELMET_AT ? 'walk' : 'stand', m, 1, u >= GEAR * HELMET_AT); return; }
-        const p = along(leaveLine(LEFT - 4), (u - GEAR) * 3); cam.pos = [p[0], 0, p[1]]; cam.draw = A.camilleSkate(m, -1); return;
+        if (u < GEAR) { const p = alongPath(LEAVE_WALK, pathLength(LEAVE_WALK) * Math.min(1, u / WALK_T)); cam.pos = [p[0], 0, p[1]];
+          cam.draw = A.camilleRide(u < WALK_T ? 'walk' : 'stand', m, 1, u >= GEAR * HELMET_AT); return; }
+        const p = along(leaveLine(LEFT - 4), (u - GEAR) * RIDE_V); cam.pos = [p[0], 0, p[1]]; cam.draw = A.camilleSkate(m, -1); return;
       }
       case 48: return jogger(it, m);
       case 21: return kid(it, m);
@@ -606,7 +628,7 @@ export function createAnims(scene, rng) {
   // skate et casque posés : visibles hors des tours, après l'arrivée du jour 1, jusqu'au départ du soir
   function gearSprites(minute) {
     const rides = items.filter((it) => it.kind === 'ride'), off = CLOSE + BUB + FOLD;
-    const g = gearAt(rides, minute, {arrive:day === 1 ? ARRIVE + 0.4 : -Infinity, leave:off + GEAR, leaveHelmet:off + GEAR * HELMET_AT});
+    const g = gearAt(rides, minute, {arrive:day === 1 ? ARRIVE + HELM / 2 : -Infinity, leave:off + GEAR, leaveHelmet:off + GEAR * HELMET_AT});
     if (g.skate) extras.push(A.skateLeaning(SKATE_POS));
     if (g.helmet) extras.push(A.helmetOnGround(HELMET_POS));
   }
