@@ -6,6 +6,14 @@ import { equipmentBonus, refBonus, adMultiplier } from './catalog.js';
 import { eventFactor } from './events.js';
 
 export const CLASS_FACTOR = [0, 1, 2, 3];
+// Affluence selon l'heure (9 h à 21 h, moyenne 1) : peu de monde le matin, de plus en plus vers midi, digue chargée vers 15 h.
+export const HOUR_CROWD = [0.3, 0.45, 0.65, 0.9, 1.15, 1.35, 1.55, 1.5, 1.3, 1.1, 0.95, 0.8];
+/** Facteur d'affluence à la minute t (0 = 9 h), interpolé entre les milieux d'heure ; après 21 h (14 juillet), celui de 20 h. */
+export function crowdAt(t) {
+  const h = Math.min(HOUR_CROWD.length - 1, Math.max(0, t / 60 - 0.5));
+  const i = Math.floor(h), f = h - i, j = Math.min(HOUR_CROWD.length - 1, i + 1);
+  return HOUR_CROWD[i] * (1 - f) + HOUR_CROWD[j] * f;
+}
 export const BASE_POTENTIAL_PER_HOUR = 6.8; // Calée en Task 12 (tools/simulate-summer.js)
 
 // Clients potentiels par heure, sans aléa.

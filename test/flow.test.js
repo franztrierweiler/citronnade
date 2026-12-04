@@ -220,9 +220,9 @@ test('suggestions : contexte du moment, prévision du bulletin du jour', () => {
   assert.ok(Array.isArray(ctx.events));
   // prix trop haut : la suggestion « trop cher » vient bien en cours de journée (et jamais avant 9 h 30)
   const dear = openDay({ ...day6(), price: 5 });
-  assert.equal(nextSuggestion(suggestionContext(dear.day, dear.state, 120, null))?.id, 'trop-cher');
+  assert.equal(nextSuggestion(suggestionContext(dear.day, dear.state, 360, null))?.id, 'trop-cher'); // 15 h : assez de clients (peu le matin)
   assert.equal(nextSuggestion(suggestionContext(dear.day, dear.state, 20, null)), null);
-  assert.equal(nextSuggestion(suggestionContext(dear.day, dear.state, 150, 120)), null, 'une par heure');
+  assert.equal(nextSuggestion(suggestionContext(dear.day, dear.state, 390, 360)), null, 'une par heure');
   // changement de prix suggéré : touchers de 10 centimes
   assert.deepEqual(suggestionSteps(0.3), [1, 1, 1]);
   assert.deepEqual(suggestionSteps(-0.2), [-1, -1]);

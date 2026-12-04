@@ -1,6 +1,7 @@
 // Scène de jeu : digue 3D vue par la caméra de jeu, lumière du jour et de la nuit, stand, Camille, clients et promeneurs.
 // Les moteurs (src/engine/) sont des scripts classiques : leurs globaux (T, M, V, BEACH_S, SIGN, person, camille…)
 // ne sont lus qu'à l'intérieur de createScene, pour que les fonctions pures restent testables sous Node.
+import { crowdAt } from '../sim/demand.js';
 import { standMeshes, standSprites } from './stands.js';
 import { backingSize } from './dpr.js';
 import { seaState } from './sea.js';
@@ -254,7 +255,7 @@ export function createScene(canvas) {
     standBox = {lo, hi};
     const r = rng(day * 7 + 1);
     walkers = [];
-    for (let i = 0; i < 12; i++) walkers.push({x0:-45 + r() * 90, dir:r() < 0.5 ? -1 : 1, lane:4.9 + r() * 3.3, v:SPEED * (0.8 + r() * 0.4), spr:personSprite_(rndPerson(r, {}), day * 100 + i)});
+    for (let i = 0; i < 20; i++) walkers.push({x0:-45 + r() * 90, dir:r() < 0.5 ? -1 : 1, lane:4.9 + r() * 3.3, v:SPEED * (0.8 + r() * 0.4), spr:personSprite_(rndPerson(r, {}), day * 100 + i)});
     people = new Map();
   }
   // stand plié pour la nuit : table pliée contre la chaise (niveaux 0 et 1), sinon bâche sur le stand
@@ -336,7 +337,8 @@ export function createScene(canvas) {
   function people_(minute, L) {
     const spr = [camille_, SIGN, ...(standMode === 'open' ? standSpr : [])];
     // promeneurs d'ambiance (moitié moins sur un appareil lent)
-    const nW = Math.min(walkers.length, stats.slow ? Math.ceil(L.walkers / 2) : L.walkers);
+    const wanted = L.phase === 'day' ? Math.round(L.walkers * crowdAt(minute)) : L.walkers; // affluence de l'heure (crowdAt)
+    const nW = Math.min(walkers.length, stats.slow ? Math.ceil(wanted / 2) : wanted);
     for (let i = 0; i < nW; i++) {
       const w = walkers[i], d = w.v * minute, x = ((w.x0 + w.dir * d + 45) % 90 + 90) % 90 - 45;
       w.spr.pos = [x, 0, avoidBox(x, w.lane, obstacle, w.lane < 7 ? -1 : 1)]; w.spr.o.walk = Math.floor(d / 0.6) % 2 === 0; spr.push(w.spr);

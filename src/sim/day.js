@@ -4,7 +4,7 @@ import { dateOfDay } from './calendar.js';
 import { supplierPrices } from './economy.js';
 import { glassesPossible, consumeGlass, meltIce, addDelivery, icePerGlass } from './stock.js';
 import { STANDS, PRESSES, ADS } from './catalog.js';
-import { potentialPerHour, referencePrice, drawClient, buys } from './demand.js';
+import { potentialPerHour, referencePrice, drawClient, buys, crowdAt } from './demand.js';
 import { demandClass } from './weather.js';
 import { isSpecial, hasBonus, specialPrice, SPECIAL_BONUS, SPECIAL_REPUTATION } from './special.js';
 import { pickPhrase } from '../render/phrases.js';
@@ -185,7 +185,7 @@ export function simulateDay(state, opts) {
       timeline.push({ t, type: 'press' });
     }
     // Arrivées
-    const n = poisson(rng, potentialPerHour(slot, day, slotIndex, powerOff ? stateNoTpe : state) * specialBonus / 60);
+    const n = poisson(rng, potentialPerHour(slot, day, slotIndex, powerOff ? stateNoTpe : state) * specialBonus * crowdAt(t) / 60);
     const ref = referencePrice(slot, state);
     for (let i = 0; i < n; i++) {
       const c = { id: ++clientId, ...drawClient(rng, ref, month), arrival: t, decided: false };

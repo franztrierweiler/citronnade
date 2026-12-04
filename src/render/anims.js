@@ -338,7 +338,8 @@ export function planDay(day, state, report, timeline, ctx) {
 
   // repas de midi (gestes de Camille) ; certains jours, la grand-mère l'apporte (si elle n'est pas déjà venue)
   const lunch = planLunch(timeline, rand);
-  if (lunch.mamie && !items.some((x) => x.n === 62)) {
+  if (lunch.mamie && !items.some((x) => x.n === 62) && day - lastDay(62) >= COOLDOWN) { // pas avant 3 jours, comme l'ambiance
+    mark(62);
     const it = visit(62, 'lunch', lunch.t - dialogueDur([{}, {}]) + VISIT, [{who:'v', text:TX.lunch}, {who:'c', text:TX.thxMamie}]);
     lunch.t = Math.max(lunch.t, it.t + it.dur - VISIT);
   } else lunch.mamie = false;
