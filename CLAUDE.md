@@ -1,0 +1,30 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Projet
+
+Citronnade : jeu 100 % JavaScript de gestion d'une boutique de vente de citronnades.
+Inspiré du programme « Citronnade » publié dans la revue Hebdogiciel en 1985 (catégorie Exelvision EXL100).
+
+## État du dépôt
+
+V1 jouable : un été complet dans le navigateur (JavaScript sans bibliothèque ni build, modules ES chargés par `index.html`), tests avec `node --test`, aucune dépendance npm.
+
+## Architecture
+
+- `src/sim/` : règles du jeu, pures et testées sous Node (météo, demande, stocks, journée minute par minute `day.js`, état de la partie `game.js`, conseil `advisor.js`, profils automatiques `strategies.js`).
+- `src/flow.js` : enchaînement d'une journée sur l'état (matin, prix changé en cours de journée, barre de suivi, soir) ; `src/clock.js` : horloge de jeu (5 minutes par journée, pas de temps plafonné).
+- `src/render/` : scène 3D de la digue (`scene.js`, `stands.js`) et animations (`anims.js`, `anims-art.js`), qui lisent la chronologie calculée d'avance par `simulateDay`.
+- `src/ui/` : interface DOM (barre de suivi et ardoise, téléphone, panneaux du soir, bilan, magazine) ; `src/save.js` : `localStorage` ; `src/audio.js` : bruitages Web Audio.
+- `src/main.js` : boucle de jeu (phases de la journée, pause, avance rapide, parcours rapide).
+- `src/engine/` : moteurs de rendu copiés de `cdc/maquettes/` (scripts classiques, globaux lus seulement dans `createScene`).
+- `test/` : tests `*.test.js` ; `tools/simulate-summer.js` : équilibrage par profils ; `cdc/` : cahier des charges et maquettes.
+
+## Commandes
+
+- `npm test` : tous les tests.
+- `node --test test/<fichier>.test.js` : un seul fichier de test.
+- `python -m http.server 8000` à la racine, puis ouvrir `http://localhost:8000/index.html` (les modules ES ne se chargent pas en `file://`).
+- `index.html?parcours=1` : bouton « Parcours rapide » sur l'écran titre (62 jours de 10 s, profil expert, sans sauvegarde), `&depuis=N` pour ne voir que la fin (jours précédents calculés sans affichage) ; `?seed=N` : graine d'une partie neuve.
+- `node tools/simulate-summer.js` : étés simulés par profil de joueur (équilibrage).

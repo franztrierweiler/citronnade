@@ -1,0 +1,41 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { generateSummer, demandClass, isBalanced, truthOf, bulletinText } from '../src/sim/weather.js';
+
+const S = generateSummer(123);
+test('62 jours de 3 tranches, déterministe', () => { assert.equal(S.length, 62); assert.deepEqual(generateSummer(123), S); });
+test('classes', () => { assert.equal(demandClass({temp:30,rain:true}),0); assert.equal(demandClass({temp:17.9,rain:false}),0); assert.equal(demandClass({temp:18,rain:false}),1);
+  assert.equal(demandClass({temp:26,rain:false}),1); assert.equal(demandClass({temp:26.1,rain:false}),2); assert.equal(demandClass({temp:32.1,rain:false}),3); });
+test('été équilibré', () => { for(let s=1;s<=30;s++){ const w=generateSummer(s); assert.equal(isBalanced(w), true);
+  const good=w.flatMap(d=>d.slots).filter(x=>demandClass(x)>=2).length; assert.ok(good>=10 && good<=18); } });
+test('bulletin juste environ 9 fois sur 10', () => { let ok=0,n=0; for(let s=1;s<=20;s++) generateSummer(s).forEach(d=>{ n++; if(JSON.stringify(d.bulletin)===JSON.stringify(truthOf(d))) ok++; }); assert.ok(ok/n>0.82 && ok/n<0.97); });
+test('jamais « beau »', () => S.forEach(d=>bulletinText(d.bulletin).forEach(l=>assert.ok(!/beau/i.test(l)))));
+test('bulletinText : 4 lignes', () => {
+  assert.deepEqual(bulletinText({pressure:'hausse',wind:1,clouds:'cumulus',sea:'calme'}),
+    ['PRESSION : EN HAUSSE','VENT : FORCE 1','NUAGES : PETITS NUAGES RONDS (CUMULUS)','MER : CALME']);
+});
+
+const jour = (t, rain = false) => ({ slots: [{ temp: t, rain }, { temp: t, rain }, { temp: t, rain }] });
+test('demandClass à 32 °C exactement', () => assert.equal(demandClass({temp:32,rain:false}),2));
+test('truthOf : catégories', () => {
+  assert.deepEqual(truthOf(jour(28)), {pressure:'hausse',wind:1,clouds:'cumulus',sea:'calme'});
+  assert.deepEqual(truthOf(jour(22)), {pressure:'stable',wind:2,clouds:'cumulus',sea:'peu agitée'});
+  assert.deepEqual(truthOf(jour(19)), {pressure:'baisse',wind:3,clouds:'cirrus',sea:'peu agitée'});
+  const ondee = { slots: [{temp:22,rain:true},{temp:22,rain:false},{temp:22,rain:false}] };
+  assert.deepEqual(truthOf(ondee), {pressure:'baisse',wind:3,clouds:'cirrus',sea:'peu agitée'});
+  assert.deepEqual(truthOf(jour(25, true)), {pressure:'baisse',wind:4,clouds:'cumulonimbus',sea:'agitée'});
+  assert.deepEqual(truthOf(jour(20, true)), {pressure:'baisse',wind:4,clouds:'stratus',sea:'agitée'});
+});
+// Été de référence équilibré : 4 jours chauds (12 tranches importantes), le reste modéré.
+const base = () => Array.from({ length: 62 }, (_, i) => jour(i >= 9 && i <= 12 ? 28 : 22));
+test('isBalanced : cas positif et négatifs', () => {
+  assert.equal(isBalanced(base()), true);
+  const pluie = base(); for (let i = 19; i < 24; i++) pluie[i] = jour(22, true);
+  assert.equal(isBalanced(pluie), false, '5 jours de pluie');
+  const semaine = base(); [0,1,2,3,5,6].forEach(i => { semaine[i] = jour(22, true); });
+  assert.equal(isBalanced(semaine), false, 'semaine à 1 beau jour');
+  const peu = base(); peu[9] = jour(22);
+  assert.equal(isBalanced(peu), false, '9 tranches importantes');
+  const trop = base(); [20,21,22].forEach(i => { trop[i] = jour(28); });
+  assert.equal(isBalanced(trop), false, '21 tranches importantes');
+});

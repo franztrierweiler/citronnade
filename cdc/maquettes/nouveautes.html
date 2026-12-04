@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Citronnade – dernières nouveautés</title>
+<style>
+  body { background:#1d1b2b; color:#f0ead0; font-family:"Courier New",monospace; margin:0; padding:16px; }
+  h1 { margin:4px 0; color:#ffd34e; font-size:22px; } p.sub { margin:0 0 14px; color:#b8b2a0; max-width:960px; }
+  figure { margin:0 0 18px; max-width:960px; } canvas { display:block; width:100%; height:auto; border:2px solid #3d3a5c; }
+  figcaption { font-size:13px; margin-top:5px; line-height:1.4; } figcaption b { color:#ffd34e; }
+</style>
+</head>
+<body>
+<h1>Citronnade – dernières nouveautés</h1>
+<p class="sub">Ardoise et Jour spécial, plan rapproché sur Camille, barre de suivi repliée et dépliée, Business Intelligence, rappel et conseil du soir, tombée de la nuit et bascule de date, jour gris, Scrooble, 7 familles de Villers et morpion.</p>
+<div id="vues"></div>
+<script src="moteur.js"></script>
+<script src="personnages.js"></script>
+<script src="poly3d.js"></script>
+<script src="monde3d.js"></script>
+<script>
+const FONT='"Segoe UI", "Trebuchet MS", Arial, sans-serif';
+const CAMV={pos:[-7,4.6,-3],target:[12,0.8,16],fov:62};
+function add(title,caption,draw){ const c=document.createElement('canvas'); c.width=RW; c.height=RH; const g=c.getContext('2d');
+  try{ draw(g); }catch(e){ g.fillStyle='#f00'; g.font='20px sans-serif'; g.fillText(String(e),20,40); console.error(e); }
+  const f=document.createElement('figure'); f.appendChild(c); const fc=document.createElement('figcaption'); fc.innerHTML='<b>'+title+'</b> '+caption; f.appendChild(fc); document.getElementById('vues').appendChild(f); }
+function txt(g,s,x,y,size,col,o){ o=o||{}; g.save(); g.font=(o.w||500)+' '+size+'px '+(o.font||FONT); g.fillStyle=col; g.textAlign=o.align||'left'; g.textBaseline=o.base||'alphabetic'; g.fillText(s,x,y); g.restore(); }
+function panel(g,x,y,w,h,r,fill,stroke){ g.save(); g.fillStyle=fill; g.beginPath(); g.roundRect(x,y,w,h,r); g.fill(); if(stroke){ g.strokeStyle=stroke; g.lineWidth=2; g.stroke(); } g.restore(); }
+function skyGrad(g,cols,h){ const s=g.createLinearGradient(0,0,0,RH*(h||0.55)); cols.forEach((c,i)=>s.addColorStop(i/(cols.length-1),c)); g.fillStyle=s; g.fillRect(0,0,RW,RH); }
+// fenêtres des villas allumées (faces émissives) ou éteintes
+const WIN_FACES=[]; M.forEach(m=>m.faces.forEach(f=>{ if(f.c===V.win) WIN_FACES.push(f); }));
+function windowsLit(on,r){ WIN_FACES.forEach(f=>{ const lit=on&&r()<0.75; f.c=lit?(r()<0.5?'#ffd77a':'#ffc65a'):V.win; f.e=lit?true:undefined; f._rgb=undefined; }); }
+const CAMT={pos:[5,3.2,15],target:[-9,4,-22],fov:70}, CAMN={pos:[5,3.2,15],target:[-9,10,-22],fov:70};
+const cam1=()=>({pos:[-1.3,0,4.3],h:31*PX,px:31,draw:g=>camille(g,0,0)});
+
+// ---------- petits dessins 2D ----------
+function slate(g,x,y,w,h,lines){ panel(g,x-8,y-8,w+16,h+16,6,'#8a5a32'); panel(g,x,y,w,h,3,'#2c3436');
+  g.save(); g.globalAlpha=0.08; for(let i=0;i<30;i++){ g.fillStyle='#fff'; g.fillRect(x+Math.random()*w,y+Math.random()*h,20+Math.random()*40,1); } g.restore();
+  lines.forEach(l=>{ txt(g,l.s,x+(l.x||w/2),y+l.y,l.size,l.c||'#f4f1e8',{align:'center',w:600,font:'"Segoe Print", "Comic Sans MS", cursive'}); if(l.strike){ g.save(); g.strokeStyle='#e8584a'; g.lineWidth=l.size*0.12; g.beginPath(); g.moveTo(x+w/2-l.strike,y+l.y-l.size*0.35); g.lineTo(x+w/2+l.strike,y+l.y-l.size*0.3); g.stroke(); g.restore(); } }); }
+function icon(g,k,x,y,s){ g.save(); g.translate(x,y); g.scale(s/20,s/20);
+  if(k==='coin'){ ell(g,0,0,9,9,'#d4af37'); ell(g,0,0,6.5,6.5,'#f3d36b'); txt(g,'€',0,4.5,11,'#9a7a1a',{align:'center',w:800}); }
+  if(k==='glass'){ poly(g,[[-6,-9],[6,-9],[4.5,9],[-4.5,9]],'#ffffff'); poly(g,[[-5.4,-4],[5.4,-4],[4.5,9],[-4.5,9]],'#f7e36a'); P(g,2,-13,1.4,10,'#e23b2e'); }
+  if(k==='lemon'){ ell(g,0,0,9,7,'#f5d614'); ell(g,9,0,2,1.6,'#d1b10c'); ell(g,-3,-2,3,1.6,'#fff59a'); P(g,-1,-9,2,3,'#3f8a2e'); }
+  if(k==='sugar'){ poly(g,[[-7,-3],[0,-7],[7,-3],[0,1]],'#ffffff'); poly(g,[[-7,-3],[0,1],[0,9],[-7,5]],'#e2e2e2'); poly(g,[[7,-3],[0,1],[0,9],[7,5]],'#cfcfcf'); }
+  if(k==='cup'){ poly(g,[[-6,-8],[6,-8],[4,9],[-4,9]],'#f2ece0'); P(g,-5.5,-3,11,3,'#e23b2e'); }
+  if(k==='ice'){ poly(g,[[-7,-3],[0,-7],[7,-3],[0,1]],'#d8f2ff'); poly(g,[[-7,-3],[0,1],[0,9],[-7,5]],'#a9dcf2'); poly(g,[[7,-3],[0,1],[0,9],[7,5]],'#8cc9e6'); P(g,-3,-4,3,1.2,'#ffffff'); }
+  g.restore(); }
+function phone(g,x,y,w,h){ panel(g,x,y,w,h,26,'#15161c'); panel(g,x+10,y+34,w-20,h-58,8,'#eef1f4'); panel(g,x+w/2-30,y+14,60,8,4,'#2a2c34'); }
+function msg(g,x,y,w,from,body,col,lines){ const h=34+lines*20; panel(g,x,y,w,h,12,col||'#ffffff'); txt(g,from,x+12,y+20,13,'#2f6a3a',{w:700});
+  body.forEach((l,i)=>txt(g,l,x+12,y+42+i*20,15,'#222')); return y+h+10; }
+
+// ================= 1. Camille écrit sur l'ardoise, en plan rapproché =================
+add('1. Plan rapproché : Camille écrit l\'annonce du Jour spécial.','La veille au soir, la caméra zoome sur Camille ; on voit sa main tracer à la craie « Demain : Jour spécial −30 % ! ». Le zoom dure 2 à 3 secondes, un toucher le passe.',g=>{
+  skyGrad(g,['#e98a4f','#f4b56a','#f7d8a0'],0.75); g.fillStyle='#4f7fa6'; g.fillRect(0,RH*0.52,RW,RH*0.1); g.fillStyle='#7a3b33'; g.fillRect(0,RH*0.62,RW,RH*0.38);
+  // auvent rayé
+  for(let i=0;i<12;i++){ g.fillStyle=i%2?'#ffffff':'#e8b820'; g.fillRect(i*80,0,80,46); g.beginPath(); g.arc(i*80+40,46,40,0,Math.PI); g.fill(); }
+  // Camille de dos aux trois quarts, très grand
+  g.save(); g.translate(650,560); g.scale(14,14); camille(g,0,0); g.restore();
+  slate(g,170,170,380,250,[{s:'Demain :',y:64,size:40},{s:'Jour spécial',y:130,size:54,c:'#ffe46a'},{s:'−30 % !',y:205,size:58,c:'#ff9a7a'}]);
+  // bras tendu vers l'ardoise, main et craie
+  g.save(); g.strokeStyle='#f2c7a5'; g.lineCap='round'; g.lineWidth=24; g.beginPath(); g.moveTo(598,290); g.quadraticCurveTo(540,330,478,392); g.stroke(); g.restore();
+  g.save(); g.translate(470,385); g.rotate(-0.5); rrect(g,-8,-38,16,40,4,'#ffffff'); ell(g,0,10,22,18,'#f2c7a5'); ell(g,-14,0,8,11,'#f2c7a5'); g.restore();
+  g.save(); g.globalAlpha=0.6; ell(g,455,350,7,3,'#ffffff'); g.restore();
+  txt(g,'toucher pour passer',RW-24,RH-20,16,'rgba(255,255,255,0.75)',{align:'right'}); hud3(g,'JOUR 9 - VEN 9 JUIL - 20:30'); });
+
+// ================= 2. Le Jour spécial sur la digue =================
+add('2. Le Jour spécial : banderole, ardoise et file d\'attente.','Le jour même, une banderole jaune flotte sur le stand ; l\'ardoise montre le prix barré et le prix bradé. La file s\'allonge : sans bon presse, des clients repartent (barre de suivi en haut à droite).',g=>{
+  const r=rng(5); windowsLit(false,r);
+  const sp=[cam1()];
+  [[-2,1.9],[-0.8,1.5],[0.4,1.2],[1.6,0.9],[2.8,0.6],[4,0.4],[5.2,0.3]].forEach(([x,z],i)=>sp.push(personSprite(r,x,z,{walk:false,cup:i===0})));
+  for(let i=0;i<10;i++) sp.push(personSprite(r,-40+r()*55,1+r()*7,{walk:true}));
+  sp.push({pos:[-1.2,2.2,3.0],h:0.55,px:30,bias:2,draw:g=>{ P(g,-30,-30,60,26,'#f2c230'); P(g,-30,-30,60,3,'#e23b2e'); g.save(); g.font='800 8px '+FONT; g.fillStyle='#b8271c'; g.textAlign='center'; g.fillText('JOUR SPÉCIAL !',0,-13); g.restore(); }});
+  sp.push({pos:[0.4,0,2.6],h:0.95,px:40,bias:1,draw:g=>{ P(g,-1,-40,2,40,'#6b4423'); P(g,-14,-42,28,22,'#8a5a32'); P(g,-12,-40,24,18,'#2c3436');
+    g.save(); g.font='700 6px '+FONT; g.fillStyle='#f4f1e8'; g.textAlign='center'; g.fillText('1,50 €',0,-33); g.strokeStyle='#e8584a'; g.lineWidth=0.8; g.beginPath(); g.moveTo(-8,-35); g.lineTo(8,-34); g.stroke(); g.fillStyle='#ffe46a'; g.font='800 8px '+FONT; g.fillText('1,05 €',0,-24); g.restore(); }});
+  skyGrad(g,['#3f8fd8','#8cc4ec','#d4eaf5']);
+  T.render(g,M.concat(STAND_M),T.camera(CAMV.pos,CAMV.target,CAMV.fov),{ambient:0.68,light:[-0.1,1,-0.2],fog:'#d4eaf5',fogFar:1200,sprites:sp.concat(BEACH_S,[SIGN])});
+  bubbleHD(g,560,250,'Une promo ? J\'en prends deux !',18);
+  foldedBar(g,{ca:'86 €',v:'64',h:'12/h',l:'1,5 kg',s:'0,6 kg',c:'38',i:'2 kg',low:{i:true}});
+  hud3(g,'JOUR 10 - SAM 10 JUIL - 15:10'); });
+
+// ================= 3. Barre de suivi repliée et dépliée =================
+function foldedBar(g,o){ const x=RW-560, y=10, w=550, h=40; panel(g,x,y,w,h,12,'rgba(20,22,30,0.78)');
+  let cx=x+16; const item=(k,v,low,sub)=>{ icon(g,k,cx+10,y+20,22); txt(g,v,cx+26,y+27,17,low?'#ff6b5a':'#ffffff',{w:700}); cx+=26+g.measureText?0:0;
+    g.save(); g.font='700 17px '+FONT; let w2=g.measureText(v).width; g.restore(); if(sub){ txt(g,sub,cx+26+w2+6,y+27,13,'#b8c4d0'); g.save(); g.font='13px '+FONT; w2+=g.measureText(sub).width+6; g.restore(); } cx+=26+w2+18; };
+  item('coin',o.ca); item('glass',o.v,false,'· '+o.h); item('lemon',o.l,o.low&&o.low.l); item('sugar',o.s,o.low&&o.low.s); item('cup',o.c,o.low&&o.low.c); item('ice',o.i,o.low&&o.low.i);
+  txt(g,'▾',x+w-18,y+27,16,'#ffd34e',{align:'center'}); }
+add('3. Barre de suivi repliée, puis dépliée.','Repliée (en haut), elle tient sur une ligne en symboles : recette, verres vendus dans la journée et dans l\'heure, citrons, sucre, gobelets, glace ; un stock bas passe en rouge. Un toucher la déplie : tout le tableau de bord, consultable à tout moment.',g=>{
+  const r=rng(8); windowsLit(false,r); skyGrad(g,['#3f8fd8','#8cc4ec','#d4eaf5']);
+  T.render(g,M.concat(STAND_M),T.camera(CAMV.pos,CAMV.target,CAMV.fov),{ambient:0.68,light:[-0.1,1,-0.2],fog:'#d4eaf5',fogFar:1200,sprites:promenadeSprites(r).concat(BEACH_S,[SIGN])});
+  foldedBar(g,{ca:'142 €',v:'97',h:'14/h',l:'0,8 kg',s:'0,4 kg',c:'61',i:'3 kg',low:{l:true}});
+  const x=RW-420, y=62, w=410, h=440; panel(g,x,y,w,h,14,'rgba(20,22,30,0.88)','#ffd34e');
+  txt(g,'Tableau de bord – jeudi 8 juillet',x+18,y+32,18,'#ffd34e',{w:700});
+  const rows=[['Recette','142,30 €'],['Verres vendus','97 (14 dans l\'heure)'],['Clients perdus','9 (6 rupture, 3 trop cher)'],['Paiements','espèces 41 % · carte 52 % · tél. 7 %'],['Pourboires','6,40 €'],['Coûts du jour','31,80 €'],['Drone','au sol (vent fort)']];
+  rows.forEach(([a,b],i)=>{ txt(g,a,x+18,y+72+i*32,15,'#b8c4d0'); txt(g,b,x+w-18,y+72+i*32,15,'#ffffff',{align:'right',w:600}); });
+  txt(g,'Point mort : 24 verres',x+18,y+310,15,'#b8c4d0'); panel(g,x+18,y+320,w-36,18,9,'#3a3f4c'); panel(g,x+18,y+320,w-36,18,9,'#3fae5a'); txt(g,'franchi !',x+w/2,y+334,13,'#ffffff',{align:'center',w:700});
+  txt(g,'Stocks',x+18,y+372,15,'#b8c4d0'); [['lemon','0,8 kg',true],['sugar','0,4 kg'],['cup','61'],['ice','3 kg']].forEach(([k,v,low],i)=>{ icon(g,k,x+32+i*96,y+400,22); txt(g,v,x+48+i*96,y+407,15,low?'#ff6b5a':'#fff',{w:700}); });
+  txt(g,'▴ replier',x+w-18,y+h-14,13,'#ffd34e',{align:'right'}); hud3(g,'JOUR 8 - JEU 8 JUIL - 16:05'); });
+
+// ================= 4. Business Intelligence =================
+add('4. Business Intelligence : recette, bénéfice, stocks et météo.','Bâtons pour la recette et le bénéfice, courbe des stocks de citrons, météo de chaque jour en symbole sous l\'axe, repères pour les publicités et les achats. Un toucher sur un jour affiche son détail ; l\'oncle Franz commente.',g=>{
+  g.fillStyle='#f6f3ea'; g.fillRect(0,0,RW,RH); txt(g,'Business Intelligence',30,42,26,'#2a2a2a',{w:800}); txt(g,'Du 1er au 20 juillet',30,66,15,'#777');
+  const days=20, x0=70, y0=380, cw=34; const r=rng(14); const wx=[], data=[];
+  for(let d=1;d<=days;d++){ const wcl=[2,1,1,0,2,2,3,2,1,0,0,1,2,2,3,1,2,2,0,1][d-1]; const ca=wcl===0?6:30+wcl*45+d*4+r()*20; const cost=wcl===0?12:12+ca*0.18; data.push({d,wcl,ca,b:ca-cost}); }
+  g.strokeStyle='#bbb'; g.lineWidth=1; for(let k=0;k<=5;k++){ const y=y0-k*55; g.beginPath(); g.moveTo(x0,y); g.lineTo(x0+days*cw,y); g.stroke(); txt(g,(k*50)+' €',x0-8,y+5,12,'#888',{align:'right'}); }
+  data.forEach((o,i)=>{ const x=x0+i*cw+4; const hc=o.ca*1.1, hb=o.b*1.1; g.fillStyle='#f2c230'; g.fillRect(x,y0-hc,12,hc); g.fillStyle=o.b>=0?'#3fae5a':'#e0533f'; if(o.b>=0) g.fillRect(x+13,y0-hb,12,hb); else g.fillRect(x+13,y0,12,-hb);
+    const s=['☂','☁','☀','☀'][o.wcl]; txt(g,s,x+13,y0+38,20,['#5a7ca8','#8a96a6','#e8a21a','#e2541a'][o.wcl],{align:'center'}); txt(g,String(o.d),x+13,y0+60,12,'#666',{align:'center'}); if(o.wcl===3) txt(g,'+',x+22,y0+28,13,'#e2541a',{w:800}); });
+  // courbe des citrons en stock
+  g.strokeStyle='#d1b10c'; g.lineWidth=3; g.beginPath(); data.forEach((o,i)=>{ const v=1.5+((i*37)%5)*0.7+(o.wcl===0?2:0); const x=x0+i*cw+20, y=y0-v*40; i?g.lineTo(x,y):g.moveTo(x,y); }); g.stroke();
+  // repères
+  [[4,'📢 tracts'],[7,'🛒 table à rallonges'],[14,'📢 affiches']].forEach(([d,l])=>{ const x=x0+(d-1)*cw+20; g.setLineDash([4,4]); g.strokeStyle='#7a5ad0'; g.beginPath(); g.moveTo(x,90); g.lineTo(x,y0); g.stroke(); g.setLineDash([]); txt(g,l,x+4,102,12,'#7a5ad0',{w:600}); });
+  // légende et détail du jour 15
+  [['#f2c230','Recette'],['#3fae5a','Bénéfice'],['#d1b10c','Citrons en stock (kg)']].forEach(([c,l],i)=>{ g.fillStyle=c; g.fillRect(300+i*170,52,14,14); txt(g,l,320+i*170,64,14,'#444'); });
+  const dx=x0+14*cw+20; panel(g,dx-90,130,180,96,10,'#ffffff','#2a2a2a'); txt(g,'Jeudi 15 juillet',dx,152,14,'#222',{align:'center',w:700}); txt(g,'☀ 33 °C · 214 verres',dx,174,13,'#444',{align:'center'}); txt(g,'12 clients perdus',dx,194,13,'#e0533f',{align:'center'}); txt(g,'prix du verre 2,40 €',dx,214,13,'#444',{align:'center'});
+  panel(g,x0+days*cw+16,140,RW-(x0+days*cw+16)-16,170,12,'#e7f5e9','#3fae5a'); txt(g,'Oncle Franz',x0+days*cw+30,166,13,'#2f6a3a',{w:700});
+  ['Regarde : tes','meilleurs jours sont','les jours de grand','soleil !'].forEach((l,i)=>txt(g,l,x0+days*cw+30,192+i*22,15,'#222')); });
+
+// ================= 5. Rappel et conseil du soir sur le téléphone =================
+add('5. Fin d\'après-midi : la liste du soir et le conseil de l\'oncle Franz.','Vers 16 h 30, la liste à cocher s\'affiche ; chaque tâche se coche seule quand elle est faite. Après le bulletin, l\'oncle Franz envoie son conseil, avec un bouton qui reporte ses quantités dans la commande.',g=>{
+  const r=rng(9); windowsLit(false,r); skyGrad(g,['#5f9ad6','#a9c9e6','#f0dcb4']);
+  T.render(g,M.concat(STAND_M),T.camera(CAMV.pos,CAMV.target,CAMV.fov),{ambient:0.6,light:[0.6,0.6,-0.3],fog:'#f0dcb4',fogFar:1200,sprites:promenadeSprites(r).concat(BEACH_S,[SIGN])});
+  g.fillStyle='rgba(0,0,0,0.35)'; g.fillRect(0,0,RW,RH);
+  phone(g,60,30,300,490); txt(g,'Ce soir',80,100,20,'#222',{w:800});
+  [['Écouter la météo de 17 h',true],['Vérifier les stocks',true],['Commander avant 18 h',false],['Choisir la publicité de demain',false]].forEach(([l,ok],i)=>{ const y=130+i*44; panel(g,80,y,260,36,8,'#ffffff'); panel(g,90,y+8,20,20,5,ok?'#3fae5a':'#ffffff','#3fae5a'); if(ok) txt(g,'✓',100,y+25,16,'#fff',{align:'center',w:800}); txt(g,l,120,y+24,14,ok?'#888':'#222'); });
+  panel(g,80,320,260,60,10,'#fff1d6','#e8a21a'); txt(g,'17 h 45 : commande pas encore',92,345,13,'#a0560a',{w:700}); txt(g,'passée ! (le téléphone vibre)',92,366,13,'#a0560a');
+  phone(g,420,30,480,490); txt(g,'Oncle Franz',440,100,20,'#2f6a3a',{w:800}); txt(g,'Paris · 17 h 06',440,122,13,'#888');
+  let y=140; y=msg(g,440,y,430,'Oncle Franz',['Bonsoir Camille ! Demain, la pression','monte et les nuages sont petits et ronds :','il devrait faire chaud (26 à 29 °C).'],'#e7f5e9',3);
+  y=msg(g,440,y,430,'Oncle Franz',['Je prendrais 4 kg de citrons, 1 kg de sucre,','100 gobelets et 8 kg de glace.','Et une affiche pour le week-end ?'],'#e7f5e9',3);
+  panel(g,560,y,190,40,20,'#3fae5a'); txt(g,'Reprendre ces quantités',655,y+26,14,'#fff',{align:'center',w:700});
+  txt(g,'Tu peux les modifier ensuite dans la commande.',655,y+62,12,'#666',{align:'center'}); hud3(g,'JOUR 8 - JEU 8 JUIL - 17:06'); });
+
+// ================= 6. La nuit tombe =================
+add('6. 21 h : la nuit tombe sur la digue.','Le ciel passe à l\'orange puis au bleu nuit ; les réverbères et les fenêtres des villas s\'allument ; Camille plie son stand avant de rentrer en skate.',g=>{
+  const r=rng(31); windowsLit(true,r);
+  skyGrad(g,['#1e2a5a','#5a4a7a','#d8705a','#f2a65a'],0.62);
+  const sp=[cam1()]; for(let i=0;i<5;i++) sp.push(personSprite(r,-30+r()*40,1+r()*7,{walk:true}));
+  for(let x=-140;x<40;x+=22) sp.push({pos:[x,3.9,0.55],h:2.2,px:40,bias:-1,draw:g=>{ g.save(); g.globalAlpha=0.28; ell(g,0,-20,20,20,'#ffd86b'); g.globalAlpha=0.55; ell(g,0,-20,8,8,'#ffe9a0'); g.globalAlpha=1; ell(g,0,-20,3,3,'#fffbe0'); g.restore(); }});
+  T.render(g,M.concat(STAND_M),T.camera(CAMN.pos,CAMN.target,CAMN.fov),{ambient:0.22,light:[0.7,0.25,0.4],fog:'#3a3560',fogFar:700,sprites:sp.concat([SIGN])});
+  g.fillStyle='rgba(25,18,70,0.32)'; g.fillRect(0,0,RW,RH);
+  bubbleHD(g,600,372,'Fini pour aujourd\'hui !',18); hud3(g,'JOUR 8 - JEU 8 JUIL - 21:05'); });
+
+// ================= 7. Bascule de date =================
+add('7. La date bascule : une page de calendrier se tourne.','Après le bilan, la page « Jeudi 8 juillet » se tourne et découvre « Vendredi 9 juillet », avec un petit bruit de page ; puis le jour se lève sur la digue.',g=>{
+  g.fillStyle='#141a33'; g.fillRect(0,0,RW,RH); for(let i=0;i<120;i++){ g.fillStyle='rgba(255,255,255,'+(0.3+Math.random()*0.6)+')'; g.fillRect(Math.random()*RW,Math.random()*RH*0.6,2,2); }
+  const x=330, y=170, w=300, h=340;
+  panel(g,x,y,w,h,10,'#fbf8ef'); panel(g,x,y,w,60,10,'#c0392b'); g.fillStyle='#c0392b'; g.fillRect(x,y+40,w,20);
+  txt(g,'JUILLET 2027',x+w/2,y+40,24,'#fff',{align:'center',w:800}); txt(g,'Vendredi',x+w/2,y+112,30,'#444',{align:'center',w:600}); txt(g,'9',x+w/2,y+270,150,'#222',{align:'center',w:800});
+  // l'ancienne page bascule vers le haut, au-dessus des anneaux (on voit son dos)
+  g.save(); g.beginPath(); g.moveTo(x+6,y+12); g.lineTo(x+w-6,y+12); g.lineTo(x+w+30,y-150); g.lineTo(x-30,y-150); g.closePath(); g.fillStyle='#e9e1c9'; g.fill(); g.strokeStyle='#cfc6ae'; g.lineWidth=2; g.stroke();
+  g.globalAlpha=0.18; g.translate(x+w/2,y-60); g.scale(-1,0.55); txt(g,'Jeudi 8',0,20,60,'#555',{align:'center',w:800}); g.restore();
+  for(let k=0;k<6;k++) panel(g,x+30+k*48,y-10,10,26,5,'#888');
+  txt(g,'« frrrt »',x+w+50,y-60,22,'#c8c0e8',{w:600}); });
+
+// ================= 8. Jour gris =================
+add('8. Jour gris : bottes, fenêtres allumées et partie d\'échecs.','Pluie fine : promeneurs en ciré et en bottes, un enfant saute dans les flaques ; les fenêtres des villas s\'allument en pleine journée ; sous l\'auvent d\'une cabine, deux joueurs d\'échecs. Camille fait ses comptes à l\'abri ; « Je reviens vite ! » sera écrit sur l\'ardoise s\'il part jouer.',g=>{
+  const r=rng(44); windowsLit(true,r); skyGrad(g,['#7d858f','#9aa2ab','#b4bac0']);
+  const sp=[cam1()];
+  const ciré=(x,z,c,kid)=>sp.push({pos:[x,0,z],h:(kid?28:44)*PX,px:kid?28:44,draw:(o=>gg=>{ person(gg,-5,0,o); P(gg,-3.3,-4.5,2.6,4.5,'#f2c230'); P(gg,0.5,-4.5,2.6,4.5,'#f2c230'); })(Object.assign(rndPerson(r,{}),{h:kid?28:44,shirt:c,pants:'#2b3046',umbrella:!kid,walk:true}))});
+  ciré(3,2,'#f2c230'); ciré(6,5.5,'#e23b2e'); ciré(8,3.5,'#2e6bd0',true); ciré(-14,4,'#2e9d5a'); ciré(-22,2.5,'#f2c230');
+  sp.push({pos:[8.6,0.01,3.2],h:0.6,px:30,bias:-3,draw:gg=>{ ell(gg,0,0,15,3,'#8f979f'); ell(gg,-4,-0.5,5,1,'#c8d2dc'); for(let k=0;k<6;k++){ gg.fillStyle='#c8d2dc'; gg.fillRect(-12+k*5,-3-(k%2)*3,1.5,1.5); } }});
+  // joueurs d'échecs devant une cabine
+  sp.push({pos:[3.5,0,7.4],h:1.2,px:30,draw:gg=>{ P(gg,-6,-12,12,2,'#6b4423'); P(gg,-1,-10,2,10,'#6b4423'); for(let i=0;i<4;i++) for(let j=0;j<2;j++) P(gg,-5+i*2.5,-14+j*1.2,2.5,1.2,(i+j)%2?'#222':'#eee'); P(gg,-3,-16,1,2,'#222'); P(gg,2,-16,1,2,'#fff'); }});
+  sp.push(personSprite(r,4.6,7.4,{shirt:'#7a5ad0'})); sp.push(personSprite(r,2.4,7.4,{shirt:'#3a6fc0'}));
+  T.render(g,M.concat(STAND_M),T.camera(CAMT.pos,CAMT.target,CAMT.fov),{ambient:0.5,light:[-0.1,1,-0.2],fog:'#b4bac0',fogFar:500,sprites:sp.concat([SIGN])});
+  g.save(); g.strokeStyle='rgba(220,228,236,0.55)'; g.lineWidth=1.2; for(let i=0;i<500;i++){ const x=Math.random()*RW, y=Math.random()*RH; g.beginPath(); g.moveTo(x,y); g.lineTo(x-3,y+12); g.stroke(); } g.restore();
+  bubbleHD(g,600,372,'J\'en profite pour faire mes comptes.',18); hud3(g,'JOUR 11 - DIM 11 JUIL - 14:20'); });
+
+// ================= 9. Scrooble =================
+add('9. Mini-jeu Scrooble chez les voisins d\'en face.','Le message « Viens jouer au Scrooble avec nous, nous sommes en face ! » ; grille de 9 × 9, mot de départ posé, 7 lettres à placer par glisser-déposer. Le temps continue de s\'écouler (une partie avance l\'horloge de 3 heures). Logo inventé.',g=>{
+  g.fillStyle='#e9dfc8'; g.fillRect(0,0,RW,RH); g.fillStyle='#d6c8a8'; for(let i=0;i<RW;i+=40) g.fillRect(i,0,2,RH);
+  // logo inventé
+  panel(g,40,30,250,64,14,'#2a6f4f'); txt(g,'Scrooble',165,76,40,'#fff6d6',{align:'center',w:800,font:'Georgia, serif'}); ell(g,276,40,12,12,'#f2c230'); txt(g,'S',276,46,16,'#2a6f4f',{align:'center',w:800});
+  const gx=340, gy=40, cs=46; panel(g,gx-10,gy-10,cs*9+20,cs*9+20,10,'#2a6f4f');
+  const bonus={'0,0':'#e0533f','8,8':'#e0533f','0,8':'#e0533f','8,0':'#e0533f','4,4':'#f2a6b8','2,2':'#8cc9e6','6,6':'#8cc9e6','2,6':'#8cc9e6','6,2':'#8cc9e6','1,4':'#f2a6b8','7,4':'#f2a6b8'};
+  for(let i=0;i<9;i++) for(let j=0;j<9;j++){ panel(g,gx+i*cs+2,gy+j*cs+2,cs-4,cs-4,4,bonus[i+','+j]||'#f2ead2'); }
+  const tile=(ch,x,y,pts,hl)=>{ panel(g,x,y,cs-6,cs-6,6,hl?'#ffe08a':'#f7e7b8'); g.save(); g.shadowColor='rgba(0,0,0,0.25)'; g.restore(); txt(g,ch,x+(cs-6)/2,y+31,24,'#3a2a1a',{align:'center',w:800}); txt(g,String(pts),x+cs-12,y+cs-10,10,'#3a2a1a',{align:'right'}); };
+  [...'PLAGE'].forEach((c,i)=>tile(c,gx+(2+i)*cs+3,gy+4*cs+3,[3,1,1,2,1][i]));
+  [...'SEL'].forEach((c,i)=>tile(c,gx+5*cs+3,gy+(1+i)*cs+3,[1,1,1][i],true));
+  txt(g,'+ 9 points',gx+6*cs+6,gy+2*cs-6,16,'#2a6f4f',{w:800});
+  // chevalet
+  panel(g,40,420,280,70,10,'#8a5a32'); [...'CITRONA'].forEach((c,i)=>tile(c,48+i*38,428,1)); txt(g,'Tes lettres',40,412,15,'#3a2a1a',{w:700});
+  // score et voisins
+  panel(g,40,120,270,150,12,'#fffaf0','#2a6f4f'); txt(g,'Tour 3 / 5',56,148,16,'#222',{w:700}); txt(g,'Camille : 14',56,180,16,'#222'); txt(g,'Famille d\'en face : 11',56,206,16,'#222');
+  txt(g,'Bien joué, Camille !',56,246,16,'#2a6f4f',{w:700}); txt(g,'Horloge : 15 h 10 → 18 h 10',40,300,14,'#7a5a3a'); txt(g,'☂ la pluie continue dehors',40,322,14,'#5a7ca8'); });
+
+// ================= 10. 7 familles de Villers =================
+function card(g,x,y,fam,who,col,c2,face){ panel(g,x,y,120,170,10,'#ffffff','#2a2a2a'); panel(g,x+6,y+6,108,24,6,col); txt(g,fam,x+60,y+23,13,'#fff',{align:'center',w:800});
+  panel(g,x+10,y+36,100,96,6,c2); g.save(); g.translate(x+60,y+130); face(g); g.restore(); txt(g,who,x+60,y+156,15,'#222',{align:'center',w:700}); }
+add('10. Mini-jeu des 7 familles de Villers, dans la cabine voisine.','Cartes aux couleurs de Villers : familles Citron, Pêcheur, Primeur, Paléontologue, Maître-nageur, Glacier, Plagiste. On touche la carte d\'un adversaire pour demander ; « Bonne pioche ! » : on rejoue.',g=>{
+  g.fillStyle='#2e6b3e'; g.fillRect(0,0,RW,RH); g.fillStyle='rgba(255,255,255,0.05)'; for(let i=0;i<RW;i+=24) g.fillRect(i,0,12,RH);
+  const r=rng(70);
+  const mk=(o)=>{ const p=Object.assign(rndPerson(r,{}),o); return g2=>{ const k=88/p.h; g2.scale(k,k); person(g2,-5,0,p); }; };
+  card(g,40,40,'Pêcheur','La fille','#2e6bd0','#cfe5f2',mk({h:30,shirt:'#2e6bd0',hat:false,long:true}));
+  card(g,180,40,'Citron','Le grand-père','#d1b10c','#fff6c8',mk({h:44,shirt:'#f2c230',hat:true}));
+  card(g,320,40,'Paléontologue','La mère','#8a5a32','#efe2cc',mk({h:44,shirt:'#8a5a32',glasses:true,long:true}));
+  card(g,460,40,'Maître-nageur','Le père','#e0533f','#ffe0d8',mk({h:46,shirt:'#e0533f'}));
+  card(g,600,40,'Glacier','Le fils','#e88ab0','#ffeaf2',mk({h:30,shirt:'#e88ab0'}));
+  card(g,740,40,'Plagiste','La grand-mère','#2e9d5a','#e2f5e8',mk({h:42,shirt:'#2e9d5a',hat:true,long:true}));
+  // adversaires (dos des cartes) et Camille
+  [[150,320],[430,310],[710,320]].forEach(([x,y],k)=>{ for(let i=0;i<5;i++){ g.save(); g.translate(x+i*22,y); g.rotate((i-2)*0.08); panel(g,-30,-42,60,84,6,'#c0392b','#fff'); txt(g,'7',0,10,30,'#fff',{align:'center',w:800}); g.restore(); } });
+  txt(g,'Voisins de cabine',480,248,14,'#e2f5e8',{align:'center'});
+  bubbleHD(g,480,440,'Dans la famille Pêcheur, je voudrais la fille !',18);
+  panel(g,370,470,220,46,23,'#f2c230'); txt(g,'Bonne pioche !',480,500,20,'#3a2a1a',{align:'center',w:800});
+  txt(g,'Familles complètes : Camille 2 · voisins 1',RW-20,RH-16,14,'#e2f5e8',{align:'right'}); });
+
+// ================= 11. Morpion sur l'ardoise =================
+add('11. Mini-jeu du morpion sur l\'ardoise, sous l\'auvent.','Un jour gris, un enfant en ciré s\'abrite sous l\'auvent et défie Camille ; ils jouent à la craie sur l\'ardoise, croix contre ronds, en 3 manches gagnantes. Le stand reste ouvert : un client interrompt la partie.',g=>{
+  skyGrad(g,['#7d858f','#9aa2ab','#b4bac0'],0.75); g.fillStyle='#5f7f96'; g.fillRect(0,RH*0.52,RW,RH*0.1); g.fillStyle='#6e3a33'; g.fillRect(0,RH*0.62,RW,RH*0.38);
+  for(let i=0;i<12;i++){ g.fillStyle=i%2?'#ffffff':'#e8b820'; g.fillRect(i*80,0,80,46); g.beginPath(); g.arc(i*80+40,46,40,0,Math.PI); g.fill(); }
+  g.save(); g.strokeStyle='rgba(220,228,236,0.5)'; g.lineWidth=1.2; for(let i=0;i<220;i++){ const x=Math.random()*RW, y=90+Math.random()*(RH-90); if(x>250&&x<710) continue; g.beginPath(); g.moveTo(x,y); g.lineTo(x-3,y+12); g.stroke(); } g.restore();
+  slate(g,300,110,360,330,[]);
+  const cx=480, cy=275, s=92; g.save(); g.strokeStyle='#f4f1e8'; g.lineWidth=6; g.lineCap='round';
+  [-0.5,0.5].forEach(k=>{ g.beginPath(); g.moveTo(cx+k*s,cy-1.5*s+10); g.lineTo(cx+k*s,cy+1.5*s-10); g.stroke(); g.beginPath(); g.moveTo(cx-1.5*s+10,cy+k*s); g.lineTo(cx+1.5*s-10,cy+k*s); g.stroke(); });
+  const X=(i,j)=>{ const x=cx+(i-1)*s, y=cy+(j-1)*s; g.strokeStyle='#ffe46a'; g.beginPath(); g.moveTo(x-26,y-26); g.lineTo(x+26,y+26); g.moveTo(x+26,y-26); g.lineTo(x-26,y+26); g.stroke(); };
+  const O=(i,j)=>{ g.strokeStyle='#8cd2ff'; g.beginPath(); g.arc(cx+(i-1)*s,cy+(j-1)*s,28,0,7); g.stroke(); };
+  X(0,0); X(1,1); O(2,0); O(0,1); X(2,2); g.strokeStyle='rgba(255,228,106,0.55)'; g.lineWidth=4; g.setLineDash([10,8]); g.beginPath(); g.moveTo(cx-1.3*s,cy-1.3*s); g.lineTo(cx+1.3*s,cy+1.3*s); g.stroke(); g.restore();
+  g.save(); g.translate(800,560); g.scale(12,12); camille(g,0,0); g.restore();
+  const kid=Object.assign(rndPerson(rng(3),{}),{h:28,shirt:'#f2c230',pants:'#2b3046',long:false,glasses:false,hat:false,dress:false,hair:'#3a2414'}); g.save(); g.translate(170,560); g.scale(12,12); person(g,-5,0,kid); g.restore();
+  bubbleHD(g,800,190,'Trois croix, je gagne la manche !',18); bubbleHD(g,170,215,'On en refait une ?',18);
+  panel(g,330,452,300,40,20,'rgba(20,22,30,0.8)'); txt(g,'Manches : Camille 2 · Léo 1',480,478,16,'#fff',{align:'center',w:700});
+  hud3(g,'JOUR 11 - DIM 11 JUIL - 11:40'); });
+</script>
+</body>
+</html>

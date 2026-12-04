@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Citronnade – digue en 3D</title>
+<style>
+  body { background:#1d1b2b; color:#f0ead0; font-family:"Courier New",monospace; margin:0; padding:16px; }
+  h1 { margin:4px 0; color:#ffd34e; font-size:22px; }
+  p.sub { margin:0 0 14px; color:#b8b2a0; max-width:960px; }
+  figure { margin:0 0 24px; max-width:960px; }
+  canvas { image-rendering:pixelated; display:block; width:100%; height:auto; border:2px solid #3d3a5c; }
+  figcaption { font-size:14px; margin-top:6px; line-height:1.4; }
+  figcaption b { color:#ffd34e; }
+</style>
+</head>
+<body>
+<h1>Citronnade – la digue en 3D, personnages en 2D</h1>
+<p class="sub">Maquette de l'approche B, d'après des photos de la digue de Villers-sur-Mer : promenade pavée rouge, muret blanc arrondi, cabines blanches en contrebas sur la plage (la digue domine la plage d'environ 2,5 m), grands lampadaires blancs, villas côté ville, falaises des Vaches Noires au loin à gauche. Le décor est en volumes à facettes (moteur 3D de cam-anim) ; Camille et les passants sont les sprites 2D, placés dans la scène et mis à l'échelle selon la distance. La même scène est vue par trois caméras.</p>
+<div id="vues"></div>
+<script src="moteur.js"></script>
+<script src="personnages.js"></script>
+<script src="poly3d.js"></script>
+<script src="monde3d.js"></script>
+<script src="jet3d.js"></script>
+<script>
+function view(title,caption,cam,opts){
+  const off=document.createElement('canvas'); off.width=RW; off.height=RH; const g=off.getContext('2d');
+  render3d(g,cam,M.concat(STAND_M),promenadeSprites(rng(11)).concat(BEACH_S,[SIGN]));
+  if(opts&&opts.hud) hud3(g,opts.hud);
+  const f=document.createElement('figure'), out=document.createElement('canvas'); out.width=RW; out.height=RH;
+  const o=out.getContext('2d'); o.imageSmoothingEnabled=false; o.drawImage(off,0,0,RW,RH);
+  f.appendChild(out); const fc=document.createElement('figcaption'); fc.innerHTML='<b>'+title+'</b> '+caption; f.appendChild(fc);
+  document.getElementById('vues').appendChild(f); }
+
+view('1. Vue de jeu.','Caméra à hauteur de premier étage, de trois quarts : la promenade fuit vers la gauche, le muret et les cabines montrent que la digue domine la plage.',
+  {pos:[9,6.5,-3],target:[-8,0.3,12],fov:58},{hud:'JOUR 1 - JEU 1 JUIL - 24°C - 50,00 €'});
+view('2. Vue drone.','La même scène survolée : la caméra monte au-dessus du stand. Dans le jeu, le bouton « vue drone » animerait ce mouvement.',
+  {pos:[4,32,-8],target:[-2,0,9],fov:60},{hud:'VUE DRONE'});
+view('3. Au ras de la promenade.','Point de vue d\'un passant, comme sur les photos : la digue s\'étire jusqu\'aux falaises.',
+  {pos:[8,1.7,2],target:[-40,1.2,9],fov:62});
+
+// ---------------- livraison du matin : le primeur et son camion à tôle ondulée ----------------
+function oct(cx,cy,r,z0,z1,c){ const prof=[]; for(let k=0;k<10;k++){ const a=k/10*Math.PI*2; prof.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r]); } return T.prism(prof,z0,z1,c); }
+// Camion de marché d'après le Citroën Type H (sans logo de marque), à partir de photos :
+// caisse haute et carrée, nervures HORIZONTALES sur le bas des flancs et des portes, panneau lisse en haut des flancs,
+// toit aux bords arrondis avec visière au-dessus du pare-brise, pare-brise plat en deux parties, capot très court et
+// incliné à nervures horizontales, calandre à lames verticales, phares ronds aux angles de la face avant,
+// clignotants orange, ailes avant galbées, grandes roues, pare-chocs fin ; côté promenade, volet relevé en étal.
+function vanH3d(x,z0){ const z1=z0+2, G='#a9ada8', D='#959993', DK='#2b2f33', GL='#9fbfd2', out=[];
+  const xc=x+2.75, xw=x+3.75, xn=x+4.35;   // fin de la caisse, pare-brise, nez
+  // caisse et cabine : flancs
+  out.push(boxM([x,0.42,z0],[xw,2.2,z1],G));
+  // toit arrondi (chanfreins) avec visière avant
+  out.push(extrudeX([[z0,2.2],[z0+0.18,2.38],[z1-0.18,2.38],[z1,2.2]],x,xw+0.18,G));
+  // nervures horizontales sur le bas des flancs (côté rue entier, côté promenade hors ouverture de l'étal)
+  for(let y=0.55;y<1.3;y+=0.12){ out.push(boxM([x+0.05,y,z0-0.04],[xw-0.05,y+0.05,z0],D)); out.push(boxM([x+0.05,y,z1],[x+0.2,y+0.05,z1+0.04],D)); out.push(boxM([xc+0.05,y,z1],[xw-0.05,y+0.05,z1+0.04],D)); }
+  for(let y=2.0;y<2.2;y+=0.1){ out.push(boxM([x+0.05,y,z0-0.04],[xw-0.05,y+0.04,z0],D)); }
+  // panneau lisse du haut des flancs, porte coulissante et porte de cabine (joints)
+  out.push(boxM([x+0.15,1.38,z0-0.03],[xc-0.1,1.95,z0-0.01],'#b1b5b0'));
+  [x+1.6,xc,x+3.05].forEach(jx=>{ out.push(boxM([jx,0.5,z0-0.05],[jx+0.03,2.15,z0],DK)); out.push(boxM([jx,0.5,z1],[jx+0.03,2.15,z1+0.05],DK)); });
+  // vitres de cabine (portières) et rétroviseurs
+  [[z0-0.03,z0],[z1,z1+0.03]].forEach(([a,b])=>out.push(boxM([xc+0.12,1.4,a],[xw-0.12,2.05,b],GL)));
+  [z0-0.25,z1+0.05].forEach(zz=>{ out.push(boxM([xw-0.05,1.85,zz],[xw+0.05,1.95,zz+0.2],DK)); out.push(boxM([xw-0.02,1.7,zz+0.05],[xw+0.03,1.95,zz+0.15],'#d8dcd6')); });
+  // pare-brise plat en deux parties sous la visière
+  out.push(boxM([xw,1.42,z0+0.1],[xw+0.03,2.15,z1-0.1],DK));
+  [[z0+0.14,z0+0.97],[z1-0.97,z1-0.14]].forEach(([a,b])=>out.push(boxM([xw+0.02,1.46,a],[xw+0.05,2.12,b],GL)));
+  // capot court et incliné, nervures horizontales ; face avant verticale
+  out.push(T.prism([[xw,0.42],[xw,1.42],[xn-0.12,1.12],[xn,1.0],[xn,0.42]],z0+0.06,z1-0.06,G));
+  for(let k=0;k<5;k++){ const t0=k/5, ya=1.4-t0*0.3, xa=xw+t0*(xn-0.12-xw); out.push(T.prism([[xa,ya],[xa+0.12,ya-0.03],[xa+0.12,ya-0.06],[xa,ya-0.03]],z0+0.1,z1-0.1,D)); }
+  for(let y=0.55;y<0.98;y+=0.1){ out.push(boxM([xw+0.05,y,z0+0.02],[xn-0.05,y+0.04,z0+0.06],D)); out.push(boxM([xw+0.05,y,z1-0.06],[xn-0.05,y+0.04,z1-0.02],D)); }
+  // calandre à lames verticales au centre de la face avant (sans chevrons)
+  out.push(boxM([xn,0.5,z0+0.65],[xn+0.02,0.98,z1-0.65],DK)); for(let zi=z0+0.68;zi<z1-0.66;zi+=0.07) out.push(boxM([xn+0.01,0.52,zi],[xn+0.04,0.96,zi+0.03],'#c8ccc6'));
+  // phares ronds aux angles de la face avant, clignotants orange
+  [z0+0.3,z1-0.3].forEach(zz=>{ out.push(oct(xn+0.02,0.86,0.13,zz-0.07,zz+0.07,'#d8dcd6')); out.push(boxM([xn+0.08,0.78,zz-0.07],[xn+0.1,0.94,zz+0.07],'#fff6c8')); out.push(boxM([xn+0.01,0.58,zz-0.08],[xn+0.05,0.66,zz+0.08],'#f08a24')); });
+  // ailes avant galbées et roues (grandes, enjoliveur), pare-chocs fin
+  [z0-0.06,z1-0.24].forEach(zz=>out.push(T.prism([[xw-0.35,0.42],[xw-0.25,0.92],[xw+0.35,0.95],[xn,0.75],[xn,0.42]],zz,zz+0.3,G)));
+  [x+0.75,xw+0.05].forEach(wx=>[z0-0.08,z1-0.2].forEach(wz=>{ out.push(oct(wx,0.36,0.36,wz,wz+0.28,'#1c1c22')); out.push(oct(wx,0.36,0.2,wz-0.01,wz+0.29,'#d8dcd6')); out.push(oct(wx,0.36,0.08,wz-0.02,wz+0.3,'#8a8f8a')); }));
+  out.push(boxM([xn+0.02,0.3,z0-0.02],[xn+0.12,0.38,z1+0.02],'#c8ccc6')); out.push(boxM([x-0.1,0.3,z0],[x+0.02,0.38,z1],'#c8ccc6'));
+  // portes arrière avec petite vitre
+  out.push(boxM([x-0.02,0.5,z0+0.08],[x,2.1,z1-0.08],G)); out.push(boxM([x-0.03,0.5,z0+0.99],[x-0.01,2.1,z0+1.01],DK)); out.push(boxM([x-0.04,1.45,z0+0.3],[x-0.02,1.9,z0+0.8],GL));
+  for(let y=0.6;y<1.35;y+=0.12) out.push(boxM([x-0.05,y,z0+0.1],[x-0.02,y+0.05,z1-0.1],D));
+  // côté promenade : ouverture de l'étal, volet relevé vert et cagettes
+  out.push(boxM([x+0.25,1.0,z1],[xc-0.1,2.1,z1+0.02],'#3a2a1a'));
+  out.push(boxM([x+0.2,0.95,z1],[xc-0.05,1.0,z1+0.6],'#8a6a2a'));
+  out.push(quad([x+0.2,2.15,z1+0.02],[xc-0.05,2.15,z1+0.02],[xc-0.05,2.5,z1+1.1],[x+0.2,2.5,z1+1.1],'#2e9d5a'));
+  for(let k=0;k<4;k++){ const cx=x+0.32+k*0.6; out.push(boxM([cx,1.0,z1+0.05],[cx+0.5,1.25,z1+0.5],'#c79a52'));
+    for(let j=0;j<3;j++) out.push(boxM([cx+0.05+j*0.15,1.25,z1+0.15],[cx+0.15+j*0.15,1.33,z1+0.3],k===2?'#e8a020':'#f5d614')); }
+  return out; }
+function bubbleSprite(pos,s){ return {pos,h:0.45,px:18,bias:50,draw:g=>bubbleHD(g,0,-2,s,6,0)}; }
+const VAN=vanH3d(-2.5,-6.6);
+const CRATES=[]; [[-0.2,1.2,0],[0.45,1.2,0],[0.1,1.25,0.3]].forEach(([x,z,y])=>{ CRATES.push(boxM([x,y,z],[x+0.55,y+0.3,z+0.4],'#c79a52'));
+  for(let k=0;k<4;k++) CRATES.push(boxM([x+0.05+k*0.12,y+0.3,z+0.1],[x+0.14+k*0.12,y+0.38,z+0.2],'#f5d614')); });
+function livraison(){ const r=rng(31), sp=BEACH_S.concat([SIGN]);
+  const pr=rndPerson(r,{shirt:'#2e9d5a',pants:'#2b3046',hat:true,h:44});
+  sp.push({pos:[1.6,0,-3.7],h:44*PX,px:44,draw:g=>{ person(g,-5,0,pr); P(g,-6,-30,12,7,'#c79a52'); P(g,-6,-30,12,1,'#8a6a2a'); lemon(g,-4,-33); lemon(g,0,-33); }});
+  sp.push({pos:[3.0,0,-2.6],h:31*PX,px:31,draw:g=>camille(g,0,0)});
+  sp.push({pos:[2.5,0,-0.8],h:31*PX*0.5,px:16,draw:g=>skateboard(g,-9,0)});
+  sp.push(bubbleSprite([2.3,1.7,-3.3],'Bonjour Camille ! Tes citrons.'));
+  sp.push({pos:[-1.1,2.0,-3.95],h:0.4,px:13,bias:1,draw:g=>{ text(g,'PRIMEUR RANVEL',-28,-13,'#ffffff'); text(g,'VILLERS-SUR-MER',-30,-6,'#ffe9a0'); }});
+  for(let i=0;i<5;i++) sp.push(personSprite(r,-40+r()*30,1+r()*7,{walk:true}));
+  return sp; }
+{ const off=document.createElement('canvas'); off.width=RW; off.height=RH; const g=off.getContext('2d');
+  render3d(g,{pos:[6.2,2.1,-0.2],target:[-0.2,1.25,-5.0],fov:56},M.concat(STAND_M,VAN,CRATES),livraison());
+  g.fillStyle='rgba(255,200,150,0.10)'; g.fillRect(0,0,RW,RH); hud3(g,'JOUR 3 - SAM 3 JUIL - 9:00 - LIVRAISON');
+  const f=document.createElement('figure'), out=document.createElement('canvas'); out.width=RW; out.height=RH;
+  const o=out.getContext('2d'); o.imageSmoothingEnabled=false; o.drawImage(off,0,0,RW,RH); f.appendChild(out);
+  const fc=document.createElement('figcaption'); fc.innerHTML='<b>4. La livraison du matin.</b> Vers 9 h, le primeur de Villers gare son camion à tôle ondulée (silhouette inspirée du Citroën Type H, sans logo) le long de la promenade et apporte les cagettes de citrons à Camille. Le skate est posé à côté du stand.';
+  f.appendChild(fc); document.getElementById('vues').appendChild(f); }
+
+// ---------------- le drone filme Camille de près ----------------
+{ const off=document.createElement('canvas'); off.width=RW; off.height=RH; const g=off.getContext('2d');
+  render3d(g,{pos:[0.6,2.6,0.4],target:[-1.4,1.0,4.2],fov:55},M.concat(STAND_M),promenadeSprites(rng(11)).concat(BEACH_S,[SIGN]));
+  g.strokeStyle='rgba(255,255,255,0.85)'; g.lineWidth=3; const m=24, L=50;
+  [[m,m,1,1],[RW-m,m,-1,1],[m,RH-m,1,-1],[RW-m,RH-m,-1,-1]].forEach(([x,y,sx,sy])=>{ g.beginPath(); g.moveTo(x,y+sy*L); g.lineTo(x,y); g.lineTo(x+sx*L,y); g.stroke(); });
+  g.fillStyle='#e23b2e'; g.beginPath(); g.arc(RW-70,48,9,0,Math.PI*2); g.fill(); g.save(); g.scale(3,3); text(g,'REC',(RW-58)/3,13,'#ffffff'); g.restore();
+  hud3(g,'VUE DRONE - PLAN RAPPROCHE');
+  const f=document.createElement('figure'); f.appendChild(off);
+  const fc=document.createElement('figcaption'); fc.innerHTML='<b>5. Le drone filme Camille au travail.</b> De temps en temps, le drone quitte le survol, s\'approche du stand et filme Camille en plan rapproché (cadre et voyant « REC » de caméra).';
+  f.appendChild(fc); document.getElementById('vues').appendChild(f); }
+
+// ---------------- le drone arrive des Vaches Noires ----------------
+[[{pos:[-1250,60,170],target:[-700,0,20],fov:62,fogFar:3500},'6a. Le drone part des Vaches Noires.','Il longe les falaises puis la plage vers l\'est ; au loin, la digue de Villers.'],
+ [{pos:[-110,26,110],target:[0,0,0],fov:55},'6b. Il approche de la digue, côté casino.','Le stand de Camille est à environ 1 km à l\'est des falaises, près du casino (bâtiment blanc à droite).']].forEach(([cam,title,cap])=>{
+  const off=document.createElement('canvas'); off.width=RW; off.height=RH; const g=off.getContext('2d');
+  render3d(g,cam,M.concat(STAND_M),promenadeSprites(rng(11)).concat(BEACH_S,[SIGN]),{fogFar:cam.fogFar});
+  hud3(g,'VUE DRONE');
+  const f=document.createElement('figure'); f.appendChild(off);
+  const fc=document.createElement('figcaption'); fc.innerHTML='<b>'+title+'</b> '+cap; f.appendChild(fc); document.getElementById('vues').appendChild(f); });
+
+// ---------------- depuis le cockpit d'un Alpha Jet de la Patrouille de France (14 juillet) ----------------
+// Ailier vu de trois quarts : fuselage effilé, aile haute en flèche, entrée d'air latérale, verrière biplace en tandem,
+// dérive en flèche, livrée bleue à bandes rouge et blanche ; le pilote avant salue militairement.
+function alphaJet(g,x,y,s){ g.save(); g.translate(x,y); g.scale(s,s);
+  const B='#203a7a', B2='#2c4c96', R='#d8312f', Wt='#f4f4f4';
+  g.fillStyle='#16295a'; g.beginPath(); g.moveTo(-6,4); g.lineTo(-52,40); g.lineTo(-38,40); g.lineTo(10,6); g.closePath(); g.fill();   // aile gauche (côté loin)
+  g.fillStyle=B; g.beginPath(); g.moveTo(-88,-3); g.quadraticCurveTo(-20,-12,40,-9); g.quadraticCurveTo(78,-6,96,0); g.quadraticCurveTo(78,6,40,8); g.quadraticCurveTo(-20,9,-88,5); g.closePath(); g.fill();
+  g.fillStyle=B2; g.beginPath(); g.moveTo(-60,-6); g.quadraticCurveTo(0,-11,60,-6); g.lineTo(60,-3); g.quadraticCurveTo(0,-7,-60,-3); g.closePath(); g.fill();
+  g.fillStyle='#14234a'; g.beginPath(); g.ellipse(10,4,16,5,0,0,Math.PI*2); g.fill(); g.fillStyle='#0a0f1e'; g.beginPath(); g.ellipse(24,4,3.5,4,0,0,Math.PI*2); g.fill();   // entrée d'air
+  g.fillStyle=B; g.beginPath(); g.moveTo(-70,-4); g.lineTo(-96,-36); g.lineTo(-84,-36); g.lineTo(-52,-5); g.closePath(); g.fill();   // dérive
+  g.fillStyle=R; g.beginPath(); g.moveTo(-86,-30); g.lineTo(-80,-30); g.lineTo(-62,-8); g.lineTo(-68,-8); g.closePath(); g.fill();
+  g.fillStyle=B2; g.beginPath(); g.moveTo(-80,0); g.lineTo(-104,10); g.lineTo(-96,12); g.lineTo(-72,3); g.closePath(); g.fill();       // empennage
+  g.fillStyle=B2; g.beginPath(); g.moveTo(-4,2); g.lineTo(-58,46); g.lineTo(-42,46); g.lineTo(14,5); g.closePath(); g.fill();          // aile haute droite
+  g.fillStyle=R; g.beginPath(); g.moveTo(-30,24); g.lineTo(-24,24); g.lineTo(-12,14); g.lineTo(-18,14); g.closePath(); g.fill();
+  g.fillStyle=Wt; g.beginPath(); g.moveTo(-36,29); g.lineTo(-31,29); g.lineTo(-25,24); g.lineTo(-30,24); g.closePath(); g.fill();
+  g.fillStyle=R; g.fillRect(-40,-1,44,3); g.fillStyle=Wt; g.fillRect(4,-1,20,3);                                                        // bandes de fuselage
+  g.fillStyle='rgba(165,210,235,0.92)'; g.beginPath(); g.moveTo(34,-9); g.quadraticCurveTo(52,-24,74,-6); g.closePath(); g.fill();       // verrière avant
+  g.beginPath(); g.moveTo(14,-10); g.quadraticCurveTo(30,-24,48,-10); g.closePath(); g.fill();                                          // verrière arrière (surélevée)
+  g.strokeStyle='#1a1a1a'; g.lineWidth=0.8; g.beginPath(); g.moveTo(48,-10); g.lineTo(46,-19); g.stroke();
+  // pilote avant qui salue : casque blanc, visière fumée, masque, main gantée à la tempe
+  g.fillStyle=Wt; g.beginPath(); g.arc(56,-13,4.2,0,Math.PI*2); g.fill(); g.fillStyle='#2b2f40'; g.fillRect(57,-15,4,2.4); g.fillStyle='#5a6a40'; g.fillRect(58,-11.5,2.5,2);
+  g.strokeStyle='#3a4a2a'; g.lineWidth=2.2; g.beginPath(); g.moveTo(52,-8); g.lineTo(49,-15); g.lineTo(54,-17.5); g.stroke(); g.fillStyle='#1a1a1a'; g.beginPath(); g.arc(54.5,-17.5,1.4,0,7); g.fill();
+  g.fillStyle=Wt; g.beginPath(); g.arc(34,-14,3.6,0,Math.PI*2); g.fill(); g.fillStyle='#2b2f40'; g.fillRect(35,-15.5,3,2);                // pilote arrière
+  g.fillStyle='#8a9098'; g.beginPath(); g.moveTo(96,0); g.lineTo(104,0); g.lineTo(96,1); g.closePath(); g.fill();                        // perche de nez
+  g.restore(); }
+function smokeTrail(g,x,y,len,color,w){ g.save(); g.globalAlpha=0.7; for(let k=0;k<len;k+=5){ g.fillStyle=color; g.beginPath(); g.arc(x-k,y+Math.sin(k/40)*3,w+k*0.025,0,Math.PI*2); g.fill(); } g.restore(); }
+function gauge(g,x,y,r,kind){ g.fillStyle='#0b0d11'; g.beginPath(); g.arc(x,y,r+3,0,7); g.fill(); g.strokeStyle='#5a5f68'; g.lineWidth=2; g.beginPath(); g.arc(x,y,r+3,0,7); g.stroke();
+  if(kind==='adi'){ g.save(); g.beginPath(); g.arc(x,y,r,0,7); g.clip(); g.translate(x,y); g.rotate(-0.12);
+      g.fillStyle='#3a86c8'; g.fillRect(-r,-r,2*r,r+4); g.fillStyle='#7a4a24'; g.fillRect(-r,4,2*r,r); g.strokeStyle='#ffffff'; g.lineWidth=2; g.beginPath(); g.moveTo(-r,4); g.lineTo(r,4); g.stroke();
+      g.lineWidth=1; for(let k=-2;k<=2;k++){ if(!k) continue; g.beginPath(); g.moveTo(-r*0.3,4-k*9); g.lineTo(r*0.3,4-k*9); g.stroke(); } g.restore();
+      g.strokeStyle='#ffd34e'; g.lineWidth=3; g.beginPath(); g.moveTo(x-r*0.6,y); g.lineTo(x-r*0.2,y); g.lineTo(x-r*0.1,y+5); g.moveTo(x+r*0.6,y); g.lineTo(x+r*0.2,y); g.lineTo(x+r*0.1,y+5); g.stroke(); return; }
+  g.strokeStyle='#e8e8e8'; for(let k=0;k<20;k++){ const a=-Math.PI*1.25+k/19*Math.PI*1.5; g.lineWidth=k%5?1:2; g.beginPath(); g.moveTo(x+Math.cos(a)*r*0.82,y+Math.sin(a)*r*0.82); g.lineTo(x+Math.cos(a)*r*(k%5?0.92:0.98),y+Math.sin(a)*r*(k%5?0.92:0.98)); g.stroke(); }
+  const a=kind==='alt'?0.4:kind==='spd'?-0.3:kind==='rpm'?0.9:-1.0; g.strokeStyle='#ffffff'; g.lineWidth=2.5; g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*r*0.75,y+Math.sin(a)*r*0.75); g.stroke();
+  g.fillStyle='#e8e8e8'; g.font='bold '+Math.round(r*0.32)+'px Arial'; g.textAlign='center'; g.fillText({alt:'ALT',spd:'KT',rpm:'RPM',vsi:'VS',hsi:'CAP'}[kind]||'',x,y+r*0.5); }
+{ const off=document.createElement('canvas'); off.width=RW; off.height=RH; const g=off.getContext('2d');
+  const CAMP={pos:[-330,190,380],target:[60,0,0],fov:62};
+  // ailiers en formation serrée (Alpha Jet en 3D), fumées tricolores
+  const AX=camAxes(CAMP), JM=[], JS=[]; const pitch=Math.asin(AX.f[1]);
+  [[24,-9,0.5,'#ffffff'],[40,-16,3.0,'#2f5fd0'],[56,-23,-0.5,'#d8312f']].forEach(([d,s,u,col],i)=>{
+    const pos=[CAMP.pos[0]+AX.f[0]*d+AX.r[0]*s, CAMP.pos[1]+AX.f[1]*d+u, CAMP.pos[2]+AX.f[2]*d+AX.r[2]*s];
+    const J=placeJet(pos,[AX.f[0],0,AX.f[2]],{pitch,roll:-0.05}); JM.push(J.mesh);
+    JS.push(...smokeSprites(J.at([-1.8,-0.95,0]),AX.f,d-6,col,1.2)); if(i===0) JS.push(saluteSprite(J.at([3.25,0.95,0]))); });
+  render3d(g,CAMP,M.concat(STAND_M,JM),promenadeSprites(rng(13)).concat(BEACH_S,[SIGN],JS),{fogFar:4000});
+  // verrière monobloc : arceau de pare-brise épais, montants latéraux, rétroviseurs
+  g.strokeStyle='#2a2e35'; g.lineWidth=30; g.beginPath(); g.moveTo(140,RH-150); g.lineTo(330,40); g.stroke(); g.beginPath(); g.moveTo(RW-140,RH-150); g.lineTo(RW-330,40); g.stroke();
+  g.lineWidth=22; g.beginPath(); g.moveTo(320,46); g.quadraticCurveTo(RW/2,10,RW-320,46); g.stroke();
+  g.lineWidth=12; g.beginPath(); g.moveTo(330,40); g.quadraticCurveTo(160,-40,-40,40); g.stroke(); g.beginPath(); g.moveTo(RW-330,40); g.quadraticCurveTo(RW-160,-40,RW+40,40); g.stroke();
+  [[RW/2-70,22],[RW/2,16],[RW/2+70,22]].forEach(([x,y])=>{ g.fillStyle='#1a1d22'; g.fillRect(x-24,y-2,48,16); g.fillStyle='#8fb4cc'; g.fillRect(x-21,y+1,42,10); });
+  // pare-soleil et planche de bord
+  g.fillStyle='#14161a'; g.beginPath(); g.moveTo(60,RH); g.lineTo(90,RH-190); g.quadraticCurveTo(RW/2,RH-250,RW-90,RH-190); g.lineTo(RW-60,RH); g.closePath(); g.fill();
+  g.fillStyle='#2b2e33'; g.beginPath(); g.moveTo(110,RH); g.lineTo(130,RH-170); g.quadraticCurveTo(RW/2,RH-215,RW-130,RH-170); g.lineTo(RW-110,RH); g.closePath(); g.fill();
+  // viseur à réflecteur sur le pare-soleil
+  g.fillStyle='#1a1d22'; g.fillRect(RW/2-30,RH-232,60,22); g.fillStyle='rgba(170,230,190,0.28)'; g.beginPath(); g.moveTo(RW/2-38,RH-232); g.lineTo(RW/2+38,RH-232); g.lineTo(RW/2+30,RH-300); g.lineTo(RW/2-30,RH-300); g.closePath(); g.fill();
+  g.strokeStyle='rgba(124,255,138,0.9)'; g.lineWidth=2; g.beginPath(); g.arc(RW/2,RH-268,16,0,7); g.stroke(); g.beginPath(); g.arc(RW/2,RH-268,2,0,7); g.stroke();
+  // instruments ronds
+  gauge(g,RW/2,RH-110,48,'adi'); gauge(g,RW/2-118,RH-128,34,'spd'); gauge(g,RW/2+118,RH-128,34,'alt'); gauge(g,RW/2-118,RH-48,30,'vsi'); gauge(g,RW/2+118,RH-48,30,'hsi');
+  gauge(g,RW/2-215,RH-118,24,'rpm'); gauge(g,RW/2-215,RH-60,24,'rpm'); gauge(g,RW/2+215,RH-118,24,'rpm'); gauge(g,RW/2+215,RH-60,24,'rpm');
+  ['#e23b2e','#f5a623','#2e9d5a','#f5a623'].forEach((c,i)=>{ g.fillStyle=c; g.fillRect(RW/2-56+i*30,RH-186,20,10); });
+  // manche à balai au centre, gants du pilote
+  g.fillStyle='#3a3d42'; g.fillRect(RW/2-7,RH-40,14,40); g.fillStyle='#1c1d20'; g.beginPath(); g.roundRect(RW/2-16,RH-74,32,40,9); g.fill();
+  g.fillStyle='#e23b2e'; g.beginPath(); g.arc(RW/2+6,RH-66,3.5,0,7); g.fill(); g.fillStyle='#8a8a8a'; g.fillRect(RW/2-10,RH-70,7,4);
+  g.fillStyle='#5a4a30'; g.beginPath(); g.ellipse(RW/2,RH-44,22,14,0,0,7); g.fill();
+  // cercle sur le stand de Camille et message radio
+  const c=T.camera(CAMP.pos,CAMP.target,CAMP.fov), q=T.project([-1.3,0,3.4],c);
+  if(q){ g.strokeStyle='#ffd34e'; g.lineWidth=3; g.beginPath(); g.arc(q[0],q[1],22,0,Math.PI*2); g.stroke(); }
+  g.save(); g.font='bold 24px "Trebuchet MS", Arial, sans-serif'; const s1="Radio : « C'est le petit garçon qui vend des citronnades ! »", w1=g.measureText(s1).width+28;
+  g.fillStyle='rgba(10,20,40,0.85)'; g.beginPath(); g.roundRect(24,64,w1,40,10); g.fill(); g.fillStyle='#7cff8a'; g.textBaseline='middle'; g.fillText(s1,38,85); g.restore();
+  hud3(g,'14 JUILLET - PATROUILLE DE FRANCE');
+  const f=document.createElement('figure'); f.appendChild(off);
+  const fc=document.createElement('figcaption'); fc.innerHTML="<b>7. Depuis le cockpit d'un Alpha Jet de la Patrouille de France.</b> Verrière monobloc à arceau épais et rétroviseurs, pare-soleil avec viseur à réflecteur, instruments ronds (horizon artificiel, badin, altimètre, variomètre, cap, tours des deux réacteurs), manche à balai. En bas, la plage de Villers ; le stand de Camille est repéré (cercle jaune). Radio : « C'est le petit garçon qui vend des citronnades ! » ; l'ailier le plus proche salue militairement tout en pilotant.";
+  f.appendChild(fc); document.getElementById('vues').appendChild(f); }
+
+</script>
+</body>
+</html>

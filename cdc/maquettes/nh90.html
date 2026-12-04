@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Citronnade – NH90 et commandos</title>
+<style>
+  body { background:#1d1b2b; color:#f0ead0; font-family:"Courier New",monospace; margin:0; padding:16px; }
+  h1 { margin:4px 0; color:#ffd34e; font-size:22px; } h2 { color:#ffd34e; font-size:17px; margin:22px 0 8px; }
+  p.sub { margin:0 0 14px; color:#b8b2a0; max-width:960px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(440px,1fr)); gap:14px; }
+  figure { margin:0 0 18px; max-width:960px; } canvas { display:block; width:100%; height:auto; border:2px solid #3d3a5c; }
+  figcaption { font-size:13px; margin-top:5px; line-height:1.4; } figcaption b { color:#ffd34e; }
+</style>
+</head>
+<body>
+<h1>Citronnade – l'exercice des commandos et l'hélicoptère NH90</h1>
+<p class="sub">Animation n° 220 : un matin, la police ferme la plage ; un NH90 « Caïman » de l'armée de Terre se met en vol stationnaire et des commandos descendent à la corde pour s'entraîner, puis remontent et repartent. Le modèle 3D est fait d'après des photos ; dans le jeu, le rotor tourne (pales et disque flou) et le souffle soulève le sable.</p>
+<h2>Le modèle</h2><div class="grid" id="modele"></div>
+<h2>La scène</h2><div id="scene"></div>
+<script src="moteur.js"></script>
+<script src="personnages.js"></script>
+<script src="poly3d.js"></script>
+<script src="monde3d.js"></script>
+<script src="jet3d.js"></script>
+<script src="nh90.js"></script>
+<script>
+function add(where,title,caption,draw){ const c=document.createElement('canvas'); c.width=RW; c.height=RH; const g=c.getContext('2d'); draw(g);
+  const f=document.createElement('figure'); f.appendChild(c); const fc=document.createElement('figcaption'); fc.innerHTML='<b>'+title+'</b> '+caption; f.appendChild(fc); document.getElementById(where).appendChild(f); }
+function sky(g,cols){ const sk=g.createLinearGradient(0,0,0,RH); cols.forEach((c,i)=>sk.addColorStop(i/(cols.length-1),c)); g.fillStyle=sk; g.fillRect(0,0,RW,RH); }
+// ---------- planche du modèle ----------
+const H0=nh90Mesh(0.35);
+[['Profil gauche',[0,2.4,-30],[0,2.4,0],42],['Trois-quarts avant',[22,8,-20],[0,2.2,0],42],['Dessus',[0,40,-0.01],[0,0,0],42],['Trois-quarts arrière',[-24,7,18],[0,2.4,0],42]].forEach(([t,pos,target,fov])=>
+  add('modele',t,'',g=>{ sky(g,['#7fb0d8','#d4e2ea']); T.render(g,[H0],T.camera(pos,target,fov),{ambient:0.62,light:[-0.3,0.9,-0.4]});
+    rotorBlur(g,T.camera(pos,target,fov),[1.3,4.25,0],8.15,0.12); }));
+// ---------- sprites de la scène ----------
+function soldier(g,o){ person(g,-5,0,o); ell(g,0,-o.h+2.2,3.2,2.4,'#3b4429'); P(g,-3.2,-o.h+2.2,6.4,0.8,'#2b3020'); P(g,1.5,-o.h+9,3,6,'#2b3020'); }
+const soldierO=()=>({h:44,skin:'#e0ac85',hair:'#2a1a10',shirt:'#4b5534',pants:'#3b4429',walk:false});
+function policeO(){ return {h:44,skin:'#f2c7a5',hair:'#2a1a10',shirt:'#2b4a8a',pants:'#1a2a50'}; }
+function tapeMeshes(x0,x1,z){ const out=[]; for(let x=x0;x<=x1;x+=6){ out.push(T.box([x-0.05,-2.5,z-0.05],[x+0.05,-1.5,z+0.05],'#e8e8e8')); }
+  for(let x=x0;x<x1;x+=1){ out.push(T.box([x,-1.62,z-0.01],[x+0.5,-1.55,z+0.01],'#d8312f')); out.push(T.box([x+0.5,-1.62,z-0.01],[x+1,-1.55,z+0.01],'#ffffff')); } return out; }
+function sand(cx,cz,n,r){ const S=[], rr=rng(77); for(let i=0;i<n;i++){ const a=rr()*Math.PI*2, d=r*(0.4+rr()*0.8), s=1+rr()*1.6;
+  S.push({pos:[cx+Math.cos(a)*d,-2.5,cz+Math.sin(a)*d],h:s,px:10,draw:g=>{ g.globalAlpha=0.45; g.fillStyle='#e6d3a8'; g.beginPath(); g.arc(0,-5,5,0,7); g.fill(); g.globalAlpha=1; }}); } return S; }
+const DAY=['#3f8fd8','#8cc4ec','#d4eaf5'];
+function scene(title,caption,cam,heli,extraM,S,after){ add('scene',title,caption,g=>{ sky(g,DAY);
+  render3d(g,cam,M.concat(STAND_M,[heli.mesh],extraM),S.concat(BEACH_S.slice(0,10),[SIGN]),{noSky:true,fog:'#d4eaf5',fogFar:1500});
+  const c=T.camera(cam.pos,cam.target,cam.fov); rotorBlur(g,c,heli.at([1.3,4.25,0]),8.15,0.2); if(after) after(g,c); hud3(g,'JOUR 27 - MAR 27 JUIL - 9:30'); }); }
+const r=rng(220), digueCrowd=()=>{ const S=[]; for(let i=0;i<10;i++) S.push(personSprite(r,-14+i*2.6,8.6+r()*0.6,{back:true})); return S; };
+// 1. arrivée par la mer
+{ const cam={pos:[2,4,-2],target:[-10,14,120],fov:60}, h=placeModel(nh90Mesh(0.2),[-40,40,170],[0.25,0,-1],{pitch:-0.12,roll:0.05});
+  const S=digueCrowd(); [[-30,30],[-14,30]].forEach(([x,z])=>{ const o=policeO(); S.push({pos:[x,-2.5,z],h:44*PX,px:44,draw:g=>person(g,-5,0,o)}); });
+  scene('1. La police ferme la plage, le NH90 arrive de la mer.','Rubalise rouge et blanche sur le sable, policiers ; l\'hélicoptère approche, nez légèrement baissé.',cam,h,tapeMeshes(-40,0,26),S); }
+// 2. vol stationnaire et descente à la corde
+{ const cam={pos:[6,5.5,-2],target:[-14,8,40],fov:60}, hp=[-18,13,42], h=placeModel(nh90Mesh(0.9),hp,[1,0,0.15],{});
+  const door=h.at([2.3,1.0,-1.3]), rope=[T.box([door[0]-0.04,-2.5,door[2]-0.04],[door[0]+0.04,door[1],door[2]+0.04],'#2b2b2b')];
+  const S=digueCrowd().concat(sand(hp[0],hp[2],40,9));
+  [0.35,0.62,0.85].forEach(f=>{ const o=soldierO(); S.push({pos:[door[0],-2.5+(door[1]+2.5)*f-1.6,door[2]],h:44*PX,px:44,draw:g=>soldier(g,o)}); });
+  [[-12,40],[-10.5,44],[-22,38],[-24,45]].forEach(([x,z])=>{ const o=soldierO(); S.push({pos:[x,-2.5,z],h:44*PX,px:44,draw:g=>soldier(g,o)}); });
+  scene('2. Vol stationnaire : les commandos descendent à la corde.','Le souffle du rotor soulève le sable ; trois commandos glissent le long de la corde, d\'autres sont déjà en position sur la plage.',cam,h,tapeMeshes(-40,0,26).concat(rope),S,
+    (g,c)=>{ const q=T.project([0,1.4,8.8],c); if(q) bubbleHD(g,q[0],q[1],'Waouh, des commandos !'); }); }
+// 3. départ
+{ const cam={pos:[4,3,-2],target:[-20,16,60],fov:60}, h=placeModel(nh90Mesh(1.6),[-50,30,90],[-1,0,0.3],{pitch:-0.18,roll:-0.15});
+  scene('3. Les commandos remontent, l\'hélicoptère repart.','Il prend de la vitesse vers l\'ouest, nez baissé, en virage vers les Vaches Noires ; la plage rouvre.',cam,h,[],digueCrowd()); }
+</script>
+</body>
+</html>

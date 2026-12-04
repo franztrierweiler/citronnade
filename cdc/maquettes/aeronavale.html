@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Citronnade – l'aéronavale</title>
+<style>
+  body { background:#1d1b2b; color:#f0ead0; font-family:"Courier New",monospace; margin:0; padding:16px; }
+  h1 { margin:4px 0; color:#ffd34e; font-size:22px; } h2 { color:#ffd34e; font-size:17px; margin:22px 0 8px; }
+  p.sub { margin:0 0 14px; color:#b8b2a0; max-width:960px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(440px,1fr)); gap:14px; }
+  figure { margin:0 0 18px; max-width:960px; } canvas { display:block; width:100%; height:auto; border:2px solid #3d3a5c; }
+  figcaption { font-size:13px; margin-top:5px; line-height:1.4; } figcaption b { color:#ffd34e; }
+</style>
+</head>
+<body>
+<h1>Citronnade – le porte-avions Charles de Gaulle et le Rafale</h1>
+<p class="sub">Animations n° 221 et 222 : la veille, le marchand de journaux annonce l'entraînement de l'aéronavale ; le lendemain, le porte-avions est visible au loin, un Rafale est catapulté, vire au-dessus du Havre et passe à basse altitude au-dessus de la plage. Modèles 3D faits d'après des photos libres.</p>
+<h2>Les modèles</h2><div class="grid" id="modeles"></div>
+<h2>La séquence</h2><div id="scene"></div>
+<script src="moteur.js"></script>
+<script src="personnages.js"></script>
+<script src="poly3d.js"></script>
+<script src="monde3d.js"></script>
+<script src="jet3d.js"></script>
+<script src="aeronavale.js"></script>
+<script>
+function add(where,title,caption,draw){ const c=document.createElement('canvas'); c.width=RW; c.height=RH; const g=c.getContext('2d'); draw(g);
+  const f=document.createElement('figure'); f.appendChild(c); const fc=document.createElement('figcaption'); fc.innerHTML='<b>'+title+'</b> '+caption; f.appendChild(fc); document.getElementById(where).appendChild(f); }
+function sky(g,cols){ const sk=g.createLinearGradient(0,0,0,RH); cols.forEach((c,i)=>sk.addColorStop(i/(cols.length-1),c)); g.fillStyle=sk; g.fillRect(0,0,RW,RH); }
+function bubbleAt(g,cam,pos,s){ const q=T.project(pos,cam); if(q) bubbleHD(g,q[0],q[1],s); }
+const SKY=['#3f8fd8','#8cc4ec','#d4eaf5'];
+// ---------- modèles ----------
+const RAF=rafaleMesh(false), CDG=cdgMesh();
+[['Rafale M – trois-quarts avant',[RAF],[16,5,-13],[0,0.6,0],42],['Rafale M – profil gauche',[RAF],[0,1,-26],[0,0.8,0],40],['Rafale M – dessus',[RAF],[0,30,-0.01],[0,0,0],40],['Rafale M – trois-quarts arrière',[RAF],[-17,6,12],[0,0.8,0],42],
+ ['Charles de Gaulle – trois-quarts avant bâbord',[CDG],[230,70,-200],[60,10,0],40],['Charles de Gaulle – le pont vu depuis la poupe',[CDG],[-220,60,0],[40,16,0],40],['Charles de Gaulle – profil tribord',[CDG],[0,20,420],[0,15,0],42]].forEach(([t,ms,pos,target,fov])=>
+  add('modeles',t,'',g=>{ sky(g,['#7fb0d8','#d4e2ea']); if(ms[0]===CDG){ g.fillStyle='#3a6f9a'; g.fillRect(0,RH*0.55,RW,RH); }
+    T.render(g,ms,T.camera(pos,target,fov),{ambient:0.6,light:[-0.3,0.9,-0.4],sprites:ms[0]===CDG?cdgSprites(null):[]}); }));
+// ---------- sprites ----------
+const r=rng(221);
+function crowd(n,x0,x1,z0,z1,ex){ const S=[]; for(let i=0;i<n;i++) S.push(personSprite(r,x0+r()*(x1-x0),z0+r()*(z1-z0),ex)); return S; }
+function earsPerson(o){ return g=>{ person(g,-5,0,o); const hy=-o.h+3.5; P(g,-0.5,hy,1.5,2,o.skin); P(g,9,hy,1.5,2,o.skin); }; }   // mains sur les oreilles
+const kidA=rndPerson(r,{h:28,shirt:'#3a7bd5'}), kidB=rndPerson(r,{h:29,shirt:'#e23b2e'});
+// 1. la veille : le marchand de journaux
+add('scene','1. La veille : le marchand de journaux.','Il passe sur la digue et crie la nouvelle ; Camille peut commander davantage avant 18 h.',g=>{
+  const cam={pos:[9,6.5,-3],target:[-8,0.3,12],fov:58}; const v=rndPerson(r,{shirt:'#2b4a8a',hat:true,h:44});
+  const S=[{pos:[-1.3,0,4.3],h:31*PX,px:31,draw:g=>camille(g,0,0)},{pos:[2,0,2],h:44*PX,px:44,draw:g=>{ person(g,-5,0,v); P(g,6,-26,8,10,'#f4f1e6'); P(g,7,-24,6,1,'#333'); P(g,7,-21,6,1,'#999'); }}].concat(crowd(8,-30,10,1,8,{walk:true}),BEACH_S,[SIGN]);
+  render3d(g,cam,M.concat(STAND_M),S); const c=T.camera(cam.pos,cam.target,cam.fov);
+  bubbleAt(g,c,[2,1.95,2],"L'aéronavale s'entraîne en Normandie !"); hud3(g,'JOUR 36 - JEU 5 AOUT - 15:30'); });
+// 2. le porte-avions au loin
+add('scene','2. Le porte-avions au loin.','Le lendemain matin, sa silhouette grise se découpe à l\'horizon, à environ 3,5 km ; les passants le montrent du doigt.',g=>{
+  const cam={pos:[4,2.2,-1],target:[60,6,300],fov:54}; const ship=T.transform(CDG,{ry:Math.PI,t:[900,5.45,3300]});
+  const S=crowd(14,-14,14,3,9.4,{back:true}).concat(BEACH_S);
+  sky(g,SKY); render3d(g,cam,M.concat(STAND_M,[ship]),S,{noSky:true,fog:'#d4eaf5',fogFar:9000}); hud3(g,'JOUR 37 - VEN 6 AOUT - 10:00'); });
+// 3. catapultage
+add('scene','3. Un Rafale est catapulté.','Sur le pont, la vapeur de la catapulte, le personnel en gilets de couleur ; le Rafale s\'élance, post-combustion allumée.',g=>{
+  const cam={pos:[92,21,-26],target:[102,17.2,1],fov:50};
+  const sea={verts:[[-3000,-8,-3000],[3000,-8,-3000],[3000,-8,3000],[-3000,-8,3000]],faces:[{i:[0,1,2,3],c:'#3a74a0'}]};
+  const jet=T.transform(rafaleMesh(true),{t:[100,17.4,1]}); sky(g,SKY);
+  const crew=[]; [['#e8c020',70,8],['#2e9d5a',64,-6],['#e23b2e',78,12],['#ffffff',58,10],['#7a4fb0',84,-8]].forEach(([c,x,z])=>{ const o=rndPerson(r,{shirt:c,pants:'#2b3046',h:44}); crew.push({pos:[x,16.05,z],h:44*PX,px:44,draw:g=>{ person(g,-5,0,o); ell(g,0,-o.h+2,3.4,2.2,c); }}); });
+  const steam=[]; for(let i=0;i<26;i++){ const x=80+i*1.4, s=1+Math.random()*1.5; steam.push({pos:[x,16.05,1+(Math.random()-0.5)*2],h:s,px:10,draw:g=>{ g.globalAlpha=0.7; g.fillStyle='#ffffff'; g.beginPath(); g.arc(0,-5,5,0,7); g.fill(); g.globalAlpha=1; }}); }
+  T.render(g,[sea,CDG,jet],T.camera(cam.pos,cam.target,cam.fov),{ambient:0.62,light:[-0.3,0.9,-0.4],fog:SKY[2],fogFar:3000,sprites:crew.concat(steam,cdgSprites(null))}); hud3(g,'PORTE-AVIONS - 10:05'); });
+// 4. virage au-dessus du Havre
+add('scene','4. Il vire au-dessus du Havre.','Grand virage incliné, traînées blanches aux bouts d\'ailes ; au loin, le port du Havre, ses grues et le clocher de l\'église Saint-Joseph.',g=>{
+  sky(g,SKY); g.fillStyle='#3a74a0'; g.fillRect(0,RH*0.62,RW,RH);
+  g.fillStyle='#8c98a4'; g.fillRect(0,RH*0.58,RW,RH*0.04); for(let i=0;i<14;i++){ const x=40+i*62; g.fillRect(x,RH*0.5,6,RH*0.08); g.fillRect(x-14,RH*0.5,34,5); }
+  g.fillRect(560,RH*0.38,16,RH*0.2); g.beginPath(); g.moveTo(560,RH*0.38); g.lineTo(568,RH*0.3); g.lineTo(576,RH*0.38); g.fill();
+  const cam={pos:[0,0,-40],target:[0,0,0],fov:50}; const jet=T.transform(rafaleMesh(true),{rx:-1.05,ry:0.5,rz:0.08,t:[0,0,0]});
+  T.render(g,[jet],T.camera(cam.pos,cam.target,cam.fov),{ambient:0.62,light:[-0.3,0.9,-0.4]});
+  const c=T.camera(cam.pos,cam.target,cam.fov); [[-3.9,-0.1,5.5],[-3.9,-0.1,-5.5]].forEach(p=>{ const q=T.project(T.transform({verts:[p],faces:[]},{rx:-1.05,ry:0.5,rz:0.08}).verts[0],c); if(q){ g.strokeStyle='rgba(255,255,255,0.8)'; g.lineWidth=3; g.beginPath(); g.moveTo(q[0],q[1]); g.lineTo(q[0]+260,q[1]+90); g.stroke(); } });
+  hud3(g,'AU-DESSUS DU HAVRE - 10:07'); });
+// 5. passage à basse altitude au-dessus de la plage
+add('scene','5. Passage à basse altitude au-dessus de la plage.','Le Rafale passe dans un grand bruit, post-combustion allumée ; les passants se bouchent les oreilles. Deux garçons sur la digue : « Regardez, c\'est un Rafale, ça fait du bruit ! » – « Le porte-avions et le Rafale viennent de Toulon, c\'est là où j\'habite. »',g=>{
+  const cam={pos:[3,1.9,-2],target:[0,20,80],fov:70}; const jp=[-4,44,78], jet=placeJet ? T.transform(rafaleMesh(true),{ry:Math.PI,rz:0.05,t:jp}) : null;
+  const S=[]; for(let i=0;i<10;i++){ const o=rndPerson(r,{back:true}); S.push({pos:[-12+i*2.6,0,7.5+r()*1.8],h:o.h*PX,px:o.h,draw:earsPerson(o)}); }
+  S.push({pos:[0.4,0,5.2],h:28*PX,px:28,draw:g=>person(g,-5,0,kidA)},{pos:[4.2,0,6.4],h:29*PX,px:29,draw:g=>person(g,-5,0,kidB)});
+  sky(g,SKY); render3d(g,cam,M.concat(STAND_M,[jet]),S.concat(BEACH_S),{noSky:true,fog:'#d4eaf5',fogFar:2500});
+  const c=T.camera(cam.pos,cam.target,cam.fov), q=T.project(jp,c); if(q){ g.strokeStyle='rgba(255,255,255,0.7)'; g.lineWidth=2; for(let k=0;k<6;k++){ g.beginPath(); g.moveTo(q[0]+60+k*10,q[1]-20+k*8); g.lineTo(q[0]+180+k*16,q[1]-20+k*8); g.stroke(); } }
+  bubbleAt(g,c,[0.4,1.4,5.2],"Regardez, c'est un Rafale, ça fait du bruit !"); bubbleAt(g,c,[4.2,0.75,6.4],"Le porte-avions et le Rafale viennent de Toulon, c'est là où j'habite");
+  hud3(g,'JOUR 37 - VEN 6 AOUT - 10:08'); });
+// 6. appontages pendant les deux jours
+add('scene','6. Appontage vu de la digue, aux jumelles.','Pendant les deux jours, plusieurs Rafale reviennent apponter : train et crosse sortis, ils descendent en ligne vers l\'arrière du porte-avions.',g=>{
+  const cam={pos:[0,2.2,0],target:[1010,18,3300],fov:9}; const ship=T.transform(CDG,{ry:Math.PI,t:[900,5.45,3300]});
+  const j1=T.transform(rafaleMesh(false,true),{ry:Math.PI,rz:0.12,t:[1085,26,3302]}), j2=T.transform(rafaleMesh(false,true),{ry:Math.PI,rz:0.1,t:[1180,44,3304]});
+  sky(g,SKY); render3d(g,cam,M.concat([ship,j1,j2]),[],{noSky:true,fog:'#d4eaf5',fogFar:12000});
+  // masque de jumelles
+  const mk=document.createElement('canvas'); mk.width=RW; mk.height=RH; const m=mk.getContext('2d'); m.fillStyle='#0b0c10'; m.fillRect(0,0,RW,RH); m.globalCompositeOperation='destination-out'; [0.37,0.63].forEach(f=>{ m.beginPath(); m.arc(RW*f,RH*0.5,RH*0.46,0,Math.PI*2); m.fill(); }); g.drawImage(mk,0,0);
+  hud3(g,'JOUR 38 - SAM 7 AOUT - 16:20'); });
+add('scene','7. Sur le pont : la crosse accroche le brin d\'arrêt.','Le Rafale touche le pont à l\'arrière, sa crosse attrape un câble tendu en travers du pont et l\'arrête en quelques dizaines de mètres.',g=>{
+  const cam={pos:[-165,25,-28],target:[-100,17.5,-11],fov:46};
+  const sea={verts:[[-3000,-8,-3000],[3000,-8,-3000],[3000,-8,3000],[-3000,-8,3000]],faces:[{i:[0,1,2,3],c:'#3a74a0'}]};
+  const wires=[]; [-112,-104,-96,-88].forEach(x=>wires.push(T.box([x-0.15,16.08,-24],[x+0.15,16.2,-2],'#d8dcd6')));
+  const jet=T.transform(rafaleMesh(false,true),{ry:0.073,rz:0.04,t:[-100,17.75,-10.8]});
+  sky(g,SKY); T.render(g,[sea,CDG,jet].concat(wires),T.camera(cam.pos,cam.target,cam.fov),{ambient:0.62,light:[-0.3,0.9,-0.4],fog:SKY[2],fogFar:3000,sprites:cdgSprites(null)});
+  hud3(g,'PORTE-AVIONS - 16:21'); });
+</script>
+</body>
+</html>

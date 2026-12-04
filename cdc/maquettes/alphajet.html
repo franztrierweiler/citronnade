@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Citronnade – Alpha Jet</title>
+<style>
+  body { background:#1d1b2b; color:#f0ead0; font-family:"Courier New",monospace; margin:0; padding:16px; }
+  h1 { margin:4px 0; color:#ffd34e; font-size:22px; }
+  p.sub { margin:0 0 14px; color:#b8b2a0; max-width:960px; }
+  #vues { display:grid; grid-template-columns:repeat(auto-fill,minmax(440px,1fr)); gap:14px; }
+  figure { margin:0; }
+  canvas { display:block; width:100%; height:auto; border:2px solid #3d3a5c; }
+  figcaption { font-size:13px; margin-top:5px; }
+  figcaption b { color:#ffd34e; }
+</style>
+</head>
+<body>
+<h1>Citronnade – l'Alpha Jet de la Patrouille de France (modèle 3D)</h1>
+<p class="sub">Planche de contrôle du modèle utilisé dans le cockpit et dans le passage du 14 juillet : profil, trois-quarts, dessus, arrière. Points de fidélité visés : nez effilé à perche, verrière biplace en tandem à place arrière surélevée, entrées d'air semi-circulaires sur les flancs, réacteurs en nacelles latérales, aile haute en flèche à dièdre négatif, empennage à dièdre négatif, dérive en flèche, livrée bleue à bandes rouge et blanche.</p>
+<div id="vues"></div>
+<script src="moteur.js"></script>
+<script src="poly3d.js"></script>
+<script src="monde3d.js"></script>
+<script src="jet3d.js"></script>
+<script>
+[['Profil gauche',[0,0.8,-24],[0,0.6,0],36],['Trois-quarts avant',[15,5,-15],[0,0.4,0],40],['Dessus',[0,26,-0.01],[0,0,0],40],['Trois-quarts arrière',[-17,5,13],[0,0.5,0],40]].forEach(([title,pos,target,fov])=>{
+  const c=document.createElement('canvas'); c.width=RW; c.height=RH; const g=c.getContext('2d');
+  const sk=g.createLinearGradient(0,0,0,RH); sk.addColorStop(0,'#5fa8e8'); sk.addColorStop(1,'#d4eaf5'); g.fillStyle=sk; g.fillRect(0,0,RW,RH);
+  T.render(g,[ALPHA],T.camera(pos,target,fov),{ambient:0.6,light:[-0.3,0.9,-0.4]});
+  const f=document.createElement('figure'); f.appendChild(c); const fc=document.createElement('figcaption'); fc.innerHTML='<b>'+title+'</b>'; f.appendChild(fc); document.getElementById('vues').appendChild(f); });
+</script>
+</body>
+</html>

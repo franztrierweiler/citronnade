@@ -1,0 +1,154 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { initialState, ZERO_ORDER, placeOrder, endDay } from '../src/sim/game.js';
+import { simulateDay } from '../src/sim/day.js';
+import { PROFILES, playSummer } from '../src/sim/strategies.js';
+import { openDay, repriceDay, closeDay, liveView, planState, slateZoomer, priceStep, slateOpen, adviceRefusal, afterBankruptcy } from '../src/flow.js';
+import { saveGame, loadDay } from '../src/save.js';
+
+const hot = { slots: [{ temp: 28, rain: false }, { temp: 31, rain: false }, { temp: 27, rain: false }], bulletin: null };
+const day6 = () => ({ ...initialState(5), day: 6, slate: true, weather: Array(62).fill(hot),
+  stock: { lemons: [{ kg: 3, day: 5 }], sugarKg: 2, iceKg: 0, cups: 200, luxe: 0 }, order: { lemonsKg: 4, sugarKg: 1, iceKg: 5, cups100: 1 } });
+
+test('matin : commande livrée par la simulation puis remise à zéro', () => {
+  const { day, state } = openDay(day6());
+  assert.deepEqual(state.order, ZERO_ORDER);
+  assert.deepEqual(day.morning.order, day6().order);
+  assert.ok(day.result.timeline.some((e) => e.type === 'delivery'));
+  // la commande du matin n'est plus remboursable par une nouvelle commande du soir
+  const r = placeOrder(state, ZERO_ORDER);
+  assert.equal(r.state.money, state.money);
+});
+
+test('prix changé à 12 h : journée resimulée, passé identique, prix gardé pour demain', () => {
+  const { day, state } = openDay(day6());
+  const r = repriceDay(day, state, +1, 180.4);
+  assert.equal(r.state.price, 1.6);
+  assert.deepEqual(r.day.schedule, [{ t: 181, price: 1.6 }]);
+  const head = (d) => d.result.timeline.filter((e) => e.t < 181);
+  assert.deepEqual(head(r.day), head(day));
+  assert.ok(r.day.result.timeline.filter((e) => e.type === 'buy' && e.t >= 181).every((e) => e.price === 1.6));
+  // deuxième changement plus tard : le premier reste, le prix suit
+  const r2 = repriceDay(r.day, r.state, +1, 400);
+  assert.deepEqual(r2.day.schedule, [{ t: 181, price: 1.6 }, { t: 401, price: 1.7 }]);
+  assert.deepEqual(head(r2.day), head(day));
+  // changements dans la même minute : le dernier gagne
+  const r3 = repriceDay(r2.day, r2.state, -1, 400.7);
+  assert.deepEqual(r3.day.schedule, [{ t: 181, price: 1.6 }, { t: 401, price: 1.6 }]);
+  // le prix passe au lendemain
+  const next = closeDay(r3.state, r3.day.result).state;
+  assert.equal(next.price, 1.6);
+  assert.equal(openDay(next).day.morning.price, 1.6);
+});
+
+test('prix à la borne : pas de resimulation', () => {
+  const { day, state } = openDay({ ...day6(), price: 6 });
+  const r = repriceDay(day, state, +1, 100);
+  assert.equal(r.day, day);
+  assert.equal(r.state.price, 6);
+});
+
+test('vue en direct : argent du soir, stock rejoué, recette au prix de chaque vente', () => {
+  const { day, state } = openDay(day6());
+  const r = repriceDay(day, state, +5, 200);
+  const live = liveView(r.day, r.state, 720);
+  assert.equal(live.report.revenue, r.day.result.report.revenue);
+  assert.ok(Math.abs(live.state.money - (state.money + r.day.result.report.revenue + r.day.result.report.tips - r.day.result.report.fees)) < 0.011);
+  // après les dépenses du soir, l'argent part de state.money
+  const evening = { ...r.state, money: r.state.money - 10 };
+  assert.ok(Math.abs(liveView(r.day, evening, 720).state.money - (live.state.money - 10)) < 1e-9);
+  assert.equal(liveView(r.day, r.state, 0).report.glassesSold, 0);
+  assert.equal(planState(r.day, r.state).price, r.state.price);
+  assert.deepEqual(planState(r.day, r.state).order, day6().order); // n° 72 et 109 voient la commande livrée
+});
+
+test('soir : endDay puis faillite', () => {
+  const { day, state } = openDay(day6());
+  const c = closeDay(state, day.result);
+  assert.deepEqual(c.state, endDay(state, day.result));
+  assert.equal(c.bankrupt, false);
+  const broke = { ...initialState(5), day: 6, money: 0, weather: Array(62).fill(hot), stock: { lemons: [], sugarKg: 0, iceKg: 0, cups: 0, luxe: 0 } };
+  const o = openDay(broke);
+  const b = closeDay(o.state, o.day.result);
+  assert.equal(b.bankrupt, true);
+  assert.equal(b.state.over, 'bankrupt');
+  assert.ok(b.reasons.length >= 1);
+});
+
+test('parcours rapide : même été que le profil expert de l’outil', () => {
+  for (const seed of [3, 11]) {
+    let s = initialState(seed);
+    for (;;) {
+      const o = openDay(s);
+      s = o.state;
+      if (s.day < 62) s = PROFILES.expert(s);
+      const c = closeDay(s, o.day.result);
+      s = c.state;
+      if (s.over) break;
+    }
+    const ref = playSummer(seed, 'expert').state;
+    assert.equal(s.over, ref.over ?? 'finished');
+    assert.equal(s.money, ref.money);
+    assert.equal(s.history.length, ref.history.length);
+  }
+});
+
+// minuteries simulées pour le plan rapproché de l'ardoise
+const fakeTimers = () => {
+  let next = 1; const live = new Map();
+  return { setTimer: (f) => { live.set(next, f); return next++; }, clearTimer: (id) => live.delete(id),
+    run() { const fs = [...live.values()]; live.clear(); fs.forEach((f) => f()); }, get size() { return live.size; } };
+};
+
+test('prix changé en cours de journée : un seul plan rapproché de l’ardoise, au dernier prix', () => {
+  const t = fakeTimers(), zooms = [];
+  const zoomer = slateZoomer((text) => zooms.push(text), t);
+  let { day, state } = openDay(day6());
+  for (const d of [1, 1, 1]) ({ day, state } = priceStep(day, state, d, 200, zoomer));
+  assert.equal(zooms.length, 0, 'pas pendant les touchers');
+  t.run();
+  assert.deepEqual(zooms, ['1,80 €']);
+  t.run();
+  assert.equal(zooms.length, 1);
+  // fermeture de l'ardoise : plan rapproché tout de suite ; prix inchangé (plafond) : rien
+  ({ day, state } = priceStep(day, state, -1, 300, zoomer));
+  zoomer.flush();
+  assert.deepEqual(zooms, ['1,80 €', '1,70 €']);
+  const top = { ...state, price: 6 };
+  assert.equal(priceStep(day, top, 1, 310, zoomer).day, day);
+  t.run(); zoomer.flush();
+  assert.equal(zooms.length, 2);
+});
+
+test('ardoise du jour 1 : réglable une fois fini le plan rapproché du maire', () => {
+  const s1 = { ...initialState(2), slate: false };
+  const items = [{ n: 256, kind: 'maire', zoom: true, zoomAt: 340 }];
+  assert.equal(slateOpen(s1, items, 200, false), false);
+  assert.equal(slateOpen(s1, items, 340, true), false, 'pendant le plan rapproché');
+  assert.equal(slateOpen(s1, items, 340, false), true);
+  assert.equal(slateOpen({ ...s1, day: 2, slate: true }, [], 0, false), true);
+});
+
+test('conseil de Franz : refusé hors de la soirée du jour, et le dernier jour', () => {
+  const s = { ...initialState(2), day: 20 };
+  assert.equal(adviceRefusal(s, 20, 500), null);
+  assert.match(adviceRefusal(s, 19, 500), /plus valable/);       // bouton de la veille
+  assert.match(adviceRefusal(s, 20, 100), /plus valable/);       // pas encore la soirée
+  assert.match(adviceRefusal(s, 20, 545), /Trop tard/);
+  assert.match(adviceRefusal({ ...s, day: 62 }, 61, 100), /dernier jour/); // jour 62 : pas de commande pour le 63
+  assert.match(adviceRefusal({ ...s, day: 62 }, 62, 500), /dernier jour/);
+});
+
+test('faillite : jour précédent repris, sinon nouvel été annoncé', () => {
+  const m = new Map(), st = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+  const broke = { ...initialState(4), day: 10, over: 'bankrupt' };
+  const none = afterBankruptcy('reload', broke, st);
+  assert.equal(none.state.seed, 5);
+  assert.equal(none.notice, 'Aucune journée sauvegardée à reprendre : nouvel été.');
+  saveGame(st, { ...initialState(4), day: 6 });
+  const back = afterBankruptcy('reload', broke, st);
+  assert.equal(back.state.day, 6); assert.equal(back.notice, null);
+  const restart = afterBankruptcy('restart', broke, st);
+  assert.equal(restart.state.seed, 5); assert.equal(restart.notice, null);
+  assert.equal(loadDay(st, 6), null, 'instantanés effacés pour le nouvel été');
+});
