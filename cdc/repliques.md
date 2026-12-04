@@ -152,6 +152,11 @@ Statut : brouillon. Toutes les répliques du jeu, existantes et nouvelles, class
 | Il paraît que demain il fera encore plus chaud. | veille de canicule (indice) |
 | Tu as vu le voilier sur la plage ? | n° 219 |
 | C'est le tournage d'un film ! | n° 240 |
+| Un journal, s'il vous plaît ! | passant qui achète le journal (n° 222) |
+| Ils descendent à la corde, quel courage ! | n° 220 |
+| Il vient d'apponter, la crosse a accroché ! | curieux aux jumelles (n° 247) |
+| Et un autre qui arrive, train sorti ! | curieux aux jumelles (n° 247) |
+| Plage fermée : exercice militaire ! | policier sur la plage (n° 220) |
 
 ### Remarques des promeneurs et des clients
 
@@ -274,7 +279,8 @@ Règle (décidé) : un promeneur s'arrête un instant devant le stand, ou un cli
 |---|---|---|
 | Vendeur de chichis | Chichis, beignets ! | n° 56 |
 | Camionnette du cirque | Ce soir, sous le chapiteau, le cirque Ringer ! | n° 211 |
-| Marchand de journaux | L'aéronavale s'entraîne en Normandie, beau spectacle en vue depuis la plage de Villers ! | n° 222 (veille) |
+| Marchand de journaux | Demandez le journal ! L'aéronavale s'entraîne en Normandie ! | n° 222 (veille), 1re bulle |
+| Marchand de journaux | Beau spectacle en vue depuis la plage de Villers ! | n° 222 (veille), 2e bulle |
 | Marchand de journaux | Demandez le journal ! Grève du train demain ! | veille de n° 207 |
 | Titre de presse | Bientôt une IA dans un citron ? Un jeune entrepreneur montre le chemin ! | journal local, le lendemain du reportage (n° 246), si Camille a le drone ou utilise la Business Intelligence ; aussi possible en titre de l'article de fin d'été |
 | Haut-parleur du poste de secours | Baignade interdite, drapeau rouge ! | mer agitée |
