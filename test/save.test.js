@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { initialState } from '../src/sim/game.js';
-import { saveGame, loadGame, loadDay, saveRecord, loadRecord, exportGame, importGame, clearDays, previousSnapshot, SAVE_KEY } from '../src/save.js';
+import { saveGame, loadGame, loadDay, saveRecord, loadRecord, exportGame, importGame, clearDays, previousSnapshot, resetGame, SAVE_KEY } from '../src/save.js';
 
 const mem = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
 
@@ -54,4 +54,18 @@ test('jour de repli : instantané de la même partie, sinon null', () => {
   saveGame(st, { ...initialState(4), day: 6 });
   saveGame(st, { ...initialState(4), day: 8 });  // trop récent (3 jours avant au plus tôt)
   assert.equal(previousSnapshot(st, s).day, 6);
+});
+
+test('remise à zéro : nouvel été au jour 1, instantanés effacés, record gardé', () => {
+  const st = mem();
+  for (let day = 1; day <= 9; day++) saveGame(st, { ...initialState(4), day, money: 300 });
+  saveRecord(st, { profit: 2500 });
+  assert.equal(resetGame(st, 77), true);
+  const s = loadGame(st);
+  assert.deepEqual(s, initialState(77));
+  for (let day = 2; day <= 9; day++) assert.equal(loadDay(st, day), null, `jour ${day}`);
+  assert.equal(loadRecord(st).profit, 2500);
+});
+test('remise à zéro : stockage indisponible signalé', () => {
+  assert.equal(resetGame({ getItem() { throw 0; }, setItem() { throw 0; }, removeItem() { throw 0; } }, 3), false);
 });

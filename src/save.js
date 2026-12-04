@@ -1,5 +1,6 @@
 // Sauvegarde localStorage, instantanés par jour, records, export et import de partie.
 import { DAYS } from './sim/calendar.js';
+import { initialState } from './sim/game.js';
 
 export const SAVE_KEY = 'citronnade.v2';
 const RECORD_KEY = 'citronnade.v2.record';
@@ -33,6 +34,12 @@ export function saveGame(storage, state) {
 /** Efface les instantanés par jour (nouvel été). */
 export function clearDays(storage) {
   try { for (let n = 1; n <= DAYS; n++) storage.removeItem(dayKey(n)); } catch { /* stockage indisponible */ }
+}
+
+/** Remise à zéro : efface la partie et ses instantanés, écrit un nouvel été au jour 1 (record gardé). Renvoie false si le stockage refuse. */
+export function resetGame(storage, seed) {
+  clearDays(storage);
+  return saveGame(storage, initialState(seed)).ok;
 }
 
 const obj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
