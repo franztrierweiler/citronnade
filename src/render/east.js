@@ -410,7 +410,7 @@ export function eastDecor(T) {
   // au-delà de la promenade : parking en enrobé gris, puis prairie, mur de la digue jusqu'au sable
   flat(grid([PROM_X1, 86], [-2, 4, 10], 0, () => '#85888d'));
   flat(grid(steps(86, 200, 19), [-2, 4, 10], 0, (i, j) => (j ? '#93a865' : '#8aa05e')));
-  slices(PROM_X1, 200, 20, (a, b, i, last) => extrude([[10.55, 0], [10.55, -2.5], [10, -2.5], [10, 0]], a, b, '#c9c1b1', [false, i === last]));
+  { const xs = steps(PROM_X1, 200, 20); group(xs.slice(0, -1).map((a, i) => extrude([[10.55, 0], [10.55, -2.5], [10, -2.5], [10, 0]], a, xs[i + 1], '#c9c1b1', [false, i === xs.length - 2]))); } // d'un seul tenant : gardé au loin en vol
 
   // mur de la digue et muret blanc jusqu'à la cale (comme monde3d.js, tronçons de 2 m)
   const PARW = [[10, 0], [10, 0.15], [10.55, 0.15], [10.55, -2.5], [10, -2.5]];
