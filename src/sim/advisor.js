@@ -102,7 +102,7 @@ export function eveningChecklist(state, flags) {
   ];
 }
 
-/** Vrai à partir de 17 h 45 (minute 525) si la commande n'est pas passée. */
-export function orderReminderDue(minute, ordered) {
-  return minute >= 525 && !ordered;
+/** Vrai à partir de 17 h 45 (minute 525) si la commande n'est pas passée et la soirée pas validée. */
+export function orderReminderDue(minute, ordered, validated = false) {
+  return minute >= 525 && !ordered && !validated;
 }

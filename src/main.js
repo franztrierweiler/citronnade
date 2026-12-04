@@ -9,13 +9,13 @@ import { adviseOrder, eveningChecklist, orderReminderDue } from './sim/advisor.j
 import { PROFILES } from './sim/strategies.js';
 import { createRng } from './sim/rng.js';
 import { DAYS } from './sim/calendar.js';
-import { saveGame, loadGame, loadDay, loadRecord, saveRecord, importGame } from './save.js';
+import { saveGame, loadGame, loadRecord, saveRecord, importGame, exportGame, clearDays } from './save.js';
 import { createHud } from './ui/hud.js';
 import { createPhone } from './ui/phone.js';
 import * as P from './ui/panels.js';
 import { createAudio } from './audio.js';
 import { step, nightEnd, TIMES } from './clock.js';
-import { openDay, repriceDay, closeDay, liveView, planState } from './flow.js';
+import { openDay, closeDay, liveView, planState, slateZoomer, priceStep, slateOpen, adviceRefusal, afterBankruptcy } from './flow.js';
 
 const q = new URLSearchParams(location.search), ui = document.getElementById('ui');
 const showError = (msg) => { const p = document.createElement('pre'); p.className = 'error'; p.textContent = msg; ui.appendChild(p); };
@@ -47,6 +47,7 @@ reorder.type = 'button'; reorder.className = 'btn reorder'; reorder.textContent 
 ui.appendChild(reorder);
 
 let userPause = false, fast = false;
+const portrait = matchMedia('(orientation: portrait)'); // écran « Tourne ta tablette » : temps en pause
 const drawMute = () => {
   ctrl.querySelector('.mute svg').innerHTML = SPEAKER + (audio.muted ? '<path d="M4-4l6 7M10-4l-6 7" stroke="#ff6b5a" stroke-width="2"/>'
     : '<path d="M4-4q3 4 0 8M7-7q5 7 0 14" stroke="#fff" stroke-width="1.6" fill="none"/>');
@@ -77,7 +78,15 @@ function runTo(target) {
 
 function save(state) {
   if (parcoursOn) return; // le parcours rapide ne touche pas à la partie du joueur
-  if (!saveGame(storage, state) && !warned) { warned = true; P.saveWarning(ui); }
+  const r = saveGame(storage, state);
+  if (!r.ok && !warned) { warned = true; P.saveWarning(ui); }
+  else if (r.ok && !r.snapshot) console.warn(`Instantané du jour ${state.day} non sauvegardé`); // partie sauvegardée : pas de bandeau
+}
+
+// Nouvel été : instantanés de l'été précédent effacés.
+function summer(state) {
+  if (!parcoursOn) clearDays(storage);
+  return state;
 }
 
 // Animations du jour, rejouées à l'identique (même tirage) après un changement de prix ;
@@ -88,23 +97,32 @@ function replan() {
   for (const it of anims.items) if (it.zoom && it.zoomAt <= clock.minute) it.zoomed = true;
 }
 
+// Ardoise réglable : dès le jour 2, ou le jour 1 après le plan rapproché du maire (acquis pour la journée).
+let slateOn = false;
+const slateReady = () => (slateOn ||= slateOpen(game, anims.items, clock.minute, anims.zooming));
+
 function refreshHud(force) {
   if (!today) return;
-  const k = Math.floor(clock.minute * 2);
+  const k = Math.floor(clock.minute * 2) * 2 + (slateReady() ? 1 : 0);
   if (!force && k === hudKey) return;
   hudKey = k;
   const l = liveView(today, game, clock.minute);
-  hud.update(l.state, l.report, clock.minute);
+  hud.update({ ...l.state, slate: slateReady() }, l.report, clock.minute);
 }
 
+// n° 110 : plan rapproché de l'ardoise une seconde après le dernier toucher, ou quand l'ardoise se referme ;
+// l'horloge s'arrête pendant le plan rapproché (frame).
+const slateZoom = slateZoomer((text) => { if (today && !parcoursOn) anims.zoom('slate', text); });
 hud.onPriceStep((delta) => {
-  if (!today || parcoursOn || !game.slate || clock.minute >= TIMES.close) return;
-  const r = repriceDay(today, game, delta, clock.minute);
+  if (!today || parcoursOn || !slateReady() || clock.minute >= TIMES.close) return;
+  const r = priceStep(today, game, delta, clock.minute, slateZoom);
   if (r.day === today) return;
   today = r.day; game = r.state;
   replan();
   refreshHud(true);
 });
+const slateBtn = hud.el.querySelector('.slate-ctl .slate');
+slateBtn.addEventListener('click', () => { if (!slateBtn.parentElement.classList.contains('open')) slateZoom.flush(); });
 hud.el.querySelector('.bar').addEventListener('click', () => { flags.checkedStock = true; });
 
 // ---------- image ----------
@@ -114,7 +132,7 @@ function frame(now) {
   const dt = last ? now - last : 0;
   last = now;
   clock.speed = night ? 6 : fast ? 4 : 1;
-  clock.paused = userPause || zoomWait || panelOpen;
+  clock.paused = userPause || zoomWait || panelOpen || portrait.matches;
   const prev = clock.minute;
   clock = step(clock, dt);
   if (today) {
@@ -139,14 +157,15 @@ const checklist = (fresh) => phone.checklist(eveningChecklist(game, flags), fres
 async function evening() {
   panelOpen = true;
   flags.heardBulletin = true;
-  const view = liveView(today, game, clock.minute).state;
+  const view = liveView(today, game, clock.minute).state, adviceDay = game.day;
   const r = await P.showEvening(ui, view, { onReady: ({ setOrder }) => {
     panelSetOrder = setOrder;
-    phone.advice(adviseOrder(view), applyAdvice);
+    phone.advice(adviseOrder(view), (order) => applyAdvice(order, adviceDay));
   } });
   panelSetOrder = null;
   panelOpen = false;
   game = spend(view, r.state);
+  flags.validated = true; // soirée validée, même sans commande : pas de rappel à 17 h 45
   flags.checkedStock = true;
   flags.ordered = ordered(game.order);
   flags.choseAd = r.ads.length > 0 || flags.choseAd;
@@ -155,23 +174,28 @@ async function evening() {
   phone.el.querySelector('.close').click(); // la scène reste visible ; la liste et le conseil restent dans le téléphone
 }
 
-// Bouton du conseil de Franz : dans la soirée ouverte, il remplit la commande ; sinon il la passe (avant 18 h).
-function applyAdvice(order) {
-  if (panelSetOrder) return panelSetOrder(order);
-  if (clock.minute >= TIMES.orderClose) return P.notice(ui, 'Trop tard : le primeur ne prend plus de commande après 18 h');
+// Bouton du conseil de Franz (reçu le soir de adviceDay) : dans la soirée ouverte, il remplit la commande ;
+// sinon il la passe (avant 18 h). Refusé hors de la soirée du jour et le dernier jour ; false si refusé.
+function applyAdvice(order, adviceDay) {
+  const why = today && !parcoursOn ? adviceRefusal(game, adviceDay, clock.minute) : 'Ce conseil n’est plus valable';
+  if (why) { P.notice(ui, why); return false; }
+  if (panelSetOrder) { panelSetOrder(order); return true; }
   const view = liveView(today, game, clock.minute).state;
   const r = placeOrder(view, order);
-  if (!r.ok) return P.notice(ui, 'Pas assez d’argent pour cette commande');
+  if (!r.ok) { P.notice(ui, 'Pas assez d’argent pour cette commande'); return false; }
   game = spend(view, r.state);
   flags.ordered = ordered(game.order);
   checklist(false);
   reorder.hidden = true;
   P.notice(ui, 'Commande passée pour demain');
+  return true;
 }
 reorder.addEventListener('click', () => { if (!panelOpen && clock.minute < TIMES.orderClose) evening(); });
 
 // ---------- journée ----------
 function beginDay(state) {
+  slateZoom.cancel();
+  slateOn = false;
   const o = openDay(state);
   today = o.day; game = o.state;
   prevReport = game.history[game.history.length - 1] ?? null;
@@ -183,26 +207,16 @@ function beginDay(state) {
   audio.ambience(true);
 }
 
-// Jour de repli après une faillite : un instantané quelques jours plus tôt, de la même partie.
-function previousSnapshot(state) {
-  for (let n = Math.max(1, state.day - 3); n >= 1; n--) {
-    const s = loadDay(storage, n);
-    if (!s || s.seed !== state.seed) continue;
-    try { return importGame(JSON.stringify(s)); } catch { /* instantané abîmé : jour d'avant */ }
-  }
-  return null;
-}
-
 async function playDay() {
   beginDay(game);
   const final = game.day >= DAYS; // pas de lendemain : ni liste, ni soirée
-  flags = { heardBulletin: false, checkedStock: false, ordered: false, choseAd: false };
+  flags = { heardBulletin: false, checkedStock: false, ordered: false, choseAd: false, validated: false };
   await runTo(TIMES.checklist);
   if (!final) checklist(true);
   await runTo(TIMES.evening);
   if (!final) await evening();
   await runTo(TIMES.reminder);
-  if (!final && orderReminderDue(clock.minute, flags.ordered)) { phone.vibrate(); reorder.hidden = false; }
+  if (!final && orderReminderDue(clock.minute, flags.ordered, flags.validated)) { phone.vibrate(); reorder.hidden = false; }
   await runTo(TIMES.orderClose);
   reorder.hidden = true;
   await runTo(TIMES.close);
@@ -217,8 +231,9 @@ async function playDay() {
   await P.showReport(ui, c.state.history[c.state.history.length - 1]);
   for (const m of c.state.messages.slice(before)) phone.message(m.from, [m.text]);
   if (c.bankrupt) {
-    const v = await P.showBankruptcy(ui, c.reasons);
-    game = (v === 'reload' && previousSnapshot(c.state)) || newSummer(c.state);
+    const b = afterBankruptcy(await P.showBankruptcy(ui, c.reasons), c.state, storage);
+    if (b.notice) P.notice(ui, b.notice, 6000);
+    game = b.state;
     save(game);
   } else if (c.state.over === 'finished') {
     game = c.state;
@@ -226,7 +241,7 @@ async function playDay() {
     const score = finalScore(game), record = loadRecord(storage);
     saveRecord(storage, score);
     await P.showEnd(ui, score, record);
-    game = newSummer(game);
+    game = summer(newSummer(game));
     save(game);
   } else {
     game = c.state;
@@ -262,7 +277,7 @@ async function parcours(seed, from) {
     await P.showDateFlip(ui, s.day - 1, s.day);
   }
   audio.ambience(false);
-  await P.showEnd(ui, finalScore(s), loadRecord(storage));
+  await P.showEnd(ui, finalScore(s), null, false); // pas de record dans le parcours rapide
   today = null; game = null; parcoursOn = false;
 }
 
@@ -276,14 +291,38 @@ function resumeOrNew() {
   if (saved) {
     try {
       const s = importGame(JSON.stringify(saved));
-      return s.over ? newSummer(s) : s;
+      return s.over ? summer(newSummer(s)) : s;
     } catch { /* partie illisible : nouvel été */ }
   }
-  return initialState(freshSeed());
+  return summer(initialState(freshSeed()));
+}
+
+// Écran titre : export et import de la partie sauvegardée, nouvelle partie.
+function exportSave() {
+  const saved = loadGame(storage);
+  if (!saved) { P.notice(ui, 'Aucune partie à exporter'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([exportGame(saved)], { type: 'application/json' }));
+  a.download = 'citronnade-partie.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+async function importSave(file) {
+  let s;
+  try { s = importGame(await file.text()); } catch { P.notice(ui, 'Fichier de partie invalide'); return; }
+  clearDays(storage);
+  if (!saveGame(storage, s).ok) { P.notice(ui, 'La partie ne peut pas être sauvegardée sur cet appareil'); return; }
+  P.notice(ui, `Partie importée : jour ${s.day}`);
+}
+function newGame() {
+  if (!confirm('Effacer la partie en cours et commencer un nouvel été ?')) return;
+  clearDays(storage);
+  saveGame(storage, initialState(freshSeed()));
+  P.notice(ui, 'Nouvel été prêt');
 }
 
 async function title() {
-  const p = P.showTitle(ui, loadRecord(storage));
+  const p = P.showTitle(ui, loadRecord(storage), { onExport: exportSave, onImport: importSave, onNew: newGame });
   let quick = false;
   if (q.get('parcours') === '1') { // bouton réservé du parcours rapide
     const b = document.createElement('button');

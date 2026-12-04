@@ -57,12 +57,14 @@ export function createPhone(root) {
       drawList();
       if (!folded) open(true);
     },
-    /** Conseil du soir : advice = adviseOrder(state) ; le bouton reporte advice.order. */
+    /** Conseil du soir : advice = adviseOrder(state) ; le bouton reporte advice.order (onApply renvoie false si refusé).
+     *  Les boutons des conseils précédents sont désactivés. */
     advice(advice, onApply) {
+      for (const old of msgs.querySelectorAll('button.apply')) old.disabled = true;
       const m = add('Oncle Franz', advice.text);
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'apply'; b.textContent = 'Reprendre ces quantités';
-      b.addEventListener('click', () => { onApply(advice.order); b.textContent = 'Quantités reprises ✓'; b.disabled = true; });
+      b.addEventListener('click', () => { if (onApply(advice.order) === false) return; b.textContent = 'Quantités reprises ✓'; b.disabled = true; });
       const hint = document.createElement('small');
       hint.textContent = 'Tu peux les modifier ensuite dans la commande.';
       m.append(b, hint);

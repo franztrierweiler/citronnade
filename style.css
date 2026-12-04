@@ -179,7 +179,8 @@ html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family
 .title .go { margin: 0; padding: 0.5em 1.4em; border-radius: 1.5em; background: rgba(0, 0, 0, 0.5); font-size: 1.25em; font-weight: 700; animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.55; } }
 .title .record { margin: 1em 0 0; color: var(--gold); text-shadow: 0 1px 4px #000; }
-.title footer { position: absolute; bottom: 0.6em; left: 0; right: 0; display: flex; justify-content: center; gap: 1.2em; font-size: 0.8em; color: #ddd; }
+.title footer { position: absolute; bottom: 0.6em; left: 0; right: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4em 1.2em; font-size: 0.8em; color: #ddd; }
+.title .save-tools { display: flex; flex-basis: 100%; justify-content: center; gap: 1.2em; order: -1; }
 .credits { position: absolute; inset: 12% 22%; padding: 1em 1.4em; background: #f6f3ea; color: #2a2a2a; border-radius: 0.9em; cursor: default; overflow-y: auto; }
 .credits h2 { margin: 0 0 0.4em; }
 .credits p { margin: 0.4em 0; }

@@ -41,6 +41,8 @@ test('rappel à 17 h 45', () => {
   assert.equal(orderReminderDue(524, false), false);
   assert.equal(orderReminderDue(525, false), true);
   assert.equal(orderReminderDue(600, true), false);
+  // soirée validée, même sans commande : pas de rappel
+  assert.equal(orderReminderDue(530, false, true), false);
 });
 test('liste du soir', () => {
   const l = eveningChecklist(initialState(1), { heardBulletin: true, checkedStock: false, ordered: true, choseAd: false });

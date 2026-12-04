@@ -86,14 +86,12 @@ export function catalog(state, purchases) {
 /** Verres pressés d'avance au plus : stand de demain. */
 export const prepareMax = (state) => STANDS[startDay(state).equipment.stand].readyMax;
 
-/** Texte de la couverture du magazine. */
-export function coverText(score, record) {
+/** Texte de la couverture du magazine ; withRecord = false (parcours rapide) : pas de ligne de record. */
+export function coverText(score, record, withRecord = true) {
   const best = record && record.profit >= score.profit;
-  return {
-    title: score.title,
-    lines: [`Recette de l’été : ${euros(score.revenue)}`, `Bénéfice : ${euros(score.profit)}`,
-      `Rentabilité : ${Math.round(score.profitability * 100)} %`, best ? `Record : ${euros(record.profit, 0)}` : 'Nouveau record !'],
-  };
+  const lines = [`Recette de l’été : ${euros(score.revenue)}`, `Bénéfice : ${euros(score.profit)}`, `Rentabilité : ${Math.round(score.profitability * 100)} %`];
+  if (withRecord) lines.push(best ? `Record : ${euros(record.profit, 0)}` : 'Nouveau record !');
+  return { title: score.title, lines };
 }
 
 const PAPI = {
@@ -144,19 +142,30 @@ export function notice(root, text, ms = 4000, cls = '') {
 }
 export const saveWarning = (root) => notice(root, 'La partie ne pourra pas être sauvegardée sur cet appareil', 0, 'warn');
 
-/** Écran titre ; un toucher (hors crédits) le ferme. */
-export function showTitle(root, record) {
+/**
+ * Écran titre ; un toucher (hors crédits et boutons de partie) le ferme.
+ * ctx = {onExport(), onImport(file), onNew()} : boutons « Exporter ma partie », « Importer une partie », « Nouvelle partie ».
+ */
+export function showTitle(root, record, ctx = {}) {
   const rec = record ? `<p class="record">Record : ${euros(record.profit, 0)} · ${esc(record.title ?? '')}</p>` : '';
   const o = overlay(root, 'title', `<h1>${icon('lemon')}Citronnade</h1><p class="sub">Un été sur la digue de Villers-sur-Mer</p>`
     + `<p class="go">Touche pour commencer</p>${rec}`
-    + '<footer><span>D’après Citronnade, Hebdogiciel 1985 (Exelvision EXL100)</span><button type="button" class="link credits-btn">Crédits</button></footer>'
+    + '<footer><span>D’après Citronnade, Hebdogiciel 1985 (Exelvision EXL100)</span><button type="button" class="link credits-btn">Crédits</button>'
+    + '<span class="save-tools"><button type="button" class="link export-btn">Exporter ma partie</button>'
+    + '<button type="button" class="link import-btn">Importer une partie</button><input type="file" accept=".json,application/json" hidden>'
+    + '<button type="button" class="link new-btn">Nouvelle partie</button></span></footer>'
     + '<div class="credits" hidden><h2>Crédits</h2><p>Camille, 8 ans, vient de Nantes passer l’été chez ses grands-parents à Villers-sur-Mer.</p>'
     + '<p>L’oncle Franz, depuis Paris, le conseille par message.</p><p>D’après le programme « Citronnade » paru dans Hebdogiciel en 1985, catégorie Exelvision EXL100.</p>'
     + '<button type="button" class="btn close">Fermer</button></div>');
-  const credits = o.querySelector('.credits');
+  const credits = o.querySelector('.credits'), file = o.querySelector('input[type=file]');
+  file.addEventListener('change', () => { if (file.files[0]) ctx.onImport?.(file.files[0]); file.value = ''; });
   return new Promise((resolve) => {
     o.addEventListener('click', (e) => {
       if (e.target.closest('.credits-btn')) { credits.hidden = false; return; }
+      if (e.target.closest('.export-btn')) { ctx.onExport?.(); return; }
+      if (e.target.closest('.import-btn')) { file.click(); return; }
+      if (e.target.closest('.new-btn')) { ctx.onNew?.(); return; }
+      if (e.target.closest('.save-tools')) return;
       if (e.target.closest('.credits')) { if (e.target.closest('.close')) credits.hidden = true; return; }
       o.remove(); resolve();
     });
@@ -345,8 +354,8 @@ export function showBankruptcy(root, reasons) {
 }
 
 /** Couverture du magazine (31 août) : portrait de Camille, titre du palier, chiffres de l'été. */
-export function showEnd(root, score, record) {
-  const c = coverText(score, record);
+export function showEnd(root, score, record, withRecord = true) {
+  const c = coverText(score, record, withRecord);
   const o = overlay(root, 'end', `<div class="cover"><div class="mast">CAP ÉCO</div><div class="issue">Septembre 2027 · Le magazine des jeunes patrons</div>
     <canvas width="200" height="230"></canvas><div class="kicker">Villers-sur-Mer · Camille, 8 ans</div><h2>${esc(c.title)}</h2>
     <ul>${c.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>

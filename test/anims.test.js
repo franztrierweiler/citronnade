@@ -197,17 +197,17 @@ test('stand neuf : M. Ranvel le remarque', () => {
   assert.doesNotMatch(planDay(6, st(6, 5), null, [], ctx).items.find((i) => i.n === 72).say[0], /triporteur/);
 });
 
-test('n° 110 : replanifier le jour ou recharger la partie garde le changement de prix', () => {
+test('n° 110 : replanifier le jour garde le changement de prix ; pas de plan rapproché après un rechargement', () => {
   const {base} = summer10();
   const ctx = {rand:createRng(1), last:new Map(), slateText:null};
   const st = (day, price, history = []) => ({...base, day, price, history, slate:true});
   planDay(1, st(1, 1.5), null, [], ctx);
   assert.ok(planDay(2, st(2, 2), null, [], ctx).items.some((i) => i.n === 110));
   assert.ok(planDay(2, st(2, 2), null, [], ctx).items.some((i) => i.n === 110), 'replanification');
-  // rechargement : ctx neuf, prix de la veille tiré du bilan (recette / verres vendus)
+  // rechargement : ctx neuf, ardoise de la veille inconnue : pas de n° 110 tiré du bilan
   const fresh = {rand:createRng(1), last:new Map(), slateText:null};
   const hist = [{day:1, revenue:45, glassesSold:30, deliveryMinute:0}];
-  assert.ok(planDay(2, st(2, 2, hist), null, [], fresh).items.some((i) => i.n === 110));
+  assert.ok(!planDay(2, st(2, 2, hist), null, [], fresh).items.some((i) => i.n === 110));
   assert.ok(!planDay(2, st(2, 1.5, hist), null, [], {rand:createRng(1), last:new Map(), slateText:null}).items.some((i) => i.n === 110));
 });
 

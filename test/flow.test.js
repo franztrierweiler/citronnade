@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { initialState, ZERO_ORDER, placeOrder, endDay } from '../src/sim/game.js';
 import { simulateDay } from '../src/sim/day.js';
 import { PROFILES, playSummer } from '../src/sim/strategies.js';
-import { openDay, repriceDay, closeDay, liveView, planState } from '../src/flow.js';
+import { openDay, repriceDay, closeDay, liveView, planState, slateZoomer, priceStep, slateOpen, adviceRefusal, afterBankruptcy } from '../src/flow.js';
+import { saveGame, loadDay } from '../src/save.js';
 
 const hot = { slots: [{ temp: 28, rain: false }, { temp: 31, rain: false }, { temp: 27, rain: false }], bulletin: null };
 const day6 = () => ({ ...initialState(5), day: 6, slate: true, weather: Array(62).fill(hot),
@@ -90,4 +91,64 @@ test('parcours rapide : même été que le profil expert de l’outil', () => {
     assert.equal(s.money, ref.money);
     assert.equal(s.history.length, ref.history.length);
   }
+});
+
+// minuteries simulées pour le plan rapproché de l'ardoise
+const fakeTimers = () => {
+  let next = 1; const live = new Map();
+  return { setTimer: (f) => { live.set(next, f); return next++; }, clearTimer: (id) => live.delete(id),
+    run() { const fs = [...live.values()]; live.clear(); fs.forEach((f) => f()); }, get size() { return live.size; } };
+};
+
+test('prix changé en cours de journée : un seul plan rapproché de l’ardoise, au dernier prix', () => {
+  const t = fakeTimers(), zooms = [];
+  const zoomer = slateZoomer((text) => zooms.push(text), t);
+  let { day, state } = openDay(day6());
+  for (const d of [1, 1, 1]) ({ day, state } = priceStep(day, state, d, 200, zoomer));
+  assert.equal(zooms.length, 0, 'pas pendant les touchers');
+  t.run();
+  assert.deepEqual(zooms, ['1,80 €']);
+  t.run();
+  assert.equal(zooms.length, 1);
+  // fermeture de l'ardoise : plan rapproché tout de suite ; prix inchangé (plafond) : rien
+  ({ day, state } = priceStep(day, state, -1, 300, zoomer));
+  zoomer.flush();
+  assert.deepEqual(zooms, ['1,80 €', '1,70 €']);
+  const top = { ...state, price: 6 };
+  assert.equal(priceStep(day, top, 1, 310, zoomer).day, day);
+  t.run(); zoomer.flush();
+  assert.equal(zooms.length, 2);
+});
+
+test('ardoise du jour 1 : réglable une fois fini le plan rapproché du maire', () => {
+  const s1 = { ...initialState(2), slate: false };
+  const items = [{ n: 256, kind: 'maire', zoom: true, zoomAt: 340 }];
+  assert.equal(slateOpen(s1, items, 200, false), false);
+  assert.equal(slateOpen(s1, items, 340, true), false, 'pendant le plan rapproché');
+  assert.equal(slateOpen(s1, items, 340, false), true);
+  assert.equal(slateOpen({ ...s1, day: 2, slate: true }, [], 0, false), true);
+});
+
+test('conseil de Franz : refusé hors de la soirée du jour, et le dernier jour', () => {
+  const s = { ...initialState(2), day: 20 };
+  assert.equal(adviceRefusal(s, 20, 500), null);
+  assert.match(adviceRefusal(s, 19, 500), /plus valable/);       // bouton de la veille
+  assert.match(adviceRefusal(s, 20, 100), /plus valable/);       // pas encore la soirée
+  assert.match(adviceRefusal(s, 20, 545), /Trop tard/);
+  assert.match(adviceRefusal({ ...s, day: 62 }, 61, 100), /dernier jour/); // jour 62 : pas de commande pour le 63
+  assert.match(adviceRefusal({ ...s, day: 62 }, 62, 500), /dernier jour/);
+});
+
+test('faillite : jour précédent repris, sinon nouvel été annoncé', () => {
+  const m = new Map(), st = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+  const broke = { ...initialState(4), day: 10, over: 'bankrupt' };
+  const none = afterBankruptcy('reload', broke, st);
+  assert.equal(none.state.seed, 5);
+  assert.equal(none.notice, 'Aucune journée sauvegardée à reprendre : nouvel été.');
+  saveGame(st, { ...initialState(4), day: 6 });
+  const back = afterBankruptcy('reload', broke, st);
+  assert.equal(back.state.day, 6); assert.equal(back.notice, null);
+  const restart = afterBankruptcy('restart', broke, st);
+  assert.equal(restart.state.seed, 5); assert.equal(restart.notice, null);
+  assert.equal(loadDay(st, 6), null, 'instantanés effacés pour le nouvel été');
 });

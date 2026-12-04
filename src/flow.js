@@ -1,7 +1,11 @@
 // Enchaînement d'une journée sur l'état de la partie, sans DOM : boucle de jeu (main.js) et parcours rapide.
-import { startDay, deliveryMinuteFor, ZERO_ORDER, stepPrice, endDay, checkBankruptcy } from './sim/game.js';
+import { startDay, deliveryMinuteFor, ZERO_ORDER, stepPrice, endDay, checkBankruptcy, newSummer } from './sim/game.js';
 import { simulateDay } from './sim/day.js';
+import { DAYS } from './sim/calendar.js';
 import { liveDay } from './ui/hud.js';
+import { priceText } from './render/anims.js';
+import { TIMES } from './clock.js';
+import { previousSnapshot, clearDays } from './save.js';
 
 /**
  * Matin : achats livrés, journée simulée d'avance avec la commande de la veille, puis commande remise à zéro
@@ -27,6 +31,60 @@ export function repriceDay(day, state, delta, minute) {
   const schedule = [...day.schedule.filter((p) => p.t < t), { t, price: next.price }];
   const result = simulateDay(day.morning, { deliveryMinute: day.deliveryMinute, priceSchedule: schedule });
   return { day: { ...day, schedule, result }, state: next };
+}
+
+/**
+ * Plan rapproché de l'ardoise (n° 110) après un changement de prix : un seul, une fois les touchers finis
+ * (delay ms sans toucher) ou à la fermeture de l'ardoise (flush). zoom(texte) lance le plan rapproché.
+ */
+export function slateZoomer(zoom, { delay = 1000, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+  let timer = null, text = null;
+  const flush = () => {
+    if (timer !== null) clearTimer(timer);
+    timer = null;
+    if (text === null) return;
+    const t = text; text = null; zoom(t);
+  };
+  return {
+    request(t) { text = t; if (timer !== null) clearTimer(timer); timer = setTimer(flush, delay); },
+    flush,
+    cancel() { if (timer !== null) clearTimer(timer); timer = null; text = null; },
+  };
+}
+
+/** Toucher + ou − de l'ardoise : journée resimulée (repriceDay) et plan rapproché demandé si le prix a changé. */
+export function priceStep(day, state, delta, minute, zoomer) {
+  const r = repriceDay(day, state, delta, minute);
+  if (r.day !== day) zoomer.request(priceText(r.state.price));
+  return r;
+}
+
+/** Ardoise réglable : dès le jour 2, ou le jour 1 une fois fini le plan rapproché du maire (n° 256). */
+export function slateOpen(state, items, minute, zooming) {
+  if (state.slate) return true;
+  return state.day === 1 && !zooming && items.some((it) => it.n === 256 && it.zoom && minute >= it.zoomAt);
+}
+
+/**
+ * Bouton « Reprendre ces quantités » d'un conseil reçu le soir de adviceDay : null s'il s'applique,
+ * sinon la raison du refus (conseil d'un autre jour, dernier jour, hors soirée, après 18 h).
+ */
+export function adviceRefusal(state, adviceDay, minute) {
+  if (state.day >= DAYS) return 'Plus de commande : c’est le dernier jour';
+  if (adviceDay !== state.day || minute < TIMES.evening) return 'Ce conseil n’est plus valable';
+  if (minute >= TIMES.orderClose) return 'Trop tard : le primeur ne prend plus de commande après 18 h';
+  return null;
+}
+
+/**
+ * Après une faillite : choice = 'reload' (instantané quelques jours plus tôt) ou 'restart' (nouvel été,
+ * instantanés effacés). Renvoie {state, notice} ; notice signale un repli faute d'instantané.
+ */
+export function afterBankruptcy(choice, state, storage) {
+  const back = choice === 'reload' ? previousSnapshot(storage, state) : null;
+  if (back) return { state: back, notice: null };
+  clearDays(storage);
+  return { state: newSummer(state), notice: choice === 'reload' ? 'Aucune journée sauvegardée à reprendre : nouvel été.' : null };
 }
 
 /** État vu par les animations : celui du matin (commande livrée), avec le prix affiché. */

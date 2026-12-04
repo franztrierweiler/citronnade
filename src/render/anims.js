@@ -256,13 +256,12 @@ export function planDay(day, state, report, timeline, ctx) {
     add({n:42, t:560, dur:40});
     add({n:66, t:610, dur:dialogueDur([{}]), text:tomorrow.slots.some((s) => s.rain) ? TX.fisherRain : TX.fisherSky});
   }
-  // n° 110 : le prix a changé depuis l'ardoise de la veille (gardée par jour ; après un rechargement,
-  // prix de la veille tiré du bilan : recette / verres vendus)
+  // n° 110 : le prix a changé depuis l'ardoise de la veille, gardée par jour (inconnue après un rechargement :
+  // pas de plan rapproché). En jeu, le changement de prix en cours de journée lance n° 110 (main.js).
   ctx.slates = ctx.slates || new Map();
   const txt = priceText(state.price);
   if (!first) {
-    const prev = state.history?.[day - 2], derived = prev && prev.glassesSold > 0 ? priceText(Math.round(prev.revenue / prev.glassesSold * 10) / 10) : null;
-    const before = ctx.slates.get(day - 1) ?? derived;
+    const before = ctx.slates.get(day - 1);
     if (before && before !== txt) add({n:110, t:1, dur:2, zoom:true, zoomAt:1, text:txt});
   }
   ctx.slates.set(day, txt);

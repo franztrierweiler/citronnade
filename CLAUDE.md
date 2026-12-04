@@ -26,5 +26,5 @@ V1 jouable : un été complet dans le navigateur (JavaScript sans bibliothèque 
 - `npm test` : tous les tests.
 - `node --test test/<fichier>.test.js` : un seul fichier de test.
 - `python -m http.server 8000` à la racine, puis ouvrir `http://localhost:8000/index.html` (les modules ES ne se chargent pas en `file://`).
-- `index.html?parcours=1` : bouton « Parcours rapide » sur l'écran titre (62 jours de 10 s, profil expert, sans sauvegarde) ; `?seed=N` : graine d'une partie neuve.
+- `index.html?parcours=1` : bouton « Parcours rapide » sur l'écran titre (62 jours de 10 s, profil expert, sans sauvegarde), `&depuis=N` pour ne voir que la fin (jours précédents calculés sans affichage) ; `?seed=N` : graine d'une partie neuve.
 - `node tools/simulate-summer.js` : étés simulés par profil de joueur (équilibrage).

@@ -202,6 +202,8 @@ test('coverText : titre du palier, chiffres en français, record', () => {
   assert.equal(coverText(score, { profit: 5000 }).lines[3], `Record : 5 000${NB}€`);
   assert.equal(coverText(score, null).lines[3], 'Nouveau record !');
   assert.equal(coverText({ ...score, profit: 100, title: 'Jeune pousse de la digue' }, null).title, 'Jeune pousse de la digue');
+  // parcours rapide : pas de ligne de record
+  assert.deepEqual(coverText(score, null, false).lines, c.lines.slice(0, 3));
 });
 
 test('helpLines : aide dégressive, 3 lignes de 42 caractères au plus', () => {
