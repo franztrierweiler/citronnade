@@ -280,7 +280,12 @@ function backpack(g, behind) {
   if (behind) { rrect(g, -4.3, -23.8, 8.6, 10, 1.6, BAG); P(g, -3.4, -23.8, 6.8, 0.8, shade(BAG, 1.2)); return; }
   P(g, -2.9, -22.2, 0.9, 6.5, shade(BAG, 0.75)); P(g, 2.0, -22.2, 0.9, 6.5, shade(BAG, 0.75));
 }
-export const COAT = '#2e6bd0', UMBRELLA = '#e23b2e';
+// ciré jaune citron de Camille sous la pluie (demande de l'utilisateur), bottes bleues pour trancher
+export const COAT = '#ffd21f', COAT_DARK = '#d9a400', BOOTS = '#2e6bd0', UMBRELLA = '#e23b2e';
+let rainCoat = false;
+/** Pluie : Camille porte son ciré jaune citron au stand aussi (anims.js le règle à chaque image). */
+export function setRainCoat(on) { rainCoat = !!on; }
+export const rainCoatOn = () => rainCoat;
 /** Camille à pied sous la pluie (arrivée et départ des jours de pluie) : ciré bleu, bottes jaunes, sac à dos ;
  *  umbrella : parapluie ouvert ; board : skate tenu le long du corps, sous le bras. */
 export function drawCamilleRain(g, mode, m, dir = 1, umbrella = true, board = true) {
@@ -288,13 +293,13 @@ export function drawCamilleRain(g, mode, m, dir = 1, umbrella = true, board = tr
   if (mode === 'walk') g.translate(0, -0.6 * Math.abs(Math.sin(m * 12)));
   backpack(g, true);
   drawCamille(g, 'walk', 0, m, null, null, {ground:true});
-  const d = shade(COAT, 0.8);
+  const d = COAT_DARK;
   poly(g, [[-3.8, -22.4], [3.8, -22.4], [4.4, -7], [-4.4, -7]], COAT); // ciré jusqu'aux genoux
   P(g, -0.15, -21.5, 0.3, 14.3, d); for (let k = 0; k < 3; k++) ell(g, 0.8, -19.8 + k * 3.6, 0.3, 0.3, d);
   poly(g, [[-4.6, -22.6], [-3.1, -22.6], [-3.4, -15.2], [-4.9, -15.2]], COAT); poly(g, [[3.1, -22.6], [4.6, -22.6], [4.9, -15.2], [3.4, -15.2]], COAT);
   ell(g, 0, -22.4, 2.6, 0.9, d); // col
   backpack(g, false);
-  for (const bx of [-3.0, 0.2]) { rrect(g, bx, -5.2, 2.9, 5.2, 0.5, '#f2c230'); P(g, bx, -5.2, 2.9, 0.5, shade('#f2c230', 1.15)); } // bottes
+  for (const bx of [-3.0, 0.2]) { rrect(g, bx, -5.2, 2.9, 5.2, 0.5, BOOTS); P(g, bx, -5.2, 2.9, 0.5, shade(BOOTS, 1.15)); } // bottes
   if (board) { g.save(); g.translate(-5.4, -14); g.rotate(-Math.PI / 2 + 0.12); g.scale(0.8, 0.8); skateBoard(g, 0, 4); g.restore(); }
   if (umbrella) {
     P(g, 4.2, -40, 0.6, 24, '#3a3a3a');
@@ -352,6 +357,13 @@ export function drawCamille(g, pose, k = 0, m = 0, food = null, meal = null, gs 
   poly(g, [[x + 1.6, y1 + 0.3], [x + 8.4, y1 + 0.3], [x + 8.0, y2 + 0.2], [x + 2.0, y2 + 0.2]], SHIRT);
   poly(g, [[x + 7.1, y1 + 0.5], [x + 8.4, y1 + 0.3], [x + 8.0, y2 + 0.2], [x + 6.8, y2 + 0.2]], '#d9a81a');
   if (!t.back) { P(g, x + 3.9, y1 + 0.2, 2.2, 0.5, '#d9a81a'); rrect(g, x + 3.4, y1 + 2.6, 1.8, 1.6, 0.3, '#e23b2e'); P(g, x + 3.8, y1 + 3.1, 1.0, 0.5, '#ffffff'); }
+  // pluie : ciré jaune citron par-dessus le t-shirt et le short, capuche baissée derrière la tête
+  if (rainCoat) {
+    poly(g, [[x + 1.3, y1 + 0.1], [x + 8.7, y1 + 0.1], [x + 9.2, y3 + 1.5], [x + 0.8, y3 + 1.5]], COAT);
+    poly(g, [[x + 7.2, y1 + 0.3], [x + 8.7, y1 + 0.1], [x + 9.2, y3 + 1.5], [x + 7.6, y3 + 1.5]], COAT_DARK);
+    if (!t.back) { P(g, x + 4.85, y1 + 0.8, 0.3, y3 - y1 + 0.4, COAT_DARK); for (let k = 0; k < 3; k++) ell(g, x + 5.6, y1 + 2.2 + k * 3.2, 0.3, 0.3, COAT_DARK); }
+    ell(g, cx, y1 + 0.2, 3.0, 1.0, COAT_DARK); // col et capuche baissée
+  }
   // cou, tête
   P(g, cx - 0.7, y0 + 7.2, 1.4, 1.6, shade(sk, 0.9));
   const hd = t.down ? 0.5 : 0, hyy = hy + hd;

@@ -5,7 +5,7 @@ import { createRng } from '../sim/rng.js';
 import * as A from './anims-art.js';
 import { truckPose, truckBox, TRUCK, vanMeshes, lettering } from './truck.js';
 import { planGestures, gestureAt, planLunch } from './gestures.js';
-import { drawCamille, mealAt } from './camille.js';
+import { drawCamille, setRainCoat, mealAt } from './camille.js';
 import { rainGear } from './people.js';
 import { pickPhrase, langOf } from './phrases.js';
 import { planRemarks, remarkWalker } from './remarks.js';
@@ -828,6 +828,7 @@ export function createAnims(scene, rng) {
     cam.pos = [...CAM_POS]; scene.setStandMode('open');
     // Camille n'est jamais immobile : geste du moment (chronologie), ou il regarde son téléphone (n° 111)
     // pendant le repas, il pose son sandwich ou sa salade sur la table dès qu'il fait autre chose, puis le reprend
+    setRainCoat(scene.raining); // ciré jaune citron sous la pluie
     { const gs = gestureAt(gestures, minute), phone = performance.now() < phoneUntil, meal = mealAt(gestures, minute), held = meal && meal.on === 'hand' && !phone;
       const table = meal && !held ? {food:meal.food, on:'table'} : null;
       cam.draw = phone ? (g) => drawCamille(g, 'phone', 0, minute, null, table) : gs ? (g) => drawCamille(g, gs.pose, gs.k, minute, gs.food, table, gs) : (g) => drawCamille(g, 'ready', 0, minute, null, table); }
