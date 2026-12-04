@@ -227,6 +227,7 @@ Calendrier de référence (numéros du catalogue `animations-passants.md`) :
 - Les clients félicitent ou font des reproches, en bulles. Chaque remarque est un indice lié à une cause : « Trop cher ! » (prix), « Elle est tiède… » (glace), « J'ai attendu longtemps ! » (pressage), « Plus de verres ? » (rupture) ; « Super stand ! », « Bien fraîche ! » (compliments).
 - Jauge de réputation de 0 à 100, départ à 50 ; elle module la demande des jours suivants de −20 % (réputation 0) à +20 % (réputation 100).
 - File d'attente : un client attend au plus 3 minutes de jeu ; au-delà, il repart (« J'ai attendu longtemps ! ») et la réputation baisse.
+- La variation du soir dépend du taux de service (visé : 9 clients sur 10, verres tièdes pénalisés) et du nombre de clients de la journée, servis ou perdus : pleine à partir de 30 clients, proportionnelle en dessous. Une petite journée (pluie, peu de clients) bouge peu la jauge, une grosse journée beaucoup ; 4 clients perdus sur 4 coûtent moins d'un point.
 
 ## 10. Glace et froid
 
