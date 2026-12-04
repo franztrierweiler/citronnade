@@ -217,6 +217,12 @@ Règle (décidé) : un promeneur s'arrête un instant devant le stand, ou un cli
 | Facteur | Bonjour Camille ! | n° 64 |
 | Habitué, M. Lucien | Comme d'habitude ! | n° 20 |
 | Paléontologue | Un thème différent chaque semaine : voir § 11. | n° 254 |
+| Motard | Salut ! Cinq bières bien fraîches, s'il te plaît ! | n° 268, au stand (quatre, cinq ou six) |
+| Camille | Désolé, je ne vends que de la citronnade ! | n° 268 |
+| Motard | Pas de bière ? Bon, on va ailleurs… | n° 268 |
+| Motard | De la citronnade… Et pourquoi pas du lait ? · Une digue sans bière, quelle misère ! · Bon, tant pis… La route nous attend. · Ah, la jeunesse ! Bonne vente quand même. · Même pas une petite bière ? Dommage ! | n° 268, un des cinq, en repartant |
+| Motard | Moi, je veux bien une citronnade, tiens ! | n° 268, variante |
+| Camille | Merci, et bonne route ! | n° 268, variante |
 
 ## 8. Messages sur le téléphone de Camille
 

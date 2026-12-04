@@ -9,6 +9,7 @@ import { drawCamille, mealAt } from './camille.js';
 import { rainGear } from './people.js';
 import { pickPhrase, langOf } from './phrases.js';
 import { planRemarks, remarkWalker } from './remarks.js';
+import { planBikers, bikerPose } from './bikers.js';
 import { eventsOn } from '../sim/events.js';
 import { isSpecial, specialPrice } from '../sim/special.js';
 import { isGreyDay } from '../sim/grey.js';
@@ -401,7 +402,10 @@ export function planDay(day, state, report, timeline, ctx) {
   }
   const annotated = timeline.map((e) => ((e.type === 'leave' || e.type === 'buy') && says.has(e.clientId) ? {...e, say:says.get(e.clientId)} : e));
   // remarques des passants et des clients (remarks.js), planifiées en dernier avec leur propre générateur
-  items.push(...planRemarks(day, state, clients, new Set(used), rainAt)); items.sort((a, b) => a.t - b.t);
+  items.push(...planRemarks(day, state, clients, new Set(used), rainAt));
+  const bk = planBikers(day, state); // n° 268 : les motards (bikers.js), un ou deux beaux jours de l'été
+  if (bk) { bk.t = reserve(bk.t, bk.dur); items.push(bk); }
+  items.sort((a, b) => a.t - b.t);
   return {items, timeline:annotated, lunch};
 }
 
@@ -438,6 +442,7 @@ export function createAnims(scene, rng) {
   let eve = false; // veille d'un Jour spécial annoncée : l'ardoise l'affiche jusqu'à la fin de la journée
   let gestures = [], phoneUntil = 0, meshes = [], obstacle = null, fixed = new Set(); // obstacle : emprise du camion ; fixed : sprites qui ne le contournent pas
   const people = new Map(); // apparence des visiteurs, par animation
+  let soundHook = null; // bruitage demandé par une animation (main.js : anims.onSound = (k) => audio[k]?.())
 
   function plan(d, state, report, timeline, force) {
     day = d; ctx.force = force;
@@ -497,6 +502,7 @@ export function createAnims(scene, rng) {
     if (k === 'vignette') { if (!miniInfo) vignetteNow = {kind:it.n, m}; return; } // pas pendant une partie
     if (k === 'who' || (k === 'remark' && it.clientId !== undefined)) return whoSay(it, m);
     if (k === 'remark') return remarkSay(it, m);
+    if (k === 'bikers') return bikers(it, m);
     if (it.steps) { // visiteurs : grand-père, grand-mère, boulanger
       const look = {papi:A.PAPI, mamie:A.MAMIE, lunch:A.MAMIE, baker:A.BAKER, ranvel:A.RANVEL}[k];
       visitor(it, m, actor(it, () => A.personSprite(look, k)), it.steps);
@@ -589,6 +595,19 @@ export function createAnims(scene, rng) {
     const p = remarkWalker(it, m), spr = actor(it, () => A.personSprite(it.walker.kid ? A.KID : {}, `remark${day}-${it.t}`));
     spr.pos = [p.x, 0, p.z]; spr.o.walk = p.walk && Math.floor(m * 3) % 2 === 0; extras.push(spr);
     if (p.talk) say([p.x, spr.h + 0.35, p.z], it.text, `remark${it.t}`);
+  }
+  // n° 268 : motos garées en rang, motards au stand ; bruit de moteurs à l'arrivée et au départ (rappel onSound)
+  function bikers(it, m) {
+    const p = bikerPose(it, m), heads = new Map();
+    for (const mo of p.motos) extras.push(A.moto([mo.x, 0, mo.z], it.look[mo.i].moto, mo.ridden ? it.look[mo.i] : null, mo.roll, mo.flip));
+    for (const r of p.riders) {
+      const lk = it.look[r.i], spr = actor(`biker${r.i}`, () => A.personSprite({h:46, hat:false, glasses:false, long:false, dress:false,
+        shirt:lk.jacket, pants:'#1f2533', helmet:lk.helmet, extra:'biker'}, `biker${day}-${r.i}`));
+      spr.pos = [r.x, 0, r.z]; spr.o.walk = r.walk && Math.floor(m * 3) % 2 === 0; spr.o.cup = r.cup; extras.push(spr);
+      heads.set(r.i, [r.x, spr.h + 0.35, r.z]);
+    }
+    if (p.say) { const h = p.say.who === 'c' ? camHead() : heads.get(p.say.who); if (h) say(h, p.say.text, p.say.who === 'c' ? 'camille' : `biker${p.say.who}`); }
+    if (p.sound && !it[`heard_${p.sound}`]) { it[`heard_${p.sound}`] = true; soundHook?.('motos'); }
   }
   // n° 264 à 266 : visite des voisins (clients fidèles, famille du morpion)
   function whoSay(it, m) {
@@ -774,5 +793,5 @@ export function createAnims(scene, rng) {
   /** Veille d'un Jour spécial : on = true après le plan rapproché de l'annonce ; false au matin. */
   function setEve(on) { eve = !!on; }
 
-  return {plan, update, zoom, phone, setEve, mini, get items() { return items; }, get zooming() { return !!zoomState; }, get gestures() { return gestures; }};
+  return {plan, update, zoom, phone, setEve, mini, set onSound(f) { soundHook = f; }, get items() { return items; }, get zooming() { return !!zoomState; }, get gestures() { return gestures; }};
 }

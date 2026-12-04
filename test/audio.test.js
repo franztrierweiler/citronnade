@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAudio } from '../src/audio.js';
 
-const NEW_SOUNDS = ['press', 'tpe', 'horn', 'cards', 'chalk', 'cheer'];
+const NEW_SOUNDS = ['press', 'tpe', 'horn', 'cards', 'chalk', 'cheer', 'motos'];
 const LOOPS = ['rain', 'drone'];
 
 function fakeContext(counter) {
