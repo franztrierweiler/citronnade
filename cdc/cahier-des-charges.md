@@ -87,6 +87,7 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 - À Villers, une rangée de mâts porte les drapeaux des 27 pays membres de l'Union européenne ; on ne les montre qu'en vue drone, pas dans la vue de jeu. Mâts alignés le long de la digue côté casino, avec le drapeau européen et le drapeau français au centre, flottant selon le vent du jour.
 - Rendu 3D en 960×540 ; personnages dessinés en formes arrondies (moins pixelisés).
 - Le ciel, la lumière et la mer suivent la météo et l'heure (matin, grosse chaleur, pluie, coucher de soleil, nuit du 14 juillet).
+- L'état de la mer correspond à la météo du jour et au bulletin lu la veille : calme (mer lisse, bleu soutenu, scintillement), peu agitée (petites vagues), agitée (vagues plus hautes, moutons blancs, couleur plus sombre, ressac sur la plage) ; sous la pluie, mer grise.
 - Le matin, la plage est très belle et la lumière magnifique (rendu validé sur `maquettes/matin.html`). Soleil bas à l'est (à droite de la vue de jeu), lumière dorée et douce, longues ombres des passants et des cabines vers l'ouest, mer calme qui scintille, sable mouillé qui reflète le ciel, plage presque vide. À midi, lumière blanche et ombres courtes ; le soir, soleil couchant au nord-ouest, côté Vaches Noires.
 - Camille : sprite de cam-anim (environ 18×34 px), tenue d'été.
 - Les personnages sont des sprites 2D dessinés en formes arrondies, peu pixelisés (maquettes `personnages.js`), avec les mêmes encombrements que les sprites de cam-anim.
@@ -320,6 +321,7 @@ Le prix d'une campagne suit son impact. Chaque achat supplémentaire du même su
 - **Bouton vue drone** : la caméra survole la digue et montre Camille au travail ; la vue se déclenche aussi seule, assez souvent. Les animations de plage (baignade, jeux, drapeaux du poste de secours, marée) se voient surtout pendant cette vue. De temps en temps, le drone s'approche du stand et filme Camille au travail en plan rapproché.
 - **Plan rapproché sur les actions de Camille** : quand Camille fait une action visible, on le voit la faire, et la caméra zoome sur lui quelques secondes avant de revenir à la vue du jeu. Actions concernées : écrire sur l'ardoise (nouveau prix, annonce du Jour spécial, premier prix le jour 1), recevoir la livraison, installer un nouvel équipement, accrocher une affiche, compter la caisse le soir. Le temps de jeu est suspendu pendant le zoom, qui dure 2 à 3 secondes et peut être passé d'un toucher.
 - **Camille travaille sans arrêt** : il n'est jamais statique. Ses gestes suivent ce qui se passe au stand : il presse un citron à chaque verre préparé, tend le gobelet et encaisse la pièce à chaque vente, essuie la table, aligne les verres ou compte la caisse entre deux clients (n° 103, 104, 106) ; quand personne ne vient, il regarde la mer ou s'étire.
+- **Repas de midi** : entre 12 h et 13 h 30, à un moment calme, Camille mange un petit sandwich ou une petite salade de pâtes (selon le jour), derrière la table, pendant quelques minutes de jeu. Il pose son repas sur la table dès qu'un client arrive, le sert, puis reprend. Certains jours, c'est la grand-mère qui le lui apporte (n° 62).
 - **Changer le prix** : un toucher sur l'ardoise ouvre deux boutons + et − ; pas de 0,10 €, de 0,50 € à 6,00 € ; Camille réécrit le prix en plan rapproché.
 - **Textes courts** : pas de lecture à voix haute ; toutes les bulles tiennent en 2 lignes au plus et les messages de l'oncle Franz en 3 lignes, pour un lecteur de 8 ans.
 - **Bandeau d'état** (haut gauche) : jour, date, température, argent.
@@ -351,9 +353,10 @@ Rendu du décor :
 
 ## 18. Début de partie et aide
 
-1. Écran titre avec la digue en fond ; « Touche pour commencer » active le son. En petit : « D'après Citronnade, Hebdogiciel 1985 (Exelvision EXL100) » ; une page de crédits (l'oncle Franz, Camille).
+1. Écran titre avec la digue en fond ; « Touche pour commencer » active le son. En petit : « D'après Citronnade, Hebdogiciel 1985 (Exelvision EXL100) », et le numéro de version (« V1.1 ») ; une page de crédits (l'oncle Franz, Camille).
 2. Introduction : Camille arrive en skate le 1er juillet ; les grands-parents lui remettent 50 €.
 3. Les cinq premiers jours sont guidés. Assistance dégressive : jours 1-2 explications et quantités proposées ; jours 3-4 conseils ; jour 5 alertes seulement.
+   - Explications du jour 1 : une bulle pointe tour à tour chaque élément du bandeau d'état (jour et date, heure, météo de la tranche, température, argent en caisse en jaune) puis de la barre de suivi repliée (pièce = recette du jour, verre = verres vendus aujourd'hui et dans l'heure, citron, sucre, gobelets, glace ; rouge = stock bas ; ▾ = déplier le tableau de bord). Textes courts ; un toucher passe au suivant ; l'horloge est arrêtée pendant les explications. Un bouton « ? » près de la barre les rouvre à tout moment.
 4. Premier bulletin commenté (par le grand-père), puis le joueur décode seul.
 5. Le conseiller, l'oncle Franz depuis Paris, envoie des messages tout l'été.
 6. Conseil du soir : chaque soir, après le bulletin, l'oncle Franz envoie un message de conseil pour la commande du lendemain, tout l'été. Il commente la météo annoncée (« Demain, la pression monte : il devrait faire chaud ») et suggère des quantités (« Je prendrais 4 kg de citrons et 8 kg de glace ») ; un bouton du message reporte ces quantités dans la commande, que le joueur ajuste ou non. Ses conseils sont bons mais pas parfaits : un joueur qui décode bien le bulletin fait mieux que lui.
