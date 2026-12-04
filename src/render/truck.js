@@ -1,24 +1,27 @@
 // Camion de M. Ranvel (n° 72) : maquette 3D d'après le Citroën Type H de cdc/maquettes/digue3d.html (vanH3d),
-// sans logo de marque, avec l'inscription « Primeur Ranvel – Villers-sur-Mer ». Il arrive de la rue, entre sur la
-// promenade côté ville, monte tout doucement la rampe d'accès (dans le champ de la caméra, devant la file), fait
-// demi-tour au-delà du bout de la file, se gare le long de la promenade derrière le stand (étal et inscription vers
-// la caméra), puis repart vers l'ouest.
+// sans logo de marque, avec l'inscription « Primeur Ranvel – Villers-sur-Mer ». Il arrive de la rue, monte tout doucement
+// la rampe d'accès en pavés qui franchit la bordure côté ville (au bord de l'image, en bas à droite), tourne sur la
+// promenade, fait demi-tour au-delà du bout de la file, se gare le long de la promenade derrière le stand (étal et
+// inscription vers la caméra), puis repart vers l'ouest, contourne le stand et redescend par la même rampe.
 // truckPose, rampHeight et truckBox sont purs ; vanMeshes, rampMeshes et lettering lisent les globaux des moteurs à l'appel.
 
 let cache = null;
 const LEN = 4.35, WID = 2, PIVOT = [2.2, 0, 1];    // longueur hors pare-chocs, largeur, centre du camion (repère local)
 const AXLE = 1.4;                                   // demi-empattement
 const LANE = 0.9;                                   // voie du camion devant la file (z), côté ville
-// rampe d'accès en béton, côté ville de la promenade : montée en x (up), plateau plus long que le camion, descente (down), entre z0 et z1
-export const RAMP = {up:[7.6, 8.6], down:[11.6, 12.6], top:0.22, z0:LANE - 1.25, z1:LANE + 1.25};
+const XS = 5;                                       // axe de la rue d'accès et de la rampe (x)
+const CURB = [-2.4, -2];                            // bordure de la promenade côté ville (z), haute de 0,15 m (monde3d.js)
+// rampe d'accès en pavés, à cheval sur la bordure : montée depuis la rue en z (up), plateau au-dessus de la bordure,
+// descente vers la promenade (down), entre x0 et x1
+export const RAMP = {x0:XS - 1.6, x1:XS + 1.6, up:[-4.4, CURB[0]], down:[CURB[1], -1.2], top:0.17};
 
 /** Hauteur de la rampe d'accès au point (x, z). */
 export function rampHeight(x, z) {
-  const {up, down, top, z0, z1} = RAMP;
-  if (z < z0 || z > z1 || x <= up[0] || x >= down[1]) return 0;
-  if (x < up[1]) return top * (x - up[0]) / (up[1] - up[0]);
-  if (x <= down[0]) return top;
-  return top * (down[1] - x) / (down[1] - down[0]);
+  const {x0, x1, up, down, top} = RAMP;
+  if (x < x0 || x > x1 || z <= up[0] || z >= down[1]) return 0;
+  if (z < up[1]) return top * (z - up[0]) / (up[1] - up[0]);
+  if (z <= down[0]) return top;
+  return top * (down[1] - z) / (down[1] - down[0]);
 }
 
 // trajet : segments {len, dur, ease, at(s) → [x, z, dx, dz]}
@@ -27,17 +30,27 @@ const line = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b
 // arc de centre c, rayon r, de l'angle f0 à f1 (radians)
 const arc = (c, r, f0, f1) => { const sg = Math.sign(f1 - f0);
   return {len:r * Math.abs(f1 - f0), at:(s) => { const f = f0 + sg * s / r; return [c[0] + r * Math.cos(f), c[1] + r * Math.sin(f), -sg * Math.sin(f), sg * Math.cos(f)]; }}; };
-const TURN = 3.5, XS = 2.5, X0 = XS + TURN;           // entrée sur la promenade, début de la voie devant la file
+const TURN = 3.5, ZT = LANE - TURN;                 // virage entre la rampe et la voie devant la file ; z de début du virage
 const UX = 14.2, UR = (7 - LANE) / 2;              // demi-tour : centre en x (au-delà de la 12e place de la file), rayon
 const PARK = [2.5, 7];
+// départ : demi-tour à l'ouest du stand (entre le stand et le panneau), voie entre le stand et la jardinière
+const WX = -2.85, DL = 0.4, WR = (PARK[1] - DL) / 2, ZD = DL - TURN;
 const ARRIVE = [
-  {...line([XS, -12], [XS, LANE - TURN]), dur:3},                     // rue, hors champ, vers la digue
-  {...arc([X0, LANE - TURN], TURN, Math.PI, Math.PI / 2), dur:3},      // à droite, sur la promenade, vers l'est
-  {...line([X0, LANE], [UX, LANE]), dur:10},                           // montée de la rampe, tout doucement, plateau, descente
+  {...line([XS, -14], [XS, -6.2]), dur:2.5},                          // rue, hors champ, vers la digue
+  {...line([XS, -6.2], [XS, ZT]), dur:5},                             // montée de la rampe, tout doucement, en entrant dans le champ
+  {...arc([XS + TURN, ZT], TURN, Math.PI, Math.PI / 2), dur:5},        // à droite, sur la promenade, vers l'est (roues arrière sur la rampe)
+  {...line([XS + TURN, LANE], [UX, LANE]), dur:4},                     // le long de la promenade, devant la file
   {...arc([UX, LANE + UR], UR, -Math.PI / 2, Math.PI / 2), dur:7},     // demi-tour au-delà du bout de la file
   {...line([UX, PARK[1]], PARK), dur:6, ease:'out'},                   // se gare le long de la promenade
 ];
-const LEAVE = [{...line(PARK, [-18, PARK[1]]), dur:9, ease:'in'}];
+const LEAVE = [
+  {...line(PARK, [WX, PARK[1]]), dur:4, ease:'in'},                    // vers l'ouest, derrière Camille
+  {...arc([WX, DL + WR], WR, Math.PI / 2, 3 * Math.PI / 2), dur:3.2},   // demi-tour à l'ouest du stand
+  {...line([WX, DL], [XS - TURN, DL]), dur:1.1},                       // devant le stand, vers l'est (au premier plan : sans traîner)
+  {...arc([XS - TURN, ZD], TURN, Math.PI / 2, 0), dur:3.2},            // à droite, vers la rampe
+  {...line([XS, ZD], [XS, -6.2]), dur:3.4},                            // descente de la rampe, tout doucement
+  {...line([XS, -6.2], [XS, -14]), dur:2.5},                           // rue, hors champ
+];
 const total = (segs) => segs.reduce((s, x) => s + x.dur, 0);
 export const TRUCK = {tIn:total(ARRIVE), tOut:total(LEAVE), park:PARK};
 
@@ -199,12 +212,24 @@ export function vanMeshes(p, sunny) {
   const parts = [...cache.body, ...(p.phase === 'parked' ? cache.open : cache.shut), ...(sunny ? cache.shadow : [])];
   return parts.map((m) => place(m, p));
 }
-/** Rampe d'accès : dos-d'âne en béton posé sur la promenade côté ville, devant la file, bordé de joints plus sombres. */
+/** Rampe d'accès : pavés en rangées décalées sur la montée, le plateau et la descente, bordés de pierres de bordure.
+ *  Posée à plat sur la rue et la promenade : à dessiner après le décor (les grandes dalles du sol la recouvriraient). */
 export function rampMeshes() {
-  const {up, down, top, z0, z1} = RAMP, c = '#b9b5ab', s = '#9a968c';
-  const prof = [[up[0], 0], [up[0], 0.005], [up[1], top], [down[0], top], [down[1], 0.005], [down[1], 0]];
-  return [T.prism(prof, z0, z1, c), T.box([up[0], 0, z0 - 0.1], [down[1], 0.03, z0], s), T.box([up[0], 0, z1], [down[1], 0.03, z1 + 0.1], s),
-    T.box([up[1] - 0.04, top, z0], [up[1] + 0.04, top + 0.005, z1], s), T.box([down[0] - 0.04, top, z0], [down[0] + 0.04, top + 0.005, z1], s)];
+  const {x0, x1, up, down, top} = RAMP, out = [], tones = ['#c9c3b3', '#bdb7a7', '#d3cdbd', '#b3ad9e'];
+  const zs = [up[0], up[1], down[0], down[1]], yAt = (z) => rampHeight((x0 + x1) / 2, z) + 0.004;
+  // rangées de pavés d'environ 0,25 m en z, pavés de 0,4 m en x, joints décalés d'une rangée à l'autre
+  const rows = [];
+  for (let k = 0; k < 3; k++) { const a = zs[k], b = zs[k + 1], n = Math.max(1, Math.round((b - a) / 0.25)); for (let j = 0; j < n; j++) rows.push([a + (b - a) * j / n, a + (b - a) * (j + 1) / n]); }
+  rows.forEach(([za, zb], r) => {
+    const xs = [x0]; for (let x = x0 + (r % 2 ? 0.2 : 0.4); x < x1 - 0.1; x += 0.4) xs.push(x); xs.push(x1);
+    const ya = yAt(za + 1e-6), yb = yAt(zb - 1e-6);
+    for (let k = 0; k < xs.length - 1; k++)
+      out.push({verts:[[xs[k], ya, za], [xs[k + 1], ya, za], [xs[k + 1], yb, zb], [xs[k], yb, zb]], faces:[{i:[0, 1, 2, 3], c:tones[(r * 7 + k * 3) % tones.length]}]});
+  });
+  // pierres de bordure de chaque côté, dans le ton de la bordure de la promenade
+  const edge = [[up[0], 0], [up[0], 0.03], [up[1], top + 0.03], [down[0], top + 0.03], [down[1], 0.03], [down[1], 0]];
+  for (const [a, b] of [[x0 - 0.2, x0], [x1, x1 + 0.2]]) out.push(extrudeX(edge, a, b, '#c9c3b3'));
+  return out;
 }
 
 /** Inscription peinte sur le flanc visible : sprite trié avec les faces, dessiné en perspective (transformation affine).

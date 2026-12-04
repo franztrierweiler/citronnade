@@ -9,6 +9,7 @@ import { rainGear, drawPerson } from './people.js';
 import { drawCamille } from './camille.js';
 import { rampMeshes } from './truck.js';
 import { landingPath, mastMeshes, flagMeshes, flagMesh, postMeshes, postFlagTop, beachLife, lifeguardFlag, FLAG_COLOR, POST } from './drone-view.js';
+import { replacePlanters } from './planter.js';
 
 import { CAMERA } from './camera.js';
 export { CAMERA };
@@ -187,16 +188,17 @@ export function clientPos(cs, c, m) {
 
 // ---------- obstacle (camion de M. Ranvel) ----------
 
-const AV_M = 0.45, AV_RAMP = 2, BENCH_Z = [8.3, 9.2], WALL_Z = 9.9;
+const AV_M = 0.45, AV_RAMP = 2, BENCH_Z = [8.3, 9.2], WALL_Z = 9.9, CURB_Z = -2;
 /** Profondeur z d'une personne en x qui contourne la boîte interdite box {x0, x1, z0, z1} (null : aucune) :
- *  par le côté ville (side < 0) ou mer (side > 0 ; derrière les bancs, et côté ville si la boîte touche le muret).
+ *  par le côté ville (side < 0) ou mer (side > 0 ; derrière les bancs, et côté ville si la boîte touche le muret) ;
+ *  côté mer aussi si la boîte touche la bordure côté ville (camion sur la rampe d'accès).
  *  Décalage progressif sur AV_RAMP mètres avant et après la boîte : la trajectoire reste continue. */
 export function avoidBox(x, z, box, side) {
   if (!box) return z;
   const w = x < box.x0 - AV_M ? 1 - (box.x0 - AV_M - x) / AV_RAMP : x > box.x1 + AV_M ? 1 - (x - box.x1 - AV_M) / AV_RAMP : 1;
   if (w <= 0) return z;
   let sea = box.z1 + AV_M; if (sea > BENCH_Z[0]) sea = Math.max(sea, BENCH_Z[1]);
-  if (side > 0 && sea <= WALL_Z) return z + (Math.max(z, sea) - z) * w * (z > box.z0 - AV_M ? 1 : 0);
+  if ((side > 0 || box.z0 - AV_M < CURB_Z) && sea <= WALL_Z) return z + (Math.max(z, sea) - z) * w * (z > box.z0 - AV_M ? 1 : 0);
   return z + (Math.min(z, box.z0 - AV_M) - z) * w * (z < box.z1 + AV_M ? 1 : 0);
 }
 
@@ -219,7 +221,8 @@ export function createScene(canvas) {
   const cam = T.camera(CAMERA.pos, CAMERA.target, CAMERA.fov);
   let view = cam; // caméra courante : celle du jeu, ou celle du drone pendant un vol
   const winFaces = [], seaFaces = []; M.forEach((m) => m.faces.forEach((f) => { if (f.c === V.win) winFaces.push(f); if (f.c === '#3a80b8' || f.c === '#3c84bc') seaFaces.push([f, f.c === '#3a80b8' ? 0 : 1]); }));
-  const ramp = rampMeshes();
+  const planters = replacePlanters(M); // jardinières fleuries à la place des caisses grises du décor
+  const ramp = rampMeshes(); // posée à plat sur les grandes dalles du sol : dessinée après le décor
   const seaLayer = createSeaLayer({T, cam, M, RW, RH, rng}); // vagues, moutons, ressac et reflets animés
   const lampHeads = [], lampMeshes = [];
   for (const x of LAMPS_X) {
@@ -300,9 +303,10 @@ export function createScene(canvas) {
     }
     // fenêtres, réverbères, couleur de la mer ; vagues, moutons, ressac et reflets dans la couche animée
     const sea = paintDecor(L);
-    const all = M.concat(lampMeshes, ramp, shadowOn ? shadows(L.shadow) : []);
+    const all = M.concat(lampMeshes, shadowOn ? shadows(L.shadow) : []);
     const beach = BEACH_S.slice(0, Math.round(L.beach * BEACH_S.length));
     T.render(bgg, all, cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:beach});
+    T.render(bgg, ramp, cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar});
     seaLayer.rebuild(scale, L, sea, all, beach, day);
     stats.bgMs = performance.now() - t0;
   }
@@ -359,7 +363,8 @@ export function createScene(canvas) {
     g.drawImage(bg, 0, 0, RW, RH);
     seaLayer.draw(g, now); // mer animée, sous le stand et les personnages
     const {spr, bubbles} = people_(minute, L);
-    T.render(g, (standMode === 'open' ? stand : folded).concat([...meshes]), cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:spr});
+    // jardinières redessinées devant le camion qui passe derrière elles (le décor est sous tous les objets animés)
+    T.render(g, (standMode === 'open' ? stand : folded).concat([...meshes], meshes.size ? planters : []), cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:spr});
     finish(minute, L, now);
     // calques externes sous les bulles, puis toutes les bulles (clients et animations) placées ensemble, puis calques du dessus
     const project = (pt) => T.project(pt, view);
