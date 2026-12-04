@@ -115,7 +115,7 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | 81 | Les lampadaires s'allument un à un. | soir | ambiance |
 | 82 | Arc-en-ciel au-dessus de la mer après l'averse, les passants reviennent. | fin de pluie | demande reprend (V3, fait) |
 | 212 | Tout au début de la journée, un joggeur passe sur la digue encore vide, salue Camille d'un signe de tête et continue sa course. | chaque matin, à l'ouverture | ambiance (V3, fait) |
-| 213 | Un matin, c'est tout un groupe de joggeurs qui passe à l'ouverture, en rang, au rythme d'un coach qui compte les foulées ; deux d'entre eux reviennent plus tard acheter une citronnade. | un matin dans l'été | client ×2 en fin de matinée |
+| 213 | Un matin, c'est tout un groupe de joggeurs qui passe à l'ouverture, en rang, au rythme d'un coach qui compte les foulées ; deux d'entre eux reviennent plus tard acheter une citronnade. | un matin dans l'été | client ×2 en fin de matinée ; V3, fait (events-beach.js) |
 
 ## G. Événements rares et gags
 
@@ -265,7 +265,7 @@ Les animations de plage se voient surtout pendant la vue drone, quand la caméra
 | 167 | Un cinéma en plein air s'installe sur la plage. | août, soir, beau temps | vente du soir possible ; V3, fait |
 | 168 | Les enfants du club de plage défilent avec leurs bracelets. | matin | ambiance ; V3, fait |
 | 169 | Un cortège de mariage passe derrière la digue en klaxonnant. | samedi | ambiance ; V3, fait |
-| 170 | Une course à pied sur la digue ; les coureurs arrivent assoiffés. | un dimanche matin | demande ++ |
+| 170 | Une course à pied sur la digue ; les coureurs arrivent assoiffés. | un dimanche matin | demande ++ ; V3, fait (events-beach.js) |
 | 171 | Une braderie s'installe derrière la promenade. **V3, fait** : étals le long du muret, pour être vus depuis le stand. | un week-end d'août | demande + |
 | 172 | Le petit circuit de karts pour enfants vrombit à côté. | après-midi | ambiance |
 | 173 | Un concert au casino : la musique arrive jusqu'au stand. | soir | ambiance |
@@ -319,18 +319,18 @@ Ces animations se produisent la veille, avant 18 h, pour que Camille puisse en t
 
 | N° | Animation (la veille) | Ce qu'elle annonce pour le lendemain | Effet le lendemain |
 |---|---|---|---|
-| 223 | Le vendredi soir, des camping-cars et des voitures chargées de vélos arrivent dans la rue derrière la promenade. | Week-end de grands départs, plage pleine | demande + |
-| 224 | Des affiches d'un tournoi de beach-volley sont collées sur les lampadaires de la digue. | Tournoi sur la plage, joueurs et spectateurs | demande ++ l'après-midi |
+| 223 | Le vendredi soir, des camping-cars et des voitures chargées de vélos arrivent dans la rue derrière la promenade. | Week-end de grands départs, plage pleine | demande + ; V3, fait : la veille et plage pleine le jour même (events-beach.js) |
+| 224 | Des affiches d'un tournoi de beach-volley sont collées sur les lampadaires de la digue. | Tournoi sur la plage, joueurs et spectateurs | demande ++ l'après-midi ; V3, fait : affiche collée la veille, tournoi le jour même (events-beach.js) |
 | 225 | Le maître-nageur dit à Camille : « Demain, drapeau rouge, ça va souffler. » | Vent fort, baignade interdite | demande − (V3, fait) |
 | 226 | Le soir, les goélands se posent en masse sur la plage. | Mauvais temps qui arrive | demande − |
 | 227 | Coucher de soleil rouge dans un ciel dégagé. | Belle journée chaude | demande + (V3, fait) |
 | 228 | Message du primeur sur le téléphone : « Les citrons vont augmenter demain. » | Prix du primeur en hausse | commander davantage ce soir |
 | 229 | Message du primeur : « Demain, livraison en retard. » | Pas de citrons avant midi | garder du stock de la veille |
 | 230 | Le camion du marché s'installe derrière la promenade en fin de journée. | Jour de marché, beaucoup de passage | demande + le matin (V3, fait) |
-| 231 | Un car de colonie de vacances arrive à l'hôtel voisin. | Groupe d'enfants le lendemain | client ×10 en fin de matinée |
+| 231 | Un car de colonie de vacances arrive à l'hôtel voisin. | Groupe d'enfants le lendemain | client ×10 en fin de matinée ; V3, fait : arrivée la veille, jeux et dix verres le jour même (events-beach.js) |
 | 232 | Les employés de la mairie montent une scène près du casino. **V3, fait** : scène montée le matin au bout de la promenade, concert de 19 h à 21 h. | Concert gratuit le lendemain soir | demande ++ en soirée |
 | 233 | La radio annonce une canicule pour le lendemain. | Plus de 32 °C | demande ++, glace à prévoir (V3, fait) |
-| 234 | L'oncle Franz écrit depuis Paris : « Il paraît qu'il y a un marathon demain sur la digue. » | Coureurs assoiffés le matin | demande ++ le matin |
+| 234 | L'oncle Franz écrit depuis Paris : « Il paraît qu'il y a un marathon demain sur la digue. » | Coureurs assoiffés le matin | demande ++ le matin ; V3, fait : coureurs du n° 170 (events-beach.js) |
 | 235 | Le panneau des horaires de marée annonce une grande marée. | Estran découvert très loin, beaucoup de pêcheurs à pied | demande + tôt le matin · V3, fait (marée et incidents) |
 
 
@@ -340,16 +340,16 @@ Chacun est annoncé la veille (dernière colonne), sauf mention contraire.
 
 | N° | Animation | Quand | Effet | Annonce la veille |
 |---|---|---|---|---|
-| 236 | Régates devant la plage : voiliers colorés, bouées, bateau du comité ; les spectateurs se massent sur la digue. | un jour de vent modéré | demande + (spectateurs) | affiche du club nautique |
-| 237 | Festival de cerfs-volants : le ciel se remplit de cerfs-volants géants (poisson, dragon, pieuvre). Reporté s'il n'y a pas de vent. | un samedi | demande ++ | affiches sur la digue |
-| 238 | Concours de pêche en surfcasting : une rangée de cannes plantées dans le sable, pesée des poissons à midi. | un matin | demande + tôt le matin | radio |
+| 236 | Régates devant la plage : voiliers colorés, bouées, bateau du comité ; les spectateurs se massent sur la digue. | un jour de vent modéré | demande + (spectateurs) | affiche du club nautique ; V3, fait (events-beach.js) |
+| 237 | Festival de cerfs-volants : le ciel se remplit de cerfs-volants géants (poisson, dragon, pieuvre). Reporté s'il n'y a pas de vent. | un samedi | demande ++ | affiches sur la digue ; V3, fait ; sans vent, deux cerfs-volants au ras du sable (events-beach.js) |
+| 238 | Concours de pêche en surfcasting : une rangée de cannes plantées dans le sable, pesée des poissons à midi. | un matin | demande + tôt le matin | radio ; V3, fait ; pesée en haut de l'escalier de la plage (events-beach.js) |
 | 239 | Rallye de voitures anciennes dans la rue derrière la promenade (dont des camions à tôle ondulée comme celui du primeur, sans logos de marque) ; klaxons et applaudissements. **V3, fait** : défilé de sept voitures sur la promenade, derrière le stand (la rue n'est pas dans le champ) ; vol du drone. | un samedi | demande + | journal local |
 | 240 | Tournage d'un film sur la digue : caméras, clap, figurants ; une partie de la promenade est fermée une heure. **V3, fait** : barrières le long du muret, prises « Action ! » puis « Coupez ! ». | un jour de beau temps | demande + (curieux), mais promenade partiellement fermée pendant une heure | arrêté de la mairie affiché |
 | 241 | Visite du maire sur la digue : il goûte la citronnade de Camille et le félicite devant les passants. **V3, fait** : passants qui applaudissent. | un jour, si la réputation est bonne | réputation + | journal local |
 | 242 | Nettoyage citoyen de la plage : des bénévoles avec gants et sacs ramassent les déchets ; ils viennent ensuite se désaltérer. **V3, fait** : le matin sur la plage, puis les bénévoles viennent au stand. | un matin | demande + en fin de matinée | affiche de l'association |
 | 243 | Coupure d'électricité dans le quartier du casino en soirée : lampadaires éteints, casino dans le noir. | un soir | demande − en soirée (sauf triporteur, qui a sa batterie) | affichette de coupure programmée |
 | 244 | Marée exceptionnelle : la mer monte jusqu'au pied de la digue, les cabines ont les pieds dans l'eau, la plage disparaît à marée haute. | un jour de grand coefficient | demande − à marée haute, + à marée basse (pêcheurs à pied) | panneau des horaires de marée · V3, fait (marée et incidents) |
-| 245 | Course cycliste : les coureurs passent en peloton dans la rue derrière la promenade, voiture suiveuse et motos. | un dimanche | demande + au passage | journal local |
+| 245 | Course cycliste : les coureurs passent en peloton dans la rue derrière la promenade, voiture suiveuse et motos. | un dimanche | demande + au passage | journal local ; V3, fait ; peloton vu du drone, spectateurs sur la promenade (events-beach.js) |
 | 246 | Un journaliste de la presse locale photographie le stand de Camille et prend quelques notes pour un reportage ; le lendemain, un passant montre le journal avec la photo (« C'est toi dans le journal ! ») ; un enfant tire la main de sa mère : « Regarde, c'est le petit garçon qu'on a vu dans le journal ! ». **V3, fait** : flash ; le lendemain, un passant montre le journal, un enfant reconnaît Camille. | un jour, si la réputation est bonne | réputation + ; demande + les deux jours suivants (l'article sert d'annonce) | (l'article paraît le lendemain) |
 | 248 | Un parachutiste saute d'un petit avion au-dessus de la mer, ouvre une voile tricolore, tourne au-dessus de la plage et se pose en douceur sur le sable, sous les applaudissements ; il plie sa voile et salue la foule. | un après-midi de beau temps sans vent fort | demande + (curieux) ; visible depuis la digue et en vue drone | affiche du club de parachutisme sur la digue · V3, fait (marée et incidents) |
 | 249 | Un matin, un groupe de chevaux galope sur la plage à marée basse, montés par des cavaliers d'un haras voisin ; sable et éclaboussures dans les flaques, les promeneurs s'arrêtent pour regarder. | un matin tôt, marée basse | ambiance ; bien visible depuis la digue et en vue drone | — · V3, fait (marée et incidents) |
@@ -358,7 +358,7 @@ Chacun est annoncé la veille (dernière colonne), sauf mention contraire.
 | 252 | Des oiseaux picorent autour du stand : moineaux qui sautillent sous la table pour les miettes, pigeons qui se dandinent sur la promenade, goélands qui guettent un oubli ; ils s'envolent quand un passant approche. | régulier, toute la journée | ambiance |
 | 253 | Un agent municipal en tenue de travail passe avec son chariot et vide les poubelles de la digue une à une, change les sacs et salue Camille. | chaque matin, et en fin d'après-midi les jours d'affluence | ambiance |
 | 254 | Une paléontologue guide un petit groupe sur la digue et montre les Vaches Noires au loin : elle raconte les falaises du Jurassique, les ammonites et les crocodiles marins ; les enfants l'écoutent, puis viennent boire une citronnade. | un matin, une fois par semaine | ambiance ; client ×4 après l'explication | affiche de la sortie guidée |
-| 255 | 4 juillet, fête nationale américaine : grand concours de châteaux de sable, très prisé ; le drapeau américain est hissé à côté du drapeau français sur le mât de la digue ; familles et touristes américains, jury en chapeaux de paille, remise des prix. Le concours se voit sur la plage depuis la digue : parcelles délimitées par des cordes, châteaux qui grandissent au fil de la journée (tours, remparts, sculptures), seaux et pelles, petits drapeaux plantés au sommet ; en vue drone, on voit tous les châteaux d'en haut. | dimanche 4 juillet (J4, date fixe) | demande ++ ; plus de touristes étrangers (anglophones) ce jour-là | affiches du concours sur la digue |
+| 255 | 4 juillet, fête nationale américaine : grand concours de châteaux de sable, très prisé ; le drapeau américain est hissé à côté du drapeau français sur le mât de la digue ; familles et touristes américains, jury en chapeaux de paille, remise des prix. Le concours se voit sur la plage depuis la digue : parcelles délimitées par des cordes, châteaux qui grandissent au fil de la journée (tours, remparts, sculptures), seaux et pelles, petits drapeaux plantés au sommet ; en vue drone, on voit tous les châteaux d'en haut. | dimanche 4 juillet (J4, date fixe) | demande ++ ; plus de touristes étrangers (anglophones) ce jour-là | affiches du concours sur la digue ; V3, fait (events-beach.js) |
 | 256 | Le premier matin, un policier municipal s'arrête devant le stand : il rappelle gentiment à Camille qu'un commerçant doit afficher ses prix. En début d'après-midi, le maire vient sur la digue, offre à Camille une ardoise et une craie, l'encourage, et Camille y écrit son premier prix (plan rapproché). Ensuite, l'ardoise reste accrochée au stand et affiche le prix du jour (n° 110 à chaque changement). | J1 (date fixe) : policier vers 10 h, maire vers 14 h | avant l'ardoise, des clients demandent « C'est combien ? » et le service est plus lent ; réputation + à la visite du maire | — |
 | 257 | Jour spécial : la veille au soir, Camille écrit à la craie « Demain : Jour spécial, −30 % ! » sur l'ardoise, vu en plan rapproché, et des passants s'arrêtent pour la lire. Le jour même, une banderole jaune « Jour spécial ! » flotte sur le stand, l'ardoise affiche le prix barré et le prix bradé ; une petite file se forme, des passants s'arrêtent pour lire l'ardoise et appellent leurs amis. | le jour choisi par le joueur (au plus un par semaine) | demande + ; réputation + | — |
 | 258 | Promeneurs en ciré et en bottes de pluie sur la digue ; un enfant saute à pieds joints dans chaque flaque. | jour gris ou de pluie | ambiance |

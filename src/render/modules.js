@@ -9,3 +9,4 @@ import './catalog-weather.js';
 import './events-town.js';
 import './tides.js';
 import './incidents.js';
+import './events-beach.js';
