@@ -127,7 +127,8 @@ export function helpLines(state, level = helpLevel(state.day)) {
   const b = state.weather[state.day]?.bulletin;
   if (level === 'explications') {
     const first = state.day === 1 && b ? [PAPI[categoryOf(b)]] : ['La glace fond : juste pour demain.'];
-    return [...first, 'Franz a rempli la commande pour toi.', '1 kg de citrons fait 40 verres.'];
+    const nothing = !hasOrder(adviseOrder(state).order);
+    return [...first, nothing ? 'Ce soir, pas besoin de commander.' : 'Franz a rempli la commande pour toi.', '1 kg de citrons fait 40 verres.'];
   }
   if (level === 'conseils') return ['Lis le bulletin : la pression compte.', 'Compare avec le conseil de Franz.', 'Les citrons se gardent 3 jours.'];
   if (level === 'alertes') {
