@@ -2,7 +2,7 @@
 // sans logo de marque, avec l'inscription « Primeur Ranvel – Villers-sur-Mer ». Il arrive de la rue, monte tout doucement
 // la rampe d'accès en pavés qui franchit la bordure côté ville (au bord de l'image, en bas à droite), tourne sur la
 // promenade, fait demi-tour au-delà du bout de la file, se gare le long de la promenade derrière le stand (étal et
-// inscription vers la caméra), puis repart vers l'ouest, contourne le stand et redescend par la même rampe.
+// inscription vers la caméra), puis repart en marche arrière par le même chemin (feux de recul allumés) jusqu'à la rue.
 // truckPose, rampHeight et truckBox sont purs ; vanMeshes, rampMeshes et lettering lisent les globaux des moteurs à l'appel.
 
 let cache = null;
@@ -33,8 +33,6 @@ const arc = (c, r, f0, f1) => { const sg = Math.sign(f1 - f0);
 const TURN = 3.5, ZT = LANE - TURN;                 // virage entre la rampe et la voie devant la file ; z de début du virage
 const UX = 14.2, UR = (7 - LANE) / 2;              // demi-tour : centre en x (au-delà de la 12e place de la file), rayon
 const PARK = [2.5, 7];
-// départ : demi-tour à l'ouest du stand (entre le stand et le panneau), voie entre le stand et la jardinière
-const WX = -2.85, DL = 0.4, WR = (PARK[1] - DL) / 2, ZD = DL - TURN;
 const ARRIVE = [
   {...line([XS, -14], [XS, -6.2]), dur:2.5},                          // rue, hors champ, vers la digue
   {...line([XS, -6.2], [XS, ZT]), dur:5},                             // montée de la rampe, tout doucement, en entrant dans le champ
@@ -43,21 +41,26 @@ const ARRIVE = [
   {...arc([UX, LANE + UR], UR, -Math.PI / 2, Math.PI / 2), dur:7},     // demi-tour au-delà du bout de la file
   {...line([UX, PARK[1]], PARK), dur:6, ease:'out'},                   // se gare le long de la promenade
 ];
+// départ en marche arrière : le trajet d'arrivée parcouru à l'envers, avant du camion dans le sens de l'arrivée
+// (recule vers l'est derrière la file, contourne son bout, recule devant la file puis redescend la rampe), lentement
+const back = (sg, dur, ease) => ({len:sg.len, dur, ease, at:(s) => sg.at(sg.len - s)});
 const LEAVE = [
-  {...line(PARK, [WX, PARK[1]]), dur:4, ease:'in'},                    // vers l'ouest, derrière Camille
-  {...arc([WX, DL + WR], WR, Math.PI / 2, 3 * Math.PI / 2), dur:3.2},   // demi-tour à l'ouest du stand
-  {...line([WX, DL], [XS - TURN, DL]), dur:1.1},                       // devant le stand, vers l'est (au premier plan : sans traîner)
-  {...arc([XS - TURN, ZD], TURN, Math.PI / 2, 0), dur:3.2},            // à droite, vers la rampe
-  {...line([XS, ZD], [XS, -6.2]), dur:3.4},                            // descente de la rampe, tout doucement
-  {...line([XS, -6.2], [XS, -14]), dur:2.5},                           // rue, hors champ
+  back(ARRIVE[5], 9, 'start'),                                         // recule vers l'est, derrière la file, en démarrant doucement
+  back(ARRIVE[4], 8),                                                  // contourne en reculant le bout de la file
+  back(ARRIVE[3], 4.5),                                                // recule le long de la promenade, devant la file
+  back(ARRIVE[2], 5),                                                  // braque, arrière vers la rampe
+  back(ARRIVE[1], 5.5),                                                // redescend la rampe en arrière, tout doucement
+  back(ARRIVE[0], 2.5),                                                // rue, hors champ
 ];
 const total = (segs) => segs.reduce((s, x) => s + x.dur, 0);
 export const TRUCK = {tIn:total(ARRIVE), tOut:total(LEAVE), park:PARK};
 
+// démarrage doux : accélère sur le premier tiers puis vitesse constante
+const START = 0.3, startEase = (u) => (u < START ? u * u / (2 * START) : u - START / 2) / (1 - START / 2);
 function follow(segs, m) {
   for (const sg of segs) {
     if (m < sg.dur) {
-      const u = m / sg.dur, k = sg.ease === 'out' ? 1 - (1 - u) * (1 - u) : sg.ease === 'in' ? u * u : u;
+      const u = m / sg.dur, k = sg.ease === 'out' ? 1 - (1 - u) * (1 - u) : sg.ease === 'in' ? u * u : sg.ease === 'start' ? startEase(u) : u;
       return sg.at(sg.len * k);
     }
     m -= sg.dur;
@@ -67,13 +70,13 @@ function follow(segs, m) {
 const yawOf = (dx, dz) => { let a = Math.atan2(-dz, dx); if (a <= -Math.PI + 1e-12) a += 2 * Math.PI; return Math.abs(a) < 1e-12 ? 0 : a; };
 
 /** Pose du camion m minutes après le début de la livraison, garé stay minutes :
- *  {x, y, z, yaw (rotation ry du moteur), pitch (capot levé si > 0), phase, visible}. */
+ *  {x, y, z, yaw (rotation ry du moteur), pitch (capot levé si > 0), phase, reverse (marche arrière), visible}. */
 export function truckPose(m, stay) {
   const {tIn, tOut} = TRUCK;
-  if (m >= tIn && m < tIn + stay) return {x:PARK[0], y:0, z:PARK[1], yaw:Math.PI, pitch:0, phase:'parked', visible:true};
+  if (m >= tIn && m < tIn + stay) return {x:PARK[0], y:0, z:PARK[1], yaw:Math.PI, pitch:0, phase:'parked', reverse:false, visible:true};
   const leave = m >= tIn + stay, [x, z, dx, dz] = leave ? follow(LEAVE, m - tIn - stay) : follow(ARRIVE, Math.max(0, m));
   const hf = rampHeight(x + dx * AXLE, z + dz * AXLE), hr = rampHeight(x - dx * AXLE, z - dz * AXLE);
-  return {x, z, y:(hf + hr) / 2, yaw:yawOf(dx, dz), pitch:Math.atan2(hf - hr, 2 * AXLE), phase:leave ? 'leave' : 'arrive', visible:!(leave && m >= tIn + stay + tOut)};
+  return {x, z, y:(hf + hr) / 2, yaw:yawOf(dx, dz), pitch:Math.atan2(hf - hr, 2 * AXLE), phase:leave ? 'leave' : 'arrive', reverse:leave, visible:!(leave && m >= tIn + stay + tOut)};
 }
 
 // repère local → monde (rotation ry autour du centre PIVOT, comme T.transform)
@@ -120,13 +123,31 @@ function build() {
   // arrière, les tranches s'arrêtent net au sommet du passage de roue (sans face de dessous, jamais vue d'en haut)
   // et un panneau de bas de caisse découpé en arc, sur chaque flanc, ferme le dessous (pas d'escalier à jour)
   const noBottom = (m) => ({...m, faces:m.faces.slice(0, 5)});      // 6e face de T.box : le dessous
+  const noFace = (m, k) => ({...m, faces:m.faces.filter((_, i) => i !== k)});
+  // face arrière des portes en carreaux (colonnes zs) : en bas, à hauteur des feux arrière, des carreaux étroits qui se
+  // trient bien avec eux ; au-dessus, un seul carreau par battant
+  const rearTiles = (x, zs, y0, cols, y1) => {
+    for (let i = 0; i + 1 < zs.length; i++) out.push(quad([x, y0, zs[i]], [x, y0, zs[i + 1]], [x, 0.82, zs[i + 1]], [x, 0.82, zs[i]], cols[i]));
+    const zm = zs[Math.floor(zs.length / 2)];
+    for (const [za, zb] of [[zs[0], zm], [zm, zs[zs.length - 1]]]) out.push(quad([x, 0.82, za], [x, 0.82, zb], [x, y1, zb], [x, y1, za], cols[0])); };
   let xa = Infinity, xb = -Infinity;
   for (let k = 0; k * P < XC - 1e-9; k++) {
     const a = k * P, m = a + P * 0.6, b = a + P;
+    // face arrière d'une tranche cachée par la précédente : retirée (pleine largeur, elle passerait devant les feux
+    // arrière au tri du peintre) ; la nervure garde ses deux bouts qui dépassent des flancs
+    // (la première tranche, derrière les portes, ne garde que les bords autour des portes, en carreaux)
+    const slice = (mesh) => { if (k === 0) {
+      for (const [za, zb] of [[z0, z0 + 0.05], [z1 - 0.05, z1]]) for (const [ya, yb] of [[0.42, 0.82], [0.82, 2.2]]) out.push(quad([0, ya, za], [0, ya, zb], [0, yb, zb], [0, yb, za], GRV));
+      for (const [ya, yb] of [[0.42, 0.45], [2.15, 2.2]]) out.push(quad([0, ya, z0 + 0.05], [0, ya, z1 - 0.05], [0, yb, z1 - 0.05], [0, yb, z0 + 0.05], GRV)); }
+      return {...mesh, faces:mesh.faces.filter((_, i) => i !== 2)}; };
+    const rib = (mesh) => { const [x, y] = mesh.verts[0], y2 = mesh.verts[2][1];
+      for (const [za, zb] of [[z0 - 0.03, z0], [z1, z1 + 0.03]]) for (let j = 0; j < 3; j++) { const ya = y + (y2 - y) * j / 3, yb = y + (y2 - y) * (j + 1) / 3;
+        out.push(quad([x, ya, za], [x, ya, zb], [x, yb, zb], [x, yb, za], RIB)); }
+      return {...mesh, faces:mesh.faces.filter((_, i) => i !== 2)}; };
     if (archMax(a, b, RX) > 0.42) {
-      out.push(noBottom(box([a, ARCH_TOP, z0], [m, 2.2, z1], GRV)), noBottom(box([m, ARCH_TOP, z0 - 0.03], [b, 2.2, z1 + 0.03], RIB)));
+      out.push(slice(noBottom(box([a, ARCH_TOP, z0], [m, 2.2, z1], GRV))), rib(noBottom(box([m, ARCH_TOP, z0 - 0.03], [b, 2.2, z1 + 0.03], RIB))));
       xa = Math.min(xa, a); xb = Math.max(xb, b);
-    } else out.push(box([a, 0.42, z0], [m, 2.2, z1], GRV), box([m, 0.42, z0 - 0.03], [b, 2.2, z1 + 0.03], RIB));
+    } else out.push(slice(box([a, 0.42, z0], [m, 2.2, z1], GRV)), rib(box([m, 0.42, z0 - 0.03], [b, 2.2, z1 + 0.03], RIB)));
     parts.ribs++;
   }
   const cut = []; for (let k = 0; k <= 10; k++) { const d = -0.395 + k * 0.079; cut.push([RX + d, 0.36 + Math.sqrt(0.16 - d * d)]); }
@@ -191,7 +212,8 @@ function build() {
     out.push(T.prism(circle(wx, WR, 0.19, 10), wz - 0.008, wz + 0.233, G), T.prism(circle(wx, WR, 0.07, 8), wz - 0.016, wz + 0.241, CHR)); }));
   out.push(box([xn, 0.3, z0 - 0.02], [xn + 0.08, 0.37, z1 + 0.02], CHR), box([-0.1, 0.3, z0], [0.02, 0.37, z1], CHR));
   // portes arrière : deux battants nervurés en bas, vitre à gauche
-  out.push(box([-0.02, 0.45, z0 + 0.05], [0, 2.15, z1 - 0.05], G), box([-0.03, 0.45, WID / 2 - 0.01], [-0.01, 2.15, WID / 2 + 0.01], DK), box([-0.04, 1.45, z0 + 0.3], [-0.02, 1.9, z0 + 0.8], GL));
+  out.push(noFace(box([-0.02, 0.45, z0 + 0.05], [0, 2.15, z1 - 0.05], G), 2), box([-0.03, 0.45, WID / 2 - 0.01], [-0.01, 2.15, WID / 2 + 0.01], DK), box([-0.04, 1.45, z0 + 0.3], [-0.02, 1.9, z0 + 0.8], GL));
+  rearTiles(-0.02, [z0 + 0.05, z0 + 0.14, WID / 2, z1 - 0.14, z1 - 0.05], 0.45, [G, G, G, G], 2.15);
   for (let zr = z0 + 0.12; zr < z1 - 0.1; zr += 0.15) if (Math.abs(zr + 0.025 - WID / 2) > 0.06) out.push(box([-0.05, 0.55, zr], [-0.02, 1.3, zr + 0.05], RIB));
   // étal : volet fermé pour rouler, relevé une fois garé (cagettes de citrons)
   const e = z1 + 0.03, xe = XC - 0.1;
@@ -200,16 +222,24 @@ function build() {
     quad([0.2, 2.15, e + 0.01], [xe + 0.05, 2.15, e + 0.01], [xe + 0.05, 2.95, e + 0.74], [0.2, 2.95, e + 0.74], '#2e9d5a')];
   for (let k = 0; k < 4; k++) { const cx = 0.32 + k * 0.62; open.push(box([cx, 1.0, e + 0.03], [cx + 0.5, 1.25, z1 + 0.5], '#c79a52'));
     for (let j = 0; j < 3; j++) open.push(box([cx + 0.05 + j * 0.15, 1.25, z1 + 0.15], [cx + 0.15 + j * 0.15, 1.33, z1 + 0.3], k === 2 ? '#e8a020' : '#f5d614')); }
-  return {body:out, shut, open, parts, shadow:[quad([-0.2, 0.012, -0.15], [xn + 0.2, 0.012, -0.15], [xn + 0.2, 0.012, z1 + 0.15], [-0.2, 0.012, z1 + 0.15], '#6a3a34')]};
+  // feux arrière dans les angles bas : feu rouge, feu de recul blanc au-dessus, allumé en marche arrière (halo compris)
+  const lamps = (lit) => [z0 - 0.01, z1 - 0.11].flatMap((zz) => {
+    const m = [box([-0.08, 0.47, zz], [-0.03, 0.6, zz + 0.12], '#b8241c'), box([-0.08, 0.62, zz], [-0.03, 0.77, zz + 0.12], lit ? '#ffffff' : '#dcdcd4')];
+    if (lit) { m[1] = {...m[1], faces:m[1].faces.map((f) => ({...f, e:true}))};
+      m.push({verts:[[-0.05, 0.57, zz - 0.05], [-0.05, 0.57, zz + 0.17], [-0.05, 0.83, zz + 0.17], [-0.05, 0.83, zz - 0.05], [-0.02, 0.7, zz + 0.06]],
+        faces:[{i:[0, 1, 2, 3], c:'#fff1b0', e:true, ci:4}]}); }     // halo, vu seulement de l'arrière
+    return m; });
+  parts.reverseLights = 2;
+  return {body:out, shut, open, parts, rearOff:lamps(false), rearOn:lamps(true), shadow:[quad([-0.2, 0.012, -0.15], [xn + 0.2, 0.012, -0.15], [xn + 0.2, 0.012, z1 + 0.15], [-0.2, 0.012, z1 + 0.15], '#6a3a34')]};
 }
 /** Maquette du camion dans son repère local (avant vers +x) : {body, shut, open, shadow, parts (décompte des éléments)}. */
 export function vanModel() { return cache || (cache = build()); }
 const place = (m, p) => T.transform(m, {pivot:PIVOT, rz:p.pitch, ry:p.yaw, t:[p.x - PIVOT[0], p.y, p.z - PIVOT[2]]});
 
-/** Maillages du camion à la pose p (truckPose) ; volet relevé une fois garé. */
+/** Maillages du camion à la pose p (truckPose) ; volet relevé une fois garé, feux de recul allumés en marche arrière. */
 export function vanMeshes(p, sunny) {
   vanModel();
-  const parts = [...cache.body, ...(p.phase === 'parked' ? cache.open : cache.shut), ...(sunny ? cache.shadow : [])];
+  const parts = [...cache.body, ...(p.phase === 'parked' ? cache.open : cache.shut), ...(p.reverse ? cache.rearOn : cache.rearOff), ...(sunny ? cache.shadow : [])];
   return parts.map((m) => place(m, p));
 }
 /** Rampe d'accès : pavés en rangées décalées sur la montée, le plateau et la descente, bordés de pierres de bordure.

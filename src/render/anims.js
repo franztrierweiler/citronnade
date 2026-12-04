@@ -673,6 +673,7 @@ export function createAnims(scene, rng) {
     if (p.visible) {
       meshes.push(...(sub ? vanMeshes(p, scene.sunny).map(repaint) : vanMeshes(p, scene.sunny)));
       const l = lettering(p, scene.project, scene.camF, scene.camPos, sub ? GROSSISTE : undefined); fixed.add(l); extras.push(l);
+      if (p.reverse && it.beep !== Math.floor(m / 2)) { it.beep = Math.floor(m / 2); soundHook?.('reverse'); } // bip de recul
     }
     // M. Ranvel descend côté stand, juste devant l'étal ouvert
     const u = m - TRUCK.tIn - 0.5, talk = BUB * (it.say.length + 1), door = [TRUCK.park[0] - 0.6, TRUCK.park[1] - 2.05], spot = [0.9, 4.6];
