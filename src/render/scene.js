@@ -11,6 +11,7 @@ import { drawCamille } from './camille.js';
 import { rampMeshes } from './truck.js';
 import { landingPath, mastMeshes, flagMeshes, flagMesh, postMeshes, postFlagTop, beachLife, lifeguardFlag, FLAG_COLOR, POST } from './drone-view.js';
 import { replacePlanters } from './planter.js';
+import { detailDecor, lampMesh, lodHidden } from './decor.js';
 import { phraseAt } from './phrases.js';
 
 import { CAMERA } from './camera.js';
@@ -225,13 +226,12 @@ export function createScene(canvas) {
   let view = cam; // caméra courante : celle du jeu, ou celle du drone pendant un vol
   const winFaces = [], seaFaces = []; M.forEach((m) => m.faces.forEach((f) => { if (f.c === V.win) winFaces.push(f); if (f.c === '#3a80b8' || f.c === '#3c84bc') seaFaces.push([f, f.c === '#3a80b8' ? 0 : 1]); }));
   const planters = replacePlanters(M); // jardinières fleuries à la place des caisses grises du décor
+  detailDecor(M); // bancs, poubelles, lampadaires, mâts, muret, escaliers et cabines détaillés (version simple au loin en vol)
   const ramp = rampMeshes(); // posée à plat sur les grandes dalles du sol : dessinée après le décor
   const seaLayer = createSeaLayer({T, cam, M, RW, RH, rng}); // vagues, moutons, ressac et reflets animés
   const lampHeads = [], lampMeshes = [];
-  for (const x of LAMPS_X) {
-    const z0 = LAMP_Z, z1 = LAMP_Z + 0.16;
-    lampMeshes.push(T.box([x - 0.08, 0, z0], [x + 0.08, 7.5, z1], '#f2f2f2'), T.box([x - 1.1, 7.4, z0], [x + 1.1, 7.5, z1], '#f2f2f2'));
-    for (const hx of [x - 1.05, x + 1.05]) { const h = T.box([hx - 0.2, 7.1, z0 - 0.05], [hx + 0.2, 7.4, z1 + 0.05], '#ffffff'); lampMeshes.push(h); lampHeads.push({mesh:h, pos:[hx, 7.2, LAMP_Z + 0.08]}); }
+  for (const x of LAMPS_X) { // vitres des lanternes allumées la nuit
+    const l = lampMesh(x, LAMP_Z + 0.08); lampMeshes.push(l.mesh, ...l.glass); l.glass.forEach((mesh, i) => lampHeads.push({mesh, pos:l.heads[i]}));
   }
   const extern = new Set(), overlays = new Set(), tops = new Set(), said = [], camille_ = {pos:[-1.3, 0, 4.3], h:31 * PX, px:31, draw:(gg) => drawCamille(gg, 'ready')};
   const meshes = new Set(); // maillages des animations (camion de M. Ranvel)
@@ -422,7 +422,7 @@ export function createScene(canvas) {
   }
   function flyDecor() {
     post = postMeshes(T);
-    const list = M.flatMap(sliceX).map((m) => {
+    const list = M.flatMap((m) => m.lod ? [m, ...m.lod] : sliceX(m)).map((m) => {
       if (m.verts.length !== 9 || !m.faces.every((f) => TREES.has(f.c)) || m.verts.some((v) => v[2] > -14)) return m;
       const bottom = Math.min(...m.verts.map((v) => v[1])), dy = hillTop(m.verts[8][2]) - 1 - bottom;
       return Math.abs(dy) < 0.5 ? m : {verts:m.verts.map((v) => [v[0], v[1] + dy, v[2]]), faces:m.faces};
@@ -441,7 +441,7 @@ export function createScene(canvas) {
     const out = [], [px, py, pz] = v.pos;
     for (const it of flyStatic) {
       const d = Math.max(1, Math.hypot(it.c[0] - px, it.c[1] - py, it.c[2] - pz) - it.r);
-      if ((it.r < 25 && d > FLY_FAR) || v.f * it.med / d < FLY_PX) continue;
+      if ((it.r < 25 && d > FLY_FAR) || v.f * it.med / d < FLY_PX || lodHidden(it.m, v.pos)) continue; // détaillé de près, d'origine au loin
       out.push(it.m);
     }
     return out;
