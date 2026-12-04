@@ -11,3 +11,4 @@
 - A10 : main.js passe `miniGame: false` à autoFlightDue → B3 branche l'état réel du mini-jeu. Vue drone floue (demi-résolution), sans nuages ni soleil : à améliorer en C (qualité) si le temps le permet.
 - A7 morpion : onTurn(turns) à chaque coup de Camille ; B3 répartit ~60 min. Sons : chalk() (A9) au coup, cards() pour les 7 familles, cheer() en fin de partie gagnée.
 - A5 Scrooble : onTurn(0..4) après chaque coup des voisins ; 36 min par appel.
+- Jour 1 (demande utilisateur) : M. Ranvel vient à pied, sans camion ni cagettes, se présente, raconte son métier et explique tout (commande avant 18 h, livraison 9 h, glace qui fond, citrons 3 jours) en 5 à 7 bulles ; offre seulement les 3 kg de glace (CDC §6). Dans anims.js (planDay, R_J1) — à faire après la fusion de B1/B3 et des répliques.
