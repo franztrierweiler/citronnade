@@ -477,10 +477,11 @@ export function createScene(canvas) {
     grid(300, 3300, 150, [10.55, 36, 62], -2.5, alt('#dcc79c', '#d8c398'));
     grid(-7000, 3300, 100, [62, 71.5], -2.5, () => '#b9a57c');
     grid(-7000, 3300, 100, [71.5, 73], -2.52, () => '#c9b68e');
-    grid(-1600, 600, 60, [73, 100, 145, 210, 300, 430], -2.55, alt('#3a80b8', '#3c84bc'), true);
-    grid(-7000, -1600, 300, [73, 145, 250, 430], -2.55, alt('#3a80b8', '#3c84bc'), true);
-    grid(600, 5000, 200, [73, 145, 250, 430], -2.55, alt('#3a80b8', '#3c84bc'), true);
-    grid(-7000, 5000, 400, [430, 700, 1200, 2000, 4000], -2.55, alt('#3a80b8', '#3c84bc'), true);
+    // mer : dalles de même taille sur 5 km (le brouillard, calculé par face, ne fait pas de marche entre deux tailles)
+    grid(-7000, -2000, 250, [73, 145, 250, 430], -2.55, alt('#3a80b8', '#3c84bc'), true);
+    grid(-2000, 3000, 80, [73, 100, 145, 210, 300, 430], -2.55, alt('#3a80b8', '#3c84bc'), true);
+    grid(3000, 5000, 250, [73, 145, 250, 430], -2.55, alt('#3a80b8', '#3c84bc'), true);
+    for (const [a, b, dx] of [[-7000, -2000, 500], [-2000, 3000, 125], [3000, 5000, 500]]) grid(a, b, dx, [430, 560, 720, 950, 1300, 2000, 4000], -2.55, alt('#3a80b8', '#3c84bc'), true);
     paintKey = null; // couleur de la mer du jour à la prochaine image
     return {verts, faces}; // un seul maillage : jamais écarté par sa taille
   }

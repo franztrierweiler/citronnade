@@ -90,7 +90,7 @@ export function createRenderer(W, H) {
     const faces = m.faces, N = D.N;
     for (let j = 0; j < faces.length; j++) {
       const fc = faces[j], fi = fc.i;
-      let nv = fi.length, behind = 0;
+      let nv = fi.length, behind = 0, front = 0;
       for (let a = 0; a < nv; a++) if (P[fi[a] * 3] !== P[fi[a] * 3]) behind++;
       if (behind === nv || (behind && noClip)) continue;
       // points de la face à l'écran dans Z (x, y, profondeur) ; face coupée au plan proche si un sommet est derrière
@@ -99,16 +99,17 @@ export function createRenderer(W, H) {
         let m2 = 0;
         for (let a = 0; a < nv; a++) {
           const p = fi[a] * 3, q = fi[a + 1 === nv ? 0 : a + 1] * 3, zp = C[p + 2], zq = C[q + 2];
-          if (zp >= NEAR) { Q[m2 * 3] = C[p]; Q[m2 * 3 + 1] = C[p + 1]; Q[m2 * 3 + 2] = zp; m2++; }
+          if (zp >= NEAR) { Q[m2 * 3] = C[p]; Q[m2 * 3 + 1] = C[p + 1]; Q[m2 * 3 + 2] = zp; m2++; front += zp; }
           if ((zp >= NEAR) !== (zq >= NEAR)) { const t = (NEAR - zp) / (zq - zp); Q[m2 * 3] = C[p] + (C[q] - C[p]) * t; Q[m2 * 3 + 1] = C[p + 1] + (C[q + 1] - C[p + 1]) * t; Q[m2 * 3 + 2] = NEAR; m2++; }
         }
         if (m2 < 3) continue;
         for (let a = 0; a < m2; a++) { const z = Q[a * 3 + 2]; Z[a * 3] = half + f * Q[a * 3] / z; Z[a * 3 + 1] = halfH - f * Q[a * 3 + 1] / z; Z[a * 3 + 2] = z; }
-        nv = m2;
+        front /= nv - behind; nv = m2;
       }
       let depth = 0, ar = 0;
       for (let a = 0; a < nv; a++) { const q = (a + 1 === nv ? 0 : a + 1) * 3; depth += Z[a * 3 + 2]; ar += Z[a * 3] * Z[q + 1] - Z[q] * Z[a * 3 + 1]; }
       if (minArea && Math.abs(ar) < 2 * minArea) continue; // moins de minArea pixels
+      if (behind) depth = front * nv; // face coupée : profondeur (tri, brouillard) de ses sommets devant la caméra
       const w = fi[0] * 3, tx = px - v[w], ty = py - v[w + 1], tz = pz - v[w + 2];
       let nx = N[j * 3], ny = N[j * 3 + 1], nz = N[j * 3 + 2];
       const s = nx * tx + ny * ty + nz * tz;
