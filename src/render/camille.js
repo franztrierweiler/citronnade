@@ -115,6 +115,10 @@ function rawTargets(pose, k, m, o = {}) {
       if (o.food === 'pasta') return {L:[1.9, T - 1], R:[R[0] + 0.5, R[1]], props:[onTable('bowl', 2.3, T - 1), inR('fork', 0, 0)]};
       return {L:[0.3, T], R, props:[inR('sandwich', 0, -0.4)]}; }
     case 'phone': return {L:[-0.9, -22.6], R:[0.9, -22.8], props:[inR('phone', -0.9, -0.8), at('chat', 5.2, -33.5)], down:true};
+    // ---------- tour en skate (skate.js) ----------
+    case 'skate': { const w = 0.7 * s(m * 3); return {L:[-9.4, -19.4 + w], R:[9.4, -19.4 - w], props:[]}; } // bras écartés, en équilibre
+    case 'walk': { const w = 1.3 * s(m * 12); return {L:[-4.6 + w, -14.3], R:[4.6 + w, -14.3], props:[]}; }
+    case 'chat': return {L:[-4.6, -14.3], R:[6.6 + 0.6 * s(m * 6), -20.5 - 0.4 * Math.abs(s(m * 6))], props:[]}; // il parle en faisant des gestes
     default: return {L:[0.5 + 0.2 * s(m * 2), T + 0.2], R:[6.5, T - 0.3 * Math.abs(s(m * 6))], props:[]}; // 'ready' : tapote la table
   }
 }
@@ -239,6 +243,36 @@ function capShape(g, x, y, sc, a) {
   g.restore();
 }
 
+// ---------- tour en skate : casque, planche, Camille sur son skate ----------
+export const HELMET = '#2f6fd0', DECK = '#e8572a';
+/** Casque de vélo arrondi (calotte bleue, bande blanche, aérations), centré en (x, y) au niveau du front. */
+export function helmetShape(g, x, y, sc = 1) {
+  g.save(); g.translate(x, y); g.scale(sc, sc);
+  g.fillStyle = HELMET; g.beginPath(); g.ellipse(0, 0, 4.1, 4.3, 0, Math.PI, 0); g.closePath(); g.fill();
+  g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(0, 0, 1.3, 4.3, 0, Math.PI, 0); g.closePath(); g.fill();
+  rrect(g, -4.3, -0.7, 8.6, 1.2, 0.6, shade(HELMET, 0.75));
+  for (const dx of [-2.6, 2.6]) ell(g, dx, -2.4, 0.55, 0.9, shade(HELMET, 0.6));
+  g.restore();
+}
+/** Planche vue de côté, roues au sol en y : plateau arrondi, grip noir, trucks, roues qui tournent (roll). */
+export function skateBoard(g, x, y, roll = 0) {
+  rrect(g, x - 9, y - 3.6, 18, 1.4, 0.7, DECK); P(g, x - 8.4, y - 3.6, 16.8, 0.45, '#2b2b2b');
+  for (const wx of [-5.6, 5.6]) {
+    P(g, x + wx - 1.2, y - 2.3, 2.4, 0.6, '#9aa0a6');
+    ell(g, x + wx, y - 1, 1.05, 1.05, '#f0ead0');
+    P(g, x + wx + 0.75 * Math.cos(roll * 6) - 0.2, y - 1 + 0.75 * Math.sin(roll * 6) - 0.2, 0.4, 0.4, '#b9b29a');
+  }
+}
+/** Camille loin de sa table : mode 'ride' (il roule), 'stop' (arrêté sur sa planche, il discute), 'walk' ou 'stand' (à pied) ;
+ *  dir = 1 vers la droite de l'écran, -1 vers la gauche ; helmet : casque sur la tête. */
+export function drawCamilleRide(g, mode, m, dir = 1, helmet = true) {
+  g.save(); if (dir < 0) g.scale(-1, 1);
+  if (mode === 'ride' || mode === 'stop') { skateBoard(g, 0, 0, mode === 'ride' ? m : 0); g.translate(0, -2.4); }
+  if (mode === 'walk') g.translate(0, -0.6 * Math.abs(Math.sin(m * 12)));
+  drawCamille(g, mode === 'ride' ? 'skate' : mode === 'stop' ? 'chat' : 'walk', 0, m, null, null, {ground:true, helmet});
+  g.restore();
+}
+
 /** Repas de midi à la minute m d'après le plan des gestes (planGestures) : {food, on:'hand'|'table'} entre la première
  *  et la dernière bouchée (posé sur la table quand il sert un client ou fait autre chose), sinon null. */
 export function mealAt(plan, m) {
@@ -275,7 +309,7 @@ function arm(g, s, hand, left) {
 export function drawCamille(g, pose, k = 0, m = 0, food = null, meal = null, gs = null) {
   const by = 0, cx = 0, h = 31, y0 = by - h, hy = y0 + 4.4, x = cx - 5, y1 = y0 + 8.6, y2 = y1 + 8, y3 = y2 + 4;
   if (gs && gs.stand !== undefined) lift = LIFT[gs.stand] || 0;
-  g.save(); g.translate(0, -lift);
+  g.save(); g.translate(0, gs?.ground ? 0 : -lift); // ground : loin du stand, pas de caisse sous les pieds
   const o = {food, item:gs?.item, qty:gs?.qty};
   const t = poseTargets(pose, k, m, o, gs?.from, gs && gs.t0 !== undefined ? m - gs.t0 : Infinity), sk = SK, hair = HAIR;
   // jambes, chaussettes, baskets
@@ -300,6 +334,7 @@ export function drawCamille(g, pose, k = 0, m = 0, food = null, meal = null, gs 
     ell(g, cx - 1.2, hyy - 2.6, 1.2, 0.7, shade(hair, 1.15));
   }
   if (t.cap !== undefined) capShape(g, cx, hyy - 1.7, 1, t.cap * 0.3);
+  if (gs?.helmet) helmetShape(g, cx, hyy - 0.2, 1);
   // repas posé sur la table, objets posés, bras, puis objets tenus
   if (meal && meal.on === 'table' && pose !== 'eat') mealOnTable(g, meal.food);
   for (const d of t.props) if (d.under) prop(g, d, d.x, d.y);
