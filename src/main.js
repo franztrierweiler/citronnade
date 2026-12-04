@@ -3,7 +3,7 @@
 // Parcours rapide : ?parcours=1 (bouton sur l'écran titre), &depuis=N pour n'en voir que la fin. Partie neuve : ?seed=N impose la graine.
 // Règles dans src/sim/ ; enchaînement d'une journée dans src/flow.js ; horloge dans src/clock.js.
 import { createScene } from './render/scene.js';
-import { createAnims } from './render/anims.js';
+import { createAnims, priceText, MINI_WALK } from './render/anims.js';
 import { initialState, newSummer, finalScore, placeOrder } from './sim/game.js';
 import { adviseOrder, eveningChecklist, orderReminderDue } from './sim/advisor.js';
 import { PROFILES } from './sim/strategies.js';
@@ -15,7 +15,7 @@ import { createPhone } from './ui/phone.js';
 import * as P from './ui/panels.js';
 import { createAudio } from './audio.js';
 import { step, nightEnd, TIMES } from './clock.js';
-import { openDay, closeDay, liveView, planState, slateZoomer, priceStep, slateOpen, adviceRefusal, afterBankruptcy } from './flow.js';
+import { openDay, closeDay, liveView, planState, slateZoomer, priceStep, slateOpen, adviceRefusal, afterBankruptcy, resimulate } from './flow.js';
 import { createToastQueue, toastText, toastLines, notifHtml, adviceIntro, primeurAck } from './ui/toasts.js';
 import { showCarnet } from './ui/carnet.js';
 import { showBI } from './ui/bi.js';
@@ -28,6 +28,10 @@ import { eveningNews, suggestionContext, suggestionSteps } from './flow.js';
 import { nextSuggestion } from './sim/suggest.js';
 import { isSpecial, specialComparison } from './sim/special.js';
 import { slateText } from './render/anims.js';
+import { invitationFor, miniSession, BIG_GAMES, MINI_MINUTES, INVITES } from './sim/grey.js';
+import { showScrooble } from './games/scrooble-ui.js';
+import { showFamilles } from './games/familles-ui.js';
+import { showMorpion } from './games/morpion-ui.js';
 
 const q = new URLSearchParams(location.search), ui = document.getElementById('ui');
 const showError = (msg) => { const p = document.createElement('pre'); p.className = 'error'; p.textContent = msg; ui.appendChild(p); };
@@ -72,7 +76,7 @@ toastEl.addEventListener('click', () => { toasts.dismiss(); toastEl.hidden = tru
 // Tout message attend la fermeture des panneaux ; téléphone ouvert au moment de l'afficher : bip et geste sans bandeau.
 phone.onMessage((from, lines) => toasts.push({ from, text: toastText(lines), lines: toastLines(lines) }));
 function stepToasts(now) {
-  const s = toasts.step(now, panelOpen || zoomWait || tour.active || userPause);
+  const s = toasts.step(now, panelOpen || zoomWait || tour.active || userPause || mini?.phase === 'play');
   if (s.started) {
     if (!phone.isOpen) {
       toastEl.innerHTML = notifHtml(s.started); // notification de téléphone (messagerie Papote), texte échappé
@@ -158,7 +162,7 @@ ctrl.addEventListener('click', (e) => {
 
 // ---------- vue drone : bouton, vol automatique au plus une fois par 2 heures de jeu ; un toucher l'abrège ----------
 let lastFlight = 0, flights = 0;
-const flightBlocked = () => !today || parcoursOn || zoomWait || anims.zooming || panelOpen || userPause || tour.active || portrait.matches;
+const flightBlocked = () => !today || parcoursOn || zoomWait || anims.zooming || panelOpen || userPause || tour.active || portrait.matches || miniBusy();
 function startFlight(kind) {
   lastFlight = clock.minute; flights++;
   scene.fly(flightPath(kind, game.day));
@@ -170,7 +174,7 @@ function stepFlight() {
   audio.drone(scene.flying);
   if (scene.flying) { if (flightBlocked()) scene.land(); return; } // plan rapproché, panneau, pause : retour à la vue de jeu
   if (today && autoFlightDue({ minute: clock.minute, lastFlight, zooming: zoomWait || anims.zooming, panelOpen: panelOpen || phone.isOpen,
-    paused: userPause || portrait.matches, tourActive: tour.active, miniGame: false, parcours: parcoursOn, night }))
+    paused: userPause || portrait.matches, tourActive: tour.active, miniGame: miniBusy(), parcours: parcoursOn, night }))
     startFlight(flightKind(flights));
 }
 canvas.addEventListener('pointerdown', () => scene.land());
@@ -244,10 +248,11 @@ document.addEventListener('visibilitychange', () => { last = 0; }); // retour d'
 function frame(now) {
   const dt = last ? now - last : 0;
   last = now;
-  clock.speed = night ? 6 : fast ? 4 : 1;
-  clock.paused = userPause || zoomWait || panelOpen || tour.active || portrait.matches;
+  clock.speed = night ? 6 : fast && !mini ? 4 : 1; // avance rapide hors mini-jeu
+  clock.paused = userPause || zoomWait || panelOpen || tour.active || portrait.matches || asking || mini?.phase === 'play';
   const prev = clock.minute;
   clock = step(clock, dt);
+  stepMini(dt);
   if (today) {
     const z = anims.update(clock.minute);
     if (z && !zoomWait) { zoomWait = true; z.then(() => { zoomWait = false; }); }
@@ -263,6 +268,133 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// ---------- jours gris : invitations et mini-jeux (Scrooble, 7 familles, morpion) ----------
+// L'invitation arrive à son heure (message, ou l'enfant sous l'auvent) ; horloge arrêtée pendant la question.
+// Scrooble et 7 familles : Camille part (MINI_WALK minutes), stand fermé, partie (horloge poussée par les tours), retour.
+// Morpion : stand ouvert, partie à l'ardoise ; le prochain client l'interrompt ; la famille de l'enfant achète 3 verres.
+let invite = null, mini = null, asking = false;
+const miniBusy = () => asking || !!mini;
+const MINI_RATE = 45; // minutes de jeu par seconde réelle quand un tour pousse l'horloge
+const miniBar = document.createElement('div');
+miniBar.className = 'mini-bar'; miniBar.hidden = true;
+miniBar.innerHTML = '<span class="mini-clock"></span><span class="mini-msg" hidden></span><button type="button" class="btn mini-stop" hidden>Rouvrir le stand</button>';
+ui.appendChild(miniBar);
+miniBar.querySelector('.mini-stop').addEventListener('click', () => mini?.promise?.close());
+const clockText = (m) => `${9 + Math.floor(m / 60)} h ${String(Math.floor(m % 60)).padStart(2, '0')}`;
+const SHOW = { scrooble: showScrooble, familles: showFamilles, morpion: showMorpion };
+const ASK = {
+  scrooble: 'Les voisins d’en face t’invitent au Scrooble. Ton stand sera fermé pendant la partie.',
+  familles: 'La famille de la cabine voisine t’invite aux 7 familles. Ton stand sera fermé pendant la partie.',
+  morpion: 'Un enfant s’abrite de la pluie sous ton auvent : « On fait un morpion sur ton ardoise ? »',
+};
+
+// changement en cours de journée (fermeture, visites) : journée resimulée depuis le matin, animations replanifiées
+function changeDay(change) {
+  const r = resimulate(today, game, clock.minute, change);
+  today = r.day; game = r.state;
+  replan();
+  refreshHud(true);
+}
+
+async function offer(inv) {
+  asking = true;
+  const kind = inv.game;
+  if (kind === 'morpion') anims.mini({ kind, ask: true, from: clock.minute });
+  else phone.message(inv.from, inv.lines);
+  await wait(1500); // le message (ou la question de l'enfant) d'abord
+  const yes = await P.confirmBox(ui, ASK[kind], kind === 'morpion' ? 'D’accord !' : 'J’y vais !', 'Non merci');
+  asking = false;
+  if (!today) return;
+  game = { ...game, invites: [...(game.invites ?? []), { day: game.day, game: kind, accepted: yes }] };
+  if (!yes) { anims.mini(null); return; }
+  const from = clock.minute;
+  mini = { kind, from, phase: 'walk', pending: 0, promise: null, until: null, closedFrom: null,
+    session: miniSession(kind, from, { slots: game.weather[game.day - 1].slots, timeline: today.result.timeline }) };
+  if (kind === 'morpion') { openGame(); return; }
+  mini.closedFrom = Math.floor(from) + 1; // stand fermé dès le départ de Camille, jusqu'à son retour (prévu, puis réel)
+  changeDay({ closed: { from: mini.closedFrom, to: Math.min(TIMES.close, mini.closedFrom + 2 * MINI_WALK + MINI_MINUTES[kind]) } });
+  anims.mini({ kind, from, back: null });
+}
+
+function openGame() {
+  const kind = mini.kind, session = mini.session;
+  mini.phase = 'play';
+  if (kind === 'morpion') anims.mini({ kind, from: clock.minute, to: null });
+  miniBar.className = `mini-bar ${kind}`; miniBar.hidden = false;
+  miniBar.querySelector('.mini-msg').hidden = true; miniBar.querySelector('.mini-stop').hidden = true;
+  const onTurn = (a, b) => {
+    if (mini?.session !== session) return;
+    mini.pending += session.turn(kind === 'scrooble' ? { turn: a } : kind === 'familles' ? { turns: a, posed: b } : { turns: a });
+    if (kind === 'morpion') audio.chalk(); else if (kind === 'familles') audio.cards();
+  };
+  const p = SHOW[kind](ui, { seed: game.seed * 100 + game.day, onTurn });
+  mini.promise = p;
+  p.then((r) => { if (mini?.session === session) endGame(r); });
+}
+
+function endGame(r) {
+  const kind = mini.kind, now = clock.minute;
+  mini.session.end(); mini.phase = 'back'; mini.pending = 0;
+  miniBar.hidden = true;
+  if (r.finished && (kind !== 'morpion' || r.camilleWon)) audio.cheer();
+  if (BIG_GAMES.includes(kind)) {
+    if (r.turns > 0) game = { ...game, loyal: [...(game.loyal ?? []), { who: kind, used: false }] }; // clients fidèles au prochain beau jour
+    const back = Math.max(now, mini.from + MINI_WALK);
+    changeDay({ closed: { from: mini.closedFrom, to: Math.min(TIMES.close, Math.floor(back) + MINI_WALK + 1) } });
+    anims.mini({ kind, from: mini.from, back });
+    mini.until = back + MINI_WALK;
+  } else {
+    if (r.turns > 0 && now < TIMES.close - 3) changeDay({ visits: [{ t: Math.floor(now) + 2, qty: 3, who: 'morpion' }] });
+    anims.mini({ kind, from: mini.from, to: now, result: r.finished ? r.winner : 'stop' });
+    mini.until = now + 6; // l'enfant lève les bras ou dit au revoir, puis Camille réécrit son prix
+  }
+}
+
+function finishMini() {
+  const kind = mini.kind;
+  mini = null;
+  anims.mini(null);
+  if (kind === 'morpion' && !night && slateReady()) anims.zoom('slate', priceText(game.price));
+}
+
+// à chaque image : invitation à son heure ; partie : horloge poussée par les tours, éclaircie, client ; retour de Camille
+const DT_CAP = 100;
+function stepMini(dt) {
+  if (!today || parcoursOn) return;
+  if (invite && !invite.sent && !mini && !asking && clock.minute >= invite.at && clock.minute < TIMES.checklist
+    && !panelOpen && !zoomWait && !anims.zooming && !tour.active && !userPause && !night) {
+    invite.sent = true;
+    offer(invite);
+  }
+  if (!mini) return;
+  if (mini.phase === 'walk' && clock.minute >= mini.from + MINI_WALK) openGame();
+  else if (mini.phase === 'play') {
+    if (mini.pending > 0 && clock.target !== null && clock.minute < clock.target && !userPause && !portrait.matches) {
+      const inc = Math.min(mini.pending, Math.min(DT_CAP, dt) / 1000 * MINI_RATE, clock.target - clock.minute);
+      mini.pending -= inc;
+      clock = { ...clock, minute: clock.minute + inc, reached: clock.minute + inc >= clock.target };
+    }
+    for (const e of mini.session.tick(clock.minute)) {
+      if (e === 'client') { mini.promise.interrupt?.(); P.notice(ui, 'Un client arrive : la partie s’arrête !'); }
+      if (e === 'clearing') { // éclaircie : Camille peut arrêter pour rouvrir le stand
+        audio.beep();
+        const msg = miniBar.querySelector('.mini-msg');
+        msg.textContent = 'Mamie : « Le soleil revient sur la digue ! »'; msg.hidden = false;
+        miniBar.querySelector('.mini-stop').hidden = false;
+      }
+    }
+    miniBar.querySelector('.mini-clock').textContent = clockText(clock.minute);
+  } else if (mini.phase === 'back' && clock.minute >= mini.until) finishMini();
+}
+
+// la soirée attend la fin ou l'arrêt de la partie (et la réponse à une invitation)
+const miniPlayed = () => until(() => !asking && (!mini || mini.phase === 'back'));
+// 21 h : partie fermée, Camille revient aussitôt
+async function closeMini() {
+  if (mini?.phase === 'play') { mini.promise.close(); await wait(0); }
+  if (mini) finishMini();
+}
 
 // ---------- soirée ----------
 const ordered = (o) => o.lemonsKg + o.sugarKg + o.iceKg + o.cups100 > 0;
@@ -342,6 +474,7 @@ function beginDay(state) {
   clock = { ...clock, minute: 0, target: null };
   lastFlight = 0; flights = 0;
   resetDayB1();
+  invite = parcoursOn ? null : invitationFor(game, game.day); mini = null; anims.mini(null); miniBar.hidden = true;
   replan();
   refreshHud(true);
   helpBtn.hidden = parcoursOn;
@@ -359,14 +492,16 @@ async function playDay() {
   await runTo(TIMES.checklist - 30);
   if (!final) postNews();
   await runTo(TIMES.checklist);
-  if (!final) checklist(true);
+  if (!final) miniPlayed().then(() => checklist(true)); // liste du soir après la partie en cours (rien par-dessus le mini-jeu)
   await runTo(TIMES.evening);
+  await miniPlayed(); // la soirée attend la fin ou l'arrêt du mini-jeu
   if (!final) await evening(true);
   await runTo(TIMES.reminder);
   if (!final && orderReminderDue(clock.minute, flags.ordered, flags.validated)) { phone.vibrate(); reorder.hidden = false; }
   await runTo(TIMES.orderClose);
   reorder.hidden = true;
   await runTo(TIMES.close);
+  await closeMini(); // 21 h : le mini-jeu encore ouvert est fermé
   night = true; // n° 100 : Camille plie le stand ; la nuit tombe
   await runTo(nightEnd(game.day));
   night = false;
@@ -378,8 +513,7 @@ async function playDay() {
   panelOpen = true;
   const report = c.state.history[c.state.history.length - 1];
   await P.showReport(ui, report, { comparison: specialComparison(c.state.history, report.day) });
-  for (const m of c.state.messages.slice(before)) phone.message(m.from, m.text.split('
-'));
+  for (const m of c.state.messages.slice(before)) phone.message(m.from, m.text.split('\n'));
   if (c.bankrupt) {
     const b = afterBankruptcy(await P.showBankruptcy(ui, c.reasons), c.state, storage);
     if (b.notice) P.notice(ui, b.notice, 6000);
@@ -570,5 +704,8 @@ async function start() {
 }
 
 // accès en lecture pour les vérifications (console, navigateur piloté)
-globalThis.citronnade = { get state() { return game; }, get today() { return today; }, get minute() { return clock.minute; } };
+globalThis.citronnade = { get state() { return game; }, get today() { return today; }, get minute() { return clock.minute; },
+  get mini() { return mini && { kind: mini.kind, phase: mini.phase }; }, get invitation() { return invite; },
+  // vérification : invitation tout de suite (jeu 'scrooble', 'familles' ou 'morpion')
+  invite(kind) { if (today && !parcoursOn && !mini && !asking) offer({ game: kind, at: clock.minute, ...INVITES[kind], sent: true }); } };
 start();

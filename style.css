@@ -509,3 +509,13 @@ html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family
 .special-warn { color: #b8312f; }
 .msg small.advice-qty { color: #1f6b3e; font-weight: 700; }
 .report .special-cmp { margin: 0.5em 0 0; font-weight: 700; color: #b8312f; }
+/* jours gris : heure et éclaircie pendant un mini-jeu, là où chaque jeu laisse de la place */
+.mini-bar { position: absolute; left: 50%; transform: translateX(-50%); z-index: 9; display: flex; align-items: center; gap: 0.8em;
+  padding: 0.35em 1em; border-radius: 1.2em; background: var(--panel2); color: var(--ink); font-weight: 700; white-space: nowrap; }
+.mini-bar.scrooble { bottom: 0.5em; }
+.mini-bar.familles { top: 1.2em; }
+.mini-bar.morpion { top: 4.6em; right: 0.4em; left: auto; transform: none; }
+.mini-bar[hidden], .mini-bar [hidden] { display: none; }
+.mini-clock { color: var(--gold); font-size: 1.1em; font-variant-numeric: tabular-nums; }
+.mini-msg { font-weight: 600; }
+.mini-bar .btn { padding: 0.3em 1em; }
