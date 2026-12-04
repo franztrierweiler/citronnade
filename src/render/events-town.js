@@ -10,6 +10,8 @@ import { registerAnimations, moduleRng } from './registry.js';
 import { eventsOn, summerEvents } from '../sim/events.js';
 import { invitationFor, MINI_MINUTES } from '../sim/grey.js';
 import { frameFlight } from './drone-view.js';
+import { rainGear } from './people.js';
+import { strHash } from './registry.js';
 import * as ART from './events-town-art.js';
 
 export const TOWN_N = {glacier:68, rappeur:210, rallye:239, trampolines:214, dickey:267, tournage:240, braderie:171, concert:232, cirque:211,
@@ -200,7 +202,7 @@ const S = {
     for (let i = 0; i < 3; i++) { const p = [4 + i * 3.5, 0, 10.1]; actors.push({id:'pa' + i, look:crowdLook(i + 2), kf:[[0, ...p], [it.dur, ...p]], back:true, dry:true}); }
     const lines = [];
     for (let t = 25; t < it.dur - 10; t += 80) lines.push({t, dur:6, who:'k10', text:TOWN_TX.trampo, dry:true});
-    return {actors, props, lines, sounds:[], flashes:[], wet:it.wet};
+    return {actors, props, lines, sounds:[], flashes:[]};
   },
   dickey(it) { return visitorScript(it, L.dickey, [{id:'k', look:kidLook(1), spot:[1.6, 4.5]}, {id:'k2', look:kidLook(4), spot:[2.4, 4.9]}]); },
   tournage(it) { // barrières le long du muret, caméra, réalisateur ; prises successives : « Action ! » puis « Coupez ! »
@@ -373,7 +375,7 @@ const slotOf = (m) => Math.min(2, Math.max(0, Math.floor(m / 240)));
  * {actors:[{id, look, x, y, z, walk, back, cup, flip, clap, bend, bounce}], props:[{kind, pos, …}], says:[{who, text}], sound, flashes:[{who, k}], cam}.
  */
 export function townPose(it, m) {
-  const sc = scriptOf(it), abs = it.t + m, wet = sc.wet && sc.wet[slotOf(abs)];
+  const sc = scriptOf(it), abs = it.t + m, wet = !!it.wet?.[slotOf(abs)];
   const actors = [], props = [], says = [], flashes = [];
   for (const a of sc.actors) {
     if (a.dry && wet) continue;
@@ -405,7 +407,7 @@ export function townPose(it, m) {
   for (const f of sc.flashes) if (m >= f.t && m < f.t + 0.5) flashes.push({who:f.who, k:(m - f.t) / 0.5});
   let cam = null;
   if (sc.camKf) { const p = keyAt(sc.camKf, m); if (p) cam = {x:p.x, z:p.z, mode:p.walk ? 'walk' : 'sea', dir:1}; }
-  return {actors, props, says, sound, soundKey:sound && sc.sounds.findIndex((s) => m >= s.t && m < s.t + 0.6), flashes, cam};
+  return {actors, props, says, wet, sound, soundKey:sound && sc.sounds.findIndex((s) => m >= s.t && m < s.t + 0.6), flashes, cam};
 }
 
 // ---------- plan ----------
@@ -440,8 +442,9 @@ export function planTown(day, state, ctx) {
   const wet = (state.weather?.[day - 1]?.slots ?? []).map((s) => !!s.rain);
   // première minute sèche à partir de t (sinon t) pour un spectacle en plein air de durée dur
   const dry = (t, dur, last) => { for (let u = t; u <= last; u += 10) if (!rainAt(u) && !rainAt(u + dur)) return u; return t; };
-  // créneaux occupés devant le stand : camion de M. Ranvel (livraisons), partie d'un jour gris
-  const busy = (ctx.items || []).filter((x) => x.n === 72).map((x) => [x.t, x.t + x.dur]);
+  // créneaux occupés devant le stand : camion de M. Ranvel, visiteurs déjà planifiés, partie d'un jour gris ;
+  // visiteurs de préférence avant la liste du soir (450 : téléphone, puis panneau de la soirée)
+  const busy = (ctx.items || []).filter((x) => x.n === 72 || x.steps).map((x) => [x.t, x.t + x.dur]);
   const inv = state.parcours ? null : invitationFor(state, day);
   if (inv) busy.push([inv.at - 10, inv.at + (MINI_MINUTES[inv.game] ?? 120) + 10]);
   // créneau libre le plus proche de t dans [lo, hi] ; sinon, après les créneaux occupés
@@ -454,9 +457,10 @@ export function planTown(day, state, ctx) {
   const items = [];
   const visitor = (kind, [lo, hi], steps, extra = {}) => {
     const dur = ctx.visitDur ? ctx.visitDur(steps) : 2 * VISIT + steps.length * BUB;
+    hi = Math.max(lo, Math.min(hi, 445 - dur));
     let t = ctx.reserve(free(pick(lo, hi), dur, lo, hi), dur);
     if (t + dur > CLOSE) t = Math.max(30, CLOSE - dur - 1);
-    const it = {n:TOWN_N[kind], kind, t, dur, steps, visit:VISIT, bub:BUB, ...extra};
+    const it = {n:TOWN_N[kind], kind, t, dur, steps, visit:VISIT, bub:BUB, wet, ...extra};
     items.push(it); busy.push([t, t + dur]);
     return it;
   };
@@ -471,7 +475,7 @@ export function planTown(day, state, ctx) {
         items.push({n:239, kind, t:dry(pick(300, 400), 40, 560), dur:40, cars});
         break;
       }
-      case 'trampolines': items.push({n:214, kind, t:30, dur:570, wet, first:eventsOn(seed, day - 1).every((e) => e.id !== 'dickey')}); break;
+      case 'trampolines': items.push({n:214, kind, t:30, dur:570, first:eventsOn(seed, day - 1).every((e) => e.id !== 'dickey')}); break;
       case 'dickey': visitor(kind, [50, 160], TOWN_TX.dickey); break;
       case 'tournage': items.push({n:240, kind, t:dry(pick(120, 300), 84, 500), dur:84}); break;
       case 'braderie': items.push({n:171, kind, t:20, dur:620}); break;
@@ -493,6 +497,7 @@ export function planTown(day, state, ctx) {
       case 'adieu': items.push({n:201, kind, t:CLOSE, dur:110, bub:BUB}); break;
     }
   }
+  for (const it of items) it.wet = wet; // tranches de pluie : cirés (dessin), enfants des trampolines à l'abri
   // l'enfant du journal passe plus tard : l'item du passant couvre jusque-là
   for (const it of items) if (it.kind === 'journal') it.dur = Math.max(it.dur, Math.min(CLOSE - it.t, it.kidT - it.t + 30));
   return items;
@@ -513,8 +518,8 @@ export function drawTown(it, m, api) {
   const f = townPose(it, m), heads = new Map(), day = api.day?.() ?? 0;
   for (const p of f.props) { const s = ART.prop(p); if (s && onScreen(api, s)) api.sprite(s, true); }
   for (const a of f.actors) {
-    const key = `town${day}-${it.kind}-${Math.round(it.t)}-${a.id}`;
-    const spr = api.actor(key, () => ART.townPerson(api.art, a.look, key));
+    const key = `town${day}-${it.kind}-${Math.round(it.t)}-${a.id}${f.wet ? '-w' : ''}`; // sous la pluie : ciré, capuche ou parapluie
+    const spr = api.actor(key, () => ART.townPerson(api.art, f.wet && !a.look.kind ? {...a.look, gear:rainGear(strHash(key))} : a.look, key));
     spr.pos = [a.x, a.y, a.z];
     Object.assign(spr.o, {walk:a.walk, back:a.back, cup:a.cup, clapping:a.clap, bend:a.bend, sway:a.sway, carry:a.carry, bag:a.bag, flip:a.flip});
     heads.set(a.id, [a.x, a.y + spr.h + 0.35, a.z]);
@@ -537,7 +542,10 @@ export function drawTown(it, m, api) {
 }
 
 /** Vol du drone qui cadre l'événement : trampolines (premier jour, bien visibles d'en haut), défilé, procession et bateau. */
+const CLOSE_UP = {from:[-6.5, 3.6, -3.2], fov:46, hold:8};
 export function townFlight(it, m) {
+  // visiteur au stand : plan rapproché sur la table pendant la conversation (il écarte aussi le prochain survol automatique)
+  if (VIS_KINDS.has(it.kind) && m >= it.visit - 3 && m < it.visit + (it.hold || 0) + (it.steps.length - 1) * it.bub) return {...frameFlight([0, 1.1, 3.7], CLOSE_UP), bubbles:true};
   if (it.kind === 'trampolines' && it.first && m >= 90 && m < 100) return frameFlight([8, SAND, 22.5], {dist:34, height:16, hold:5});
   if (it.kind === 'rallye' && m >= 9 && m < 12) return frameFlight([12, 0.6, ROAD], {dist:30, height:12, hold:5});
   if (it.kind === 'procession' && m >= 21 && m < 24) return frameFlight([9, 0, 60], {from:[2, 20, 2], dist:50, height:18, hold:5});

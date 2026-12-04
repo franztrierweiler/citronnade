@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
-import { planTown, townPose, townTexts, townKindsOn, mascotDay, drawTown, TOWN_N } from '../src/render/events-town.js';
+import { planTown, townPose, townTexts, townKindsOn, mascotDay, drawTown, townFlight, TOWN_N } from '../src/render/events-town.js';
 import { planDay, createAnims, bubbleLines, BUBBLE_MAX } from '../src/render/anims.js';
 import { registered } from '../src/render/registry.js';
 import { eventsOn, summerEvents } from '../src/sim/events.js';
@@ -161,4 +161,18 @@ test('événements de la ville : dessin dans une scène factice, sans erreur', (
       for (let m = 0; m < it.dur; m += 2) drawTown(it, m, api);
     }
   }
+});
+
+test('événements de la ville : vols du drone (plan rapproché sur un visiteur, trampolines du premier jour, défilé, procession)', () => {
+  const seed = 5, oncle = plan(seed, dayOfEvent(seed, 'oncle')).find((x) => x.kind === 'oncle');
+  assert.equal(townFlight(oncle, 1), null);
+  const p = townFlight(oncle, oncle.visit - 1);
+  assert.ok(p && p.kind === 'cadre' && p.duration > 10 && p.bubbles, 'bulles lisibles pendant le plan rapproché');
+  const e = summerEvents(seed).find((x) => x.id === 'dickey');
+  const tr = (d) => plan(seed, d).find((x) => x.kind === 'trampolines');
+  assert.ok(townFlight(tr(e.day), 95));
+  assert.equal(townFlight(tr(e.day + 1), 95), null, 'une seule fois');
+  assert.ok(townFlight(plan(seed, dayOfEvent(seed, 'voitures')).find((x) => x.kind === 'rallye'), 10));
+  assert.ok(townFlight(plan(seed, 46).find((x) => x.kind === 'procession'), 22));
+  for (let d = 1; d <= 62; d++) for (const it of plan(seed, d)) assert.ok(it.steps === undefined || it.t + it.dur <= 450 || it.kind === 'journal', `${it.kind} avant la soirée`);
 });
