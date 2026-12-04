@@ -12,9 +12,9 @@ const FROM = 'Oncle Franz';
 /**
  * before : état avant le bilan du soir ; after : état après (bilan ajouté à l'historique).
  * Renvoie [{day, from, kind:'defi'|'bi', id?, text}] ; text : 3 lignes de 42 caractères au plus, séparées par '\n'.
- * opts.chart(state) -> texte | null : commentaire du graphe (par défaut franzChartComment sur la série de l'été).
+ * opts.chart(state, dernier) -> texte | null : commentaire du graphe (par défaut franzChartComment sur la série de l'été, sans répéter le dernier).
  */
-export function franzEveningNotes(before, after, { chart = (s) => franzChartComment(biSeries(s)) } = {}) {
+export function franzEveningNotes(before, after, { chart = (s, last) => franzChartComment(biSeries(s), { last }) } = {}) {
   const day = after.history.at(-1)?.day ?? after.day;
   const sent = after.messages ?? [];
   const told = new Set(sent.filter((m) => m.kind === 'defi').map((m) => m.id));
@@ -22,9 +22,10 @@ export function franzEveningNotes(before, after, { chart = (s) => franzChartComm
     day, from: FROM, kind: 'defi', id,
     text: `Bravo Camille, défi réussi :\n${CHALLENGES.find((c) => c.id === id).label}\nRegarde ton carnet !`,
   }));
-  const last = sent.filter((m) => m.kind === 'bi').reduce((d, m) => Math.max(d, m.day), -Infinity);
+  const bi = sent.filter((m) => m.kind === 'bi');
+  const last = bi.reduce((d, m) => Math.max(d, m.day), -Infinity);
   if (day - last >= CHART_EVERY) {
-    const text = chart(after);
+    const text = chart(after, bi.at(-1)?.text ?? null); // pas deux fois de suite le même constat
     if (text) notes.push({ day, from: FROM, kind: 'bi', text });
   }
   return notes;
