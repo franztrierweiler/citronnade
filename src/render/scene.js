@@ -12,6 +12,8 @@ import { rampMeshes } from './truck.js';
 import { flightPath, landingPath, mastMeshes, flagMeshes, flagMesh, postMeshes, postFlagTop, beachLife, lifeguardFlag, FLAG_COLOR, POST } from './drone-view.js';
 import { replacePlanters } from './planter.js';
 import { eastDecor } from './east.js';
+import { decorRegistered } from './registry.js';
+import './modules.js'; // modules du registre : leur décor fixe (decor) est ajouté ici
 import { detailDecor, lampMesh, lodHidden } from './decor.js';
 import { buildTown } from './town.js';
 import { phraseAt } from './phrases.js';
@@ -242,6 +244,7 @@ export function createScene(canvas) {
   detailDecor(M); // bancs, poubelles, lampadaires, mâts, muret, escaliers et cabines détaillés (version simple au loin en vol)
   const ramp = rampMeshes(); // posée à plat sur les grandes dalles du sol : dessinée après le décor
   const east = eastDecor(T); // bout est de la digue : cale de mise à l'eau, terre-plein, terrain de pétanque (east.js)
+  const modDecor = decorRegistered(T); // décor fixe des modules du registre (registry.js), versions de loin dans m.lod
   const seaLayer = createSeaLayer({T, cam, M, RW, RH, rng}); // vagues, moutons, ressac et reflets animés
   const lampHeads = [], lampMeshes = [];
   for (const x of LAMPS_X) { // vitres des lanternes allumées la nuit
@@ -328,7 +331,7 @@ export function createScene(canvas) {
     }
     // fenêtres, réverbères, couleur de la mer ; vagues, moutons, ressac et reflets dans la couche animée
     const sea = paintDecor(L);
-    const fixed = M.length + lampMeshes.length + east.length, all = M.concat(lampMeshes, east, shadowOn ? shadows(L.shadow) : []);
+    const fixed = M.length + lampMeshes.length + east.length + modDecor.length, all = M.concat(lampMeshes, east, modDecor, shadowOn ? shadows(L.shadow) : []);
     const beach = BEACH_S.slice(0, Math.round(L.beach * BEACH_S.length)), o = {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, clip:false};
     yield* pause(); // même rendu que T.render (fly-render.js), découpé : maillages, tri, puis tracés par tranches
     bgR.begin(cam, o);
@@ -508,6 +511,7 @@ export function createScene(canvas) {
       if (faces.length) list.push({verts:m.verts, faces}); }
     for (let i = 0; i < src.length; i++) { const m = src[i]; for (const p of m.lod ? [m, ...m.lod] : sliceX(m)) list.push(tree(p)); if (i % 400 === 399) yield; }
     list.push(flyGround(), ...lampMeshes, ...ramp, ...east, ...mastMeshes(T), ...post);
+    for (const m of modDecor) list.push(...(m.lod ? [m, ...m.lod] : [m])); // modules : niveaux de détail comme decor.js (lodHidden)
     const items = [];
     for (let i = 0; i < list.length; i += 500) { items.push(...flyItems(list.slice(i, i + 500))); yield; }
     for (let i = 0; i < items.length; i++) { prepared(items[i].m); if (i % 300 === 299) yield; }

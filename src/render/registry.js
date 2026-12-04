@@ -1,0 +1,100 @@
+// Registre des modules d'animation (V3). Un module s'ajoute par une seule ligne d'import dans src/render/modules.js ;
+// il n'a pas à modifier anims.js, scene.js ni main.js. Pur : testable sous Node.
+//
+// registerAnimations({id, order?, plan, draw?, idle?, decor?, sounds?, flight?, ui?}) :
+// - plan(day, state, ctx) -> item[] : items {n, t, dur, kind?, …} du jour (le registre ajoute item.module = id).
+//   ctx : rng (générateur propre, tiré de la graine, du jour et de l'id : le plan des autres animations ne change pas),
+//   report, timeline, clients, rainAt(t), reserve(t, dur) -> t (place devant le stand, un visiteur à la fois),
+//   visitDur(steps), items (déjà planifiés, en lecture), VISIT, BUB, CLOSE, FOLD.
+//   Un item avec steps est un visiteur du stand : pendant un tour en skate, il attend le retour de Camille (hold).
+// - draw(item, m, api) : une image, m = minutes depuis item.t, appelé seulement pour 0 <= m < item.dur.
+//   api (créé par anims.js) : sprite(s, fixed?), mesh(m), bubble(pos, text, who), overlay((g, project) => …), actor(key, make),
+//   art (anims-art.js), camHead(), project(pt), scene, day(), sound(name), once(item, key), rng(item, salt), flying(), pos (repères).
+// - idle(items, minute, api) : à chaque image, avec les items du module (objets garés, décor qui change dans la journée).
+// - decor(T) -> maillages fixes de toute la partie, ajoutés au décor de la scène et du vol (m.lod, m.lodC… comme decor.js).
+// - sounds : {nom: (audio) => …} ; joué par api.sound(nom) ; audio.custom donne {ctx, out, noise, tone} (audio.js).
+// - flight(item, m, day) -> trajet {kind, duration, at(t)} ou null : vol du drone qui cadre l'événement (une fois par item,
+//   seulement quand un vol est permis) ; frameFlight(target) de drone-view.js en fait un simple.
+// - ui(hooks) : une fois au démarrage (main.js) ; hooks = {root (#ui), ctrl (barre des boutons), scene, audio, anims, phone,
+//   game(), today(), minute(), fly(path) -> false si un vol n'est pas permis (panneau, pause, parcours rapide…)}.
+// Les items avec steps ou HARD (skate.js) écartent les tours en skate ; ctx.reserve décale les visiteurs suivants (fleurs) :
+// les modules planifient par order (0 par défaut ; motards : -10, donc toujours avant), puis par id.
+// Effets sur la vente : registerDayEffect de src/sim/effects.js (liste dans src/sim/modules.js), pas ici.
+import { createRng } from '../sim/rng.js';
+
+const mods = new Map();
+let sorted = null;
+
+/** Enregistre un module ; renvoie sa description. Un id déjà pris remplace l'ancien module (rechargement des tests). */
+export function registerAnimations(mod) {
+  if (!mod || typeof mod.id !== 'string' || !mod.id) throw new Error('registerAnimations : id manquant');
+  if (typeof mod.plan !== 'function') throw new Error(`registerAnimations(${mod.id}) : plan manquant`);
+  mods.set(mod.id, mod); sorted = null;
+  return mod;
+}
+/** Retire un module (tests). */
+export function unregisterAnimations(id) { mods.delete(id); sorted = null; }
+/** Modules enregistrés, par order (0 par défaut) puis id : l'ordre des imports ne compte pas. */
+export function registered() {
+  if (!sorted) sorted = [...mods.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return sorted;
+}
+export const moduleOf = (id) => mods.get(id);
+
+/** Empreinte d'une chaîne (FNV-1a 32 bits). */
+export function strHash(s) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return h >>> 0;
+}
+/** Générateur propre à un module, pour une graine, un jour et un sel donnés. */
+export function moduleRng(seed, day, id, salt = 0) {
+  return createRng((Math.imul(seed | 0, 0x9e3779b1) ^ Math.imul(day | 0, 0x85ebca77) ^ strHash(id) ^ Math.imul(salt | 0, 0xc2b2ae3d)) >>> 0);
+}
+
+const reserveNone = (t) => t;
+/** Items du jour de tous les modules, triés par minute de début (tri stable). */
+export function planRegistered(day, state, ctx = {}) {
+  const out = [];
+  for (const m of registered()) {
+    const got = m.plan(day, state, {reserve:reserveNone, items:[], ...ctx, rng:moduleRng(state.seed, day, m.id)});
+    for (const it of got == null ? [] : Array.isArray(got) ? got : [got]) {
+      if (!it || !Number.isFinite(it.t) || !Number.isFinite(it.dur) || it.n === undefined) throw new Error(`module ${m.id} : item sans n, t ou dur`);
+      it.module = m.id;
+      out.push(it);
+    }
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
+/** Dessin d'un item de module à la minute m depuis son début ; false si ce n'est pas un item de module ou hors de sa fenêtre. */
+export function drawRegistered(item, m, api) {
+  const mod = item && mods.get(item.module);
+  if (!mod?.draw || !(m >= 0 && m < item.dur)) return false;
+  mod.draw(item, m, api);
+  return true;
+}
+/** Dessins permanents (idle) : chaque module reçoit ses propres items. */
+export function idleRegistered(items, minute, api) {
+  for (const mod of registered()) if (mod.idle) mod.idle(items.filter((it) => it.module === mod.id), minute, api);
+}
+/** Maillages fixes des modules (décor de la scène et du vol). */
+export function decorRegistered(T) { return registered().flatMap((m) => m.decor?.(T) ?? []); }
+/** Bruitage d'un module, ou null. */
+export function soundRegistered(name) {
+  for (const m of registered()) if (m.sounds && typeof m.sounds[name] === 'function') return m.sounds[name];
+  return null;
+}
+const flown = new WeakSet();
+/** Premier vol demandé par un item actif pas encore filmé, ou null ; l'appeler seulement quand un vol peut partir. */
+export function flightRegistered(items, minute, day) {
+  for (const it of items) {
+    const mod = it.module && mods.get(it.module);
+    if (!mod?.flight || flown.has(it) || minute < it.t || minute >= it.t + it.dur) continue;
+    const path = mod.flight(it, minute - it.t, day);
+    if (path) { flown.add(it); return path; }
+  }
+  return null;
+}
+/** Éléments d'interface des modules : ui(hooks), une fois au démarrage. */
+export function uiRegistered(hooks) { for (const m of registered()) m.ui?.(hooks); }

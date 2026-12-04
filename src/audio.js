@@ -247,6 +247,8 @@ export function createAudio() {
     till,
     beep,
     press, tpe, horn, cards, chalk, cheer, motos, reverse,
+    /** Bruitage d'un module du registre (sounds) : fn({ctx, out, noise, tone}), seulement si le son est actif. */
+    custom(fn) { if (typeof fn === 'function' && playable()) fn({ ctx, out: master, noise, tone }); },
     rain(on) { loop('rain', on); },
     drone(on) { loop('drone', on); },
     ambience(on) { ambOn = !!on; if (ambOn) startAmbience(); else stopAmbience(); },

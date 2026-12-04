@@ -24,6 +24,7 @@ import { eventsOn } from './sim/events.js';
 import { resolutionQuery } from './render/dpr.js';
 import { createTour, tourDue, slateTourDue } from './ui/tour.js';
 import { flightPath, autoFlightDue, flightKind } from './render/drone-view.js';
+import { soundRegistered, flightRegistered, uiRegistered } from './render/registry.js';
 import { eveningNews, suggestionContext, suggestionSteps } from './flow.js';
 import { nextSuggestion } from './sim/suggest.js';
 import { specialComparison } from './sim/special.js';
@@ -61,7 +62,8 @@ fit();
 addEventListener('resize', fit);
 let animRand = createRng(1); // tirages des animations, rejoués à l'identique pour un jour donné (replanification)
 const anims = createAnims(scene, () => animRand());
-anims.onSound = (k) => audio[k]?.(); // sons des animations (motos des motards)
+// sons des animations : ceux d'audio.js (motos des motards), sinon ceux des modules du registre (sounds)
+anims.onSound = (k) => (typeof audio[k] === 'function' ? audio[k]() : audio.custom(soundRegistered(k)));
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), true);
 const hud = createHud(ui);
@@ -181,7 +183,9 @@ function stepFlight() {
   droneBtn.classList.toggle('on', scene.flying);
   audio.drone(scene.flying);
   if (scene.flying) { if (flightBlocked()) scene.land(); return; } // plan rapproché, panneau, pause : retour à la vue de jeu
-  if (today && autoFlightDue({ minute: clock.minute, lastFlight, zooming: zoomWait || anims.zooming, panelOpen: panelOpen || phone.isOpen,
+  const asked = today && !flightBlocked() && !phone.isOpen ? flightRegistered(anims.items, clock.minute, game.day) : null; // événement d'un module
+  if (asked) { lastFlight = clock.minute; flights++; scene.fly(asked); }
+  else if (today && autoFlightDue({ minute: clock.minute, lastFlight, zooming: zoomWait || anims.zooming, panelOpen: panelOpen || phone.isOpen,
     paused: userPause || portrait.matches, tourActive: tour.active, miniGame: miniBusy(), parcours: parcoursOn, night }))
     startFlight(rideNow() ? 'camille' : flightKind(flights)); // pendant un tour en skate : plan rapproché sur Camille
   else if (rideFlightDue()) startFlight('camille');
@@ -195,6 +199,10 @@ let prevReport = null;    // bilan de la veille (animations)
 let clock = { minute: 180, target: null, speed: 1, paused: false };
 let resolveClock = null, zoomWait = false, panelOpen = false, night = false, parcoursOn = false, hudKey = null;
 let flags = {}, panelSetOrder = null, warned = false;
+
+// éléments d'interface des modules du registre (registry.js, ui(hooks)) : points d'accroche
+uiRegistered({ root: ui, ctrl, scene, audio, anims, phone, game: () => game, today: () => today, minute: () => clock.minute,
+  fly: (path) => { if (!today || flightBlocked() || phone.isOpen || scene.flying) return false; lastFlight = clock.minute; flights++; scene.fly(path); return true; } });
 
 /** Fait tourner l'horloge jusqu'à la minute visée. */
 function runTo(target) {

@@ -9,6 +9,8 @@ import { demandClass } from './weather.js';
 import { isSpecial, hasBonus, specialPrice, SPECIAL_BONUS, SPECIAL_REPUTATION } from './special.js';
 import { pickPhrase } from '../render/phrases.js';
 import { eventsOn } from './events.js';
+import { activeEffects } from './effects.js';
+import './modules.js'; // effets des modules sur la vente (registerDayEffect)
 
 const DAY_MINUTES = 720;
 const SLOT_MINUTES = 240;
@@ -107,7 +109,8 @@ export function simulateDay(state, opts) {
   const specialBonus = hasBonus(state, day) ? SPECIAL_BONUS : 1;
   const paidFor = (p) => (special ? specialPrice(p) : p);
   let paid = paidFor(price);
-  const visits = opts.visits ?? [];
+  const fx = activeEffects(state, opts); // effets des modules (effects.js) : aucun, journée inchangée
+  const visits = fx.length ? [...(opts.visits ?? []), ...fx.flatMap(({ fx: f, rng: r }) => f.visits?.(state, opts, r) ?? [])] : opts.visits ?? [];
   const deliveries = opts.deliveries ?? [];
   const closedSpans = opts.closed ?? [];
   const closedAt = (t) => closedSpans.find((c) => t >= c.from && t < c.to);
@@ -295,5 +298,7 @@ export function simulateDay(state, opts) {
     stockEnd: { lemonsKg: Math.round(lemonKg(end) * 1e6) / 1e6, sugarKg: end.sugarKg, cups: end.cups, iceKg: end.iceKg },
     middle: { temp: slots[1].temp, demandClass: demandClass(slots[1]) },
   };
-  return { stock, money: state.money + revenue + tips - fees, reputation, report, timeline };
+  let out = { stock, money: state.money + revenue + tips - fees, reputation, report, timeline };
+  for (const { fx: f, rng: r } of fx) if (f.after) out = f.after(state, opts, out, r) ?? out;
+  return out;
 }
