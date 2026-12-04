@@ -91,7 +91,7 @@ export function placeJet(T, base, pos, dir, roll = 0, hint = [1, 0, 0]) {
 export function pavoisMesh(T) {
   if (pavois) return pavois;
   const P = [], C = [TRI.blue, TRI.white, TRI.red];
-  for (let x = -30; x < 40; x += 6) {
+  for (let x = -12; x < 54; x += 6) {
     const verts = [], faces = [];
     for (let k = 0; k < 12; k++) {
       const a = x + k * 0.5, y = 4.6 - Math.sin(k / 11 * Math.PI) * 0.6, o = verts.length;
@@ -135,21 +135,30 @@ export function lanternPoint(spr) { const k = spr.h / spr.px, o = spr.o; return 
 const inView = (q, m = 40) => q && q[0] > -m && q[0] < 960 + m && q[1] > -m && q[1] < 540 + m;
 
 /** Fumées : traînées [{color, pts:[{p, age, w}]}] ; épaisseur selon la distance (camF : focale en pixels), plus pâles en vieillissant. */
+// Une traînée est dessinée en bandes : chaque bande (même opacité) est un seul polygone, bords décalés de la demi-épaisseur
+// à l'écran ; pas de surépaisseur aux jointures. Points derrière la caméra : la bande s'interrompt.
+const BANDS = 4;
 export function drawTrails(g, project, camF, trails, life) {
-  g.save(); g.lineCap = 'round';
+  g.save();
   for (const tr of trails) {
-    g.strokeStyle = SMOKE[tr.color] || tr.color;
-    let prev = null;
-    for (const pt of tr.pts) {
-      const q = project(pt.p);
-      if (q && prev && (inView(q, 80) || inView(prev, 80))) {
-        const a = 0.82 * Math.max(0, 1 - pt.age / life);
-        if (a > 0.02) {
-          g.globalAlpha = a; g.lineWidth = Math.max(1, Math.min(70, camF * pt.w / q[2]));
-          g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(q[0], q[1]); g.stroke();
-        }
+    g.fillStyle = SMOKE[tr.color] || tr.color;
+    const P = tr.pts.map((pt) => { const q = project(pt.p); return q && {x:q[0], y:q[1], r:Math.max(0.6, Math.min(35, camF * pt.w / q[2] / 2)), a:pt.age}; });
+    const n = P.length, per = Math.max(2, Math.ceil(n / BANDS));
+    for (let b0 = 0; b0 < n - 1; b0 += per - 1) {
+      const seg = P.slice(b0, Math.min(n, b0 + per));
+      if (seg.length < 2 || seg.some((p) => !p) || !seg.some((p) => inView([p.x, p.y], 80))) continue;
+      const a = 0.8 * Math.max(0, 1 - seg.reduce((s, p) => s + p.a, 0) / seg.length / life);
+      if (a <= 0.02) continue;
+      const L = [], R = [];
+      for (let k = 0; k < seg.length; k++) {
+        const p = seg[k], u = seg[Math.min(seg.length - 1, k + 1)], v = seg[Math.max(0, k - 1)];
+        let dx = u.x - v.x, dy = u.y - v.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+        L.push([p.x - dy * p.r, p.y + dx * p.r]); R.push([p.x + dy * p.r, p.y - dx * p.r]);
       }
-      prev = q;
+      g.globalAlpha = a; g.beginPath(); g.moveTo(L[0][0], L[0][1]);
+      for (let k = 1; k < L.length; k++) g.lineTo(L[k][0], L[k][1]);
+      for (let k = R.length - 1; k >= 0; k--) g.lineTo(R[k][0], R[k][1]);
+      g.closePath(); g.fill();
     }
   }
   g.restore();
@@ -168,8 +177,8 @@ export function drawFireworks(g, project, f) {
   for (const s of f.sparks) {
     const q = project(s.p);
     if (!inView(q, 4)) continue;
-    const z = Math.max(1.6, Math.min(3.4, 700 / q[2]));
-    g.globalAlpha = s.a; g.fillStyle = s.c; g.fillRect(q[0] - z / 2, q[1] - z / 2, z, z);
+    const z = Math.max(2, Math.min(4.5, 900 / q[2]));
+    g.globalAlpha = Math.min(1, s.a * 1.5); g.fillStyle = s.c; g.fillRect(q[0] - z / 2, q[1] - z / 2, z, z);
   }
   for (const fl of f.flashes) { // reflet sur la mer sous le bouquet, et léger éclair du ciel
     const q = project([fl.x, -2.4, fl.z]);

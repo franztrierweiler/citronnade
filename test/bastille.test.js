@@ -50,7 +50,7 @@ test('14 juillet : module du registre, soirée prolongée jusqu\'à 23 h, horlog
   assert.ok(nightEnd(14) < 840, 'sans le module, la soirée finirait avant 23 h');
   const k = byKind(its);
   assert.equal(nightSpeedRegistered(14, 730), null, 'début de soirée : vitesse habituelle');
-  assert.equal(nightSpeedRegistered(14, k.feu.t + 5), 1);
+  assert.equal(nightSpeedRegistered(14, k.feu.t + 5), 0.6, "feu d'artifice : une vingtaine de secondes");
   assert.equal(nightSpeedRegistered(14, k.flambeaux.t + 5), 1);
   assert.equal(nightSpeedRegistered(13, k.feu.t + 5), null);
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
@@ -235,9 +235,9 @@ test('vols : la Patrouille vue depuis la digue, le feu d\'artifice vu du drone (
   const q0 = p.at(4);
   assert.ok(q0.pos[1] < 5 && q0.target[1] > q0.pos[1] + 10, 'caméra sur la digue, tournée vers le ciel');
   assert.equal(flightRegistered([its.patrouille], its.patrouille.t + 2, 14), null);
-  assert.equal(flightRegistered([its.feu], its.feu.t + 1, 14), null, 'pas avant les premiers bouquets');
-  const f = flightRegistered([its.feu], its.feu.t + 10, 14);
-  assert.ok(f && f.at(5).pos[1] > 30, 'vue drone de nuit, d\'en haut');
+  assert.equal(flightRegistered([its.feu], its.feu.t + 0.5, 14), null, 'pas avant les premiers bouquets');
+  const f = flightRegistered([its.feu], its.feu.t + 5, 14);
+  assert.ok(f && f.at(5).pos[1] > 12, 'vue drone de nuit, au-dessus de la plage');
   assert.equal(flightRegistered([its.fanfare, its.pavois], its.fanfare.t + 5, 14), null);
 });
 

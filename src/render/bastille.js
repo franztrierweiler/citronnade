@@ -15,7 +15,7 @@ export const BASTILLE_DAY = 14;
 export const NIGHT_END = 840;            // 23 h : fin de la soirée du 14 juillet
 export const SMOKE_LIFE = 10;            // minutes de jeu avant qu'une fumée ne soit dissipée
 export const SPARK_CAP = 240;            // étincelles du feu d'artifice dessinées au plus par image
-const TIMES = {flags:45, fanfare:300, patrouille:360, coeur:378, flambeaux:765, feu:810};
+const TIMES = {flags:45, fanfare:300, patrouille:360, coeur:392, flambeaux:765, feu:810};
 const DURS = {flags:200, fanfare:150, patrouille:28, coeur:30, flambeaux:45, feu:NIGHT_END - TIMES.feu};
 const BUB = 6;
 
@@ -47,10 +47,10 @@ export function planBastille(day, state, ctx) {
     {n:1401, kind:'pavois', t:0, dur:NIGHT_END},
     it('flags', 1402, {kind:'drapeaux', walkers:flags}),
     it('fanfare', 87),
-    it('patrouille', 101, {spect:crowd(r, 8, -3, 13, 8.7, 9.3)}),
-    it('coeur', 182, {spect:crowd(r, 8, -3, 13, 8.7, 9.3)}),
-    it('flambeaux', 1403, {colors:Array.from({length:16}, () => ['#ff6b4a', '#ffd34e', '#5ab0ff', '#ff8ad0'][Math.floor(r() * 4)])}),
-    it('feu', 1404, {spect:crowd(r, 18, -7, 16, 8.6, 9.35), shells:planShells(r)}),
+    it('patrouille', 101, {spect:crowd(r, 6, -3, 13, 8.7, 9.3)}),
+    it('coeur', 182, {spect:crowd(r, 6, -3, 13, 8.7, 9.3)}),
+    it('flambeaux', 1403, {colors:Array.from({length:TORCHES}, () => ['#ff6b4a', '#ffd34e', '#5ab0ff', '#ff8ad0'][Math.floor(r() * 4)])}),
+    it('feu', 1404, {spect:crowd(r, 12, -5, 16, 8.6, 9.35), shells:planShells(r)}),
   ];
 }
 
@@ -60,10 +60,10 @@ const PAF = {start:1700, end:-300, v:125, y:75};
 const FORMATION = [[0, 0, 0], [-12, -3, 14], [12, -3, 14], [-24, -6, 28], [24, -6, 28], [-36, -9, 42], [36, -9, 42], [0, -4, 30]]; // latéral, hauteur, recul
 const colorOf = (l) => (l < 0 ? 'blue' : l > 0 ? 'red' : 'white');
 // cœur : approche au ras de l'eau, dessin (pointe en bas, creux en haut), dégagement croisé ; puis la flèche
-const H = {d:480, y:46, s:2.1, app:4, draw:9, out:3};
+const H = {d:560, y:40, s:2.0, app:4, draw:9, out:3};
 const heartXY = (t) => [16 * Math.sin(t) ** 3, 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)];
 const heartPt = (t) => { const [x, y] = heartXY(t); return at(H.d, H.s * x, H.y + H.s * y); };
-const ARROW = {t0:14, t1:19.5, l0:-110, l1:110, y0:12, y1:68, d:470};
+const ARROW = {t0:14, t1:19.5, l0:-110, l1:110, y0:12, y1:68, d:550};
 
 function patrouilleJets() {
   return FORMATION.map(([l, dy, back], i) => {
@@ -113,6 +113,9 @@ export function trailOf(j, m) {
 
 // ---------- fanfare, flambeaux ----------
 
+const TORCHES = 11;
+// dans la vue de jeu, rien n'est dessiné hors champ (promenade visible de x = -9 à 46 environ) ; vue drone : tout
+const seen = (api, x) => api.flying?.() || (x > -10 && x < 47);
 const INST = ['trompette', 'tambour', 'tuba', 'trompette', 'tambour', 'tuba', 'trompette'];
 /** Musiciens à la minute m : deux files sur la promenade, de gauche à droite. */
 export function fanfarePose(it, m) {
@@ -120,7 +123,7 @@ export function fanfarePose(it, m) {
 }
 /** Retraite aux flambeaux : enfants et parents en colonne, lampions allumés. */
 export function torchPose(it, m) {
-  return Array.from({length:16}, (_, i) => ({i, x:-12 - 1.7 * i + 0.75 * m, z:5.6 + (i % 3) * 0.8, kid:i % 3 !== 1, walk:Math.floor(m * 4 + i) % 2 === 0}));
+  return Array.from({length:TORCHES}, (_, i) => ({i, x:-9 - 1.7 * i + 0.75 * m, z:5.6 + (i % 3) * 0.8, kid:i % 3 !== 1, walk:Math.floor(m * 4 + i) % 2 === 0}));
 }
 
 // ---------- feu d'artifice ----------
@@ -129,9 +132,9 @@ const RISE = 2.5, BURST = 4;
 const PALETTE = [['#ffd34e', '#ff8a2a'], ['#ff5a7a', '#ffffff'], ['#6affa0', '#4ac8ff'], ['#5a8aff', '#ffffff'], ['#ff4040', '#ffd34e'], ['#c070ff', '#ff9ad0']];
 function planShells(r) {
   const out = [], shell = (t0, n) => {
-    const d = lerp(330, 420, r()), l = lerp(-55, 55, r()), p = at(d, l, 0), kinds = ['pivoine', 'pivoine', 'anneau', 'saule'];
+    const d = lerp(260, 340, r()), l = lerp(-50, 50, r()), p = at(d, l, 0), kinds = ['pivoine', 'pivoine', 'anneau', 'saule'];
     const kind = kinds[Math.floor(r() * kinds.length)], [c1, c2] = kind === 'saule' ? ['#ffcf6a', '#fff0b0'] : PALETTE[Math.floor(r() * PALETTE.length)];
-    out.push({t0:+t0.toFixed(2), x:+p[0].toFixed(1), y:+lerp(30, 44, r()).toFixed(1), z:+p[2].toFixed(1), r:+lerp(10, 15, r()).toFixed(1), n, kind, c1, c2});
+    out.push({t0:+t0.toFixed(2), x:+p[0].toFixed(1), y:+lerp(20, 32, r()).toFixed(1), z:+p[2].toFixed(1), r:+lerp(13, 18, r()).toFixed(1), n, kind, c1, c2});
   };
   for (let t = 1; t <= 20; t += lerp(1.2, 2.0, r())) shell(t, 36 + Math.floor(r() * 13));
   for (let t = 20.5; t <= 23.5 + 1e-9; t += 0.3) shell(t, 40);
@@ -150,7 +153,7 @@ export function fireworksAt(it, m) {
   }
   const per = bursts.length ? Math.floor(SPARK_CAP / bursts.length) : 0;
   for (const sh of bursts) {
-    const tau = m - sh.t0 - RISE, a = (1 - tau / BURST) ** 1.5;
+    const tau = m - sh.t0 - RISE, a = 1 - tau / BURST;
     if (tau < 1) flashes.push({x:sh.x, z:sh.z, c:sh.c1, a:1 - tau});
     if (a <= 0.01) continue;
     const n = Math.min(sh.n, per), e = sh.r * (1 - Math.exp(-tau * 1.8)), drop = (sh.kind === 'saule' ? 1.5 : 0.8) * tau * tau;
@@ -166,7 +169,7 @@ export function fireworksAt(it, m) {
 
 // ---------- dessin ----------
 
-const T3 = () => globalThis.T;
+const T3 = () => T; // moteur 3D (src/engine/poly3d.js, script classique), lu seulement au dessin
 const withExtra = (spr, extra) => { if (!spr._b14) { const base = spr.draw; spr.draw = (g) => { base(g); extra(g, spr.o); }; spr._b14 = true; } return spr; };
 const atStand = (api) => { const c = api.scene?.camille?.pos, p = api.pos?.CAMILLE; return !!c && !!p && Math.hypot(c[0] - p[0], c[2] - p[2]) < 0.6; };
 const camilleSays = (api, text) => { if (atStand(api)) api.bubble(api.camHead(), text, 'camille'); };
@@ -186,7 +189,7 @@ function drawJets(it, m, api) {
     const p = jetAt(j, m);
     if (p) {
       const dist = Math.hypot(p.pos[0] - cp[0], p.pos[1] - cp[1], p.pos[2] - cp[2]);
-      if (dist < 1500) api.mesh(placeJet(T, dist < 160 ? jetMesh(T) : lowJetMesh(T), p.pos, p.dir, 0, [R[0], 0, R[1]]));
+      if (dist < 1500) api.mesh(placeJet(T, dist < 110 ? jetMesh(T) : lowJetMesh(T), p.pos, p.dir, 0, [R[0], 0, R[1]]));
     }
     const pts = trailOf(j, m);
     if (pts.length) trails.push({color:j.color, pts});
@@ -201,6 +204,7 @@ const DRAW = {
     it.walkers.forEach((w, i) => {
       const spr = withExtra(api.actor(`b14-flag${i}`, () => api.art.personSprite({walk:true}, `b14-flag${day}-${i}`)), drawHandFlag);
       const d = 0.3 * m, x = ((w.x0 + w.dir * d + 45) % 90 + 90) % 90 - 45;
+      if (!seen(api, x)) return;
       spr.pos = [x, 0, w.lane]; spr.o.walk = Math.floor(d / 0.6) % 2 === 0; api.sprite(spr);
     });
     if (m >= 15 && m < 15 + BUB) camilleSays(api, B14_TX.vive);
@@ -208,7 +212,7 @@ const DRAW = {
   fanfare(it, m, api) {
     const pose = fanfarePose(it, m);
     for (const p of pose) {
-      if (p.x < -30 || p.x > 45) continue;
+      if (!seen(api, p.x)) continue;
       const spr = withExtra(api.actor(`b14-band${p.i}`, () => api.art.personSprite({shirt:'#d8312f', pants:'#1a1a2e', hat:false, h:44, walk:true}, `b14-band-${p.i}`)),
         (g, o) => drawInstrument(g, o, p.inst));
       spr.pos = [p.x, 0, p.z]; spr.o.walk = p.walk; api.sprite(spr);
@@ -232,7 +236,7 @@ const DRAW = {
   flambeaux(it, m, api) {
     const glows = [], day = api.day();
     for (const p of torchPose(it, m)) {
-      if (p.x < -30 || p.x > 45) continue;
+      if (!seen(api, p.x)) continue;
       const color = it.colors[p.i];
       const spr = withExtra(api.actor(`b14-torch${p.i}`, () => api.art.personSprite(p.kid ? {h:28 + (p.i % 2) * 3, walk:true} : {walk:true}, `b14-torch${day}-${p.i}`)),
         (g, o) => drawLantern(g, o, color));
@@ -293,17 +297,17 @@ const SOUNDS = {
 
 function flight(it, m) {
   if (it.kind === 'patrouille') { // vue depuis la digue : les Alpha Jet arrivent de face, au-dessus de la plage
-    if (m > 4) return null;
+    if (m > 8) return null;
     const from = [1, 2.0, 1.5];
     return frameFlight([from[0] + D[0] * 100, 40, from[2] + D[1] * 100], {from, fov:74, hold:6, dist:4, height:2, kind:'patrouille'});
   }
-  if (it.kind === 'feu') { // n° 96 : vue drone de nuit, le feu d'artifice vu d'en haut au-dessus de la foule
-    if (m < 8 || m > 18) return null;
-    return frameFlight([110, 15, 130], {from:[-60, 70, -70], fov:78, hold:7, dist:30, height:10, kind:'feu'});
+  if (it.kind === 'feu') { // n° 96 : vue drone de nuit, au-dessus de la plage, tournée vers les bouquets au large
+    if (m < 4 || m > 12) return null;
+    return frameFlight([210, 30, 215], {from:[110, 18, 50], fov:62, hold:3, dist:30, height:10, kind:'feu'});
   }
   return null;
 }
 
 registerAnimations({id:'bastille', plan:planBastille, draw:drawBastille, sounds:SOUNDS, flight,
   nightEnd:(day) => (day === BASTILLE_DAY ? NIGHT_END : null),
-  nightSpeed:(day, minute) => (day === BASTILLE_DAY && minute >= TIMES.flambeaux && minute < NIGHT_END ? 1 : null)});
+  nightSpeed:(day, minute) => (day === BASTILLE_DAY && minute >= TIMES.flambeaux && minute < NIGHT_END ? (minute >= TIMES.feu ? 0.6 : 1) : null)});
