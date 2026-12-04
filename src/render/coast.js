@@ -10,6 +10,9 @@ const smooth = (u) => u * u * (3 - 2 * u);
 
 /** Falaises : bout est (pied de la digue), fin des segments détaillés, bout ouest (Houlgate). */
 export const CLIFF = {x0:-1060, xDetail:-2500, x1:-7000, seg:60, farSeg:300};
+/** Flanc est de la falaise (en x0) fermé du pied jusqu'à z = CAP_Z ; au-delà, la colline de la ville (town.js) épouse le
+ *  haut de la falaise. */
+export const CAP_Z = -44;
 /** Distance (m) au-delà de laquelle le vol du drone prend la version simple d'un segment de falaise. */
 export const CLIFF_LOD = 350;
 
@@ -46,10 +49,14 @@ export function cliffSegment(T, xa, xb, step, rocks = false, endCap = false) {
     const c = j === 0 && detail && hsh < 0.18 ? SPOT : BANDS[j][(i + (hsh < 0.5 ? 1 : 0)) % 2];
     faces.push({i:[a, b, b + 1, a + 1], c});
   }
-  if (endCap) { // flanc est, fermé jusqu'au pied du plateau
-    const k = n * rows, b = verts.length; verts.push([xb, -2.5, -300]);
-    faces.push({i:[...Array.from({length:rows}, (_, j) => k + j), b], c:'#5a7f47'});
+  if (endCap) { // flanc est, fermé du pied jusqu'à CAP_Z (la colline de la ville prend le relais)
+    const k = n * rows, cut = []; let j = 0;
+    for (; j < rows && verts[k + j][2] >= CAP_Z; j++) cut.push(k + j);
+    if (j < rows) { const p = verts[k + j - 1], q = verts[k + j], t = (CAP_Z - p[2]) / (q[2] - p[2]); verts.push([xb, p[1] + (q[1] - p[1]) * t, CAP_Z]); cut.push(verts.length - 1); }
+    verts.push([xb, -2.5, CAP_Z]); cut.push(verts.length - 1);
+    faces.push({i:cut, c:'#5a7f47'});
   }
+
   for (const f of faces) f.grow = true; // vol du drone : faces agrandies d'un pixel, sans joint clair (fly-render.js)
   const parts = [{verts, faces}];
   if (rocks) for (let k = 0, cnt = Math.round((xb - xa) / 7); k < cnt; k++) { // « vaches noires » : blocs sombres couverts d'algues
