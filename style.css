@@ -297,3 +297,28 @@ html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family
 .carnet .defis li.done .gauge i { background: #f2a51a; }
 .carnet .tier { display: flex; flex-direction: column; gap: 0.25em; padding-top: 0.5em; border-top: 2px solid #b8a97a; }
 .carnet .tier small { color: #666; }
+/* morpion */
+.morpion-ov { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(10, 12, 18, 0.55); }
+.morpion { width: min(92%, 30em, 78vh); padding: 0.7em; border-radius: 0.6em; background: #8a5a32; box-shadow: 0 0.4em 1.2em #000a; color: #f4f1e8; font-family: var(--chalk); }
+.morpion .mo-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5em; padding: 0.3em 0.6em; background: #2c3436; border-radius: 0.3em 0.3em 0 0; }
+.morpion .mo-title { font-size: 1.5em; font-weight: 700; }
+.morpion .mo-score { font-size: 0.85em; color: #cfd8d4; text-align: right; }
+.morpion .mo-msg { margin: 0; min-height: 1.6em; padding: 0 0.7em 0.3em; background: #2c3436; font-size: 1.15em; text-align: center; }
+.morpion .mo-board { position: relative; aspect-ratio: 1; background: #2c3436; border-radius: 0 0 0.3em 0.3em; padding: 0.4em; }
+.morpion .mo-grid { position: absolute; inset: 0.4em; width: calc(100% - 0.8em); height: calc(100% - 0.8em); fill: none; stroke: #f4f1e8; stroke-width: 5; stroke-linecap: round; opacity: 0.85; pointer-events: none; }
+.morpion .mo-cells { position: absolute; inset: 0.4em; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); }
+.morpion .mo-cell { padding: 0.5em; border: 0; background: transparent; cursor: pointer; min-width: 44px; min-height: 44px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.morpion .mo-cell:disabled { cursor: default; }
+.morpion .mo-cell:not(:disabled):hover, .morpion .mo-cell:focus-visible { background: rgba(255, 211, 78, 0.16); outline: none; border-radius: 0.5em; }
+.morpion .mo-cell svg { display: block; width: 100%; height: 100%; fill: none; stroke: #f4f1e8; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+.morpion .mo-cell[data-v="o"] svg { stroke: #ffd34e; }
+.morpion .mo-cell .ch { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.morpion .mo-cell.fresh .ch { animation: mo-draw 0.45s ease-out both; }
+.morpion .mo-cell.fresh .ch.d2 { animation-delay: 0.2s; }
+.morpion .mo-cell.win { background: rgba(63, 174, 90, 0.35); border-radius: 0.5em; }
+@keyframes mo-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.morpion .mo-foot { display: flex; justify-content: center; gap: 1em; padding-top: 0.6em; }
+.morpion .mo-foot button { min-height: 44px; padding: 0.4em 1.4em; border: 0; border-radius: 1.3em; background: #f4f1e8; color: #3a2a18; font: 700 1em var(--font); }
+.morpion .mo-foot .mo-next { background: var(--green); color: #fff; }
+.morpion .mo-foot [hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .morpion .mo-cell.fresh .ch { animation: none; } }
