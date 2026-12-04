@@ -395,3 +395,39 @@ Règle (décidé) : les explications changent d'une semaine à l'autre. Chaque s
 | 9 | Chercher des fossiles | Le site est protégé : on ne creuse pas la falaise, on regarde les blocs tombés sur la plage. · Allez-y à marée basse, toujours avec un adulte. · Et si vous trouvez quelque chose d'extraordinaire, montrez-le au Paléospace ! | Moi j'ai trouvé un fossile l'an dernier ! |
 
 Remarque : les chiffres (160 millions d'années, six kilomètres) sont des ordres de grandeur à faire relire avant la publication du jeu.
+
+## 12. Grands événements de plage et de sport (V3, `src/render/events-beach.js`)
+
+| Qui | Réplique | Quand |
+|---|---|---|
+| Touriste américain | Happy Fourth of July! · Your lemonade looks great! | n° 255, couple qui passe devant le stand |
+| Camille | Joyeux 4 juillet ! | n° 255 |
+| Parent, au château | Encore une tour, papa ! · Il faut du sable mouillé ! · Attention, ça s'écroule ! · Plus que les drapeaux ! | n° 255, pendant la construction |
+| Jury | Quel beau château ! Bravo. · Superbe, ces remparts ! · Et cette tortue, quel travail ! · Très joli, les enfants ! | n° 255, de parcelle en parcelle |
+| Jury | Premier prix : la famille Miller ! (Martin, Johnson, Lefèvre, Smith, Durand) | n° 255, remise des prix |
+| Famille gagnante | Hourra ! On a gagné ! | n° 255 |
+| Camille | Que de camping-cars ce soir ! Demain, la plage sera pleine. | n° 223, la veille, vers 17 h |
+| Camille | La plage est pleine, quel monde ! | n° 223, le jour même |
+| Entraîneur des joggeurs | Un, deux ! Un, deux ! · On garde le rythme ! · On respire, les amis ! | n° 213 |
+| Joggeurs, au stand | Deux citronnades bien fraîches ! · On repassera demain matin ! | n° 213, fin de matinée |
+| Camille | Voilà ! Bonne fin de course ! | n° 213 |
+| Employé de la mairie | Un tournoi de beach-volley demain ! | n° 224, la veille, en collant l'affiche |
+| Camille | Super, un tournoi demain sur la plage ! | n° 224, la veille |
+| Joueur de beach-volley | Point ! · Bien joué ! · Quel smash ! · Allez, on y croit ! · Balle de match ! · Victoire ! | n° 224 |
+| Moniteur de la colonie | On reste groupés, les enfants ! | n° 231, la veille |
+| Enfant de la colonie | On va à la plage demain ? | n° 231, la veille |
+| Camille | Une colonie ! Demain, il y aura des enfants. | n° 231, la veille |
+| Enfants de la colonie | À toi ! · Attrape ! · On fait un relais ? | n° 231, jeux sur la plage |
+| Moniteur, au stand | Dix citronnades, s'il te plaît ! | n° 231, fin de matinée |
+| Camille | Dix ? Tout de suite ! | n° 231 |
+| Enfant de la colonie | Merci Camille ! | n° 231 |
+| Spectateurs de la course | Allez, allez ! · Courage, c'est bientôt fini ! · Bravo, les coureurs ! | n° 170 |
+| Coureur, au stand | Une citronnade, vite ! Je repars ! | n° 170, 234 |
+| Camille | Tiens, et bon courage ! | n° 170, 234 |
+| Spectateurs des régates | C'est parti ! · Le voilier rouge est en tête ! · Regarde, ils virent la bouée ! · Quel beau spectacle ! | n° 236 |
+| Cerf-voliste | Regarde le dragon ! · Le poisson vole tout seul ! · Quelle pieuvre géante ! | n° 237 |
+| Cerf-voliste | Pas de vent… ils ne décollent pas ! | n° 237, sans vent |
+| Pêcheur | Ça mord ! · Encore un petit ! · Un bar, peut-être ! | n° 238 |
+| Juge de la pesée | 3,2 kilos ! Le bar l'emporte ! | n° 238, pesée de midi |
+| Spectateurs de la course cycliste | Voilà le peloton ! · Allez, allez ! | n° 245 |
+| Camille | Ils roulent drôlement vite ! | n° 245 |
