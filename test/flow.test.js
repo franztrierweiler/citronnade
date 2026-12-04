@@ -235,3 +235,13 @@ test('ardoise après un morpion un Jour spécial : prix barré et prix bradé', 
   const sp = { ...s, specialDays: [s.day] };
   assert.equal(slateNow(sp), '~1,50 €~ Jour spécial\n1,05 €');
 });
+
+test('invitation différée tant que le camion express n\'est pas reparti', async () => {
+  const { expressOnRoad } = await import('../src/flow.js');
+  const day = { deliveries: [{ t: 300, order: {} }] };
+  assert.equal(expressOnRoad(day, 250, 20), true, 'en route');
+  assert.equal(expressOnRoad(day, 315, 20), true, 'à quai ou en partance');
+  assert.equal(expressOnRoad(day, 320, 20), false, 'reparti');
+  assert.equal(expressOnRoad({ deliveries: [] }, 250, 20), false);
+  assert.equal(expressOnRoad({}, 250, 20), false);
+});

@@ -382,8 +382,10 @@ function finishMini() {
 const DT_CAP = 100;
 function stepMini(dt) {
   if (!today || parcoursOn) return;
+  // invitation différée pendant une livraison express (formulaire ouvert, camion en route ou à quai)
   if (invite && !invite.sent && !mini && !asking && clock.minute >= invite.at && clock.minute < TIMES.checklist
-    && !panelOpen && !zoomWait && !anims.zooming && !tour.active && !userPause && !night) {
+    && !panelOpen && !zoomWait && !anims.zooming && !tour.active && !userPause && !night
+    && !phone.expressOpen && !expressOnRoad(today, clock.minute, EXPRESS_AWAY)) {
     invite.sent = true;
     offer(invite);
   }
@@ -633,7 +635,7 @@ suggestEl.addEventListener('click', () => {
     replan();
     refreshHud(true);
   } else if (s.action.type === 'order') {
-    if (expressOffer()) phone.openExpress(s.id === 'gobelets' ? { cups100: 1 } : { lemonsKg: 2 }); // livraison express, de 9 h 30 à 18 h
+    if (expressOffer() && !miniBusy()) phone.openExpress(s.id === 'gobelets' ? { cups100: 1 } : { lemonsKg: 2 }); // livraison express, de 9 h 30 à 18 h
     else if (!panelOpen && clock.minute >= TIMES.evening && clock.minute < TIMES.orderClose && game.day < DAYS) evening();
     else P.notice(ui, 'Ce soir, avant 18 h : commander plus pour demain.');
   }
@@ -642,13 +644,14 @@ suggestEl.addEventListener('click', () => {
 // ---------- livraison express : M. Ranvel repasse en journée (10 € de plus), une fois par jour, de 9 h 30 à 18 h ----------
 // Formulaire dans le téléphone (horloge arrêtée tant qu'il est ouvert) ; argent débité à la commande ;
 // camion environ 1 heure plus tard (n° 72), marchandises au stock à son arrivée. Jamais dans le parcours rapide.
-import { orderExpress, expressInfo, EXPRESS_FROM, EXPRESS_UNTIL } from './flow.js';
+import { orderExpress, expressInfo, expressOnRoad, EXPRESS_FROM, EXPRESS_UNTIL } from './flow.js';
 import { euros } from './ui/hud.js';
-const expressHours = () => !!today && !parcoursOn && !night && !miniBusy() && clock.minute >= EXPRESS_FROM && clock.minute < EXPRESS_UNTIL;
+// pendant un mini-jeu : formulaire ouvert, commande refusée avec un message (EXPRESS_BUSY)
+const expressHours = () => !!today && !parcoursOn && !night && clock.minute >= EXPRESS_FROM && clock.minute < EXPRESS_UNTIL;
 const expressOffer = () => expressHours() && !(today.deliveries ?? []).length;
-phone.express(() => (expressOffer() ? expressInfo(today, game, clock.minute) : null), (order) => { // bouton caché une fois commandée
+phone.express(() => (expressOffer() ? expressInfo(today, game, clock.minute, { busy: miniBusy() }) : null), (order) => { // bouton caché une fois commandée
   if (!expressHours()) return { ok: false, why: 'Pas de livraison express maintenant.' };
-  const r = orderExpress(today, game, clock.minute, order);
+  const r = orderExpress(today, game, clock.minute, order, { busy: miniBusy() });
   if (!r.ok) return r;
   today = r.day; game = r.state;
   dropRidesFor(r.t); // tour en skate qui croiserait le camion : annulé
@@ -673,6 +676,8 @@ import { AUTO_EVERY } from './render/drone-view.js';
 import { TRUCK } from './render/truck.js';
 import { ranvelStay, RANVEL_WALK } from './render/anims.js';
 let rides = [], rideFlown = new Set();
+/** Minutes entre l'arrivée du camion express au stand et son départ de la digue (marge comprise). */
+const EXPRESS_AWAY = ranvelStay(1) + TRUCK.tOut + 5;
 /** Matin : tours planifiés avec les animations du jour (aucun dans le parcours rapide), fixés, stand fermé pendant chacun. */
 function setupRides() {
   anims.setRides(parcoursOn ? [] : undefined);
@@ -695,7 +700,7 @@ function rideFlightDue() {
 }
 /** Livraison express arrivant à la minute donnée : un tour pas encore commencé qui croiserait le camion est annulé (stand rouvert). */
 function dropRidesFor(arrival) {
-  const from = arrival - TRUCK.tIn - RANVEL_WALK - 5, to = arrival + ranvelStay(1) + TRUCK.tOut + 5;
+  const from = arrival - TRUCK.tIn - RANVEL_WALK - 5, to = arrival + EXPRESS_AWAY;
   const gone = rides.filter((it) => it.out > clock.minute + 1 && it.out < to && it.back > from);
   if (!gone.length) return;
   rides = rides.filter((it) => !gone.includes(it));

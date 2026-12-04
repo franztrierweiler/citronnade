@@ -134,3 +134,15 @@ test('resimulate {delivery} : livraison EXPRESS_DELAY minutes plus tard', () => 
   assert.deepEqual(r.day.deliveries, [{ t: 150 + EXPRESS_DELAY, order: ORDER }]);
   assert.equal(r.state, state); // l'argent est débité par orderExpress, pas par resimulate
 });
+
+test('express refusée pendant un mini-jeu, avec un message clair', () => {
+  const o = openDay(initialState(3));
+  const m = Math.max(30, o.day.deliveryMinute) + 10;
+  const info = expressInfo(o.day, o.state, m, { busy: true });
+  assert.equal(info.open, false);
+  assert.match(info.why, /partie/);
+  const r = orderExpress(o.day, o.state, m, { lemonsKg: 1, sugarKg: 0, iceKg: 0, cups100: 0 }, { busy: true });
+  assert.equal(r.ok, false);
+  assert.match(r.why, /partie/);
+  assert.equal(expressInfo(o.day, o.state, m).open, true);
+});
