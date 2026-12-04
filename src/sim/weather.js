@@ -19,8 +19,8 @@ function draw(rng) {
   const days = [];
   let a = 0;
   for (let day = 1; day <= DAYS; day++) {
-    a = 0.7 * a + 2.4 * gauss(rng);
-    const max = 21.5 + (day >= 19 && day <= 49 ? 1 : 0) + a;
+    a = 0.7 * a + 2.6 * gauss(rng);
+    const max = 24.2 + (day >= 19 && day <= 49 ? 1 : 0) + a; // été un peu plus chaud que la côte réelle (V2)
     const pPluie = Math.min(0.7, Math.max(0.05, 0.28 + (21.5 - max) * 0.04));
     const jourPluie = rng() < pPluie;
     const slots = [-2.5, 0.5, -1].map((d) => {
@@ -33,10 +33,13 @@ function draw(rng) {
   return days;
 }
 
+// Tranches à demande importante ou exceptionnelle sur les 186 de l'été (CDC § 8 et § 20, V2 : été plus chaud).
+export const BONS_MIN = 35, BONS_MAX = 60;
+
 export function isBalanced(summer) {
   const classes = summer.map((d) => d.slots.map(demandClass));
   const bons = classes.flat().filter((c) => c >= 2).length;
-  if (bons < 10 || bons > 18) return false;
+  if (bons < BONS_MIN || bons > BONS_MAX) return false;
   let suite = 0;
   for (const c of classes) {
     suite = c.every((x) => x === 0) ? suite + 1 : 0;
