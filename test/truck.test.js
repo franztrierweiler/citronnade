@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { truckPose, TRUCK, RAMP, rampHeight, truckBox } from '../src/render/truck.js';
+import { truckPose, TRUCK, RAMP, rampHeight, truckBox, vanModel, vanMeshes, HY } from '../src/render/truck.js';
+import '../src/engine/poly3d.js';
 import { CAMERA, queueSlot } from '../src/render/scene.js';
 
 const {tIn, tOut} = TRUCK, stay = 20;
@@ -96,4 +97,28 @@ test('camion : emprise au sol (truckBox) qui contient le camion, étal ouvert co
   assert.equal(b.corners.length, 4);
   const q = truckPose(tIn + stay + 2, stay), bq = truckBox(q);
   assert.ok(bq.z0 > b.z0, 'volet fermé en roulant');
+});
+
+test('camion : maquette de Citroën Type H (tôle ondulée, ailes rondes, phares, calandre, pare-brise en deux vitres)', () => {
+  globalThis.T = globalThis.CAM.P3;
+  const m = vanModel(), pts = m.body.flatMap((x) => x.verts);
+  assert.ok(m.parts.ribs >= 15, `nervures verticales de la caisse : ${m.parts.ribs}`);
+  assert.equal(m.parts.fenders, 2); assert.equal(m.parts.headlights, 2);
+  assert.ok(m.parts.grilleBars >= 5 && m.parts.hoodRibs >= 4 && m.parts.roofRibs >= 3);
+  assert.equal(m.parts.windshieldPillars, 3, 'deux vitres séparées par un montant central');
+  const span = (k) => [Math.min(...pts.map((v) => v[k])), Math.max(...pts.map((v) => v[k]))];
+  const [x0, x1] = span(0), [, y1] = span(1), low = pts.filter((v) => v[1] < 1.6), z0 = Math.min(...low.map((v) => v[2])), z1 = Math.max(...low.map((v) => v[2])); // largeur hors rétroviseurs
+  assert.ok(x1 - x0 > 4.2 && x1 - x0 < 4.6, `longueur ${x1 - x0}`);
+  assert.ok(y1 > 2.25 && y1 < 2.45, `hauteur ${y1}`);
+  assert.ok(z1 - z0 > 1.95 && z1 - z0 < 2.2, `largeur ${z1 - z0}`);
+  assert.ok(HY.frontAxle - HY.rearAxle > 2.4 && HY.frontAxle - HY.rearAxle < 2.7, 'empattement d\'environ 2,5 m');
+  assert.ok(HY.wheel < 0.36, 'petites roues');
+  // capot court tombant vers l'avant : le nez est plus bas que le pied du pare-brise
+  const hood = pts.filter((v) => v[2] > 0.7 && v[2] < 1.3 && v[0] > 3.7);
+  const top = (xa, xb) => Math.max(...hood.filter((v) => v[0] >= xa && v[0] <= xb).map((v) => v[1]));
+  assert.ok(top(3.7, 3.9) > 1.35 && top(4.3, 4.4) < 1.05);
+  for (const p of [truckPose(5, 20), truckPose(TRUCK.tIn + 1, 20)]) {
+    const faces = vanMeshes(p, true).reduce((s, x) => s + x.faces.length, 0);
+    assert.ok(faces < 1300, `coût de rendu : ${faces} faces`);
+  }
 });
