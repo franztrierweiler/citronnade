@@ -30,6 +30,15 @@ export function kgText(x) {
 
 const lemonKg = (stock) => stock.lemons.reduce((s, l) => s + l.kg, 0);
 
+/** Environ 8 citrons au kilo (CDC § 7) : nombre de citrons pour une masse. */
+export const LEMONS_PER_KG = 8;
+export const lemonCount = (kg) => Math.round((Number.isFinite(kg) ? kg : 0) * LEMONS_PER_KG);
+/** 2.5 → « 20 citrons · 2,5 kg » (1 citron au singulier). */
+export function lemonText(kg) {
+  const n = lemonCount(kg);
+  return `${n}${NB}citron${n > 1 ? 's' : ''} · ${kgText(kg)}`;
+}
+
 /** Symboles en rouge : moins de 10 verres de citrons, sucre ou gobelets ; glace < 1 kg au-dessus de 26 °C. */
 export function lowStock(stock, press, temp) {
   const EPS = 1e-9;
@@ -243,7 +252,7 @@ export function createHud(root) {
       const r = report ?? { revenue: 0, glassesSold: 0, lastHour: 0 };
       set('ca', euros(r.revenue, 0));
       set('v', String(r.glassesSold), `· ${r.lastHour ?? 0}/h`);
-      set('l', kgText(lemonKg(st)), '', low.lemons);
+      set('l', String(lemonCount(lemonKg(st))), '', low.lemons); // barre repliée : nombre de citrons
       set('s', kgText(st.sugarKg), '', low.sugar);
       set('c', st.luxe >= 1 ? `${st.luxe} luxe` : String(st.cups), '', low.cups);
       set('i', kgText(st.iceKg), '', low.ice);
@@ -284,7 +293,7 @@ function dashHtml(state, r, low) {
     ['Coûts du jour', r.costs ? euros(r.costs.total) : '—'],
   ];
   const st = state.stock;
-  const stocks = [['lemon', kgText(lemonKg(st)), low.lemons], ['sugar', kgText(st.sugarKg), low.sugar],
+  const stocks = [['lemon', lemonText(lemonKg(st)), low.lemons], ['sugar', kgText(st.sugarKg), low.sugar],
     ['cup', st.luxe >= 1 ? `${st.luxe} luxe` : String(st.cups), low.cups], ['ice', kgText(st.iceKg), low.ice]];
   return `<h3>Tableau de bord – ${longDate(state.day).toLowerCase()}</h3>`
     + `<dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`

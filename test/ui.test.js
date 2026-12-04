@@ -331,3 +331,11 @@ test('bilan du Jour spécial : bénéfice comparé à un jour comparable', () =>
   assert.match(l, /42,00/); assert.match(l, /35,50/); assert.match(l, /12 juillet/); assert.match(l, /\+6,50/);
   assert.match(specialLine({ special: true }, { special: 20, reference: 30, delta: -10, referenceDay: 40 }), /−10,00|-10,00/);
 });
+
+test('citrons comptés : nombre dans la barre, nombre et masse ailleurs', async () => {
+  const { lemonCount, lemonText } = await import('../src/ui/hud.js');
+  assert.equal(lemonCount(2), 16);
+  assert.equal(lemonCount(2.5), 20);
+  assert.match(lemonText(2.5), /^20\scitrons · 2,5\skg$/u);
+  assert.match(lemonText(0.1), /^1\scitron · /u);
+});

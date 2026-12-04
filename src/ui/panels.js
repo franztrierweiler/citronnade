@@ -8,7 +8,7 @@ import { VERSION } from '../version.js';
 import { bulletinText } from '../sim/weather.js';
 import { dateOfDay, longDate } from '../sim/calendar.js';
 import { glassesPerKg } from '../sim/stock.js';
-import { euros, kgText, lowStock, icon, windIcon, seaIcon } from './hud.js';
+import { euros, kgText, lemonText, lowStock, icon, windIcon, seaIcon } from './hud.js';
 import { franzLines } from './phone.js';
 
 const round2 = (x) => Math.round(x * 100) / 100;
@@ -256,7 +256,7 @@ export function showEvening(root, state, ctx = {}) {
   const special = specialChoice(state);
   const b = state.weather[state.day]?.bulletin;
   const helpHtml = helpLines(state, help).map((l) => `<p>${esc(l)}</p>`).join('');
-  const stockOf = { lemonsKg: kgText(state.stock.lemons.reduce((s, l) => s + l.kg, 0)), sugarKg: kgText(state.stock.sugarKg),
+  const stockOf = { lemonsKg: lemonText(state.stock.lemons.reduce((s, l) => s + l.kg, 0)), sugarKg: kgText(state.stock.sugarKg),
     iceKg: 'fond la nuit', cups100: String(state.stock.cups) };
   const o = overlay(root, 'evening', `<div class="sheet">
     <header><h2>Soirée du ${esc(longDate(state.day).toLowerCase())}</h2><span class="hint">Commande avant 18 h, livrée demain vers 9 h</span></header>
