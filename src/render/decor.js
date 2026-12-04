@@ -17,10 +17,10 @@ export const LOD_NEAR = 15, LOD_NEAR_CABIN = 10, LOD_FAR = 60;
  *  version simple garde sa version détaillée jusqu'à LOD_FAR. */
 export function lodHidden(m, pos) {
   if (!m.lodC) return false;
-  const d = Math.hypot(m.lodC[0] - pos[0], m.lodC[1] - pos[1], m.lodC[2] - pos[2]);
-  if (m.lodRole === 'orig') return d <= LOD_FAR;
-  if (m.lodRole === 'simple') return d <= m.lodNear || d > LOD_FAR;
-  return d > (m.lodSimple ? m.lodNear : LOD_FAR);
+  const d = Math.hypot(m.lodC[0] - pos[0], m.lodC[1] - pos[1], m.lodC[2] - pos[2]), far = m.lodFar ?? LOD_FAR; // lodFar : propre à l'objet (falaises)
+  if (m.lodRole === 'orig') return d <= far;
+  if (m.lodRole === 'simple') return d <= m.lodNear || d > far;
+  return d > (m.lodSimple ? m.lodNear : far);
 }
 
 // ---------- couleurs ----------

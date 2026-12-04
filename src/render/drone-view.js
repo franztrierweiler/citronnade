@@ -1,4 +1,4 @@
-// Vue drone : trajets de caméra (survol depuis les Vaches Noires, plan rapproché sur Camille), déclenchement
+// Vue drone : trajets de caméra (survol depuis le large, plan rapproché sur Camille), déclenchement
 // automatique, et décor vu seulement d'en haut (mâts des drapeaux de l'UE, poste de secours, baigneurs, ballon).
 // Pur : temps en secondes réelles ; les maillages se construisent avec le moteur T (CAM.P3) passé en paramètre.
 import { CAMERA } from './camera.js';
@@ -64,7 +64,7 @@ function shots(keys) {
 
 export const SURVOL_S = 12, CAMILLE_S = 5;
 export const CAMILLE_AT = [-1.3, 0, 4.3]; // Camille derrière sa table
-/** Trajet de la caméra en secondes réelles : 'survol' (des Vaches Noires au stand, puis la vue de jeu)
+/** Trajet de la caméra en secondes réelles : 'survol' (du large, vers l'ouest puis vers l'est, puis le stand et la vue de jeu)
  *  'est' (du large vers la cale et le terrain de pétanque, puis le stand) ou 'camille' (plan rapproché sur Camille au travail). at(duration) rend la caméra de jeu.
  *  opts.focus() : position de Camille à l'instant (tour en skate) ; le plan rapproché le suit, décalé d'autant ;
  *  opts.bubbles : bulles affichées pendant le vol (discussion du tour en skate). */
@@ -92,12 +92,17 @@ export function flightPath(kind, day, opts = {}) {
       {pos:[26, 19, 26], target:[6, 0.5, 8], fov:56},
       g,
     ], SURVOL_S, 2.5)};
-  // survol : face aux falaises des Vaches Noires (d'après la vue 6a), la plage vers l'est, les mâts des drapeaux, puis le stand
+  // survol : au large face au stand, regard vers l'ouest (les Vaches Noires), puis la digue, puis vers l'est (mont Canisy,
+  // Deauville, Trouville), retour le long de la digue jusqu'au stand
   const dz = (hash(day * 3) - 0.5) * 30, dy = (hash(day * 7) - 0.5) * 10;
   return {kind:'survol', ...glide([
-    {pos:[-1420, 58, 185], target:[-1040, 12, -10], fov:62},
-    {pos:[-640, 34 + dy, 120 + dz], target:[-290, 0, 25], fov:60},
-    {pos:[-100, 20, 60], target:[-79, 4, 9], fov:55},
+    // cibles à une centaine de mètres dans la direction voulue (les falaises à 900 m, Deauville à 2 km) : panoramique doux
+    {pos:[-260, 46, 250 + dz], target:[-356, 44, 224 + dz], fov:60},
+    {pos:[-140, 44 + dy, 240 + dz], target:[-215, 41 + dy, 213 + dz], fov:60},
+    {pos:[-40, 42, 225], target:[-30, 31.5, 167], fov:60},
+    {pos:[60, 40 + dy, 215], target:[129, 39.5 + dy, 203], fov:58},
+    {pos:[140, 30, 140], target:[190, 29.8, 134], fov:56},
+    {pos:[70, 20, 50], target:[40, 8, 28], fov:56},
     g,
   ], SURVOL_S, 2.5)};
 }
@@ -116,7 +121,7 @@ export function autoFlightDue(ctx) {
   if (ctx.zooming || ctx.panelOpen || ctx.paused || ctx.tourActive || ctx.miniGame || ctx.parcours || ctx.night || ctx.flying) return false;
   return ctx.minute - (ctx.lastFlight ?? 0) >= AUTO_EVERY;
 }
-/** n-ième vol automatique de la journée (à partir de 0) : survol de l'ouest, survol de l'est, puis plan rapproché sur Camille. */
+/** n-ième vol automatique de la journée (à partir de 0) : survol depuis le large, survol de l'est, puis plan rapproché sur Camille. */
 export const flightKind = (n) => ['survol', 'est', 'camille'][n % 3];
 
 // ---------- drapeaux de l'UE ----------

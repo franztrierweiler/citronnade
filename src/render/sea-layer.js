@@ -2,8 +2,9 @@
 // le décor figé, dans une bande de l'image limitée à la mer et au sable mouillé.
 // Masque : silhouette des surfaces mer et sable mouillé (blanc) devant laquelle passent, en noir, les objets du décor
 // qui recouvrent la bande (digue, cabines, réverbères, vacanciers) ; rendu à chaque changement de décor dans un petit
-// canevas en mémoire, sans relire le décor.
+// canevas en mémoire, sans relire le décor, en plusieurs morceaux (rebuildSteps) : l'ancien masque sert jusqu'au bout.
 import { seaMotion, seaItems, crestAt, surfAt, glintAt, seaDim } from './sea.js';
+import { createRenderer } from './fly-render.js';
 
 const SEA_C = ['#3a80b8', '#3c84bc'], WET = '#b9a57c', FOAM = '#f4f8fa', FOAM_WET = '#c9b68e';
 const SHORE = 73, SAND_Y = -2.52, SEA_Y = -2.55;
@@ -22,7 +23,9 @@ export function createSeaLayer({T, cam, M, RW, RH, rng}) {
   top = Math.max(0, Math.floor(top) - 6); bot = Math.min(RH, Math.ceil(bot) + 4);
   const H = bot - top;
   const layer = document.createElement('canvas'), lg = layer.getContext('2d');
-  const mask = document.createElement('canvas'), mg = mask.getContext('2d');
+  let mask = document.createElement('canvas'), mg = mask.getContext('2d');
+  let mask2 = document.createElement('canvas'), mg2 = mask2.getContext('2d'); // masque en préparation
+  const R = createRenderer(RW, RH);
   const scratch = document.createElement('canvas'), sg = scratch.getContext('2d', {willReadFrequently:true});
   let maskKey = '', scale = 1, sea = null, m = null, items = null, dim = 1, fogFar = 1200, sunGlints = [], ok = false;
   const stats = {ms:0, maskMs:0};
@@ -39,33 +42,42 @@ export function createSeaLayer({T, cam, M, RW, RH, rng}) {
     occ.set(mesh, b); return b;
   }
 
-  // à chaque rendu du décor : masque (all = maillages du décor, beach = vacanciers) et éléments du jour
-  function rebuild(sc, L, seaNow, all, beach, day) {
-    const t0 = performance.now();
-    scale = sc; sea = seaNow; m = seaMotion(sea); dim = seaDim(L.phase, sea.grey); fogFar = L.fogFar;
-    items = seaItems(sea, rng(day * 17 + 5));
-    const w = Math.round(RW * scale), y0 = Math.round(top * scale), h = Math.round(H * scale);
+  /** À chaque rendu du décor, en plusieurs morceaux (générateur) : masque (all = maillages du décor, beach = vacanciers)
+   *  et éléments du jour ; l'état courant (ancien masque compris) n'est remplacé qu'à la dernière étape. */
+  function* rebuildSteps(sc, L, seaNow, all, beach, day) {
+    let t0 = performance.now(), ms = 0;
+    const w = Math.round(RW * sc), y0 = Math.round(top * sc), h = Math.round(H * sc);
     // le masque ne dépend que de l'échelle, du nombre de vacanciers et des ombres : refait seulement s'ils changent
-    const key = `${w}|${beach.length}|${L.shadow}|${all.length}`;
-    if (key !== maskKey) { maskKey = key; buildMask(w, h, y0, all, beach); }
+    const key = `${w}|${beach.length}|${L.shadow}|${all.length}`, newMask = key !== maskKey;
+    if (newMask) { ms += performance.now() - t0; yield* buildMask(sc, w, h, y0, all, beach); t0 = performance.now(); }
     // reflets du soleil bas sur la mer (matin), en coordonnées d'image
-    sunGlints = [];
+    const glints = [];
     if (L.glitter && L.sun) { const r = rng(day * 31 + 9), sx = L.sun[0] * RW, sy = L.sun[1] * RH + 50;
-      for (let i = 0; i < 200; i++) { const u = r(); sunGlints.push({x:sx + (r() - 0.5) * (30 + u * 260), y:sy + 12 + u * 70, w:4 + r() * 10, a:0.9 - u * 0.6, ph:r() * 7}); } }
-    ok = true; stats.maskMs = performance.now() - t0;
+      for (let i = 0; i < 200; i++) { const u = r(); glints.push({x:sx + (r() - 0.5) * (30 + u * 260), y:sy + 12 + u * 70, w:4 + r() * 10, a:0.9 - u * 0.6, ph:r() * 7}); } }
+    scale = sc; sea = seaNow; m = seaMotion(sea); dim = seaDim(L.phase, sea.grey); fogFar = L.fogFar;
+    items = seaItems(sea, rng(day * 17 + 5)); sunGlints = glints;
+    if (newMask) { maskKey = key; [mask, mask2] = [mask2, mask]; [mg, mg2] = [mg2, mg]; if (layer.width !== w || layer.height !== h) { layer.width = w; layer.height = h; } }
+    ok = true; stats.maskMs = ms + performance.now() - t0;
   }
+  /** Tout d'un coup. */
+  function rebuild(...a) { const it = rebuildSteps(...a); while (!it.next().done); }
 
-  function buildMask(w, h, y0, all, beach) {
-    for (const c of [layer, mask, scratch]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  function* buildMask(sc, w, h, y0, all, beach) {
+    for (const c of [mask2, scratch]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     sg.setTransform(1, 0, 0, 1, 0, 0); sg.clearRect(0, 0, w, h);
-    sg.setTransform(scale, 0, 0, scale, 0, -y0);
-    const meshes = groundW.slice();
-    for (const mesh of all) if (!groundSet.has(mesh)) { const b = blackOf(mesh); if (b) meshes.push(b); }
-    T.render(sg, meshes, cam, {ambient:1, light:[0, 1, 0], sprites:beach});
-    const img = sg.getImageData(0, 0, w, h), b = img.data;
+    sg.setTransform(sc, 0, 0, sc, 0, -y0);
+    R.begin(cam, {ambient:1, light:[0, 1, 0], clip:false});
+    for (const g of groundW) R.add(g, true);
+    let k = 0;
+    for (const mesh of all) { if (!groundSet.has(mesh)) { const b = blackOf(mesh); if (b) R.add(b, true); } if (++k % 400 === 0) yield; }
+    R.sprites(beach); R.sort(); yield;
+    for (let i = 0; i < R.count;) { i = R.draw(sg, i, Math.min(i + 1500, R.count)); yield; }
+    const img = sg.getImageData(0, 0, w, h); yield;
+    const b = img.data;
     // blanc (même partiellement couvert, aux joints des dalles) : sol visible ; noir ou gris : obstacle
     for (let i = 0; i < b.length; i += 4) { const white = b[i] > 235 && b[i + 1] > 235 && b[i + 2] > 235; b[i] = b[i + 1] = b[i + 2] = 255; b[i + 3] = white ? Math.min(255, b[i + 3] * 2) : 0; }
-    mg.putImageData(img, 0, 0);
+    yield;
+    mg2.putImageData(img, 0, 0);
   }
 
   // dessin de la couche à l'instant now (ms, temps réel), puis collage sur g (repère interne déjà posé)
@@ -125,5 +137,5 @@ export function createSeaLayer({T, cam, M, RW, RH, rng}) {
     g.drawImage(layer, 0, top, RW, H);
     stats.ms = stats.ms * 0.95 + (performance.now() - t0) * 0.05;
   }
-  return {rebuild, draw, stats, band:{top, bot}};
+  return {rebuild, rebuildSteps, draw, stats, band:{top, bot}};
 }

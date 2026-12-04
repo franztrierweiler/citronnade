@@ -1,0 +1,46 @@
+// Liste des maillages d'un vol du drone : calculée une fois par trajet (candidats vus depuis au moins une pose du trajet),
+// puis filtrée à chaque image sans allocation (niveau de détail selon la distance). Pur : testable sous Node.
+
+/** Maillages du décor de vol : [{m, c (centre), r (rayon), med (épaisseur moyenne)}]. */
+export function flyItems(meshes) {
+  return meshes.map((m) => {
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (const v of m.verts) for (let k = 0; k < 3; k++) { if (v[k] < lo[k]) lo[k] = v[k]; if (v[k] > hi[k]) hi[k] = v[k]; }
+    const e = [0, 1, 2].map((k) => hi[k] - lo[k]).sort((a, b) => a - b);
+    return {m, c:[0, 1, 2].map((k) => (lo[k] + hi[k]) / 2), r:Math.hypot(...e) / 2, med:e[1]};
+  });
+}
+
+/** Seuils : petits objets (rayon < 25 m) écartés au-delà de far mètres, objets de moins de px pixels écartés. */
+export const FLY = {far:200, px:5};
+const dist = (it, p) => Math.max(1, Math.hypot(it.c[0] - p[0], it.c[1] - p[1], it.c[2] - p[2]) - it.r);
+const seen = (it, pos, f, far, px) => { const d = dist(it, pos); return !(it.r < 25 && d > far) && f * it.med / d >= px; };
+
+/** Candidats d'un trajet : objets visibles (taille et distance) depuis au moins une des poses {pos, f}, avec une marge
+ *  en mètres (poses intermédiaires, cible mobile). */
+export function flyCandidates(items, poses, margin = 25, o = FLY) {
+  const far = o.far + margin, px = o.px * 0.7, out = [];
+  for (const it of items) {
+    const [cx, cy, cz] = it.c, small = it.r < 25;
+    for (const p of poses) {
+      const dx = cx - p.pos[0], dy = cy - p.pos[1], dz = cz - p.pos[2], d = Math.max(1, Math.sqrt(dx * dx + dy * dy + dz * dz) - it.r);
+      if (!(small && d > far) && p.f * it.med >= px * d) { out.push(it); break; }
+    }
+  }
+  return out;
+}
+
+/** Poses échantillonnées d'un trajet {duration, at(t)} toutes les step secondes, fin comprise ; focal(fov) : distance focale. */
+export function samplePoses(path, focal, step = 0.25) {
+  const out = [];
+  for (let t = 0; t < path.duration; t += step) { const q = path.at(t); out.push({pos:q.pos, f:focal(q.fov)}); }
+  const e = path.at(path.duration); out.push({pos:e.pos, f:focal(e.fov)});
+  return out;
+}
+
+/** Maillages à dessiner depuis la caméra view {pos, f}, écrits dans out (réutilisé) ; hidden(m, pos) : niveau de détail. */
+export function flySelect(cands, view, out, hidden = () => false, o = FLY) {
+  out.length = 0;
+  for (const it of cands) if (seen(it, view.pos, view.f, o.far, o.px) && !hidden(it.m, view.pos)) out.push(it.m);
+  return out;
+}

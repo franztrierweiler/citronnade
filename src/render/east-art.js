@@ -6,16 +6,36 @@ import { eastPose, eastIdle, ZONE, SIGN, TRACTOR_PARK, BOAT_SPOT, COURT, SAND_Y 
 
 const FAR = 420; // m : au-delà, la zone n'est pas dessinée (vue drone au-dessus des Vaches Noires)
 let base = null;
+
+/** Roue d'axe x centrée en (x, r, z) : pneu de rayon r et de largeur w à n pans (crampons : 2n pans, un sur deux en
+ *  creux), flancs, jante de rayon 0,62 r et moyeu un peu en saillie. Faces orientées par le centre (volume fermé). */
+export function wheelMesh(x, z, r, w, n, o = {}) {
+  const tire = o.tire || '#1d1d1d', rim = o.rim || '#b8bcc2', hub = o.hub || '#5a5f66', lug = o.tread ? 0.92 : 1;
+  const verts = [[x, r, z]], faces = [], ci = 0, m = o.tread ? 2 * n : n;
+  const ring = (xx, rr, k, count) => { const a = (k + 0.5) / count * Math.PI * 2; return [xx, r + Math.sin(a) * rr, z + Math.cos(a) * rr]; };
+  const side = [-w / 2, w / 2], base_ = [];
+  for (const s of side) { base_.push(verts.length); for (let k = 0; k < m; k++) verts.push(ring(x + s, k % 2 && o.tread ? r * lug : r, k, m)); }
+  for (let k = 0; k < m; k++) { const k2 = (k + 1) % m; faces.push({i:[base_[0] + k, base_[0] + k2, base_[1] + k2, base_[1] + k], c:tire, ci}); }
+  faces.push({i:Array.from({length:m}, (_, k) => base_[0] + k), c:tire, ci}, {i:Array.from({length:m}, (_, k) => base_[1] + m - 1 - k), c:tire, ci});
+  for (const [rr, d, c] of [[0.62 * r, 0.012, rim], [0.2 * r, 0.03, hub]]) for (const s of side) { // jante, puis moyeu
+    const b = verts.length; for (let k = 0; k < n; k++) verts.push(ring(x + s + Math.sign(s) * d, rr, k, n));
+    faces.push({i:Array.from({length:n}, (_, k) => b + k), c, ci});
+  }
+  return {verts, faces};
+}
+/** Roues du tracteur (avant vers +z) : grandes à l'arrière, petites à l'avant. */
+export const TRACTOR_WHEELS = {rear:{x:0.78, z:-0.85, r:0.66, w:0.42}, front:{x:0.6, z:1.25, r:0.38, w:0.26}};
+export const WHEEL_SIDES = 18;
 // maillages dans leur repère : avant vers +z, sol en y = 0, centre en x = z = 0
 function meshes() {
   if (base) return base;
   const B = (a, b, c) => T.box(a, b, c), M = (...p) => T.merge(...p);
-  const wheels = (xs, zs, r, w, c = '#1d1d1d') => xs.flatMap((x) => zs.map((z) => B([x - w / 2, 0, z - r], [x + w / 2, 2 * r, z + r], c)));
+  const wheels = (xs, zs, r, w, o = {}) => xs.flatMap((x) => zs.map((z) => wheelMesh(x, z, r, w, o.n || 16, o)));
   const car = (c) => M(B([-0.88, 0.3, -2.15], [0.88, 0.9, 2.15], c), B([-0.8, 0.9, -1.8], [0.8, 1.4, 0.95], '#3d5163'), B([-0.82, 1.4, -1.85], [0.82, 1.48, 0.9], c),
     ...wheels([-0.8, 0.8], [-1.35, 1.35], 0.32, 0.24), B([-0.7, 0.62, 2.15], [-0.4, 0.76, 2.19], '#fff6c8'), B([0.4, 0.62, 2.15], [0.7, 0.76, 2.19], '#fff6c8'),
     B([-0.78, 0.68, -2.19], [-0.5, 0.84, -2.15], '#c0302a'), B([0.5, 0.68, -2.19], [0.78, 0.84, -2.15], '#c0302a'), B([-0.05, 0.36, -2.45], [0.05, 0.44, -2.15], '#333333'));
   const trailer = M(B([-0.06, 0.36, 0.6], [0.06, 0.46, 2.3], '#6b7078'), B([-0.62, 0.36, -2.3], [-0.5, 0.46, 0.8], '#6b7078'), B([0.5, 0.36, -2.3], [0.62, 0.46, 0.8], '#6b7078'),
-    B([-0.62, 0.36, 0.68], [0.62, 0.46, 0.8], '#6b7078'), ...wheels([-0.76, 0.76], [-0.35], 0.28, 0.2), B([-0.9, 0.56, -0.75], [-0.62, 0.62, 0.05], '#9aa0a8'),
+    B([-0.62, 0.36, 0.68], [0.62, 0.46, 0.8], '#6b7078'), ...wheels([-0.76, 0.76], [-0.35], 0.28, 0.2, {rim:'#9aa0a8'}), B([-0.9, 0.56, -0.75], [-0.62, 0.62, 0.05], '#9aa0a8'),
     B([0.62, 0.56, -0.75], [0.9, 0.62, 0.05], '#9aa0a8'), B([-0.05, 0.46, 1.35], [0.05, 0.9, 1.45], '#3a3d42'));
   // coque : tableau arrière, flancs, étrave en pointe, fond ; faces sans centre (dessinées des deux côtés)
   const hull = (c, inner, s = 1) => {
@@ -26,18 +46,20 @@ function meshes() {
   const dinghy = (c) => M(hull(c, '#b89a6a'), B([-0.15, 0.3, -2.45], [0.15, 1.0, -2.08], '#2a2a2a'), B([-0.75, 0.42, -0.6], [0.75, 0.5, -0.3], '#a07850'));
   const fishing = M(hull('#2a5f9e', '#e4ddcc', 1.25), B([-0.5, 0.85, -1.0], [0.5, 1.85, 0.1], '#f2f2ee'), B([-0.42, 1.35, 0.1], [0.42, 1.65, 0.13], '#3d5163'),
     B([-0.55, 1.85, -1.1], [0.55, 1.93, 0.2], '#c0392b'), B([-0.04, 1.9, -0.5], [0.04, 3.1, -0.42], '#e8e8e8'));
-  const cart = M(...wheels([-0.7, 0.7], [-0.4], 0.22, 0.16, '#2a2a2a'), B([-0.7, 0.2, -1.6], [0.7, 0.28, 1.2], '#8a8f96'));
-  const red = '#c0392b';
+  const cart = M(...wheels([-0.7, 0.7], [-0.4], 0.22, 0.16, {tire:'#2a2a2a'}), B([-0.7, 0.2, -1.6], [0.7, 0.28, 1.2], '#8a8f96'));
+  const red = '#c0392b', {rear:Rr, front:F} = TRACTOR_WHEELS;
   const tractor = M(B([-0.42, 0.42, -1.2], [0.42, 0.78, 1.8], '#3a3d42'), B([-0.46, 0.75, 0.15], [0.46, 1.38, 1.8], red), B([-0.3, 1.0, -0.9], [0.3, 1.4, -0.5], '#1a1a1a'),
     ...[[-0.62, -1.1], [0.62, -1.1], [-0.62, 0.15], [0.62, 0.15]].map(([x, z]) => B([x - 0.04, 0.9, z - 0.04], [x + 0.04, 2.42, z + 0.04], '#2a2a2a')),
     B([-0.72, 2.4, -1.25], [0.72, 2.52, 0.32], '#f2f2ee'), B([-1.0, 1.28, -1.55], [-0.52, 1.36, -0.15], red), B([0.52, 1.28, -1.55], [1.0, 1.36, -0.15], red),
-    ...wheels([-0.78, 0.78], [-0.85], 0.66, 0.42), ...wheels([-0.6, 0.6], [1.25], 0.38, 0.26), B([0.25, 1.38, 1.3], [0.33, 1.95, 1.38], '#1a1a1a'),
+    ...wheels([-Rr.x, Rr.x], [Rr.z], Rr.r, Rr.w, {n:WHEEL_SIDES, tread:true, rim:'#c9ccd0'}), ...wheels([-F.x, F.x], [F.z], F.r, F.w, {n:WHEEL_SIDES, tread:true, rim:'#c9ccd0'}), B([0.25, 1.38, 1.3], [0.33, 1.95, 1.38], '#1a1a1a'),
     B([-0.32, 1.2, 1.8], [0.32, 1.32, 1.84], '#fff6c8'));
   const rake = M(B([-1.3, 0.12, -0.12], [1.3, 0.3, 0.12], '#7a7f86'), B([-0.5, 0.3, -0.05], [-0.42, 0.42, 1.2], '#5a5f66'), B([0.42, 0.3, -0.05], [0.5, 0.42, 1.2], '#5a5f66'),
     ...[-1.1, -0.55, 0, 0.55, 1.1].map((x) => B([x - 0.03, 0, -0.06], [x + 0.03, 0.14, 0.06], '#4a4f56')));
   base = {car:new Map(), carOf:(c) => { if (!base.car.has(c)) base.car.set(c, car(c)); return base.car.get(c); }, trailer, dinghy:new Map(), dinghyOf:(c) => { if (!base.dinghy.has(c)) base.dinghy.set(c, dinghy(c)); return base.dinghy.get(c); }, fishing, cart, tractor, rake};
   return base;
 }
+/** Maillages des véhicules et bateaux dans leur repère (vérifications, captures). */
+export const eastMeshes = () => meshes();
 const place = (m, p) => T.transform(m, {rx:p.pitch || 0, ry:p.yaw || 0, t:[p.x, p.y, p.z]});
 
 /** Zone de l'est dans le champ de la caméra courante (et assez près) ? */
