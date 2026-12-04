@@ -65,7 +65,7 @@ function shots(keys) {
 export const SURVOL_S = 12, CAMILLE_S = 5;
 export const CAMILLE_AT = [-1.3, 0, 4.3]; // Camille derrière sa table
 /** Trajet de la caméra en secondes réelles : 'survol' (des Vaches Noires au stand, puis la vue de jeu)
- *  ou 'camille' (plan rapproché sur Camille au travail). at(duration) rend la caméra de jeu.
+ *  'est' (du large vers la cale et le terrain de pétanque, puis le stand) ou 'camille' (plan rapproché sur Camille au travail). at(duration) rend la caméra de jeu.
  *  opts.focus() : position de Camille à l'instant (tour en skate) ; le plan rapproché le suit, décalé d'autant ;
  *  opts.bubbles : bulles affichées pendant le vol (discussion du tour en skate). */
 export function flightPath(kind, day, opts = {}) {
@@ -84,6 +84,14 @@ export function flightPath(kind, day, opts = {}) {
       return shots([{t:0, ...g}, {t:1.4, ...shift(close, d)}, {t:3.6, ...shift(drift, d)}, {t:CAMILLE_S, ...g}]).at(t);
     }};
   }
+  if (kind === 'est') // survol de l'est : depuis le large, la cale de mise à l'eau et le terrain de pétanque, puis le stand
+    return {kind, ...glide([
+      {pos:[240, 48, 150], target:[62, 0, 16], fov:60},
+      {pos:[112, 26, 64], target:[54, -1, 15], fov:56},
+      {pos:[66, 13, 36], target:[50, -1, 14], fov:52},
+      {pos:[26, 19, 26], target:[6, 0.5, 8], fov:56},
+      g,
+    ], SURVOL_S, 2.5)};
   // survol : face aux falaises des Vaches Noires (d'après la vue 6a), la plage vers l'est, les mâts des drapeaux, puis le stand
   const dz = (hash(day * 3) - 0.5) * 30, dy = (hash(day * 7) - 0.5) * 10;
   return {kind:'survol', ...glide([
@@ -108,8 +116,8 @@ export function autoFlightDue(ctx) {
   if (ctx.zooming || ctx.panelOpen || ctx.paused || ctx.tourActive || ctx.miniGame || ctx.parcours || ctx.night || ctx.flying) return false;
   return ctx.minute - (ctx.lastFlight ?? 0) >= AUTO_EVERY;
 }
-/** n-ième vol automatique de la journée (à partir de 0) : un plan rapproché sur Camille tous les trois vols. */
-export const flightKind = (n) => n % 3 === 2 ? 'camille' : 'survol';
+/** n-ième vol automatique de la journée (à partir de 0) : survol de l'ouest, survol de l'est, puis plan rapproché sur Camille. */
+export const flightKind = (n) => ['survol', 'est', 'camille'][n % 3];
 
 // ---------- drapeaux de l'UE ----------
 

@@ -11,6 +11,8 @@ import { pickPhrase, langOf } from './phrases.js';
 import { planRemarks, remarkWalker } from './remarks.js';
 import { planBikers, bikerPose } from './bikers.js';
 import { planRides, ridePose, gearAt, alongPath, pathLength, SKATE_POS, HELMET_POS, RIDE_Z, LEAVE_WALK, leaveLine, GEAR, HELMET_AT, WALK_T, HELM, RIDE_V } from './skate.js';
+import { planEast } from './east.js';
+import { drawEast, drawEastIdle } from './east-art.js';
 import { eventsOn } from '../sim/events.js';
 import { isSpecial, specialPrice } from '../sim/special.js';
 import { isGreyDay } from '../sim/grey.js';
@@ -412,6 +414,7 @@ export function planDay(day, state, report, timeline, ctx) {
   items.push(...planRemarks(day, state, clients, new Set(used), rainAt));
   const bk = planBikers(day, state); // n° 268 : les motards (bikers.js), un ou deux beaux jours de l'été
   if (bk) { bk.t = reserve(bk.t, bk.dur); items.push(bk); }
+  if (!ctx.noEast) items.push(...planEast(day, state)); // n° 270 à 272 : bout est de la digue (east.js), générateur propre
   // tours en skate (skate.js), dans les creux de la chronologie ; ctx.rides : tours déjà fixés (main.js), [] : aucun
   const rides = ctx.rides ?? planRides(day, state, clients, items, lunch, {visit:VISIT});
   const kept = rideAdjust(items, rides);
@@ -495,6 +498,7 @@ export function createAnims(scene, rng) {
   const clientH = (id) => rndPerson(globalThis.rng(id * 101 + day), {}).h * PX;
   const camHead = () => [cam.pos[0], 31 * PX + 0.35, cam.pos[2]];
   const say = (pos, text, who) => bubbles.push({pos, text, who});
+  const eastApi = {scene, say, actor, sprite:(s) => { fixed.add(s); extras.push(s); }, mesh:(m) => meshes.push(m)};
 
   // visiteur : entre par l'allée, parle au bout de la table, repart ; renvoie l'étape en cours
   function visitor(it, m, spr, steps) {
@@ -539,6 +543,7 @@ export function createAnims(scene, rng) {
     if (k === 'who' || (k === 'remark' && it.clientId !== undefined)) return whoSay(it, m);
     if (k === 'remark') return remarkSay(it, m);
     if (k === 'bikers') return bikers(it, m);
+    if (k === 'east') return drawEast(it, m, eastApi);
     if (it.steps) { // visiteurs : grand-père, grand-mère, boulanger
       const look = {papi:A.PAPI, mamie:A.MAMIE, lunch:A.MAMIE, baker:A.BAKER, ranvel:A.RANVEL}[k];
       visitor(it, m, actor(it, () => A.personSprite(look, k)), it.steps);
@@ -803,6 +808,7 @@ export function createAnims(scene, rng) {
       cam.draw = phone ? (g) => drawCamille(g, 'phone', 0, minute, null, table) : gs ? (g) => drawCamille(g, gs.pose, gs.k, minute, gs.food, table, gs) : (g) => drawCamille(g, 'ready', 0, minute, null, table); }
     // plans rapprochés : dès que la minute est atteinte, une seule fois
     for (const it of items) if (it.zoom && !it.zoomed && minute >= it.zoomAt) { it.zoomed = true; zoom('slate', it.text); }
+    drawEastIdle(items, minute, eastApi); // tracteur garé, panneau de la cale, boules au repos
     for (const it of items) {
       if (minute < it.t || minute >= it.t + it.dur) continue;
       render(it, minute - it.t);

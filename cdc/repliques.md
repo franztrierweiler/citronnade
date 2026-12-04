@@ -222,6 +222,8 @@ Règle (décidé) : un promeneur s'arrête un instant devant le stand, ou un cli
 | Motard | Pas de bière ? Bon, on va ailleurs… | n° 268 |
 | Motard | De la citronnade… Et pourquoi pas du lait ? · Une digue sans bière, quelle misère ! · Bon, tant pis… La route nous attend. · Ah, la jeunesse ! Bonne vente quand même. · Même pas une petite bière ? Dommage ! | n° 268, un des cinq, en repartant |
 | Motard | Moi, je veux bien une citronnade, tiens ! | n° 268, variante |
+| Joueur de pétanque | Elle est devant ! · Tu tires ou tu pointes ? · Oh, le beau carreau ! · Mesure, mesure ! · Le point est pour nous ! (et une quinzaine d'autres, `src/render/phrases.js`, liste `petanque`) | n° 272, retraités |
+| Famille à la pétanque | Papa, c'est à moi de lancer ! · J'ai le point ! J'ai le point ! · Je peux lancer le cochonnet ? (liste `petanque_kids`) | n° 272, famille |
 | Camille | Merci, et bonne route ! | n° 268, variante |
 
 ## 8. Messages sur le téléphone de Camille

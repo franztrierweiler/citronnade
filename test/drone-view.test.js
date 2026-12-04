@@ -7,7 +7,7 @@ import { CAMERA } from '../src/render/scene.js';
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const T = globalThis.CAM.P3;
 
-for (const kind of ['survol', 'camille']) {
+for (const kind of ['survol', 'est', 'camille']) {
   test(`trajet continu (${kind}) : pas de saut de plus de 5 m entre deux pas de 1/30 s`, () => {
     for (const day of [1, 17, 62]) {
       const p = flightPath(kind, day);
@@ -70,8 +70,8 @@ test('pas de vol interdit : jamais pendant un plan rapproché, un panneau, la pa
   assert.equal(autoFlightDue({minute:120}), true, 'premier vol à 11 h');
 });
 
-test('vols automatiques : survol, puis de temps en temps plan rapproché sur Camille', () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5].map(flightKind), ['survol', 'survol', 'camille', 'survol', 'survol', 'camille']);
+test('vols automatiques : survol de l’ouest, survol de l’est, puis plan rapproché sur Camille', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(flightKind), ['survol', 'est', 'camille', 'survol', 'est', 'camille']);
 });
 
 test('drapeaux : 27 mâts, avec le drapeau européen et le drapeau français au centre', () => {
