@@ -5,6 +5,7 @@
 // la caméra), puis repart vers l'ouest.
 // truckPose, rampHeight et truckBox sont purs ; vanMeshes, rampMeshes et lettering lisent les globaux des moteurs à l'appel.
 
+let cache = null;
 const LEN = 4.35, WID = 2, PIVOT = [2.2, 0, 1];    // longueur hors pare-chocs, largeur, centre du camion (repère local)
 const AXLE = 1.4;                                   // demi-empattement
 const LANE = 0.9;                                   // voie du camion devant la file (z), côté ville
@@ -76,47 +77,108 @@ export function truckBox(p) {
 }
 
 // ---------- maquette 3D (repère local : avant vers +x, flanc lettré en z = 0, étal en z = 2) ----------
-let cache = null;
+// Citroën Type H (HY) : caisse cubique en tôle ondulée (nervures verticales), toit nervuré en long, cabine avancée très
+// courte, pare-brise en deux vitres, capot court et bombé tombant vers l'avant (nervures en long), calandre verticale
+// nervurée au centre, ailes avant rondes et saillantes, phares ronds dans l'angle aile-capot, petites roues.
+// Tri du peintre face par face : la caisse est découpée en tranches (creux, nervure, creux…) pour que chaque face
+// reste petite et bien triée avec l'étal, le volet et l'inscription.
+export const HY = {rearAxle:1.05, frontAxle:3.62, wheel:0.33, cargoEnd:3.0, pitch:0.15, roofTop:2.36};
+const G = '#a9ada8', RIB = '#b4b8b3', GRV = '#a0a49f', D = '#959993', DK = '#2b2f33', GL = '#8fb2c6', CHR = '#c8ccc6';
+// profil (z, y) extrudé en x de x0 à x1 (comme extrudeX de monde3d.js)
+function extrudeX(prof, x0, x1, c) { const n = prof.length, verts = [];
+  prof.forEach(([z, y]) => verts.push([x0, y, z])); prof.forEach(([z, y]) => verts.push([x1, y, z]));
+  const faces = [{i:prof.map((_, k) => k), c}, {i:prof.map((_, k) => n + k).reverse(), c}];
+  for (let k = 0; k < n; k++) { const k2 = (k + 1) % n; faces.push({i:[k, k2, n + k2, n + k], c}); }
+  return {verts, faces}; }
+const circle = (cx, cy, r, n) => Array.from({length:n}, (_, k) => [cx + Math.cos(k / n * Math.PI * 2) * r, cy + Math.sin(k / n * Math.PI * 2) * r]);
+// passage de roue : bas de caisse relevé en arc au-dessus de la roue d'abscisse cx
+const archY = (x, cx) => { const d = x - cx; return Math.abs(d) < 0.4 ? Math.max(0.42, 0.36 + Math.sqrt(0.16 - d * d)) : 0.42; };
+const archMax = (a, b, cx) => Math.max(archY(a, cx), archY(b, cx), archY(Math.min(Math.max(cx, a), b), cx));
+// courbe décalée de d le long de sa normale (vers le haut et l'avant)
+const offsetCurve = (C, d) => C.map((p, k) => { const a = C[Math.max(0, k - 1)], b = C[Math.min(C.length - 1, k + 1)], tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty);
+  return [p[0] - ty / l * d, p[1] + tx / l * d]; });
+
 function build() {
-  const boxM = (a, b, c) => T.box(a, b, c), quad = (a, b, c, d, col) => ({verts:[a, b, c, d], faces:[{i:[0, 1, 2, 3], c:col}]});
-  const oct = (cx, cy, r, z0, z1, c) => { const prof = []; for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; prof.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return T.prism(prof, z0, z1, c); };
-  const x = 0, z0 = 0, z1 = WID, G = '#a9ada8', D = '#959993', DK = '#2b2f33', GL = '#9fbfd2', out = [];
-  const xc = x + 2.75, xw = x + 3.75, xn = x + LEN;
-  // caisse découpée en tranches : le tri du peintre reste juste avec l'étal, le volet et l'inscription
-  for (let k = 0; k < 6; k++) { const a = x + k * xw / 6, b = x + (k + 1) * xw / 6;
-    out.push(boxM([a, 0.42, z0], [b, 2.2, z1], G));
-    out.push(extrudeX([[z0, 2.2], [z0 + 0.18, 2.38], [z1 - 0.18, 2.38], [z1, 2.2]], a, k === 5 ? xw + 0.18 : b, G)); }
-  for (let y = 0.55; y < 1.3; y += 0.12) { out.push(boxM([x + 0.05, y, z0 - 0.04], [xw - 0.05, y + 0.05, z0], D)); out.push(boxM([x + 0.05, y, z1], [x + 0.2, y + 0.05, z1 + 0.04], D)); out.push(boxM([xc + 0.05, y, z1], [xw - 0.05, y + 0.05, z1 + 0.04], D)); }
-  for (let y = 2.0; y < 2.2; y += 0.1) out.push(boxM([x + 0.05, y, z0 - 0.04], [xw - 0.05, y + 0.04, z0], D));
-  out.push(boxM([x + 0.15, 1.38, z0 - 0.03], [xc - 0.1, 1.95, z0 - 0.01], '#b1b5b0'));
-  [x + 1.6, xc, x + 3.05].forEach((jx) => { out.push(boxM([jx, 0.5, z0 - 0.05], [jx + 0.03, 2.15, z0], DK)); out.push(boxM([jx, 0.5, z1], [jx + 0.03, 2.15, z1 + 0.05], DK)); });
-  [[z0 - 0.03, z0], [z1, z1 + 0.03]].forEach(([a, b]) => out.push(boxM([xc + 0.12, 1.4, a], [xw - 0.12, 2.05, b], GL)));
-  [z0 - 0.25, z1 + 0.05].forEach((zz) => { out.push(boxM([xw - 0.05, 1.85, zz], [xw + 0.05, 1.95, zz + 0.2], DK)); out.push(boxM([xw - 0.02, 1.7, zz + 0.05], [xw + 0.03, 1.95, zz + 0.15], '#d8dcd6')); });
-  out.push(boxM([xw, 1.42, z0 + 0.1], [xw + 0.03, 2.15, z1 - 0.1], DK));
-  [[z0 + 0.14, z0 + 0.97], [z1 - 0.97, z1 - 0.14]].forEach(([a, b]) => out.push(boxM([xw + 0.02, 1.46, a], [xw + 0.05, 2.12, b], GL)));
-  out.push(T.prism([[xw, 0.42], [xw, 1.42], [xn - 0.12, 1.12], [xn, 1.0], [xn, 0.42]], z0 + 0.06, z1 - 0.06, G));
-  for (let k = 0; k < 5; k++) { const t0 = k / 5, ya = 1.4 - t0 * 0.3, xa = xw + t0 * (xn - 0.12 - xw); out.push(T.prism([[xa, ya], [xa + 0.12, ya - 0.03], [xa + 0.12, ya - 0.06], [xa, ya - 0.03]], z0 + 0.1, z1 - 0.1, D)); }
-  for (let y = 0.55; y < 0.98; y += 0.1) { out.push(boxM([xw + 0.05, y, z0 + 0.02], [xn - 0.05, y + 0.04, z0 + 0.06], D)); out.push(boxM([xw + 0.05, y, z1 - 0.06], [xn - 0.05, y + 0.04, z1 - 0.02], D)); }
-  out.push(boxM([xn, 0.5, z0 + 0.65], [xn + 0.02, 0.98, z1 - 0.65], DK)); for (let zi = z0 + 0.68; zi < z1 - 0.66; zi += 0.07) out.push(boxM([xn + 0.01, 0.52, zi], [xn + 0.04, 0.96, zi + 0.03], '#c8ccc6'));
-  [z0 + 0.3, z1 - 0.3].forEach((zz) => { out.push(oct(xn + 0.02, 0.86, 0.13, zz - 0.07, zz + 0.07, '#d8dcd6')); out.push(boxM([xn + 0.08, 0.78, zz - 0.07], [xn + 0.1, 0.94, zz + 0.07], '#fff6c8')); out.push(boxM([xn + 0.01, 0.58, zz - 0.08], [xn + 0.05, 0.66, zz + 0.08], '#f08a24')); });
-  [z0 - 0.06, z1 - 0.24].forEach((zz) => out.push(T.prism([[xw - 0.35, 0.42], [xw - 0.25, 0.92], [xw + 0.35, 0.95], [xn, 0.75], [xn, 0.42]], zz, zz + 0.3, G)));
-  [x + 0.75, xw + 0.05].forEach((wx) => [z0 - 0.08, z1 - 0.2].forEach((wz) => { out.push(oct(wx, 0.36, 0.36, wz, wz + 0.28, '#1c1c22')); out.push(oct(wx, 0.36, 0.2, wz - 0.01, wz + 0.29, '#d8dcd6')); out.push(oct(wx, 0.36, 0.08, wz - 0.02, wz + 0.3, '#8a8f8a')); }));
-  out.push(boxM([xn + 0.02, 0.3, z0 - 0.02], [xn + 0.12, 0.38, z1 + 0.02], '#c8ccc6')); out.push(boxM([x - 0.1, 0.3, z0], [x + 0.02, 0.38, z1], '#c8ccc6'));
-  out.push(boxM([x - 0.02, 0.5, z0 + 0.08], [x, 2.1, z1 - 0.08], G)); out.push(boxM([x - 0.03, 0.5, z0 + 0.99], [x - 0.01, 2.1, z0 + 1.01], DK)); out.push(boxM([x - 0.04, 1.45, z0 + 0.3], [x - 0.02, 1.9, z0 + 0.8], GL));
-  for (let y = 0.6; y < 1.35; y += 0.12) out.push(boxM([x - 0.05, y, z0 + 0.1], [x - 0.02, y + 0.05, z1 - 0.1], D));
+  const box = (a, b, c) => T.box(a, b, c), quad = (a, b, c, d, col) => ({verts:[a, b, c, d], faces:[{i:[0, 1, 2, 3], c:col}]});
+  const {rearAxle:RX, frontAxle:FX, wheel:WR, cargoEnd:XC, pitch:P} = HY, xn = LEN, z0 = 0, z1 = WID, out = [];
+  const parts = {ribs:0, fenders:0, headlights:0, grilleBars:0, hoodRibs:0, roofRibs:0, windshieldPillars:0};
+  // caisse : tranches alternées creux / nervure (la nervure dépasse de 3 cm de chaque flanc), relevées au passage de roue
+  for (let k = 0; k * P < XC - 1e-9; k++) {
+    const a = k * P, m = a + P * 0.6, b = a + P, y = archMax(a, b, RX);
+    out.push(box([a, y, z0], [m, 2.2, z1], GRV), box([m, y, z0 - 0.03], [b, 2.2, z1 + 0.03], RIB)); parts.ribs++;
+  }
+  // toit nervuré en long, débordant en gouttière au-dessus des nervures, en tranches (la dernière forme la visière)
+  const roofRibZ = [0.55, 1.0, 1.45], roof = [[z0 - 0.045, 2.2], [z0 - 0.045, 2.25], [z0 + 0.12, 2.33]];
+  roofRibZ.forEach((zr) => roof.push([zr - 0.06, 2.33], [zr - 0.03, HY.roofTop], [zr + 0.03, HY.roofTop], [zr + 0.06, 2.33]));
+  roof.push([z1 - 0.12, 2.33], [z1 + 0.045, 2.25], [z1 + 0.045, 2.2]); parts.roofRibs = roofRibZ.length;
+  const XA = 3.56, XB = 3.66, YB = 1.42, XD = 3.6;                   // pare-brise : haut (XA, 2,2), bas (XB, YB) ; bord avant de porte XD
+  const wsY = (x) => 2.2 - (x - XA) / (XB - XA) * (2.2 - YB);
+  for (let k = 0; k < 6; k++) out.push(extrudeX(roof, k * XC / 6, (k + 1) * XC / 6, G));
+  out.push(extrudeX(roof, XC, XA + 0.07, G));
+  // cabine : porte « suicide » (charnières à l'arrière, joint avant le long du montant), vitre de porte, pare-brise
+  out.push(box([XC, 0.45, z0 - 0.006], [XC + 0.03, 2.2, z1 + 0.006], DK));                        // joint arrière de porte
+  const arc = []; for (let x = XD - 0.1; x > FX - 0.4 + 1e-9; x -= 0.1) arc.push([x, archY(x, FX)]);
+  out.push(T.prism([[XC + 0.03, 0.42], [XC + 0.03, 2.2], [XA, 2.2], [XD, wsY(XD)], [XD, archY(XD, FX)], ...arc, [FX - 0.4, 0.42]], z0, z1, G, (k) => k === 2 ? GL : G));
+  out.push(T.prism([[XD, archY(XD, FX)], [XD, wsY(XD)], [XD + 0.02, wsY(XD + 0.02)], [XD + 0.02, archY(XD + 0.02, FX)]], z0 - 0.006, z1 + 0.006, DK, (k) => k === 1 ? GL : DK)); // joint avant
+  out.push(T.prism([[XD + 0.02, archY(XD + 0.02, FX)], [XD + 0.02, wsY(XD + 0.02)], [XB, YB], [XB, archY(XB, FX)]], z0, z1, G, (k) => k === 1 ? GL : G));
+  // montants du pare-brise : deux vitres séparées par un montant central
+  [[z0 - 0.008, z0 + 0.07], [WID / 2 - 0.035, WID / 2 + 0.035], [z1 - 0.07, z1 + 0.008]].forEach(([a, b]) => {
+    out.push(T.prism([[XA - 0.005, 2.2], [XA + 0.03, 2.2], [XB + 0.02, YB], [XB - 0.015, YB]], a, b, G)); parts.windshieldPillars++; });
+  out.push(box([XB - 0.02, YB - 0.04, z0], [XB + 0.03, YB + 0.01, z1], G));                       // bas du pare-brise
+  [z0 + 0.5, z1 - 0.5].forEach((zw) => out.push(box([XB + 0.005, YB + 0.01, zw - 0.25], [XB + 0.02, YB + 0.03, zw + 0.25], DK))); // essuie-glaces
+  [[z0 - 0.007, -1], [z1 + 0.007, 1]].forEach(([zz, s]) => {
+    const o = (d) => s < 0 ? [zz - d, zz] : [zz, zz + d];
+    out.push(quad([XC + 0.1, 1.45, zz], [XD - 0.07, 1.45, zz], [XD - 0.07, 2.12, zz], [XC + 0.1, 2.12, zz], GL)); // vitre de porte
+    { const [a, b] = o(0.02); out.push(box([XD - 0.12, 1.28, a], [XD - 0.04, 1.31, b], DK)); }        // poignée, à l'avant de la porte
+    [0.8, 1.75].forEach((yh) => { const [a, b] = o(0.025); out.push(box([XC + 0.03, yh, a], [XC + 0.09, yh + 0.07, b], D)); }); // charnières
+    { const [a, b] = o(0.22); out.push(box([XB - 0.06, 1.82, a], [XB - 0.02, 1.85, b], DK)); }        // rétroviseur
+    { const [a, b] = o(0.26); out.push(box([XB - 0.07, 1.62, s < 0 ? a : b - 0.1], [XB - 0.03, 1.9, s < 0 ? a + 0.1 : b], DK)); }
+  });
+  // capot court et bombé : bande centrale haute, bandes latérales plus basses, nervures en long
+  const hood = [[XB, YB + 0.02], [3.85, 1.41], [4.02, 1.34], [4.16, 1.24], [4.26, 1.12], [4.32, 0.98], [xn - 0.005, 0.85]];
+  const low = hood.map(([x, y]) => [x, y - 0.05]);
+  const hoodPrism = (C, a, b) => T.prism([[XB, 0.42], ...C, [xn - 0.005, 0.42]], a, b, G);
+  out.push(hoodPrism(hood, 0.62, 1.38), hoodPrism(low, 0.42, 0.62), hoodPrism(low, 1.38, 1.58));
+  [0.5, 0.74, 1.26, 1.5].forEach((zr) => { const C = zr > 0.62 && zr < 1.38 ? hood : low;
+    out.push(T.prism([...offsetCurve(C, 0.025), ...C.slice().reverse()], zr - 0.025, zr + 0.025, D)); parts.hoodRibs++; });
+  // calandre verticale nervurée, au centre de la face avant (sans chevrons)
+  out.push(box([xn - 0.01, 0.46, 0.8], [xn + 0.01, 1.0, 1.2], DK));
+  for (let zi = 0.83; zi < 1.17; zi += 0.055) { out.push(box([xn, 0.48, zi], [xn + 0.025, 0.98, zi + 0.025], CHR)); parts.grilleBars++; }
+  // ailes avant rondes et saillantes, enveloppant les roues avant
+  // de l'arrière de la roue, l'aile remonte en épaule jusqu'au pied du pare-brise puis plonge vers les phares
+  const wing = []; for (let d = 160; d >= 110; d -= 12.5) { const r = d * Math.PI / 180; wing.push([FX + Math.cos(r) * 0.47, WR + Math.sin(r) * 0.47]); }
+  wing.push([XB - 0.04, 0.86], [XB, 1.3], [3.84, 1.16], [3.98, 1.0], [4.1, 0.84], [4.22, 0.72], [4.31, 0.59], [xn, 0.46], [xn - 0.02, 0.4], [FX + 0.42, 0.4]);
+  for (let d = 15; d <= 160; d += 18) { const r = d * Math.PI / 180; wing.push([FX + Math.cos(r) * 0.39, WR + Math.sin(r) * 0.39]); }
+  [[z0 - 0.04, 0.42], [z1 - 0.42, z1 + 0.04]].forEach(([a, b]) => { out.push(T.prism(wing, a, b, G)); parts.fenders++; });
+  // phares ronds posés dans l'angle aile-capot, clignotants sous les phares
+  [z0 + 0.24, z1 - 0.24].forEach((zz) => {
+    out.push(extrudeX(circle(zz, 0.88, 0.11, 10), 4.16, 4.3, CHR), extrudeX(circle(zz, 0.88, 0.085, 10), 4.3, 4.31, '#fff6c8')); parts.headlights++;
+    out.push(box([xn - 0.03, 0.5, zz - 0.05], [xn + 0.005, 0.56, zz + 0.05], '#f08a24'));
+  });
+  // passages de roue sombres, petites roues (jante couleur caisse), pare-chocs
+  [RX, FX].forEach((wx) => [z0 + 0.25, z1 - 0.25].forEach((wz) => out.push(quad([wx - 0.4, 0.3, wz], [wx + 0.4, 0.3, wz], [wx + 0.4, 0.78, wz], [wx - 0.4, 0.78, wz], '#1a1c1f'))));
+  [RX, FX].forEach((wx) => (wx === RX ? [z0 - 0.045, z1 - 0.18] : [z0 - 0.015, z1 - 0.21]).forEach((wz) => { out.push(T.prism(circle(wx, WR, WR, 12), wz, wz + 0.225, '#1c1c22'));
+    out.push(T.prism(circle(wx, WR, 0.19, 10), wz - 0.008, wz + 0.233, G), T.prism(circle(wx, WR, 0.07, 8), wz - 0.016, wz + 0.241, CHR)); }));
+  out.push(box([xn, 0.3, z0 - 0.02], [xn + 0.08, 0.37, z1 + 0.02], CHR), box([-0.1, 0.3, z0], [0.02, 0.37, z1], CHR));
+  // portes arrière : deux battants nervurés en bas, vitre à gauche
+  out.push(box([-0.02, 0.45, z0 + 0.05], [0, 2.15, z1 - 0.05], G), box([-0.03, 0.45, WID / 2 - 0.01], [-0.01, 2.15, WID / 2 + 0.01], DK), box([-0.04, 1.45, z0 + 0.3], [-0.02, 1.9, z0 + 0.8], GL));
+  for (let zr = z0 + 0.12; zr < z1 - 0.1; zr += 0.15) if (Math.abs(zr + 0.025 - WID / 2) > 0.06) out.push(box([-0.05, 0.55, zr], [-0.02, 1.3, zr + 0.05], RIB));
   // étal : volet fermé pour rouler, relevé une fois garé (cagettes de citrons)
-  const shut = [boxM([x + 0.25, 1.0, z1], [xc - 0.1, 2.1, z1 + 0.03], '#2e9d5a'), boxM([x + 0.25, 1.0, z1 + 0.02], [xc - 0.1, 1.04, z1 + 0.04], '#24804a')];
-  const open = [boxM([x + 0.25, 1.0, z1], [xc - 0.1, 2.1, z1 + 0.06], '#3a2a1a'), boxM([x + 0.2, 0.95, z1], [xc - 0.05, 1.0, z1 + 0.6], '#8a6a2a'),
-    quad([x + 0.2, 2.15, z1 + 0.02], [xc - 0.05, 2.15, z1 + 0.02], [xc - 0.05, 2.95, z1 + 0.75], [x + 0.2, 2.95, z1 + 0.75], '#2e9d5a')];
-  for (let k = 0; k < 4; k++) { const cx = x + 0.32 + k * 0.6; open.push(boxM([cx, 1.0, z1 + 0.05], [cx + 0.5, 1.25, z1 + 0.5], '#c79a52'));
-    for (let j = 0; j < 3; j++) open.push(boxM([cx + 0.05 + j * 0.15, 1.25, z1 + 0.15], [cx + 0.15 + j * 0.15, 1.33, z1 + 0.3], k === 2 ? '#e8a020' : '#f5d614')); }
-  return {body:out, shut, open, shadow:[quad([-0.2, 0.012, -0.15], [xn + 0.2, 0.012, -0.15], [xn + 0.2, 0.012, z1 + 0.15], [-0.2, 0.012, z1 + 0.15], '#6a3a34')]};
+  const e = z1 + 0.03, xe = XC - 0.1;
+  const shut = [box([0.25, 1.0, e], [xe, 2.1, e + 0.03], '#2e9d5a'), box([0.25, 1.0, e + 0.02], [xe, 1.04, e + 0.04], '#24804a')];
+  const open = [box([0.25, 1.0, z1], [xe, 2.1, e + 0.03], '#3a2a1a'), box([0.2, 0.95, z1], [xe + 0.05, 1.0, z1 + 0.6], '#8a6a2a'),
+    quad([0.2, 2.15, e + 0.01], [xe + 0.05, 2.15, e + 0.01], [xe + 0.05, 2.95, e + 0.74], [0.2, 2.95, e + 0.74], '#2e9d5a')];
+  for (let k = 0; k < 4; k++) { const cx = 0.32 + k * 0.62; open.push(box([cx, 1.0, e + 0.03], [cx + 0.5, 1.25, z1 + 0.5], '#c79a52'));
+    for (let j = 0; j < 3; j++) open.push(box([cx + 0.05 + j * 0.15, 1.25, z1 + 0.15], [cx + 0.15 + j * 0.15, 1.33, z1 + 0.3], k === 2 ? '#e8a020' : '#f5d614')); }
+  return {body:out, shut, open, parts, shadow:[quad([-0.2, 0.012, -0.15], [xn + 0.2, 0.012, -0.15], [xn + 0.2, 0.012, z1 + 0.15], [-0.2, 0.012, z1 + 0.15], '#6a3a34')]};
 }
+/** Maquette du camion dans son repère local (avant vers +x) : {body, shut, open, shadow, parts (décompte des éléments)}. */
+export function vanModel() { return cache || (cache = build()); }
 const place = (m, p) => T.transform(m, {pivot:PIVOT, rz:p.pitch, ry:p.yaw, t:[p.x - PIVOT[0], p.y, p.z - PIVOT[2]]});
 
 /** Maillages du camion à la pose p (truckPose) ; volet relevé une fois garé. */
 export function vanMeshes(p, sunny) {
-  cache = cache || build();
+  vanModel();
   const parts = [...cache.body, ...(p.phase === 'parked' ? cache.open : cache.shut), ...(sunny ? cache.shadow : [])];
   return parts.map((m) => place(m, p));
 }
@@ -135,12 +197,15 @@ export function lettering(p, project, camF, camPos) {
   const front = Math.sin(p.yaw) * (camPos[0] - p.x) + Math.cos(p.yaw) * (camPos[2] - p.z) > 0;
   const side = front ? (p.phase === 'parked' ? 'band' : 'shutter') : 'panel';
   // une fois garé, l'inscription est peinte sur le volet relevé, face à la caméra
-  const O = {panel:[0.3, 1.9, -0.035], shutter:[2.55, 2.02, WID + 0.035], band:[2.62, 2.903, WID + 0.718]}[side], U = side === 'panel' ? [1, 0, 0] : [-1, 0, 0];
+  const O = {panel:[0.35, 1.9, -0.045], shutter:[2.62, 2.02, WID + 0.075], band:[2.68, 2.903, WID + 0.748]}[side], U = side === 'panel' ? [1, 0, 0] : [-1, 0, 0];
   const Vd = side === 'band' ? [0, -0.739, -0.674] : [0, -1, 0]; // volet relevé : du bord haut vers la caisse
   const world = (v) => place({verts:[v], faces:[]}, p).verts[0];
   const o = world(O), u = world([O[0] + U[0], O[1], O[2]]), v = world([O[0] + Vd[0], O[1] + Vd[1], O[2] + Vd[2]]);
   const mid = world([O[0] + U[0] * 1.15 + Vd[0] * 0.25, O[1] + Vd[1] * 0.25, O[2] + Vd[2] * 0.25]);
-  return {pos:[mid[0], mid[1], mid[2]], h:1, px:1, bias:0.35, draw:(g) => {
+  // décalage de tri : l'inscription passe devant toutes les nervures qu'elle recouvre, même son bout le plus proche
+  const end = world([O[0] + U[0] * 2.25 + Vd[0] * 0.5, O[1] + Vd[1] * 0.5, O[2] + Vd[2] * 0.5]), dm = project(mid), d0 = project(o), d1 = project(end);
+  const bias = dm && d0 && d1 ? Math.max(0.35, dm[2] - Math.min(d0[2], d1[2]) + 0.1) : 0.35;
+  return {pos:[mid[0], mid[1], mid[2]], h:1, px:1, bias, draw:(g) => {
     const q = project(mid), a = project(o), b = project(u), c = project(v);
     if (!q || !a || !b || !c) return;
     const k = camF / q[2];
