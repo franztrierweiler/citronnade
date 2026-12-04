@@ -13,6 +13,7 @@ import { landingPath, mastMeshes, flagMeshes, flagMesh, postMeshes, postFlagTop,
 import { replacePlanters } from './planter.js';
 import { eastDecor } from './east.js';
 import { detailDecor, lampMesh, lodHidden } from './decor.js';
+import { buildTown } from './town.js';
 import { phraseAt } from './phrases.js';
 
 import { CAMERA } from './camera.js';
@@ -225,6 +226,7 @@ export function createScene(canvas) {
   }
   const cam = T.camera(CAMERA.pos, CAMERA.target, CAMERA.fov);
   let view = cam; // caméra courante : celle du jeu, ou celle du drone pendant un vol
+  buildTown(M); // Villers sur sa colline : villas du front de mer, maisons étagées, arbres, église (avant winFaces)
   const winFaces = [], seaFaces = []; M.forEach((m) => m.faces.forEach((f) => { if (f.c === V.win) winFaces.push(f); if (f.c === '#3a80b8' || f.c === '#3c84bc') seaFaces.push([f, f.c === '#3a80b8' ? 0 : 1]); }));
   const planters = replacePlanters(M); // jardinières fleuries à la place des caisses grises du décor
   detailDecor(M); // bancs, poubelles, lampadaires, mâts, muret, escaliers et cabines détaillés (version simple au loin en vol)
