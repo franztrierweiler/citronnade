@@ -54,10 +54,10 @@ test('défi de couverture : « Commerçant prometteur », 2 000 € de bénéfic
   assert.equal(tierGauge(avec([], { money: 0 })).ratio, 0);
 });
 
-test('drone caché : absent de challengeStatus', () => {
-  assert.ok(CHALLENGES.some((c) => c.id === 'drone' && c.hidden));
-  assert.equal(get(avec([]), 'drone'), undefined);
-  assert.equal(challengeStatus(avec([])).length, 4);
+test('drone visible depuis la V3 : cinq défis', () => {
+  assert.ok(CHALLENGES.some((c) => c.id === 'drone' && !c.hidden));
+  assert.equal(get(avec([]), 'drone').done, false);
+  assert.equal(challengeStatus(avec([])).length, 5);
 });
 
 test('aide-mémoire du grand-père : chaque règle est un bulletin de la table, phrases courtes', async () => {

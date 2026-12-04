@@ -3,3 +3,4 @@ import './bikers.js';
 import './catalog-clients.js';
 import './catalog-life.js';
 import './catalog-beach.js';
+import './delivery-drone.js';

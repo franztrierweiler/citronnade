@@ -7,6 +7,7 @@ import { formatDate, longDate } from '../sim/calendar.js';
 import { tempText } from './tour.js';
 import { tierGauge } from '../sim/challenges.js';
 import { isSpecial, specialPrice } from '../sim/special.js';
+import { droneStatus } from '../sim/drone.js';
 
 const NB = ' ', THIN = ' ';
 const round2 = (x) => Math.round(x * 100) / 100;
@@ -134,13 +135,15 @@ export function liveDay(state, report, timeline, minute) {
   const goods = round2(used.lemonsKg * p.lemonsKg + used.sugarKg * p.sugarKg + (used.iceKg + melted) * p.iceKg + used.cups * p.cups100 / 100);
   const ads = round2(state.ads.filter((a) => a.day === state.day).reduce((s, a) => s + ADS[a.type].cost, 0));
   const express = report.costs?.express ?? 0; // livraison express : payée à la commande
-  const total = round2(goods + ads + fees + express);
+  const drone = report.costs?.drone ?? 0; // électricité du drone de livraison : la journée entière
+  const total = round2(goods + ads + fees + express + drone);
   return {
     report: { ...report, revenue, glassesSold: glasses, tips, fees, lostReasons: lost,
       clientsLost: lost.price + lost.stock + lost.wait, lastHour, payments,
-      costs: { goods, ads, fees, express, total }, breakEvenGlasses: Math.ceil(total / price - 1e-9) },
+      costs: { goods, ads, fees, express, ...(drone ? { drone } : {}), total }, breakEvenGlasses: Math.ceil(total / price - 1e-9),
+      droneNow: droneStatus(state, timeline, minute) }, // état du drone à la minute (report.drone : bilan du soir)
     stock,
-    money: round2(state.money + revenue + tips - fees),
+    money: round2(state.money + revenue + tips - fees - drone),
   };
 }
 
@@ -156,6 +159,7 @@ const ICONS = {
   sun: '<g stroke="#f2a51a" stroke-width="2" stroke-linecap="round"><path d="M0-10v3M0 7v3M-10 0h3M7 0h3M-7-7l2 2M5 5l2 2M-7 7l2-2M5-5l2-2"/></g><circle r="5" fill="#ffc93a"/>',
   cloud: '<path d="M-8 5a4 4 0 0 1 1-8 6 6 0 0 1 11-1 4.5 4.5 0 0 1 4 9z" fill="#dfe6ee" stroke="#9aa6b4"/>',
   rain: '<path d="M-8 2a4 4 0 0 1 1-8 6 6 0 0 1 11-1 4.5 4.5 0 0 1 4 9z" fill="#b9c3cf" stroke="#7d8896"/><g stroke="#3d7fd0" stroke-width="1.6" stroke-linecap="round"><path d="M-5 5l-1 4M0 5l-1 4M5 5l-1 4"/></g>',
+  drone: '<g stroke="#4a5058" stroke-width="1.6"><path d="M0-1-7-6M0-1 7-6M0-1-6 3M0-1 6 3"/></g><g fill="rgba(200,210,220,.8)"><ellipse cx="-7" cy="-7" rx="4" ry="1"/><ellipse cx="7" cy="-7" rx="4" ry="1"/><ellipse cx="-6" cy="2" rx="4" ry="1"/><ellipse cx="6" cy="2" rx="4" ry="1"/></g><rect x="-3.5" y="-3.5" width="7" height="5" rx="2" fill="#eee"/><path d="M-1.5 3h3l-.5 5h-2z" fill="#f7e36a"/>',
   phone: '<rect x="-6" y="-10" width="12" height="20" rx="2.5" fill="#15161c"/><rect x="-4.6" y="-7" width="9.2" height="13.5" rx="1" fill="#eef1f4"/><rect x="-2" y="-9" width="4" height="1" rx=".5" fill="#555"/>',
   // pictogrammes du bulletin
   hausse: '<circle r="9" fill="#fff" stroke="#555"/><path d="M0 5V-6M-4-2 0-6l4 4" stroke="#c0392b" stroke-width="2.2" fill="none" stroke-linecap="round"/>',
@@ -184,6 +188,17 @@ export function seaIcon(sea) {
   return `<svg class="ico" viewBox="-11 -14 22 26" aria-hidden="true">${s}</svg>`;
 }
 
+/** État du drone de livraison (droneStatus de src/sim/drone.js) : {text, red} ; red : voyant rouge (il ne vole pas). */
+export function droneText(dn) {
+  if (!dn) return null;
+  const n = dn.done, del = `${n}${NB}livraison${n > 1 ? 's' : ''}`;
+  if (dn.why === 'wind') return { text: 'au sol : vent trop fort', red: true };
+  if (dn.why === 'phone') return { text: 'au sol : sans paiement par téléphone', red: true };
+  if (dn.battery === 'vide') return { text: `au sol : batterie vide (${del})`, red: true };
+  const phase = { sol: 'au sol', vol: 'en vol', retour: 'en retour' }[dn.phase];
+  return { text: `${phase} · ${del}${dn.limit !== null ? ` · batterie ${dn.limit - n}/${dn.limit}` : ''}`, red: false };
+}
+
 /** Boutons de la barre dépliée : carnet de bord et Business Intelligence (B2). */
 export const dashTools = () => '<div class="dash-tools"><button type="button" class="tool" data-tool="carnet">Carnet</button>'
   + '<button type="button" class="tool" data-tool="bi">Business Intelligence</button></div>';
@@ -205,7 +220,8 @@ export function createHud(root) {
   bar.type = 'button';
   bar.setAttribute('aria-label', 'Tableau de bord');
   const KEYS = [['coin', 'ca'], ['glass', 'v'], ['lemon', 'l'], ['sugar', 's'], ['cup', 'c'], ['ice', 'i']];
-  bar.innerHTML = '<span class="voyant"></span>' + KEYS.map(([k, id]) => `<span class="it it-${id}">${icon(k)}<b></b><small></small></span>`).join('') + '<span class="fold">▾</span>';
+  bar.innerHTML = '<span class="voyant"></span>' + KEYS.map(([k, id]) => `<span class="it it-${id}">${icon(k)}<b></b><small></small></span>`).join('')
+    + `<span class="it it-d" hidden>${icon('drone')}<i class="dv"></i></span>` + '<span class="fold">▾</span>'; // drone de livraison : voyant
   const dash = el('div', 'dash');
   dash.hidden = true;
   const slate = el('div', 'slate-ctl');
@@ -261,6 +277,9 @@ export function createHud(root) {
       set('c', st.luxe >= 1 ? `${st.luxe} luxe` : String(st.cups), '', low.cups);
       set('i', kgText(st.iceKg), '', low.ice);
       bar.classList.toggle('alert', low.lemons || low.sugar || low.cups || low.ice);
+      const dn = droneText(r.droneNow), dEl = bar.querySelector('.it-d');
+      dEl.hidden = !dn;
+      if (dn) { dEl.classList.toggle('low', dn.red); dEl.classList.toggle('fly', r.droneNow.phase !== 'sol'); dEl.title = `Drone : ${dn.text}`; }
       const th = tierMiniHtml(tierGauge(state));
       if (th !== tierHtml) { tier.innerHTML = th; tierHtml = th; }
       tier.hidden = false;
@@ -298,6 +317,8 @@ function dashHtml(state, r, low) {
     ['Pourboires', euros(r.tips ?? 0)],
     ['Coûts du jour', r.costs ? euros(r.costs.total) : '—'],
   ];
+  const dn = droneText(r.droneNow);
+  if (dn) rows.push(['Drone', `<i class="dv ${dn.red ? 'red' : 'green'}"></i> ${dn.text}`]);
   const st = state.stock;
   const stocks = [['lemon', lemonText(lemonKg(st)), low.lemons], ['sugar', kgText(st.sugarKg), low.sugar],
     ['cup', st.luxe >= 1 ? `${st.luxe} luxe` : String(st.cups), low.cups], ['ice', kgText(st.iceKg), low.ice]];

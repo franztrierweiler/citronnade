@@ -174,19 +174,19 @@ test('catalog : stand suivant seulement, presses meilleures, achats choisis comp
   const s = { ...evening(), money: 1000 };
   const ids = (list) => list.map((r) => r.id);
   const base = catalog(s, []);
-  assert.deepEqual(ids(base), ['stand1', 'manivelle', 'colonne', 'luxe', 'caisse', 'tpe', 'phone']);
+  assert.deepEqual(ids(base), ['stand1', 'manivelle', 'colonne', 'luxe', 'caisse', 'tpe', 'phone', 'drone']);
   assert.equal(base[0].name, 'Table avec rallonges');
   assert.equal(base.every((r) => r.status === 'ok'), true);
   const after = catalog(s, ['stand1', 'colonne']);
-  assert.deepEqual(ids(after), ['stand1', 'stand2', 'manivelle', 'colonne', 'luxe', 'caisse', 'tpe', 'phone']);
+  assert.deepEqual(ids(after), ['stand1', 'stand2', 'manivelle', 'colonne', 'luxe', 'caisse', 'tpe', 'phone', 'drone']);
   assert.equal(after.find((r) => r.id === 'stand1').status, 'pris');
   assert.equal(after.find((r) => r.id === 'manivelle').status, 'deja');
   // triporteur : presse électrique proposée
   const tri = { ...s, equipment: { ...s.equipment, stand: 5, press: 'colonne' } };
-  assert.deepEqual(ids(catalog(tri, [])), ['electrique', 'luxe', 'caisse', 'tpe', 'phone']);
+  assert.deepEqual(ids(catalog(tri, [])), ['electrique', 'luxe', 'caisse', 'tpe', 'phone', 'drone']);
   // équipement déjà acquis : absent
   const eq = { ...s, equipment: { ...s.equipment, caisse: true, tpe: true, phone: true } };
-  assert.deepEqual(ids(catalog(eq, [])), ['stand1', 'manivelle', 'colonne', 'luxe']);
+  assert.deepEqual(ids(catalog(eq, [])), ['stand1', 'manivelle', 'colonne', 'luxe', 'drone']);
 });
 
 test('prepareMax : verres prêts max du stand de demain', () => {
