@@ -79,7 +79,7 @@ function swimDays_(seed, weather) {
 export function planIncidents(day, state, ctx = {}) {
   const seed = state.seed, w = state.weather, r = ctx.rng || createRng(((seed | 0) * 31 + day * 977 + 5) >>> 0), out = [];
   if (calEvent(seed, day, 'voilier')) { const tow = towMinute(seed, day); out.push({n:219, kind:'voilier', t:0, dur:Math.min(840, tow + 45), tow}); }
-  if (calEvent(seed, day, 'helico')) { const t = 300 + Math.floor(r() * 120); out.push({n:204, kind:'helico', t, dur:42, wz:Math.max(115, tideAt(seed, day, t).shore + 35)}); }
+  if (calEvent(seed, day, 'helico')) { const t = 300 + Math.floor(r() * 120); out.push({n:204, kind:'helico', t, dur:42, wz:Math.max(88, tideAt(seed, day, t).shore + 25)}); }
   if (calEvent(seed, day, 'poubelle')) out.push({n:205, kind:'poubelle', t:180 + Math.floor(r() * 300), dur:50});
   if (paraDays(seed, w).includes(day)) out.push({n:248, kind:'para', t:300 + Math.floor(r() * 150), dur:38, turn:r() < 0.5 ? 1 : -1});
   if (horseDays(seed, w).includes(day)) {
@@ -111,14 +111,14 @@ export function voilierPose(it, m) {
 }
 /** Hélicoptère : {heli:[x, y, z], person:[x, y, z]|null (treuillé), surfer (encore dans l'eau), cable, say}. */
 export function heliPose(it, m) {
-  const W = [36, SEA, it.wz], hover = [W[0], 18, W[2]];
+  const W = [Math.round(it.wz * 0.8), SEA, it.wz], hover = [W[0], 16, W[2]];
   let heli;
   if (m < 8) heli = lerp3([-160, 45, it.wz + 40], hover, ease(m / 8));
   else if (m < 30) heli = [hover[0] + Math.sin(m * 1.3) * 0.3, hover[1], hover[2]];
   else heli = lerp3(hover, [260, 60, it.wz + 60], ease((m - 30) / 12));
   let cable = 0, person = null, surfer = m < 16;
   if (m >= 10 && m < 30) {
-    const len = 18 - SEA;
+    const len = hover[1] - SEA;
     cable = m < 14 ? len * (m - 10) / 4 : m < 16 ? len : len * (1 - (m - 16) / 10);
     if (m >= 16) person = [heli[0], heli[1] - Math.max(1.5, cable), heli[2]];
   }
@@ -161,7 +161,7 @@ export function horsePose(it, m) {
 }
 /** Sauvetage : {swimmer:[x, y, z], wave, buggy:[x, z]|null, guards:[[x, y, z]], blanket, say}. */
 export function swimPose(it, m) {
-  const S = [30, SEA, it.sz], edge = [30, SAND, it.sz - 13], park = [27, edge[2] - 3];
+  const sx = Math.round(it.sz * 0.6), S = [sx, SEA, it.sz], edge = [sx, SAND, it.sz - 13], park = [sx - 3, edge[2] - 3];
   let buggy = null; const guards = []; let swimmer = S, blanket = false;
   if (m >= 3 && m < 40) buggy = m < 9 ? [lerp(-30, park[0], ease((m - 3) / 6)), lerp(POST[2], park[1], ease((m - 3) / 6))] : m < 32 ? park : [lerp(park[0], -40, ease((m - 32) / 8)), lerp(park[1], POST[2], (m - 32) / 8)];
   if (m >= 9 && m < 32) for (let i = 0; i < 2; i++) {
@@ -401,11 +401,11 @@ registerAnimations({
   flight(it, m) {
     if (it.kind === 'voilier' && m > 20 && m < it.tow - 30) return frameFlight([BOAT[0], SAND, BOAT[2]], {dist:36, height:16, hold:5});
     if (it.kind === 'voilier' && m > it.tow + 2 && m < it.tow + 10) return frameFlight([BOAT[0] + 3, SAND, BOAT[2] + 6], {dist:34, height:14, hold:5});
-    if (it.kind === 'helico' && m > 9 && m < 18) return frameFlight([36, 8, it.wz], {dist:60, height:12, hold:6});
+    if (it.kind === 'helico' && m > 9 && m < 18) return frameFlight([Math.round(it.wz * 0.8), 8, it.wz], {dist:60, height:12, hold:6});
     if (it.kind === 'poubelle' && m > 15 && m < 24) return frameFlight([BIN[0] + 2, 0.5, BIN[2] - 1], {dist:22, height:9, hold:5});
     if (it.kind === 'para' && m > 9 && m < 16) return frameFlight([LAND[0] - 10, 30, LAND[2] + 40], {dist:70, height:10, hold:6});
     if (it.kind === 'chevaux' && m > 1 && m < 5) return frameFlight([40, SAND, it.z], {dist:40, height:12, hold:5});
-    if (it.kind === 'sauvetage' && m > 8 && m < 14) return frameFlight([30, SAND, it.sz - 8], {dist:36, height:14, hold:6});
+    if (it.kind === 'sauvetage' && m > 8 && m < 14) return frameFlight([Math.round(it.sz * 0.6), SAND, it.sz - 8], {dist:36, height:14, hold:6});
     return null;
   },
 });

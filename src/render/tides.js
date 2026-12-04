@@ -79,7 +79,7 @@ export const ESTRAN = (() => {
     const z = 70 + Math.pow(r(), 1.3) * 210, x = -150 + r() * 520;
     puddles.push({x, z, w:2 + r() * 6 + z * 0.02, d:0.8 + r() * 2.2});
   }
-  puddles.push({x:28, z:74, w:5, d:2.4}, {x:40, z:79, w:6.5, d:2.6}, {x:16, z:83, w:4, d:1.8}); // près du stand (enfants)
+  puddles.push({x:62, z:74, w:5, d:2.4}, {x:76, z:79, w:6.5, d:2.6}, {x:52, z:83, w:4, d:1.8}); // près du stand (enfants)
   for (const x0 of [-40, 6, 52, 118, 190, 260]) {
     const pts = []; let x = x0, w = 1.2 + r() * 1.2;
     for (let z = 64; z <= 320; z += 8) { x += (r() - 0.5) * 7 + 1.2; w = Math.min(4.5, w + r() * 0.25); pts.push([x, z, w]); }
@@ -87,6 +87,122 @@ export const ESTRAN = (() => {
   }
   return {puddles, rivers};
 })();
+
+// ---------- vue drone (scene.js) ----------
+/** Rangées du sol du vol (z d'origine : sable 10,55 à 62, sable mouillé à 71,5, écume à 73, mer jusqu'à 430) déplacées
+ *  pour un rivage S : interpolation par morceaux, ordre des rangées conservé. */
+export function flyShoreZ(z, S) {
+  if (!(z > DIGUE_Z && z < 430)) return z;
+  const D = Math.min(WET_Z, S - 2), P = [[DIGUE_Z, DIGUE_Z], [WET_Z, D], [71.5, S - 1.5], [SHORE0, S], [430, 430]];
+  for (let i = 1; i < P.length; i++) if (z <= P[i][0]) { const [a, A] = P[i - 1], [b, B] = P[i]; return A + (B - A) * (z - a) / (b - a); }
+  return z;
+}
+const estCache = new Map();
+/** Flaques et rivières découvertes pour un rivage S (un maillage plat, par paliers de 2 m), ou null. */
+export function estranMeshes(S) {
+  const q = Math.round(S / 2) * 2;
+  if (q < SHORE0 + 2) return null;
+  if (!estCache.has(q)) {
+    if (estCache.size > 40) estCache.clear();
+    const verts = [], faces = [], Y = -2.53;
+    for (const p of ESTRAN.puddles) {
+      if (p.z + p.d / 2 >= q - 1) continue;
+      const k = verts.length;
+      for (let a = 0; a < 8; a++) verts.push([p.x + p.w * Math.cos(a * Math.PI / 4), Y, p.z + p.d / 2 * Math.sin(a * Math.PI / 4)]);
+      faces.push({i:[0, 1, 2, 3, 4, 5, 6, 7].map((j) => k + j), c:'#9ab4c4'});
+    }
+    for (const r of ESTRAN.rivers) for (let i = 0; i + 1 < r.length && r[i + 1][1] < q - 0.5; i++) {
+      const [x0, z0, w0] = r[i], [x1, z1, w1] = r[i + 1], k = verts.length;
+      verts.push([x0 - w0 / 2, Y, z0], [x0 + w0 / 2, Y, z0], [x1 + w1 / 2, Y, z1], [x1 - w1 / 2, Y, z1]);
+      faces.push({i:[k, k + 1, k + 2, k + 3], c:'#8fabbd'});
+    }
+    estCache.set(q, faces.length ? {verts, faces} : null);
+  }
+  return estCache.get(q);
+}
+
+// ---------- peinture de la marée dans la couche de la mer (sea-layer.js, caméra de jeu fixe) ----------
+// Au-delà du rivage du décor figé (z = 73) : sable mouillé jusqu'au rivage du moment, flaques et petites rivières qui
+// reflètent le ciel ; en deçà : la mer recouvre le sable mouillé (et le sable sec, le jour de la marée exceptionnelle).
+// Couleurs éclairées et dans la brume comme le décor (même calcul que fly-render.js), en dégradé selon la profondeur.
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+export function shadeGround(hex, depth, L) {
+  const l = L.light || [-0.4, 0.8, -0.5], ll = Math.hypot(...l) || 1, amb = L.ambient ?? 0.35;
+  const k = Math.min(1.25, amb + Math.max(0, l[1] / ll) * (1 - amb)), c = hexRgb(hex).map((v) => v * k);
+  if (!L.fog) return c.map(Math.round);
+  const q = Math.min(1, depth / (L.fogFar || 1200)), f = hexRgb(L.fog);
+  return c.map((v, i) => Math.round(Math.max(0, Math.min(255, v * (1 - q) + f[i] * q))));
+}
+const mixHex = (a, b, k) => { const x = hexRgb(a), y = hexRgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+
+export function createTidePainter(T, cam, RW) {
+  const Y = -2.53, ranges = new Map();
+  // abscisses visibles d'une ligne z du sol (pas de 5 m, mises en cache)
+  function range(z) {
+    const k = Math.round(z / 5) * 5;
+    if (!ranges.has(k)) {
+      let a = Infinity, b = -Infinity;
+      for (let x = -600; x <= 1600; x += 4) { const q = T.project([x, Y, k], cam); if (q && q[0] > -40 && q[0] < RW + 40) { a = Math.min(a, x); b = Math.max(b, x); } }
+      ranges.set(k, a <= b ? [a - 8, b + 8] : null);
+    }
+    return ranges.get(k);
+  }
+  /** Points à l'écran de la ligne z (ondulée de wig mètres), de gauche à droite. */
+  function row(z, wig = 0, t = 0) {
+    const r = range(z), out = [];
+    if (!r) return out;
+    const dx = Math.max(2, (r[1] - r[0]) / 60);
+    for (let x = r[0]; x <= r[1] + 1e-6; x += dx) { const q = T.project([x, Y, z + (wig ? Math.sin(x * 0.11 + t * 0.2) * wig + Math.sin(x * 0.037) * wig * 2 : 0)], cam); if (q) out.push(q); }
+    return out;
+  }
+  const pud = ESTRAN.puddles.map((p) => {
+    const q = T.project([p.x, Y, p.z], cam), a = T.project([p.x, Y, p.z - p.d / 2], cam), b = T.project([p.x, Y, p.z + p.d / 2], cam);
+    if (!q || !a || !b || q[0] < -60 || q[0] > RW + 60) return null;
+    return {z:p.z + p.d / 2, x:q[0], y:q[1], rx:p.w * cam.f / q[2], ry:Math.max(0.4, Math.abs(a[1] - b[1]) / 2)};
+  }).filter(Boolean);
+  const riv = ESTRAN.rivers.map((pts) => pts.map(([x, z, w]) => ({z, l:T.project([x - w / 2, Y, z], cam), r:T.project([x + w / 2, Y, z], cam)})).filter((p) => p.l && p.r));
+  // profondeur → ordonnée à l'écran, le long de l'axe de la caméra
+  const axis = [];
+  for (const d of [12, 18, 26, 36, 50, 70, 100, 140, 200, 300, 450, 700]) {
+    const q = T.project([cam.pos[0] + d * Math.sin(cam.yaw), Y, cam.pos[2] + d * Math.cos(cam.yaw)], cam);
+    if (q) axis.push([q[1], q[2]]);
+  }
+  axis.sort((a, b) => a[0] - b[0]);
+  const y0 = axis[0][0], y1 = axis[axis.length - 1][0];
+  function grad(g, hex, L) {
+    const gr = g.createLinearGradient(0, y0, 0, y1);
+    for (const [y, d] of axis) gr.addColorStop((y - y0) / (y1 - y0 || 1), `rgb(${shadeGround(hex, d, L).join(',')})`);
+    return gr;
+  }
+  let C = null;
+  /** Couleurs de la lumière L et de la mer du jour (au rendu du décor). */
+  function colors(g, L, sea) { C = {wet:grad(g, '#a8956f', L), water:grad(g, sea.colors[0], L), pool:grad(g, mixHex(L.fog || '#c8dce8', '#5a82a6', 0.55), L)}; }
+  const poly = (g, top, bot) => { g.beginPath(); top.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); for (let i = bot.length - 1; i >= 0; i--) g.lineTo(bot[i][0], bot[i][1]); g.closePath(); };
+  /** Peint la marée du rivage shore sur g (repère interne posé) ; alpha : intensité des reflets (nuit, pluie). */
+  function paint(g, shore, t, alpha = 1) {
+    if (!C || Math.abs(shore - SHORE0) < 0.3) return;
+    g.globalAlpha = 1;
+    if (shore > SHORE0) { // estran découvert
+      const near = row(WET_Z), far = row(shore, 0.5, t); if (near.length < 2 || far.length < 2) return;
+      g.fillStyle = C.wet; poly(g, far, near); g.fill();
+      g.fillStyle = C.pool; g.globalAlpha = 0.85 * alpha;
+      g.beginPath();
+      for (const p of pud) if (p.z < shore - 1) { g.moveTo(p.x + p.rx, p.y); g.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, 7); }
+      for (const r of riv) {
+        let n = 0; while (n < r.length && r[n].z < shore - 0.5) n++;
+        if (n < 2) continue;
+        r.slice(0, n).forEach((p, i) => (i ? g.lineTo(p.l[0], p.l[1]) : g.moveTo(p.l[0], p.l[1])));
+        for (let i = n - 1; i >= 0; i--) g.lineTo(r[i].r[0], r[i].r[1]);
+        g.closePath();
+      }
+      g.fill(); g.globalAlpha = 1;
+    } else { // la mer recouvre le sable
+      const near = row(shore, 0.4, t), far = row(SHORE0 + 1); if (near.length < 2 || far.length < 2) return;
+      g.fillStyle = C.water; poly(g, far, near); g.fill();
+    }
+  }
+  return {range, row, colors, paint};
+}
 
 // ---------- animations d'estran ----------
 export const TIDE_N = {nets:217, detector:216, paddle:218, yacht:150, board:235, surge:244};
@@ -96,12 +212,16 @@ export const TIDE_TX = {
   netsBack:'Trois kilos de crevettes !', netsBig:'Grande marée : tout le monde est là !',
   surge1:'La mer est au pied de la digue !', surge2:'Les cabines ont les pieds dans l\'eau !',
   surge3:'Je n\'avais jamais vu ça !', yacht:'Regarde le char à voile, il file !',
+  crab1:'Regarde, j\'ai attrapé un crabe !', crabC:'Il est magnifique ! Tu le relâches ?',
+  shrimp1:'Une belle pêche, ce matin !', shrimpC:'Bravo ! Des crevettes ?',
+  dog1:'Pardon ! Il sort de l\'eau…', dogC:'Pas grave, ça rafraîchit !',
 };
 export const tideTexts = () => Object.values(TIDE_TX);
 const BOARD_POS = [12.9, 0, 9.55];      // panneau des horaires de marée, près de l'escalier (x = 15)
-const STAIR_FOOT = [15, -2.5, 26];      // retour des pêcheurs vers l'escalier
+const STAIR_FOOT = [48, -2.5, 29];      // retour des pêcheurs par la cale de mise à l'eau (east.js)
 const COOLDOWN = 3;                     // une même animation d'ambiance ne revient pas avant 3 jours
-const WALK = 0.8;                       // m par minute de jeu sur la plage (pas pressé)
+const WALK = 1.0;                       // m par minute de jeu sur la plage (pas pressé)
+const PROM = new Set([28, 55, 41]), PROM_DUR = 34; // passages devant le stand : 12 min de marche, 10 d'arrêt, 12 de marche
 
 const slotOf = (t) => Math.min(2, Math.floor(t / 240));
 const rainy = (w, t) => !!w?.slots?.[slotOf(t)]?.rain;
@@ -112,20 +232,24 @@ export function minShore(seed, day, t0, t1) { let s = Infinity; for (let t = t0;
 function windows(seed, day, w) {
   const lows = tideTimes(day, 0, -150, 900), out = [], wind = truthOf(w).wind || 0;
   for (const L of lows) {
-    if (L >= -30 && L <= 240) { const t = Math.max(0, L - 110), dur = 230; out.push({n:217, t, dur}); }
+    if (L >= -30 && (L <= 240 || (exceptional(seed, day) && L <= 480))) { const t = Math.max(0, L - 110), dur = 230; out.push({n:217, t, dur}); }
     if ((L >= -60 && L <= 150) || (L >= 480 && L <= 720)) out.push({n:216, t:Math.max(0, L - 50), dur:100});
     if (L >= 120 && L <= 600 && w.slots[slotOf(L)].temp >= 20) out.push({n:218, t:L - 50, dur:100});
     if (L >= 30 && L <= 680 && wind >= 2) out.push({n:150, t:L - 40, dur:80});
+    // promenade, devant le stand : l'enfant au crabe (28), le pêcheur à l'épuisette pleine qui rentre (55)
+    if (L >= 60 && L <= 600 && w.slots[slotOf(L)].temp >= 20) out.push({n:28, t:L + 20, dur:PROM_DUR});
+    if (L >= 0 && L <= 560) out.push({n:55, t:L + 50, dur:PROM_DUR});
   }
+  for (const Hh of tideTimes(day, 0.5, 60, 640)) out.push({n:41, t:Hh - 10, dur:PROM_DUR}); // grand chien mouillé (41)
   return out.filter((c) => c.t + c.dur <= 840 && !rainy(w, c.t) && !rainy(w, c.t + c.dur - 1));
 }
 // zone de chaque animation (z le plus loin qu'elle occupe) : découverte pendant toute l'animation
-const REACH = {217:118, 216:82, 218:86, 150:112};
+const REACH = {217:118, 216:82, 218:86, 150:112, 28:-99, 55:-99, 41:-99};
 /** Animations d'estran du jour, avant tirage : celles dont la zone reste découverte. */
 export function estranCandidates(seed, day, w) {
   return windows(seed, day, w).filter((c) => minShore(seed, day, c.t, c.t + c.dur) > REACH[c.n] + 3);
 }
-const CHANCE = {217:0.6, 216:0.5, 218:0.6, 150:0.55};
+const CHANCE = {217:0.6, 216:0.5, 218:0.6, 150:0.55, 28:0.35, 55:0.35, 41:0.35};
 
 /** Animations d'estran retenues le jour day : tirages rejoués depuis le jour 1 (générateur propre à chaque jour), pour que
  *  la règle des 3 jours tienne d'un jour à l'autre. */
@@ -152,10 +276,16 @@ export function planTides(day, state, ctx = {}) {
   const coef = tideCoef(seed, day), big = exceptional(seed, day);
   const items = [{n:235, kind:'board', t:0, dur:1, coef, big, low:tideTimes(day, 0, -540, 900), high:tideTimes(day, 0.5, -540, 900)}];
   for (const c of estranHistory(seed, state.weather, day, (d) => dayRng(seed, d))) {
-    const it = {...c, kind:{217:'nets', 216:'detector', 218:'paddle', 150:'yacht'}[c.n], ph:r()};
+    const it = {...c, kind:{217:'nets', 216:'detector', 218:'paddle', 150:'yacht', 28:'crabkid', 55:'shrimper', 41:'wetdog'}[c.n], ph:r()};
+    if (PROM.has(c.n)) { // devant le stand : pas pendant la visite d'un visiteur (items avec steps), sinon un peu plus tard, ou pas
+      const busy = (t) => (ctx.items || []).some((x) => x.steps && t < x.t + x.dur && t + it.dur > x.t) || items.some((x) => PROM.has(x.n) && t < x.t + x.dur && t + it.dur > x.t);
+      let t = it.t; while (busy(t) && t < it.t + 60) t += 5;
+      if (busy(t) || t + it.dur > 840) continue;
+      it.t = t;
+    }
     if (c.n === 217) {
       const count = big ? 9 + Math.floor(r() * 4) : 2 + Math.floor(r() * 2);
-      it.fishers = Array.from({length:count}, (_, i) => ({x:-20 - r() * 30 - i * 6, nx:22 + i * 4.2 + r() * 2, nz:100 + r() * 12, shirt:LOOKS[Math.floor(r() * LOOKS.length)], d:r() * 20}));
+      it.fishers = Array.from({length:count}, (_, i) => ({x:8 - r() * 14 - i * 3, nx:58 + i * 4.2 + r() * 2, nz:100 + r() * 12, shirt:LOOKS[Math.floor(r() * LOOKS.length)], d:r() * 20}));
       it.big = big;
     }
     if (c.n === 216) it.finds = [0.3 + r() * 0.15, 0.65 + r() * 0.15].map((k, i) => ({k, text:i ? (r() < 0.3 ? TIDE_TX.detectRing : TIDE_TX.detectCap) : TIDE_TX.detectCoin}));
@@ -234,6 +364,25 @@ export function netsPose(it, m) {
   });
 }
 
+/** Passage devant le stand (28, 55, 41) : {x, z, walk, say (0 : le passant, 1 : Camille, null)}. */
+export function promPose(m) {
+  const z = 5.8, stop = 3.6;
+  if (m < 12) return {x:lerp(-12, stop, m / 12), z, walk:true, say:null};
+  if (m < 22) return {x:stop, z, walk:false, say:m < 17 ? 0 : 1};
+  return {x:lerp(stop, 22, (m - 22) / 12), z, walk:true, say:null};
+}
+// grand chien mouillé, poils en mèches ; il s'ébroue (shake)
+function wetDog(g, m, walk, shake) {
+  const c = '#4a3424', st = walk ? Math.floor(m * 6) % 2 : 0, w = shake ? Math.sin(m * 40) * 1.5 : 0;
+  g.save(); g.translate(w, 0);
+  ellipse(g, 0, -9, 8, 3.6, c); ellipse(g, 8, -12, 3.4, 2.8, c); ellipse(g, 11, -11.4, 2, 1.3, c); circ(g, 8.6, -13, 0.6, '#111');
+  rect(g, 6.4, -14.6, 1.6, 3.5, '#3a2618');
+  for (const k of [-6, -3 + st, 3 - st, 6]) rect(g, k - 0.8, -7, 1.6, 7, c);
+  g.strokeStyle = c; g.lineWidth = 1.4; g.beginPath(); g.moveTo(-7.5, -10); g.lineTo(-11, -14 + (shake ? Math.sin(m * 30) * 2 : 0)); g.stroke();
+  if (shake) { g.strokeStyle = 'rgba(170,205,235,0.8)'; g.lineWidth = 0.6; g.beginPath(); for (let k = -6; k <= 6; k += 3) { g.moveTo(k, -13); g.lineTo(k + 1, -15); } g.stroke(); }
+  g.restore();
+}
+
 function drawTides(it, m, api) {
   const A = api.art, day = api.day(), shore = shoreNow(day, it.t + m); // filets dessinés seulement découverts
   if (it.kind === 'nets') {
@@ -247,7 +396,7 @@ function drawTides(it, m, api) {
       if (i === 0 && p.full && p.z < 60 && p.z > 40) api.bubble([p.x, -2.5 + s.h + 0.35, p.z], it.big ? TIDE_TX.netsBig : TIDE_TX.netsBack, 'fisher0');
     });
   } else if (it.kind === 'detector') {
-    const k = m / it.dur, x = 18 + k * 26 + Math.sin(m * 0.2) * 0.4, z = 70 + Math.sin(it.ph * 6) * 3;
+    const k = m / it.dur, x = 46 + k * 26 + Math.sin(m * 0.2) * 0.4, z = 70 + Math.sin(it.ph * 6) * 3;
     const find = it.finds.find((f) => Math.abs(k - f.k) < 0.06), dig = !!find;
     const s = api.actor('detector', () => A.personSprite({hat:true, glasses:false, long:false, dress:false, shirt:'#7a8a5a', pants:'#3b4a5a'}, `det${day}`));
     const px = dig ? x : x + (Math.floor(m * 3) % 2 ? 0.2 : 0);
@@ -273,6 +422,21 @@ function drawTides(it, m, api) {
     const pass = 30, u = (m % (2 * pass)) / pass, dir = u < 1 ? 1 : -1, k = u < 1 ? u : 2 - u, z = 96 + Math.sin(it.ph * 5) * 6 + (dir < 0 ? 8 : 0);
     api.sprite(yachtSprite([lerp(-30, 170, k), -2.5, z], dir), true);
     if (m > 8 && m < 20) api.bubble([10, 1.8, 9.4], TIDE_TX.yacht, 'yachtfan');
+  } else if (PROM.has(it.n)) { // 28, 55, 41 : passage devant le stand, arrêt, deux répliques
+    const p = promPose(m), lines = {28:[TIDE_TX.crab1, TIDE_TX.crabC], 55:[TIDE_TX.shrimp1, TIDE_TX.shrimpC], 41:[TIDE_TX.dog1, TIDE_TX.dogC]}[it.n];
+    const look = it.n === 28 ? {...A.KID, shirt:'#2e9d5a'} : it.n === 55 ? {...A.FISHER, shirt:'#2b4a8a'} : {};
+    const s = api.actor('prom', () => A.personSprite(look, `prom${it.n}-${day}`));
+    s.pos = [p.x, 0, p.z]; s.o.walk = p.walk && Math.floor(m * 3) % 2 === 0; api.sprite(s);
+    if (it.n === 28) { api.sprite(vspr([p.x + 0.3, 0, p.z - 0.05], 0.3, 6, (g) => bucket(g, 0, -4, true))); if (!p.walk) api.sprite(vspr([p.x + 0.25, 0.75, p.z - 0.1], 0.12, 4, (g) => crab(g, m * 4))); }
+    if (it.n === 55) { api.sprite(vspr([p.x + 0.45, 0, p.z - 0.05], 1.9, 38, (g) => { g.strokeStyle = '#6b4a2a'; g.lineWidth = 1; g.beginPath(); g.moveTo(-6, -14); g.lineTo(4, -34); g.stroke();
+      ellipse(g, 6, -34, 5, 3.4, 'rgba(240,240,230,0.85)'); ellipse(g, 6, -33, 3.4, 2, '#e89a8a'); })); api.sprite(vspr([p.x - 0.35, 0, p.z - 0.05], 0.3, 6, (g) => bucket(g, 0, -6, true))); }
+    if (it.n === 41) {
+      const dx = p.walk ? -0.9 : -0.8, shake = !p.walk && m < 19;
+      api.sprite(vspr([p.x + dx, 0, p.z - 0.5], 0.8, 16, (g) => wetDog(g, m, p.walk, shake)));
+      if (shake) for (let k = 0; k < 8; k++) { const a = k * 0.8 + m * 9, r = 0.35 + (m * 3 + k) % 1 * 0.4; api.sprite(vspr([p.x + dx + Math.cos(a) * r, 0.45 + Math.sin(a) * 0.25, p.z - 0.5], 0.06, 2, (g) => circ(g, 0, -1, 1, 'rgba(170,205,235,0.9)'))); }
+    }
+    if (p.say === 0) api.bubble([p.x, s.h + 0.35, p.z], lines[0], `prom${it.n}`);
+    if (p.say === 1) api.bubble(api.camHead(), lines[1], 'camille');
   } else if (it.kind === 'surge') {
     const who = [[18.4, 9.45], [20.1, 9.5], [22.6, 9.4]];
     who.forEach(([x, z], i) => { const s = api.actor(`surge${i}`, () => A.personSprite({}, `surge${day}-${i}`)); s.pos = [x, 0, z]; s.o.back = true; api.sprite(s); });

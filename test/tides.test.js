@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tideLevel, tidePhase, tideTimes, tideCoef, bigTideDay, exceptional, shoreZ, tideAt, planTides, estranCandidates, minShore,
-  netsPose, tideTexts, ESTRAN, TIDE_PERIOD, setTideSeed, shoreNow, tideDay } from '../src/render/tides.js';
+  netsPose, tideTexts, ESTRAN, TIDE_PERIOD, setTideSeed, shoreNow, tideDay, flyShoreZ, estranMeshes, shadeGround, promPose } from '../src/render/tides.js';
 import { planRegistered } from '../src/render/registry.js';
-import { bubbleLines, BUBBLE_MAX } from '../src/render/anims.js';
+import { bubbleLines, BUBBLE_MAX, planDay } from '../src/render/anims.js';
+import { simulateDay } from '../src/sim/day.js';
+import { createRng } from '../src/sim/rng.js';
 import { initialState } from '../src/sim/game.js';
 import { summerEvents } from '../src/sim/events.js';
 
@@ -65,7 +67,7 @@ test('estran : animations à marée basse seulement, zone découverte, pas de pl
   for (const seed of [1, 2, 3, 11, 23]) {
     const s = near(seed), last = new Map();
     for (let d = 1; d <= 62; d++) {
-      const items = planTides(d, {...s, day:d}).filter((it) => it.kind !== 'board' && it.kind !== 'surge');
+      const items = planTides(d, {...s, day:d}).filter((it) => it.kind !== 'board' && it.kind !== 'surge' && ![28, 41, 55].includes(it.n));
       for (const it of items) {
         count++;
         assert.ok(it.t >= 0 && it.t + it.dur <= 840, `${it.n} ${it.t}`);
@@ -109,6 +111,47 @@ test('pêcheurs : partent vers les filets, travaillent, reviennent avec un seau 
     }
   }
   assert.fail('aucun pêcheur');
+});
+
+test('vue drone : rangées du sol déplacées au rivage, dans l\'ordre ; flaques découvertes seulement', () => {
+  const rows = [10.55, 36, 62, 71.5, 73, 100, 145, 210, 300, 430, 560];
+  for (const S of [12.8, 40, 64, 73, 150, 302]) {
+    const z = rows.map((r) => flyShoreZ(r, S));
+    for (let i = 1; i < z.length; i++) assert.ok(z[i] > z[i - 1], `S ${S} : ${z}`);
+    assert.ok(Math.abs(flyShoreZ(73, S) - S) < 1e-9);
+    assert.equal(flyShoreZ(10.55, S), 10.55); assert.equal(flyShoreZ(430, S), 430); assert.equal(flyShoreZ(560, S), 560);
+  }
+  assert.equal(flyShoreZ(36, 73), 36); assert.equal(flyShoreZ(100, 73), 100); // marée du décor figé : sol inchangé
+  assert.equal(estranMeshes(70), null);
+  const a = estranMeshes(120), b = estranMeshes(280);
+  assert.ok(a.faces.length < b.faces.length);
+  for (const v of a.verts) assert.ok(v[2] < 121);
+  assert.equal(estranMeshes(280.6), estranMeshes(280)); // par paliers, en cache
+});
+
+test('devant le stand : enfant au crabe (28) et pêcheur à l\'épuisette (55) à marée basse, chien mouillé (41) à marée haute', () => {
+  const seen = {28:0, 41:0, 55:0};
+  for (const seed of [1, 2, 3, 11, 23, 31]) {
+    const s = near(seed), last = new Map();
+    for (let d = 2; d <= 62; d++) {
+      const st = {...s, day:d, slate:true, price:1.5}, sim = simulateDay(st, {deliveryMinute:0});
+      const {items} = planDay(d, st, sim.report, sim.timeline, {rand:createRng(4), last:new Map()});
+      const mine = items.filter((it) => it.module === 'tides' && [28, 41, 55].includes(it.n));
+      for (const it of mine) {
+        seen[it.n]++;
+        const lv = tideLevel(d, it.t + 17);
+        if (it.n === 41) assert.ok(lv > 0.75, `41 hauteur ${lv}`); else assert.ok(lv < 0.45, `${it.n} hauteur ${lv}`);
+        assert.ok(!s.weather[d - 1].slots[Math.min(2, Math.floor(it.t / 240))].rain);
+        assert.ok(it.t + it.dur <= 840);
+        for (const v of items) if (v.steps && v.kind !== 'ride' && v.n !== 274) // fleurs (274) : planifiées après les modules, dans l'allée seulement
+          assert.ok(it.t >= v.t + v.dur - (v.hold || 0) || it.t + it.dur <= v.t, `visiteur ${v.n} et ${it.n} jour ${d}`);
+        if (last.has(it.n)) assert.ok(d - last.get(it.n) >= 3);
+        last.set(it.n, d);
+      }
+    }
+  }
+  assert.ok(seen[28] > 5 && seen[41] > 5 && seen[55] > 5, JSON.stringify(seen));
+  assert.deepEqual([promPose(0).walk, promPose(15).say, promPose(20).say, promPose(33).walk], [true, 0, 1, true]);
 });
 
 test('marée : répliques courtes (2 lignes de 42 caractères au plus)', () => {

@@ -39,7 +39,7 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | 25 | Deux enfants font la course sur la digue en trottinette. | matin | ambiance |
 | 26 | Un enfant fait une glissade sur sa trottinette et tombe, se relève. | aléatoire | ambiance |
 | 27 | Une colonie de vacances passe en file indienne derrière une animatrice. | semaine, matin | client ×8 possible |
-| 28 | Un enfant avec un seau et une pelle montre fièrement un crabe. | marée basse | ambiance, indice (marée) |
+| 28 | Un enfant avec un seau et une pelle montre fièrement un crabe. | marée basse | ambiance, indice (marée) · V3, fait (marée et incidents) |
 | 29 | Un bébé dans une poussette tend les bras vers les citrons. | aléatoire | ambiance |
 | 30 | Un enfant du même âge propose à Camille d'échanger une carte à collectionner. | aléatoire | ambiance |
 | 31 | Une petite fille fait des bulles de savon devant le stand. | beau temps | ambiance |
@@ -57,7 +57,7 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | 38 | Un goéland se pose sur la table et vole un citron. | stand sans auvent | stock −1 |
 | 39 | Des mouettes tournent au-dessus de la digue en criant. | toujours | ambiance |
 | 40 | Un chat de la villa voisine dort sous la table. | matin calme | ambiance |
-| 41 | Un grand chien mouillé s'ébroue à côté du stand. | marée haute | ambiance |
+| 41 | Un grand chien mouillé s'ébroue à côté du stand. | marée haute | ambiance · V3, fait (marée et incidents) |
 | 42 | Un vol de goélands se rapproche de la côte. | mauvais temps le lendemain | indice (météo) |
 | 43 | Un cheval monté passe sur le sable au loin. | matin tôt | ambiance |
 | 44 | Un papillon tourne autour des citrons. | chaleur, sans vent | ambiance |
@@ -76,7 +76,7 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | 52 | Un véliplanchiste file sur la mer. | vent soutenu | indice (vent) |
 | 53 | Un paddle passe lentement près du bord. | mer belle | indice (mer) |
 | 54 | Un skateur fait une figure ; Camille applaudit. | aléatoire | ambiance |
-| 55 | Un pêcheur à pied rentre avec son épuisette pleine. | marée basse | ambiance, indice (marée) |
+| 55 | Un pêcheur à pied rentre avec son épuisette pleine. | marée basse | ambiance, indice (marée) · V3, fait (marée et incidents) |
 | 56 | Un vendeur de chichis passe avec sa caisse en criant « Chichis, beignets ! ». | après-midi | demande − (concurrent) |
 | 57 | Un club de rollers descend la digue en file. | week-end | ambiance |
 | 58 | Une course de sacs d'enfants organisée par le club de plage. | août | ambiance |
@@ -134,7 +134,7 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | 93 | Un orage éclate au loin sur Le Havre, les gens regardent l'horizon. | orage annoncé | indice (météo) |
 | 94 | Un cerf-volant se prend dans l'auvent ; Camille le décroche. | vent, auvent | ambiance |
 | 101 | La Patrouille de France passe au-dessus de la plage en formation, fumées bleu-blanc-rouge ; tout le monde lève la tête. | 14 juillet, après-midi | demande + pendant le passage |
-| 204 | Un hélicoptère de la gendarmerie arrive au-dessus de la mer pour secourir un véliplanchiste en difficulté ; treuillage, toute la digue regarde puis applaudit. | vent fort, rare | ambiance, demande + pendant l'événement (badauds) |
+| 204 | Un hélicoptère de la gendarmerie arrive au-dessus de la mer pour secourir un véliplanchiste en difficulté ; treuillage, toute la digue regarde puis applaudit. | vent fort, rare | ambiance, demande + pendant l'événement (badauds) · V3, fait (marée et incidents) |
 
 ## H. Vues spéciales
 
@@ -231,7 +231,7 @@ Les animations de plage se voient surtout pendant la vue drone, quand la caméra
 | 147 | Un phoque montre la tête au large ; tout le monde le montre du doigt. | rare | ambiance |
 | 148 | Des méduses échouées ; un enfant les observe avec un bâton. | après un coup de vent | ambiance |
 | 149 | Un kitesurfeur fait un saut spectaculaire. | vent soutenu | indice (vent) |
-| 150 | Un char à voile file sur le sable à marée basse. | marée basse, vent | indice (marée) |
+| 150 | Un char à voile file sur le sable à marée basse. | marée basse, vent | indice (marée) · V3, fait (marée et incidents) |
 | 151 | Un club de natation en bonnets rouges entre dans l'eau en courant. | matin | ambiance |
 | 152 | Une famille creuse un trou géant ; la marée le remplit. | marée montante | indice (marée) |
 | 153 | Un ferry passe à l'horizon vers Le Havre. | aléatoire | ambiance |
@@ -244,10 +244,10 @@ Les animations de plage se voient surtout pendant la vue drone, quand la caméra
 | 160 | Un chien rapporte un bâton dans les vagues. | matin | ambiance |
 | 161 | Une famille ouvre sa cabine et sort chaises et glacière. | matin | ambiance |
 | 215 | Le plagiste installe une dizaine de parasols alignés sur une petite zone de location, les ouvre un à un et dispose les transats. | chaque matin, sauf pluie | ambiance ; visible en vue drone |
-| 216 | Une personne passe le sable au détecteur de métaux, casque sur les oreilles ; parfois elle s'arrête, creuse et brandit une pièce ou une capsule. | matin tôt ou soir, marée basse | ambiance ; visible en vue drone |
-| 217 | À marée basse le matin, des pêcheurs marchent loin sur l'estran pour relever leurs filets fixes posés au sol, et reviennent avec des seaux de poissons et de crevettes. | matin, si la marée est basse | ambiance ; visible en vue drone |
-| 218 | À marée basse, de petites rivières serpentent sur le sable mouillé vers la mer, avec des flaques qui reflètent le ciel ; des enfants y pataugent. | marée basse | décor ; visible en vue drone |
-| 219 | Un matin, un voilier est échoué sur la plage ; la police installe un périmètre et ferme une partie de la plage pendant l'intervention, qui dure ; les curieux s'attroupent sur la digue. À la marée montante, un tracteur tire le voilier et le remet à l'eau, sous les applaudissements. | un matin dans l'été (événement rare, sur une journée) | demande + (curieux) pendant l'intervention ; plage partiellement fermée ; visible en vue drone |
+| 216 | Une personne passe le sable au détecteur de métaux, casque sur les oreilles ; parfois elle s'arrête, creuse et brandit une pièce ou une capsule. | matin tôt ou soir, marée basse | ambiance ; visible en vue drone · V3, fait (marée et incidents) |
+| 217 | À marée basse le matin, des pêcheurs marchent loin sur l'estran pour relever leurs filets fixes posés au sol, et reviennent avec des seaux de poissons et de crevettes. | matin, si la marée est basse | ambiance ; visible en vue drone · V3, fait (marée et incidents) |
+| 218 | À marée basse, de petites rivières serpentent sur le sable mouillé vers la mer, avec des flaques qui reflètent le ciel ; des enfants y pataugent. | marée basse | décor ; visible en vue drone · V3, fait (marée et incidents) |
+| 219 | Un matin, un voilier est échoué sur la plage ; la police installe un périmètre et ferme une partie de la plage pendant l'intervention, qui dure ; les curieux s'attroupent sur la digue. À la marée montante, un tracteur tire le voilier et le remet à l'eau, sous les applaudissements. | un matin dans l'été (événement rare, sur une journée) | demande + (curieux) pendant l'intervention ; plage partiellement fermée ; visible en vue drone · V3, fait (marée et incidents) |
 | 220 | Un matin, la police ferme la plage. Un hélicoptère de l'armée française arrive (il doit ressembler fidèlement à un NH90 : modèle 3D d'après photos, rotor et souffle animés), se met en vol stationnaire, et des commandos descendent le long d'une corde pour un exercice sur la plage ; puis ils remontent et l'hélicoptère repart. Toute la digue regarde. | un matin dans l'été (rare) ; annoncé la veille par un arrêté de la mairie affiché sur la digue et par la radio | plage fermée pendant l'exercice ; demande + (curieux) ; visible en vue drone |
 | 221 | Le porte-avions Charles de Gaulle reste visible au loin pendant deux jours. Un Rafale est catapulté, décolle, fait un virage au niveau du Havre et passe à basse altitude au-dessus de la plage dans un grand bruit. Un petit garçon dit « Regardez, c'est un Rafale, ça fait du bruit ! » ; un autre répond « Le porte-avions et le Rafale viennent de Toulon, c'est là où j'habite ». (Porte-avions et Rafale à modéliser fidèlement d'après photos.) | un jour dans l'été (rare) | ambiance, demande + (curieux) |
 | 222 | La veille du passage du Rafale (n° 221), un marchand de journaux passe sur la digue en criant : « L'aéronavale s'entraîne en Normandie, beau spectacle en vue depuis la plage de Villers ! » ; des passants achètent le journal et lèvent les yeux vers la mer. | la veille de l'événement n° 221 | indice : annonce l'événement du lendemain, pour commander davantage avant 18 h |
@@ -304,7 +304,7 @@ Les animations de plage se voient surtout pendant la vue drone, quand la caméra
 | 200 | Le journaliste du magazine économique (titre inventé) photographie Camille. | 31 août | fin de partie |
 | 201 | Dernier soir : Camille regarde la mer, le stand plié à côté, et sourit. | 31 août, soir | fin de partie |
 | 203 | Vue depuis le cockpit d'un avion de la Patrouille de France : la plage de Villers défile ; à la radio, le pilote dit « C'est le petit garçon qui vend des citronnades ! » et l'ailier salue militairement tout en pilotant. | 14 juillet, pendant le passage | ambiance |
-| 205 | Un feu de poubelle se déclare sur la digue ; fumée noire, les passants s'écartent, les pompiers arrivent sirène hurlante, éteignent le feu et repartent. | rare | demande − pendant l'incident, puis normale |
+| 205 | Un feu de poubelle se déclare sur la digue ; fumée noire, les passants s'écartent, les pompiers arrivent sirène hurlante, éteignent le feu et repartent. | rare | demande − pendant l'incident, puis normale · V3, fait (marée et incidents) |
 | 206 | Les Alpha Jet arrivent de face depuis la mer, puis passent au-dessus de la digue ; vue depuis Camille, de dos, qui lève la main au front pour saluer la patrouille (« Bravo la patrouille ! »). | 14 juillet | ambiance |
 | 207 | Grève du train Paris – Deauville : la radio l'annonce la veille ; le lendemain, un passant dit « Pas de train ce matin, mes cousins de Paris ne viendront pas ! » ; la digue est un peu moins fréquentée. | un jour dans l'été | demande − (faible) |
 | 208 | Le train Deauville – Villers est en panne : une famille arrive avec ses sacs de plage, un peu énervée (« On a pris le bus depuis Deauville ! »). | un jour dans l'été | demande − (très faible) |
@@ -331,7 +331,7 @@ Ces animations se produisent la veille, avant 18 h, pour que Camille puisse en t
 | 232 | Les employés de la mairie montent une scène près du casino. | Concert gratuit le lendemain soir | demande ++ en soirée |
 | 233 | La radio annonce une canicule pour le lendemain. | Plus de 32 °C | demande ++, glace à prévoir |
 | 234 | L'oncle Franz écrit depuis Paris : « Il paraît qu'il y a un marathon demain sur la digue. » | Coureurs assoiffés le matin | demande ++ le matin |
-| 235 | Le panneau des horaires de marée annonce une grande marée. | Estran découvert très loin, beaucoup de pêcheurs à pied | demande + tôt le matin |
+| 235 | Le panneau des horaires de marée annonce une grande marée. | Estran découvert très loin, beaucoup de pêcheurs à pied | demande + tôt le matin · V3, fait (marée et incidents) |
 
 
 ## O. Grands événements supplémentaires
@@ -348,12 +348,12 @@ Chacun est annoncé la veille (dernière colonne), sauf mention contraire.
 | 241 | Visite du maire sur la digue : il goûte la citronnade de Camille et le félicite devant les passants. | un jour, si la réputation est bonne | réputation + | journal local |
 | 242 | Nettoyage citoyen de la plage : des bénévoles avec gants et sacs ramassent les déchets ; ils viennent ensuite se désaltérer. | un matin | demande + en fin de matinée | affiche de l'association |
 | 243 | Coupure d'électricité dans le quartier du casino en soirée : lampadaires éteints, casino dans le noir. | un soir | demande − en soirée (sauf triporteur, qui a sa batterie) | affichette de coupure programmée |
-| 244 | Marée exceptionnelle : la mer monte jusqu'au pied de la digue, les cabines ont les pieds dans l'eau, la plage disparaît à marée haute. | un jour de grand coefficient | demande − à marée haute, + à marée basse (pêcheurs à pied) | panneau des horaires de marée |
+| 244 | Marée exceptionnelle : la mer monte jusqu'au pied de la digue, les cabines ont les pieds dans l'eau, la plage disparaît à marée haute. | un jour de grand coefficient | demande − à marée haute, + à marée basse (pêcheurs à pied) | panneau des horaires de marée · V3, fait (marée et incidents) |
 | 245 | Course cycliste : les coureurs passent en peloton dans la rue derrière la promenade, voiture suiveuse et motos. | un dimanche | demande + au passage | journal local |
 | 246 | Un journaliste de la presse locale photographie le stand de Camille et prend quelques notes pour un reportage ; le lendemain, un passant montre le journal avec la photo (« C'est toi dans le journal ! ») ; un enfant tire la main de sa mère : « Regarde, c'est le petit garçon qu'on a vu dans le journal ! ». | un jour, si la réputation est bonne | réputation + ; demande + les deux jours suivants (l'article sert d'annonce) | (l'article paraît le lendemain) |
-| 248 | Un parachutiste saute d'un petit avion au-dessus de la mer, ouvre une voile tricolore, tourne au-dessus de la plage et se pose en douceur sur le sable, sous les applaudissements ; il plie sa voile et salue la foule. | un après-midi de beau temps sans vent fort | demande + (curieux) ; visible depuis la digue et en vue drone | affiche du club de parachutisme sur la digue |
-| 249 | Un matin, un groupe de chevaux galope sur la plage à marée basse, montés par des cavaliers d'un haras voisin ; sable et éclaboussures dans les flaques, les promeneurs s'arrêtent pour regarder. | un matin tôt, marée basse | ambiance ; bien visible depuis la digue et en vue drone | — |
-| 250 | Un nageur fait signe qu'il est en difficulté ; les sauveteurs du poste de secours arrivent en buggy sur la plage, sifflet à la bouche, se jettent à l'eau avec une bouée tube, ramènent la personne sur le sable et l'enveloppent dans une couverture ; la digue applaudit. | un jour de mer agitée (rare, sans annonce) | ambiance ; demande + (curieux) pendant le sauvetage ; visible depuis la digue et en vue drone | — |
+| 248 | Un parachutiste saute d'un petit avion au-dessus de la mer, ouvre une voile tricolore, tourne au-dessus de la plage et se pose en douceur sur le sable, sous les applaudissements ; il plie sa voile et salue la foule. | un après-midi de beau temps sans vent fort | demande + (curieux) ; visible depuis la digue et en vue drone | affiche du club de parachutisme sur la digue · V3, fait (marée et incidents) |
+| 249 | Un matin, un groupe de chevaux galope sur la plage à marée basse, montés par des cavaliers d'un haras voisin ; sable et éclaboussures dans les flaques, les promeneurs s'arrêtent pour regarder. | un matin tôt, marée basse | ambiance ; bien visible depuis la digue et en vue drone | — · V3, fait (marée et incidents) |
+| 250 | Un nageur fait signe qu'il est en difficulté ; les sauveteurs du poste de secours arrivent en buggy sur la plage, sifflet à la bouche, se jettent à l'eau avec une bouée tube, ramènent la personne sur le sable et l'enveloppent dans une couverture ; la digue applaudit. | un jour de mer agitée (rare, sans annonce) | ambiance ; demande + (curieux) pendant le sauvetage ; visible depuis la digue et en vue drone | — · V3, fait (marée et incidents) |
 | 251 | Coups de vent réguliers : une rafale fait claquer les drapeaux et l'auvent, soulève le sable, fait voler un chapeau ou une serviette, retourne un parasol ; les passants se tiennent. | plusieurs fois par jour quand le vent est de force 3 ou plus | ambiance ; indice (vent) |
 | 252 | Des oiseaux picorent autour du stand : moineaux qui sautillent sous la table pour les miettes, pigeons qui se dandinent sur la promenade, goélands qui guettent un oubli ; ils s'envolent quand un passant approche. | régulier, toute la journée | ambiance |
 | 253 | Un agent municipal en tenue de travail passe avec son chariot et vide les poubelles de la digue une à une, change les sacs et salue Camille. | chaque matin, et en fin d'après-midi les jours d'affluence | ambiance |

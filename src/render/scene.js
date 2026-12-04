@@ -6,6 +6,7 @@ import { standMeshes, standSprites } from './stands.js';
 import { backingSize } from './dpr.js';
 import { seaState } from './sea.js';
 import { createSeaLayer } from './sea-layer.js';
+import { shoreNow, tideDay, flyShoreZ, estranMeshes } from './tides.js';
 import { rainGear, drawPerson } from './people.js';
 import { drawCamille } from './camille.js';
 import { rampMeshes } from './truck.js';
@@ -255,6 +256,7 @@ export function createScene(canvas) {
   let quiet = false; // bulles de la scène masquées pendant une question de Camille (bulle cliquable)
   let weather = SUNNY, level = 0, day = 1, clients = [], people = new Map(), walkers = [], stand = [], standSpr = [], standBox = null, standMode = 'open', folded = null;
   let bgKey = null, paintKey = null, flight = null, shadowOn = false, rainNow = false, obstacle = null; // obstacle : boîte interdite aux passants (avoidBox)
+  let shore = 73; // rivage du moment (marée, tides.js)
   const stats = {fps:0, drawMs:0, bgMs:0, bgFrame:0, slow:false, sea:seaLayer.stats, flyMs:0, flyMax:0, flyKind:null};
   let frames = 0, tStart = 0, tFps = 0, fpsFrames = 0, drawAcc = 0;
 
@@ -332,7 +334,8 @@ export function createScene(canvas) {
     // fenêtres, réverbères, couleur de la mer ; vagues, moutons, ressac et reflets dans la couche animée
     const sea = paintDecor(L);
     const fixed = M.length + lampMeshes.length + east.length + modDecor.length, all = M.concat(lampMeshes, east, modDecor, shadowOn ? shadows(L.shadow) : []);
-    const beach = BEACH_S.slice(0, Math.round(L.beach * BEACH_S.length)), o = {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, clip:false};
+    // marée exceptionnelle (tides.js) : pas de vacanciers dans l'eau
+    const beach = BEACH_S.slice(0, Math.round(L.beach * BEACH_S.length)).filter((s) => s.pos[2] < shore - 1.5), o = {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, clip:false};
     yield* pause(); // même rendu que T.render (fly-render.js), découpé : maillages, tri, puis tracés par tranches
     bgR.begin(cam, o);
     for (let i = 0; i < all.length; i++) { bgR.add(all[i], i < fixed); if (i % 300 === 299) yield* pause(); }
@@ -340,7 +343,9 @@ export function createScene(canvas) {
     for (let i = 0; i < bgR.count;) { i = bgR.draw(c, i, Math.min(i + 600, bgR.count)); yield* pause(); }
     bgR.render(c, ramp, cam, o, () => true);
     ms += performance.now() - t;
-    yield* seaLayer.rebuildSteps(scale, L, sea, all, beach, day);
+    // marée exceptionnelle : bande de la couche de la mer élargie par paliers, seulement quand la mer approche de la digue
+    const td = tideDay(day); if (td.exc) td.near = shore < 64 ? Math.max(10, 6 * Math.round(shore / 6) - 12) : 58;
+    yield* seaLayer.rebuildSteps(scale, L, sea, all, beach, day, td);
     [bg, nb] = [nb, bg]; [bgg, nbg] = [nbg, bgg]; // le nouveau décor s'affiche avec son masque de mer
     stats.bgMs = ms + seaLayer.stats.maskMs;
   }
@@ -404,10 +409,12 @@ export function createScene(canvas) {
     const L = lightAt(day, weather, minute);
     g.setTransform(scale, 0, 0, scale, 0, 0);
     rainNow = L.kind === 'rain';
+    shore = shoreNow(day, minute); // marée (tides.js) ; sur le sable sec, décor refait par paliers (vacanciers hors de l'eau)
+    if (shore < 64) L.key += '|marée' + Math.round(shore / 6);
     if (flight && drawFlight(minute, L, now)) return;
     if (bgKey === null || L.key !== bgKey || bgJob) background(L, 9);
     g.drawImage(bg, 0, 0, RW, RH);
-    seaLayer.draw(g, now); // mer animée, sous le stand et les personnages
+    seaLayer.draw(g, now, shore); // mer animée, sous le stand et les personnages
     const {spr, bubbles} = people_(minute, L);
     // jardinières redessinées devant le camion qui passe derrière elles (le décor est sous tous les objets animés)
     T.render(g, (standMode === 'open' ? stand : folded).concat([...meshes], meshes.size ? planters : []), cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:spr});
@@ -490,7 +497,16 @@ export function createScene(canvas) {
     grid(3000, 5000, 250, [73, 145, 250, 430], -2.55, alt('#3a80b8', '#3c84bc'), true);
     for (const [a, b, dx] of [[-7000, -2000, 500], [-2000, 3000, 125], [3000, 5000, 500]]) grid(a, b, dx, [430, 560, 720, 950, 1300, 2000, 4000], -2.55, alt('#3a80b8', '#3c84bc'), true);
     paintKey = null; // couleur de la mer du jour à la prochaine image
-    return {verts, faces}; // un seul maillage : jamais écarté par sa taille
+    flyGnd = {verts, faces}; flyZ0 = verts.map((v) => (v[1] < -2 ? v[2] : NaN)); flyShore = 73;
+    return flyGnd; // un seul maillage : jamais écarté par sa taille
+  }
+  // marée (tides.js) : rangées du sable et de la mer déplacées jusqu'au rivage du moment (nouveau tableau de sommets :
+  // préparation du moteur refaite, fly-render.js) ; flaques et rivières de l'estran découvert
+  let flyGnd = null, flyZ0 = null, flyShore = 73;
+  function flyTide(S) {
+    const q = Math.round(S);
+    if (!flyGnd || q === flyShore) return;
+    flyShore = q; flyGnd.verts = flyGnd.verts.map((v, i) => (flyZ0[i] === flyZ0[i] ? [v[0], v[1], flyShoreZ(flyZ0[i], q)] : v));
   }
   const tree = (m) => {
     if (m.verts.length !== 9 || !m.faces.every((f) => TREES.has(f.c)) || m.verts.some((v) => v[2] > -14)) return m;
@@ -558,7 +574,8 @@ export function createScene(canvas) {
   function beachSprites(L, sea, t) {
     const out = [];
     for (const b of beachLife(sea, L.beach, t)) {
-      if (b.kind === 'swimmer') out.push(swimmer(b));
+      if (b.kind === 'swimmer') { b.pos[2] += Math.max(0, shore - 73); out.push(swimmer(b)); } // nageurs au-delà du rivage (marée)
+      else if (b.pos[2] >= shore - 1.5) continue; // joueurs de ballon : pas dans l'eau (marée exceptionnelle)
       else if (b.kind === 'ball') out.push(ball(b));
       else { let s = players.get(b.id); if (!s) { s = personSprite_(rndPerson(rng(500 + b.id), {}), 500 + b.id); players.set(b.id, s); } s.pos = b.pos; out.push(s); }
     }
@@ -592,13 +609,15 @@ export function createScene(canvas) {
     const ts = now / 1000;
     // faces de moins d'un pixel réel écartées
     fr.begin(view, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar * 2.5, minArea:1 / (res * res), seam:1.5 / res}); // dalles du sol agrandies : pas de joint clair
-    for (const m of flyMeshes(view)) fr.add(m, true);
+    const fm = flyMeshes(view); flyTide(shore = shoreNow(day, minute)); // marée : sol du vol au rivage du moment
+    for (const m of fm) fr.add(m, true);
+    const est = estranMeshes(shore); if (est) fr.add(est, true);
     for (const m of standMode === 'open' ? stand : folded) fr.add(m, true);
     for (const m of meshes) fr.add(m);
     if (Math.hypot(view.pos[0] + 79, view.pos[2] - 10) < 330) for (const m of flagMeshes(T, sea.wind, ts)) fr.add(m);
     if (Math.hypot(view.pos[0] - POST.x, view.pos[2] - POST.z) < 330) fr.add(flagMesh(T, () => FLAG_COLOR[lifeguardFlag(sea)], ...postFlagTop(), sea.wind, ts, {len:1.1, hgt:0.7, cols:4, rows:2}));
     const {spr} = people_(minute, L), nb = Math.round(L.beach * BEACH_S.length);
-    for (let i = 0; i < nb; i++) spr.push(BEACH_S[i]);
+    for (let i = 0; i < nb; i++) if (BEACH_S[i].pos[2] < shore - 1.5) spr.push(BEACH_S[i]);
     for (const s of beachSprites(L, sea, ts)) spr.push(s);
     fr.sprites(spr); fr.sort(); fr.draw(flg);
     g.imageSmoothingEnabled = true; g.drawImage(fl, 0, 0, RW, RH);
