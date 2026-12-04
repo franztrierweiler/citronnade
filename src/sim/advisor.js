@@ -107,6 +107,21 @@ export function quantityText(order) {
   return items.length ? items.join(' · ') : 'rien à commander';
 }
 
+// Marges du conseil (C1, V2) : ruptures et verres tièdes coûtent de la réputation, la glace fond par temps chaud ;
+// jamais moins que la moitié d'un jour doux (le bulletin se trompe une fois sur dix, les citrons se gardent).
+const ADVICE_MARGIN = 1.4, ICE_MARGIN = 1.5, DOUX_FLOOR = 0.5;
+
+// Verres vendus attendus demain sous les tranches estimées d'une catégorie, plafonnés par la presse.
+function expectedGlasses(state, cat) {
+  const press = PRESSES[state.equipment.press].perHour * 4;
+  let e = 0;
+  ESTIMATES[cat].forEach((slot, k) => {
+    const pBuy = 1 - phi(Math.log(state.price / referencePrice(slot, state)) / 0.25);
+    e += Math.min(press, 4 * potentialPerHour(slot, state.day + 1, k, state) * pBuy);
+  });
+  return e;
+}
+
 /** Conseil de commande pour demain, tiré du bulletin. @returns {{order:import('./game.js').Order, text:string[]}} */
 export function adviseOrder(state) {
   const d = state.day;
@@ -114,19 +129,13 @@ export function adviseOrder(state) {
   const cat = categoryOf(bulletin);
   const slots = ESTIMATES[cat];
   const press = state.equipment.press;
-  let e = 0;
-  slots.forEach((slot, k) => {
-    const ref = referencePrice(slot, state);
-    const pBuy = 1 - phi(Math.log(state.price / ref) / 0.25);
-    e += Math.min(PRESSES[press].perHour * 4, 4 * potentialPerHour(slot, d + 1, k, state) * pBuy);
-  });
-  e *= 1.1;
+  const e = ADVICE_MARGIN * Math.max(expectedGlasses(state, cat), DOUX_FLOOR * expectedGlasses(state, 'doux'));
   const usable = state.stock.lemons.filter((l) => l.day >= d - 1).reduce((s, l) => s + l.kg, 0);
   const iced = slots.some((s) => !s.rain && s.temp >= 18);
   const order = {
     lemonsKg: Math.max(0, Math.ceil(e / glassesPerKg(press) - usable)),
     sugarKg: Math.max(0, Math.ceil(e * 0.01 - state.stock.sugarKg)),
-    iceKg: iced ? Math.ceil(e * icePerGlass(state.equipment.stand === 5) * 1.1) : 0,
+    iceKg: iced ? Math.ceil(e * icePerGlass(state.equipment.stand === 5) * ICE_MARGIN) : 0,
     cups100: state.stock.luxe >= 1 ? 0 : Math.max(0, Math.ceil((e - state.stock.cups) / 100)),
   };
   return { order, text: [adviceIntro(state.seed, d), HEADLINES[cat], ...itemLines(order)] };

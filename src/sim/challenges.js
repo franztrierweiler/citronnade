@@ -1,10 +1,13 @@
 // Défis de fin d'été : l'état est la seule source (aucune sauvegarde de plus).
 import { finalScore } from './game.js';
 
+// Seuils calés en C1 (tools/simulate-summer.js) : l'expert les atteint tous, l'appliqué au moins deux.
+export const GOALS = { recette: 200, cent: 80, reputation: 90 };
+
 export const CHALLENGES = [
-  { id: 'recette', label: 'Plus de 200 € en un jour' },
-  { id: 'cent', label: '100 verres dans la journée' },
-  { id: 'reputation', label: 'Réputation à 90' },
+  { id: 'recette', label: `Plus de ${GOALS.recette} € en un jour` },
+  { id: 'cent', label: `${GOALS.cent} verres dans la journée` }, // id d'origine (100 verres avant C1)
+  { id: 'reputation', label: `Réputation à ${GOALS.reputation}` },
   { id: 'palier', label: "Couverture « Entrepreneur de l'été »" },
   { id: 'drone', label: 'Drone remboursé', hidden: true }, // caché jusqu'à la V3
 ];
@@ -32,9 +35,9 @@ export function tierGauge(state) {
 export function challengeStatus(state) {
   const h = state.history;
   const prog = {
-    recette: best(h, (r) => r.revenue + (r.tips ?? 0)) / 200,
-    cent: best(h, (r) => r.glassesSold) / 100,
-    reputation: best(h, (r) => r.reputationEnd) / 90,
+    recette: best(h, (r) => r.revenue + (r.tips ?? 0)) / GOALS.recette,
+    cent: best(h, (r) => r.glassesSold) / GOALS.cent,
+    reputation: best(h, (r) => r.reputationEnd) / GOALS.reputation,
     palier: finalScore(state).profit / 3700,
   };
   return CHALLENGES.filter((c) => !c.hidden).map(({ id, label }) => {

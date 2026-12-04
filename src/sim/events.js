@@ -10,7 +10,7 @@ import { dateOfDay, isWeekend, DAYS } from './calendar.js';
  * demand : multiplicateur des clients potentiels (slots : tranches concernées, toutes si absent) ;
  * weekend : tombe un samedi ou un dimanche ; saturday : multiplicateur un samedi ;
  * reputation : bonus le jour même ; reputationNext : bonus le lendemain.
- * Effets [Hypothèse], recalés en C1.
+ * Effets [Hypothèse], inchangés en C1 (calage par la population de base, src/sim/demand.js).
  */
 export const EVENTS = [
   { id: 'arrivee', n: [256], label: 'Arrivée de Camille', day: 1, span: 1, fixed: true, announce: false, demand: 1,

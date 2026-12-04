@@ -153,7 +153,7 @@ test('mini-jeu ouvert à 17 h, à 21 h ou à l\'éclaircie : la soirée attend, 
 
 test('resimulate cumule prix, visites et fermeture depuis l\'état du matin', () => {
   const base = { ...initialState(5), day: 6, slate: true, weather: Array(DAYS).fill(day(sun(26), sun(28), sun(26))),
-    stock: { lemons: [{ kg: 5, day: 5 }], sugarKg: 3, iceKg: 0, cups: 300, luxe: 0 } };
+    stock: { lemons: [{ kg: 5, day: 5 }], sugarKg: 3, iceKg: 10, cups: 300, luxe: 0 } };
   const o = openDay(base);
   const r1 = resimulate(o.day, o.state, 100.5, { price: 1.6 });
   assert.equal(r1.state.price, 1.6);

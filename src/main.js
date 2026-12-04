@@ -6,7 +6,7 @@ import { createScene } from './render/scene.js';
 import { createAnims, priceText, MINI_WALK } from './render/anims.js';
 import { initialState, newSummer, finalScore, placeOrder } from './sim/game.js';
 import { adviseOrder, eveningChecklist, orderReminderDue } from './sim/advisor.js';
-import { PROFILES } from './sim/strategies.js';
+import { decideEvening } from './sim/strategies.js';
 import { createRng } from './sim/rng.js';
 import { DAYS } from './sim/calendar.js';
 import { saveGame, loadGame, loadRecord, saveRecord, importGame, exportGame, clearDays, resetGame } from './save.js';
@@ -700,7 +700,7 @@ async function parcours(seed, from) {
   let s = initialState(seed);
   while (s.day < from) { // ?depuis=N : jours précédents calculés sans affichage (vérification de la fin)
     const o = openDay(s);
-    const c = closeDay(PROFILES.expert(o.state), o.day.result);
+    const c = closeDay(decideEvening(o.state, o.day.result, 'expert').state, o.day.result);
     if (c.bankrupt || c.state.over) break;
     s = c.state;
   }
@@ -712,7 +712,7 @@ async function parcours(seed, from) {
     clock = { ...clock, target: null };
     resolveClock = null;
     s = game;
-    if (s.day < DAYS) s = PROFILES.expert(s);
+    if (s.day < DAYS) s = decideEvening(s, today.result, 'expert').state;
     const c = closeDay(s, today.result);
     s = c.state;
     if (c.bankrupt || s.over) break;

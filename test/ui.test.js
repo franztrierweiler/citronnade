@@ -252,7 +252,7 @@ test('message de défi réussi : le défi passé à fait, une seule fois, 3 lign
   assert.equal(notes[0].kind, 'defi');
   assert.equal(notes[0].id, 'cent');
   assert.equal(notes[0].day, 2);
-  assert.ok(notes[0].text.includes('100 verres dans la journée'));
+  assert.ok(notes[0].text.includes('80 verres dans la journée'));
   const lines = notes[0].text.split('\n');
   assert.ok(lines.length <= 3 && lines.every((l) => l.length <= 42));
   // déjà annoncé (palier qui redescend puis remonte, par exemple) : pas de second message

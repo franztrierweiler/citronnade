@@ -15,7 +15,7 @@ export function crowdAt(t) {
   const i = Math.floor(h), f = h - i, j = Math.min(HOUR_CROWD.length - 1, i + 1);
   return HOUR_CROWD[i] * (1 - f) + HOUR_CROWD[j] * f;
 }
-export const BASE_POTENTIAL_PER_HOUR = 6.8; // Calée en Task 12 (tools/simulate-summer.js)
+export const BASE_POTENTIAL_PER_HOUR = 2.35; // Calée en C1, V2 (tools/simulate-summer.js) ; 6,8 en V1
 
 // Clients potentiels par heure, sans aléa.
 export function potentialPerHour(slot, day, slotIndex, state) {

@@ -237,7 +237,7 @@ Règle (décidé) : un promeneur s'arrête un instant devant le stand, ou un cli
 | Oncle Franz (conseiller) | Bonjour depuis Paris ! Tu as bien regardé le bulletin ? | chaque soir des cinq premiers jours |
 | Oncle Franz | Demain, la pression monte : il devrait faire chaud. Je prendrais 4 kg de citrons et 8 kg de glace. | conseil du soir, chaque soir (exemple) |
 | Oncle Franz | Demain, il pleut toute la journée : commande juste un peu de citrons, pas de glace. | conseil du soir, veille de pluie |
-| Oncle Franz | Défi réussi : 100 verres dans la journée ! | objectif de fin d'été |
+| Oncle Franz | Défi réussi : 80 verres dans la journée ! | objectif de fin d'été |
 | Camille | Il fait plus chaud que prévu : je pourrais monter mon prix ! | action suggérée |
 | Camille | Un car de touristes arrive : je presse des verres d'avance ? | action suggérée |
 | Camille | Plus que 10 gobelets ! | action suggérée |

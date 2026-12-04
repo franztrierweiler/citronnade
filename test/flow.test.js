@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { initialState, ZERO_ORDER, placeOrder, endDay } from '../src/sim/game.js';
 import { simulateDay } from '../src/sim/day.js';
-import { PROFILES, playSummer } from '../src/sim/strategies.js';
+import { decideEvening, playSummer } from '../src/sim/strategies.js';
 import { openDay, repriceDay, closeDay, liveView, planState, slateZoomer, priceStep, slateOpen, adviceRefusal, afterBankruptcy } from '../src/flow.js';
 import { saveGame, loadDay } from '../src/save.js';
 import { resimulate, eveningNews, suggestionContext, suggestionSteps } from '../src/flow.js';
@@ -84,7 +84,7 @@ test('parcours rapide : même été que le profil expert de l’outil', () => {
     for (;;) {
       const o = openDay(s);
       s = o.state;
-      if (s.day < 62) s = PROFILES.expert(s);
+      if (s.day < 62) s = decideEvening(s, o.day.result, 'expert').state;
       const c = closeDay(s, o.day.result);
       s = c.state;
       if (s.over) break;

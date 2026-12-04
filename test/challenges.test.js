@@ -7,8 +7,8 @@ const rapport = (day, o = {}) => ({ day, revenue: 40, tips: 0, glassesSold: 30, 
 const avec = (history, o = {}) => ({ ...initialState(1), history, ...o });
 const get = (s, id) => challengeStatus(s).find((c) => c.id === id);
 
-test('cent verres : un jour à 100 verres, défi fait', () => {
-  const s = avec([rapport(1), rapport(2, { glassesSold: 100 })]);
+test('verres : un jour à 80 verres, défi fait', () => {
+  const s = avec([rapport(1), rapport(2, { glassesSold: 80 })]);
   assert.equal(get(s, 'cent').done, true);
   assert.equal(get(avec([rapport(1)]), 'cent').done, false);
 });
