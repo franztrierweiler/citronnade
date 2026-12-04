@@ -1,6 +1,6 @@
 // Les 32 animations de la V1 (cdc/animations-passants.md, répliques de cdc/repliques.md).
 // planDay et ranvelLines sont pures (testées sous Node) ; createAnims les joue dans la scène (navigateur).
-import { buildClients, clientPos, sunsetHour, bubbleLines, avoidBox, LAMPS_X, LAMP_Z } from './scene.js';
+import { buildClients, clientPos, sunsetHour, bubbleLines, avoidBox, LAMPS_X, LAMP_Z, QUEUE_X, QUEUE_DX, QUEUE_Z } from './scene.js';
 import { createRng } from '../sim/rng.js';
 import * as A from './anims-art.js';
 import { truckPose, truckBox, TRUCK, vanMeshes, lettering } from './truck.js';
@@ -9,7 +9,10 @@ import { drawCamille, mealAt } from './camille.js';
 import { rainGear } from './people.js';
 import { pickPhrase, langOf } from './phrases.js';
 import { planRemarks, remarkWalker } from './remarks.js';
-import { planBikers, bikerPose } from './bikers.js';
+import { planRegistered, drawRegistered, idleRegistered } from './registry.js';
+import './modules.js'; // modules d'animation du registre (motards…)
+import { RAMP as TRUCK_RAMP } from './truck.js';
+import { RAMP as SLIPWAY } from './east.js';
 import { planRides, ridePose, gearAt, alongPath, pathLength, SKATE_POS, HELMET_POS, LEAVE_WALK, leaveLine, GEAR, HELMET_AT, WALK_T, HELM, RIDE_V,
   arrivalOf, arrivalPose, ARRIVAL_N, RAIN_SKATE_POS, FOOT_OUT, FOOT_V } from './skate.js';
 import { planEast } from './east.js';
@@ -415,8 +418,9 @@ export function planDay(day, state, report, timeline, ctx) {
   const annotated = timeline.map((e) => ((e.type === 'leave' || e.type === 'buy') && says.has(e.clientId) ? {...e, say:says.get(e.clientId)} : e));
   // remarques des passants et des clients (remarks.js), planifiées en dernier avec leur propre générateur
   items.push(...planRemarks(day, state, clients, new Set(used), rainAt));
-  const bk = planBikers(day, state); // n° 268 : les motards (bikers.js), un ou deux beaux jours de l'été
-  if (bk) { bk.t = reserve(bk.t, bk.dur); items.push(bk); }
+  // modules du registre (registry.js, liste dans modules.js) : motards (n° 268)…, chacun avec son générateur
+  items.push(...planRegistered(day, state, {report, timeline, clients, rainAt, reserve, visitDur:dialogueDur, items, noEast:ctx.noEast,
+    VISIT, BUB, CLOSE, FOLD}));
   const fl = planFlowers(day, state); // n° 274 : la petite fille aux fleurs (flowers.js), un visiteur au stand
   if (fl) { fl.dur = dialogueDur(fl.steps); fl.t = reserve(fl.t, fl.dur); fl.give = VISIT + BUB; fl.until = CLOSE + BUB + FOLD / 2; items.push(fl); }
   if (!ctx.noEast) items.push(...planEast(day, state)); // n° 270 à 272 : bout est de la digue (east.js), générateur propre
@@ -505,6 +509,15 @@ export function createAnims(scene, rng) {
   const camHead = () => [cam.pos[0], 31 * PX + 0.35, cam.pos[2]];
   const say = (pos, text, who) => bubbles.push({pos, text, who});
   const eastApi = {scene, say, actor, sprite:(s) => { fixed.add(s); extras.push(s); }, mesh:(m) => meshes.push(m)};
+  // api des modules du registre (registry.js) : sprites de l'image (fixed : ne contournent pas le camion), maillages, bulles, calques
+  let modOverlays = [];
+  const onceDone = new WeakMap();
+  const modApi = {scene, art:A, actor, camHead, project:(pt) => scene.project(pt), day:() => day, flying:() => scene.flying,
+    sprite:(s, keep) => { if (keep) fixed.add(s); extras.push(s); }, mesh:(m) => meshes.push(m), bubble:say, overlay:(f) => modOverlays.push(f),
+    sound:(k) => soundHook?.(k),
+    once:(it, key) => { let s = onceDone.get(it); if (!s) onceDone.set(it, s = new Set()); if (s.has(key)) return false; s.add(key); return true; },
+    rng:(it, salt = 0) => createRng(((day * 7919) ^ Math.imul(Math.round(it.t * 4) + 1, 2654435761) ^ (it.n | 0) * 97 ^ salt) >>> 0),
+    pos:{CAMILLE:CAM_POS, SPOT, LANE, LEFT, SLATE:SLATE_POS, TABLE_Y, QUEUE:{x:QUEUE_X, dx:QUEUE_DX, z:QUEUE_Z}, TRUCK_RAMP, SLIPWAY, LAMPS_X, LAMP_Z, TRUCK_PARK:TRUCK.park}};
 
   // visiteur : entre par l'allée, parle au bout de la table, repart ; renvoie l'étape en cours
   function visitor(it, m, spr, steps) {
@@ -526,6 +539,7 @@ export function createAnims(scene, rng) {
 
   // dessin d'une animation à la minute m depuis son début ; peut renvoyer une promesse de plan rapproché
   function render(it, m) {
+    if (it.module) { drawRegistered(it, m, modApi); return; } // module du registre (registry.js)
     const k = it.kind;
     if (it.n === ARRIVAL_N) { // arrivée du matin, puis il déplie le stand
       const p = arrivalPose(it.arrival, m);
@@ -550,7 +564,6 @@ export function createAnims(scene, rng) {
     if (k === 'vignette') { if (!miniInfo) vignetteNow = {kind:it.n, m}; return; } // pas pendant une partie
     if (k === 'who' || (k === 'remark' && it.clientId !== undefined)) return whoSay(it, m);
     if (k === 'remark') return remarkSay(it, m);
-    if (k === 'bikers') return bikers(it, m);
     if (k === 'flowers') return flowerVisit(it, m);
     if (k === 'east') return drawEast(it, m, eastApi);
     if (it.steps) { // visiteurs : grand-père, grand-mère, boulanger
@@ -682,19 +695,6 @@ export function createAnims(scene, rng) {
     const path = [[LEFT, LANE], wait], k = Math.min(1, m / VISIT, Math.max(0, (it.dur - m) / VISIT)), p = along(path, k * pathLen(path));
     mom.pos = [p[0], 0, p[1]]; mom.o.walk = k < 1 && Math.floor(m * 3) % 2 === 0; extras.push(mom);
   }
-  // n° 268 : motos garées en rang, motards au stand ; bruit de moteurs à l'arrivée et au départ (rappel onSound)
-  function bikers(it, m) {
-    const p = bikerPose(it, m), heads = new Map();
-    for (const mo of p.motos) extras.push(A.moto([mo.x, 0, mo.z], it.look[mo.i].moto, mo.ridden ? it.look[mo.i] : null, mo.roll, mo.flip));
-    for (const r of p.riders) {
-      const lk = it.look[r.i], spr = actor(`biker${r.i}`, () => A.personSprite({h:46, hat:false, glasses:false, long:false, dress:false,
-        shirt:lk.jacket, pants:'#1f2533', helmet:lk.helmet, extra:'biker'}, `biker${day}-${r.i}`));
-      spr.pos = [r.x, 0, r.z]; spr.o.walk = r.walk && Math.floor(m * 3) % 2 === 0; spr.o.cup = r.cup; extras.push(spr);
-      heads.set(r.i, [r.x, spr.h + 0.35, r.z]);
-    }
-    if (p.say) { const h = p.say.who === 'c' ? camHead() : heads.get(p.say.who); if (h) say(h, p.say.text, p.say.who === 'c' ? 'camille' : `biker${p.say.who}`); }
-    if (p.sound && !it[`heard_${p.sound}`]) { it[`heard_${p.sound}`] = true; soundHook?.('motos'); }
-  }
   // n° 264 à 266 : visite des voisins (clients fidèles, famille du morpion)
   function whoSay(it, m) {
     const c = clients.find((x) => x.id === it.clientId); if (!c) return;
@@ -820,7 +820,7 @@ export function createAnims(scene, rng) {
   function update(minute) {
     if (zoomState) minute = zoomState.minute; // temps de jeu suspendu pendant le plan rapproché
     lastMinute = minute;
-    clearSprites(); bubbles = []; extras = []; fixed = new Set(); leash = null; glowCount = 0; vignetteNow = null; folded = false;
+    clearSprites(); bubbles = []; extras = []; fixed = new Set(); leash = null; glowCount = 0; vignetteNow = null; folded = false; modOverlays = [];
     // n° 72 : emprise du camion (arrivée, stationnement, départ), que promeneurs, clients et visiteurs contournent
     obstacle = null;
     for (const it of items) if (it.n === 72 && !it.steps && minute >= it.t && minute < it.t + it.dur) { const p = truckPose(minute - it.t, it.stay); if (p.visible) obstacle = truckBox(p); }
@@ -834,6 +834,7 @@ export function createAnims(scene, rng) {
     // plans rapprochés : dès que la minute est atteinte, une seule fois
     for (const it of items) if (it.zoom && !it.zoomed && minute >= it.zoomAt) { it.zoomed = true; zoom('slate', it.text); }
     drawEastIdle(items, minute, eastApi); // tracteur garé, panneau de la cale, boules au repos
+    idleRegistered(items, minute, modApi); // dessins permanents des modules du registre
     for (const it of items) {
       if (minute < it.t || minute >= it.t + it.dur) continue;
       render(it, minute - it.t);
@@ -858,6 +859,7 @@ export function createAnims(scene, rng) {
   // calques : laisse et halos sous les bulles (placées par la scène), plan rapproché par-dessus
   // vignette des jours gris (fenêtres d'en face, cabine), pas vue du drone
   scene.overlays.add((g) => { if (vignetteNow && !scene.flying) A.vignette(g, vignetteNow.kind, vignetteNow.m, scene.raining, VIGNETTES[vignetteNow.kind]); });
+  scene.overlays.add((g, project) => { for (const f of modOverlays) f(g, project); }); // calques des modules (api.overlay)
   scene.overlays.add((g, project) => {
     if (leash) { const a = project(leash[0]), b = project(leash[1]); if (a && b) { g.save(); g.strokeStyle = '#d8312f'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.restore(); } }
     for (let i = 0; i < glowCount; i++) A.lampGlow(g, project(glows[i]));

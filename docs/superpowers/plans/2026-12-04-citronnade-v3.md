@@ -51,11 +51,11 @@
 - Chaque item a `{n, t, dur, module, …}`.
 - Le registre appelle aussi les modules existants s'ils le souhaitent (migration facultative).
 
-- [ ] **Step 1 : tests** — enregistrement, plan agrégé trié, générateur propre à chaque module (le plan existant est identique sans module), dessin appelé seulement dans la fenêtre de l'item.
-- [ ] **Step 2 :** lancer les tests ; échec attendu.
-- [ ] **Step 3 :** écrire le code, avec un module d'exemple minimal sous test.
-- [ ] **Step 4 :** lancer `npm test`, puis vérifier dans le jeu (aucune exception).
-- [ ] **Step 5 :** commit « Registre des modules d'animation ».
+- [x] **Step 1 : tests** — enregistrement, plan agrégé trié, générateur propre à chaque module (le plan existant est identique sans module), dessin appelé seulement dans la fenêtre de l'item.
+- [x] **Step 2 :** lancer les tests ; échec attendu.
+- [x] **Step 3 :** écrire le code, avec un module d'exemple minimal sous test.
+- [x] **Step 4 :** lancer `npm test`, puis vérifier dans le jeu (aucune exception).
+- [x] **Step 5 :** commit « Registre des modules d'animation ».
 
 ## Vague A — modules en parallèle (10 agents, chacun dans son module, enregistré par V0)
 

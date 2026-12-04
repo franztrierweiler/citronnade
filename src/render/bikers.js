@@ -1,7 +1,8 @@
 // N° 268 : les motards. Un groupe de 4 à 6 motards arrive en motos, se gare en rang sur la promenade, demande
 // des bières au stand ; Camille ne vend que de la citronnade ; ils repartent en râlant gentiment.
-// Pur et testé sous Node : générateur propre (ventes et autres animations inchangées) ; anims.js dessine.
+// Pur et testé sous Node : générateur propre (ventes et autres animations inchangées) ; module du registre (registry.js).
 import { createRng } from '../sim/rng.js';
+import { registerAnimations } from './registry.js';
 import { isGreyDay } from '../sim/grey.js';
 
 export const BIKERS_N = 268;
@@ -100,3 +101,24 @@ export function bikerPose(it, m) {
   const sound = m < 1.5 ? 'in' : m >= tOut && m < tOut + 1.5 ? 'out' : null;
   return {motos, riders, say, sound};
 }
+
+/** Une image : motos garées en rang, motards au stand ; bruit de moteurs à l'arrivée et au départ (api du registre). */
+export function drawBikers(it, m, api) {
+  const p = bikerPose(it, m), heads = new Map(), A = api.art, day = api.day();
+  for (const mo of p.motos) api.sprite(A.moto([mo.x, 0, mo.z], it.look[mo.i].moto, mo.ridden ? it.look[mo.i] : null, mo.roll, mo.flip));
+  for (const r of p.riders) {
+    const lk = it.look[r.i], spr = api.actor(`biker${r.i}`, () => A.personSprite({h:46, hat:false, glasses:false, long:false, dress:false,
+      shirt:lk.jacket, pants:'#1f2533', helmet:lk.helmet, extra:'biker'}, `biker${day}-${r.i}`));
+    spr.pos = [r.x, 0, r.z]; spr.o.walk = r.walk && Math.floor(m * 3) % 2 === 0; spr.o.cup = r.cup; api.sprite(spr);
+    heads.set(r.i, [r.x, spr.h + 0.35, r.z]);
+  }
+  if (p.say) { const h = p.say.who === 'c' ? api.camHead() : heads.get(p.say.who); if (h) api.bubble(h, p.say.text, p.say.who === 'c' ? 'camille' : `biker${p.say.who}`); }
+  if (p.sound && api.once(it, p.sound)) api.sound('motos');
+}
+
+registerAnimations({id:'bikers', order:-10, plan(day, state, ctx) { // order -10 : place au stand réservée avant les nouveaux modules
+  const bk = planBikers(day, state); // générateur d'origine (graine, jour) : plan identique à la V2
+  if (!bk) return [];
+  bk.t = ctx.reserve(bk.t, bk.dur); // un visiteur à la fois devant le stand
+  return [bk];
+}, draw:drawBikers});
