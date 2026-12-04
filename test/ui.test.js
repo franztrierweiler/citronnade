@@ -234,3 +234,62 @@ test('liveDay : recette au prix de chaque vente (prix changé en cours de journ�
   assert.equal(end.report.revenue, report.revenue);
   assert.equal(end.report.fees, report.fees);
 });
+
+// ---------- B2 : messages du soir de l'oncle Franz (défis, commentaire de la Business Intelligence) ----------
+import { franzEveningNotes, CHART_EVERY } from '../src/ui/franz.js';
+import { tierGauge } from '../src/sim/challenges.js';
+import { dashTools, tierMiniHtml } from '../src/ui/hud.js';
+
+const rap = (day, o = {}) => ({ day, revenue: 40, tips: 0, glassesSold: 30, reputationEnd: 50, ...o });
+const avecH = (history, o = {}) => ({ ...initialState(1), history, ...o });
+
+test('message de défi réussi : le défi passé à fait, une seule fois, 3 lignes de 42 caractères au plus', () => {
+  const before = avecH([rap(1)]), after = avecH([rap(1), rap(2, { glassesSold: 104 })], { day: 3 });
+  const notes = franzEveningNotes(before, after, { chart: () => null });
+  assert.equal(notes.length, 1);
+  assert.equal(notes[0].from, 'Oncle Franz');
+  assert.equal(notes[0].kind, 'defi');
+  assert.equal(notes[0].id, 'cent');
+  assert.equal(notes[0].day, 2);
+  assert.ok(notes[0].text.includes('100 verres dans la journée'));
+  const lines = notes[0].text.split('\n');
+  assert.ok(lines.length <= 3 && lines.every((l) => l.length <= 42));
+  // déjà annoncé (palier qui redescend puis remonte, par exemple) : pas de second message
+  const again = franzEveningNotes(before, { ...after, messages: [notes[0]] }, { chart: () => null });
+  assert.deepEqual(again, []);
+  // rien de neuf : aucun message
+  assert.deepEqual(franzEveningNotes(after, after, { chart: () => null }), []);
+});
+
+test('commentaire BI au plus une fois par semaine', () => {
+  const chart = () => 'Regarde : tes meilleurs jours sont les jours de grand soleil.';
+  const at = (day, messages = []) => avecH(Array.from({ length: day }, (_, i) => rap(i + 1)), { day: day + 1, messages });
+  const first = franzEveningNotes(at(3), at(4), { chart });
+  assert.equal(first.length, 1);
+  assert.equal(first[0].kind, 'bi');
+  assert.equal(first[0].day, 4);
+  const sent = [{ ...first[0] }];
+  for (let d = 5; d < 4 + CHART_EVERY; d++) assert.deepEqual(franzEveningNotes(at(d - 1, sent), at(d, sent), { chart }), [], `jour ${d}`);
+  assert.equal(franzEveningNotes(at(10, sent), at(4 + CHART_EVERY, sent), { chart }).length, 1);
+  assert.equal(CHART_EVERY, 7);
+  // pas de commentaire possible (pas assez de jours) : rien
+  assert.deepEqual(franzEveningNotes(at(3), at(4), { chart: () => null }), []);
+});
+
+test('commentaire BI par défaut : calculé sur la série de l\'été, sans exception sur un été court', () => {
+  assert.deepEqual(franzEveningNotes(avecH([]), avecH([rap(1, { costs: { total: 12 }, clientsLost: 0 })], { day: 2 })), []);
+});
+
+test('barre dépliée : boutons Carnet et Business Intelligence', () => {
+  const h = dashTools();
+  assert.ok(h.includes('data-tool="carnet"') && h.includes('>Carnet<'));
+  assert.ok(h.includes('data-tool="bi"') && h.includes('>Business Intelligence<'));
+});
+
+test('jauge du palier sous la barre repliée : titre, part remplie', () => {
+  const s = avecH([rap(1)], { money: 2850 });
+  const g = tierGauge(s);
+  const h = tierMiniHtml(g);
+  assert.ok(h.includes(g.title));
+  assert.ok(h.includes(`width:${Math.round(100 * g.ratio)}%`));
+});

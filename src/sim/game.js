@@ -132,7 +132,8 @@ function giftPlan(seed) {
  * (dépenses de la soirée déjà débitées) ; state.order (commande du lendemain) est conservée.
  */
 export function endDay(state, result) {
-  const report = { ...result.report, wasted: { ...result.report.wasted } };
+  // bought : achats d'équipement du soir (installés le lendemain), repère de la Business Intelligence
+  const report = { ...result.report, wasted: { ...result.report.wasted }, bought: [...state.pending] };
   const spoiled = spoilLemons(result.stock, state.day + 1);
   const broken = breakLuxe(spoiled.stock);
   report.wasted.lemonsKg = round6(report.wasted.lemonsKg + spoiled.lostKg);

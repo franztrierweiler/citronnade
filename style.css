@@ -249,13 +249,7 @@ html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family
 /* ---------- V1.1 : température, arrivée d'un message, explications, version ---------- */
 .status .day span { margin-left: 0.7em; }
 .status .deg { font-family: var(--font); letter-spacing: 0; }
-.toast { position: absolute; left: 0.6em; top: 2.5em; max-width: 26em; display: flex; flex-direction: column; align-items: flex-start; gap: 0.1em;
-  padding: 0.45em 0.9em; border: 2px solid var(--green); border-radius: 0.7em; background: var(--paper); color: #2a2a2a; text-align: left;
-  box-shadow: 0 0.2em 0.6em #0007; animation: toast-in 0.25s ease-out; }
-.toast b { color: #1f6b3e; font-size: 0.85em; }
-.toast span { font-size: 0.95em; }
-.toast[hidden] { display: none; }
-@keyframes toast-in { from { transform: translateY(-0.6em); opacity: 0; } }
+/* .toast : notification de téléphone, voir le bloc B2 en fin de fichier */
 .bar.open ~ .help-btn { display: none; }
 .help-btn { position: absolute; right: 0.6em; top: 2.75em; width: 1.7em; height: 1.7em; border-radius: 50%; border: 2px solid var(--gold);
   background: var(--panel); color: var(--gold); font-weight: 800; line-height: 1; padding: 0; }
@@ -453,3 +447,52 @@ html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family
 .scr-ask { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.35); }
 .scr-end h2 { color: #2f6f4f; }
 .scr-final b { font-size: 1.2em; }
+
+/* ---------- B2 : notification de téléphone, messagerie Papote, jauge du palier, outils de la barre, aide-mémoire ---------- */
+.toast { position: absolute; left: 0.6em; top: 2.75em; z-index: 4; padding: 0; border: 0; background: none; color: #1d1d1f; text-align: left;
+  animation: toast-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+.toast[hidden] { display: none; }
+@keyframes toast-in { from { transform: translateY(-130%); opacity: 0.3; } }
+.nt-phone { position: relative; display: block; width: 19em; box-sizing: border-box; padding: 0.9em 0.5em 0.55em;
+  border: 0.35em solid #15161c; border-radius: 1.6em; background: linear-gradient(165deg, #8cc3ee, #c9e4f5 55%, #f6d79a);
+  box-shadow: 0 0.4em 1.2em #0009; }
+.nt-phone::before { content: ""; position: absolute; left: 50%; top: 0.25em; width: 3.4em; height: 0.4em; margin-left: -1.7em;
+  border-radius: 0.2em; background: #15161c; }
+.nt-card { display: flex; flex-direction: column; gap: 0.25em; padding: 0.5em 0.7em 0.65em; border-radius: 1em;
+  background: rgba(255, 255, 255, 0.95); box-shadow: 0 0.1em 0.4em #0003; }
+.nt-head { display: flex; align-items: center; gap: 0.4em; font-size: 0.68em; color: #6b6f76; }
+.nt-app { width: 1.6em; height: 1.6em; flex: none; }
+.nt-name { font-weight: 700; color: #3a3d42; text-transform: uppercase; letter-spacing: 0.05em; }
+.nt-when { margin-left: auto; }
+.nt-from { font-weight: 800; font-size: 0.92em; }
+.nt-bubble { display: flex; flex-direction: column; align-self: flex-start; max-width: 100%; box-sizing: border-box; padding: 0.35em 0.75em;
+  border-radius: 0.9em 0.9em 0.9em 0.25em; background: #e3f4e6; font-size: 0.86em; line-height: 1.3; }
+.nt-line { display: block; }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+/* téléphone ouvert : même messagerie (en-tête Papote, bulles) */
+.phone-screen header { justify-content: flex-start; gap: 0.45em; }
+.phone-screen header .nt-app { width: 1.4em; height: 1.4em; }
+.phone-screen header .app-name { flex: 1; letter-spacing: 0.04em; }
+.msgs { background: #e9e5dc; }
+.msg { width: fit-content; max-width: 88%; border-radius: 0.9em 0.9em 0.9em 0.25em; box-shadow: 0 1px 1px #0002; }
+.msg.franz { background: #e3f4e6; }
+/* petite jauge du palier sous la barre repliée */
+.tier-mini { position: absolute; right: 2.7em; top: 2.85em; display: flex; align-items: center; gap: 0.4em; padding: 0.15em 0.6em;
+  background: var(--panel); border-radius: 0.6em; pointer-events: none; }
+.tier-mini[hidden], .bar.open ~ .tier-mini { display: none; }
+.tm-title { font-size: 0.6em; font-weight: 700; color: var(--gold); white-space: nowrap; }
+.tm-gauge { display: block; width: 4.5em; height: 0.4em; border-radius: 0.2em; background: #3a3f4c; overflow: hidden; }
+.tm-gauge i { display: block; height: 100%; background: var(--gold); }
+/* boutons de la barre dépliée */
+.dash-tools { display: flex; gap: 0.5em; margin-top: 0.9em; }
+.dash-tools .tool { flex: 1; padding: 0.45em 0.6em; border: 2px solid var(--gold); border-radius: 0.6em; background: transparent; color: var(--gold); font-weight: 700; }
+.dash-tools .tool:hover, .dash-tools .tool:focus-visible { background: rgba(255, 211, 78, 0.15); outline: none; }
+/* aide-mémoire du grand-père, dans le carnet */
+.carnet .memo-intro { margin: 0.3em 0 0.5em; font-size: 0.85em; color: #555; }
+.carnet .memo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3em; }
+.carnet .memo li { display: flex; align-items: center; gap: 0.4em; padding: 0.2em 0; border-bottom: 1px dashed #cfc6a6; font-size: 0.9em; }
+.carnet .memo .said { display: flex; align-items: center; gap: 0.1em; flex: none; }
+.carnet .memo i { font-style: normal; font-weight: 800; color: #8a7f5c; }
+.carnet .memo .eq { margin: 0 0.2em; }
+.carnet .memo .means { font-weight: 600; }
+.carnet .memo-foot { margin: 0.5em 0 0; text-align: center; font-style: italic; color: #666; font-size: 0.85em; }
