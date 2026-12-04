@@ -299,6 +299,16 @@ export function createScene(canvas) {
     return S;
   }
 
+  // marée exceptionnelle (tides.js) : dalles de sable du décor sous la mer, par paliers de 6 m (clé du décor, draw)
+  const sandFaces = [];
+  for (const m of M) if (isGround(m)) for (const f of m.faces) if (f.c !== '#3a80b8' && f.c !== '#3c84bc') sandFaces.push([f, f.c, Math.min(...f.i.map((k) => m.verts[k][2]))]);
+  let flooded = false;
+  function flood(sea) {
+    const lim = shore < 64 ? 6 * Math.round(shore / 6) : -1;
+    if (lim < 0 && !flooded) return;
+    flooded = lim >= 0;
+    for (const [f, c0, z] of sandFaces) { f.c = lim >= 0 && z >= lim - 1 ? sea.colors[0] : c0; f._rgb = undefined; } // dalle côté mer du rivage
+  }
   // couleurs du décor selon la lumière : fenêtres et réverbères allumés, mer du jour (sea.js), grise sous la pluie
   function paintDecor(L) {
     const rw = rng(day * 13 + 3);
@@ -307,6 +317,7 @@ export function createScene(canvas) {
     shadowOn = L.shadow !== 0;
     const sea = seaState(weather, L.kind === 'rain');
     for (const [f, k] of seaFaces) { f.c = sea.colors[k]; f._rgb = undefined; }
+    flood(sea);
     paintKey = L.key + '|' + day;
     return sea;
   }
@@ -344,7 +355,8 @@ export function createScene(canvas) {
     bgR.render(c, ramp, cam, o, () => true);
     ms += performance.now() - t;
     // marée exceptionnelle : bande de la couche de la mer élargie par paliers, seulement quand la mer approche de la digue
-    const td = tideDay(day); if (td.exc) td.near = shore < 64 ? Math.max(10, 6 * Math.round(shore / 6) - 12) : 58;
+    // (au-delà de z = 40, la mer sur le sable est peinte dans le décor : flood, ci-dessous)
+    const td = tideDay(day); if (td.exc) td.near = shore < 64 ? Math.max(40, 6 * Math.round(shore / 6) - 12) : 58;
     yield* seaLayer.rebuildSteps(scale, L, sea, all, beach, day, td);
     [bg, nb] = [nb, bg]; [bgg, nbg] = [nbg, bgg]; // le nouveau décor s'affiche avec son masque de mer
     stats.bgMs = ms + seaLayer.stats.maskMs;
