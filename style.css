@@ -338,3 +338,64 @@ html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family
 .bi-mk { width: 1em; height: 1em; fill: #2a2a2a; }
 .bi-detail { margin: 0; min-height: 2.4em; font-size: 0.65em; color: #2a2a2a; }
 .bi-empty { margin: 2em; color: #4a4a4a; }
+/* familles : mini-jeu « Les 7 familles de Villers » (table de la cabine de plage) */
+.familles [hidden] { display: none !important; }
+.fam-table { position: relative; width: 97%; height: 95%; box-sizing: border-box; padding: 0.4em 0.9em 0.5em; border-radius: 0.9em; color: #2a2a2a;
+  background: repeating-linear-gradient(90deg, #d9b583 0 3.2em, #cfa972 3.2em 3.3em); box-shadow: 0 0.5em 2em #000a, inset 0 0 0 0.25em #8a5f32;
+  display: grid; grid-template-rows: auto auto 1fr auto; gap: 0.3em; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.fam-head { display: flex; align-items: center; justify-content: space-between; }
+.fam-logo { display: flex; align-items: center; gap: 0.4em; font-weight: 900; font-size: 1.25em; color: #fff; text-shadow: 0 0.08em 0 #7a4f22, 0 0 0.4em #0006; }
+.fam-logo svg { width: 1.5em; height: 1.5em; }
+.fam-stop { padding: 0.35em 1.2em; }
+.fam-opps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1em; }
+.fam-opp { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.15em; padding: 0.3em 0.4em; min-height: 6.9em;
+  border: 0.15em solid transparent; border-radius: 0.8em; background: #fff5; color: inherit; }
+.fam-opp:disabled { cursor: default; }
+.fam-name { font-weight: 800; }
+.fam-backs { display: flex; justify-content: center; height: 3.6em; }
+.fam-backs svg { flex: none; width: 2.5em; height: 3.6em; filter: drop-shadow(0 0.08em 0.1em #0005); }
+.fam-backs svg + svg { margin-left: min(0.1em, calc((13em - var(--n) * 2.5em) / (var(--n) - 1))); }
+.fam-posed { display: flex; gap: 0.15em; min-height: 1.5em; }
+.fam-chip { width: 1.5em; height: 1.5em; }
+.fam-opp.turn, .fam-me.turn { box-shadow: 0 0 0 0.15em #fff8; }
+.fam-opp.can { border-color: var(--gold); background: #fff8; animation: fam-glow 1.2s ease-in-out infinite alternate; }
+.fam-opp.sel { border-color: var(--green); background: #fffc; animation: none; }
+.fam-opp.asked, .fam-me.asked { box-shadow: 0 0 0 0.2em var(--gold); }
+@keyframes fam-glow { to { box-shadow: 0 0 0.8em var(--gold); } }
+.fam-bubble { position: absolute; z-index: 2; left: 50%; transform: translateX(-50%); width: max-content; max-width: 16em; padding: 0.35em 0.8em;
+  border-radius: 0.8em; background: #fff; color: #222; font-weight: 700; font-size: 1em; line-height: 1.25; text-align: center; box-shadow: 0 0.15em 0.5em #0006; }
+.fam-opp .fam-bubble { top: calc(100% + 0.5em); }
+.fam-opp .fam-bubble::before { content: ''; position: absolute; left: 50%; top: -0.5em; margin-left: -0.5em; border: 0.5em solid transparent; border-top: 0; border-bottom-color: #fff; }
+.fam-me .fam-bubble { bottom: calc(100% + 0.4em); }
+.fam-me .fam-bubble::before { content: ''; position: absolute; left: 50%; bottom: -0.5em; margin-left: -0.5em; border: 0.5em solid transparent; border-bottom: 0; border-top-color: #fff; }
+.fam-mid { display: flex; align-items: flex-end; gap: 1em; min-height: 0; padding-bottom: 0.2em; }
+.fam-mid .fam-msg { align-self: center; }
+.fam-deck { position: relative; flex: none; width: 4.4em; height: 6.3em; }
+.fam-deck svg { width: 100%; height: 100%; filter: drop-shadow(0.15em 0.15em 0 #fff) drop-shadow(0.15em 0.15em 0 #1f5c9e) drop-shadow(0 0.1em 0.2em #0006); }
+.fam-deck b { position: absolute; right: -0.5em; top: -0.5em; min-width: 1.5em; height: 1.5em; border-radius: 0.75em; display: grid; place-items: center;
+  background: var(--green); color: #fff; font-size: 0.9em; }
+.fam-deck.empty svg { opacity: 0.25; }
+.fam-msg { flex: 1; margin: 0; text-align: center; font-weight: 900; font-size: 1.3em; color: #fff; text-shadow: 0 0.08em 0 #7a4f22, 0 0 0.5em #0007; }
+.fam-mine { flex: none; width: 8em; display: flex; justify-content: flex-end; }
+.fam-mine .fam-posed { flex-wrap: wrap; justify-content: flex-end; }
+.fam-mine .fam-chip { width: 2em; height: 2em; }
+.fam-me { position: relative; border-radius: 0.8em; padding: 0.2em 0; }
+.fam-hand { display: flex; justify-content: center; }
+.fam-card { flex: none; width: 7.6em; height: 10.9em; filter: drop-shadow(0 0.1em 0.2em #0006); }
+.fam-card + .fam-card { margin-left: min(0.3em, calc((58em - var(--n) * 7.6em) / (var(--n) - 1))); }
+.fam-card svg, .fam-member svg { display: block; width: 100%; height: 100%; }
+.fam-card.new { animation: fam-new 0.6s ease-out; }
+@keyframes fam-new { from { transform: translateY(-2.5em) scale(1.15); } 60% { transform: translateY(-1em) scale(1.08); } }
+.fam-pick, .fam-end { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; border-radius: 0.9em; background: #0006; }
+.familles .box { max-width: 44em; }
+.fam-fams { display: grid; grid-template-columns: repeat(4, auto); gap: 0.5em; }
+.fam-fam { display: flex; align-items: center; gap: 0.35em; min-height: 2.6em; padding: 0.3em 0.8em 0.3em 0.4em; border: 0.15em solid var(--c);
+  border-radius: 1.3em; background: #fff; color: #222; font-weight: 800; }
+.fam-fam .fam-chip { width: 1.9em; height: 1.9em; }
+.fam-members { display: flex; gap: 0.6em; flex-wrap: wrap; justify-content: center; }
+.fam-member { width: 6.4em; height: 9.2em; padding: 0; border: 0; background: none; filter: drop-shadow(0 0.1em 0.2em #0006); }
+.fam-member:hover, .fam-fam:hover { transform: translateY(-0.15em); }
+.fam-end ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3em; }
+.fam-end li { display: flex; align-items: center; gap: 0.6em; padding: 0.2em 0.6em; border-radius: 0.6em; }
+.fam-end li span { display: flex; gap: 0.15em; min-height: 1.5em; }
+.fam-end li.win { background: #ffd34e66; }
