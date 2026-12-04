@@ -265,11 +265,42 @@ export function skateBoard(g, x, y, roll = 0) {
 }
 /** Camille loin de sa table : mode 'ride' (il roule), 'stop' (arrêté sur sa planche, il discute), 'walk' ou 'stand' (à pied) ;
  *  dir = 1 vers la droite de l'écran, -1 vers la gauche ; helmet : casque sur la tête. */
-export function drawCamilleRide(g, mode, m, dir = 1, helmet = true) {
+export function drawCamilleRide(g, mode, m, dir = 1, helmet = true, bag = false) {
   g.save(); if (dir < 0) g.scale(-1, 1);
   if (mode === 'ride' || mode === 'stop') { skateBoard(g, 0, 0, mode === 'ride' ? m : 0); g.translate(0, -2.4); }
   if (mode === 'walk') g.translate(0, -0.6 * Math.abs(Math.sin(m * 12)));
+  if (bag) backpack(g, true);
   drawCamille(g, mode === 'ride' ? 'skate' : mode === 'stop' ? 'chat' : 'walk', 0, m, null, null, {ground:true, helmet});
+  if (bag) backpack(g, false);
+  g.restore();
+}
+// sac à dos de l'arrivée du matin (son matériel) : le sac dépasse derrière Camille, bretelles sur les épaules
+const BAG = '#2e7d4a';
+function backpack(g, behind) {
+  if (behind) { rrect(g, -4.3, -23.8, 8.6, 10, 1.6, BAG); P(g, -3.4, -23.8, 6.8, 0.8, shade(BAG, 1.2)); return; }
+  P(g, -2.9, -22.2, 0.9, 6.5, shade(BAG, 0.75)); P(g, 2.0, -22.2, 0.9, 6.5, shade(BAG, 0.75));
+}
+export const COAT = '#2e6bd0', UMBRELLA = '#e23b2e';
+/** Camille à pied sous la pluie (arrivée et départ des jours de pluie) : ciré bleu, bottes jaunes, sac à dos ;
+ *  umbrella : parapluie ouvert ; board : skate tenu le long du corps, sous le bras. */
+export function drawCamilleRain(g, mode, m, dir = 1, umbrella = true, board = true) {
+  g.save(); if (dir < 0) g.scale(-1, 1);
+  if (mode === 'walk') g.translate(0, -0.6 * Math.abs(Math.sin(m * 12)));
+  backpack(g, true);
+  drawCamille(g, 'walk', 0, m, null, null, {ground:true});
+  const d = shade(COAT, 0.8);
+  poly(g, [[-3.8, -22.4], [3.8, -22.4], [4.4, -7], [-4.4, -7]], COAT); // ciré jusqu'aux genoux
+  P(g, -0.15, -21.5, 0.3, 14.3, d); for (let k = 0; k < 3; k++) ell(g, 0.8, -19.8 + k * 3.6, 0.3, 0.3, d);
+  poly(g, [[-4.6, -22.6], [-3.1, -22.6], [-3.4, -15.2], [-4.9, -15.2]], COAT); poly(g, [[3.1, -22.6], [4.6, -22.6], [4.9, -15.2], [3.4, -15.2]], COAT);
+  ell(g, 0, -22.4, 2.6, 0.9, d); // col
+  backpack(g, false);
+  for (const bx of [-3.0, 0.2]) { rrect(g, bx, -5.2, 2.9, 5.2, 0.5, '#f2c230'); P(g, bx, -5.2, 2.9, 0.5, shade('#f2c230', 1.15)); } // bottes
+  if (board) { g.save(); g.translate(-5.4, -14); g.rotate(-Math.PI / 2 + 0.12); g.scale(0.8, 0.8); skateBoard(g, 0, 4); g.restore(); }
+  if (umbrella) {
+    P(g, 4.2, -40, 0.6, 24, '#3a3a3a');
+    g.fillStyle = UMBRELLA; g.beginPath(); g.moveTo(-9.5, -39); g.quadraticCurveTo(4.5, -54, 18.5, -39); g.closePath(); g.fill();
+    g.fillStyle = '#f2f2f2'; g.beginPath(); g.moveTo(0.5, -41.5); g.quadraticCurveTo(4.5, -52, 8.5, -41.5); g.closePath(); g.fill();
+  }
   g.restore();
 }
 

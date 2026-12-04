@@ -186,9 +186,10 @@ test('resimulate cumule prix et visites', () => {
 test('resimulate : stand fermé cumulé, jamais dans le passé', () => {
   const { day, state } = openDay(day6());
   const a = resimulate(day, state, 150, { closed: [{ from: 120, to: 200 }] });
-  assert.deepEqual(a.day.closed, [{ from: 151, to: 200 }], 'la fermeture commence après la minute');
+  const [arrive] = day.closed; // arrivée de Camille, gardée
+  assert.deepEqual(a.day.closed, [arrive, { from: 151, to: 200 }], 'la fermeture commence après la minute');
   const b = resimulate(a.day, a.state, 300, { closed: [{ from: 310, to: 330 }] });
-  assert.deepEqual(b.day.closed, [{ from: 151, to: 200 }, { from: 310, to: 330 }]);
+  assert.deepEqual(b.day.closed, [arrive, { from: 151, to: 200 }, { from: 310, to: 330 }]);
   const shut = (e) => (e.t >= 151 && e.t < 200) || (e.t >= 310 && e.t < 330);
   assert.equal(b.day.result.timeline.filter((e) => e.type === 'buy' && shut(e)).length, 0);
   assert.deepEqual(b.day.result.timeline.filter((e) => e.t < 151), day.result.timeline.filter((e) => e.t < 151));

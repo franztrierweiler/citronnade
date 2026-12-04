@@ -178,3 +178,53 @@ export function gearAt(rides, minute, {arrive = -Infinity, leave = Infinity, lea
 export const LEAVE_WALK = AROUND;
 export const leaveLine = (toX) => [[SKATE_POS[0], SKATE_POS[2]], [SKATE_POS[0] - 0.6, RIDE_Z], [toX, RIDE_Z]];
 export { along as alongPath, lenOf as pathLength };
+
+// ---------- arrivée du matin (n° 273) : chaque jour à 9 h, stand plié ----------
+export const ARRIVAL_N = 273;
+// Beau temps : Camille arrive en skate de la gauche, casque sur la tête et sac au dos, pose skate et casque devant le bout
+// de la table, contourne la table, puis déplie le stand (table, chaise, ardoise, verres). Pluie à 9 h : il arrive à pied par
+// l'allée derrière le stand, ciré et parapluie, le skate sous le bras ; il le pose derrière la table, puis déplie le stand.
+// Le stand reste fermé jusqu'à la fin de l'arrivée (fermeture {hold:true} : les passants arrivés attendent l'ouverture).
+export const ARRIVE_X = -12;                    // départ hors champ, à gauche, sur la promenade
+export const UNFOLD = 6;                        // déplier le stand (autant que le plier le soir)
+export const MORNING_WALK = WALK_T / 1.6;       // le matin, il contourne la table d'un pas pressé
+export const FOOT_V = 2 * SPEED;                // sous la pluie, il presse le pas
+export const LANE_Z = 5.8;                      // allée derrière le stand
+export const RAIN_SKATE_POS = [-2.4, 0, 4.85];  // jours de pluie : skate posé derrière la table, à côté de Camille
+const SKATE_IN = [[ARRIVE_X, RIDE_Z], [SKATE_POS[0] - 0.6, RIDE_Z], [SKATE_POS[0], SKATE_POS[2]]];
+const FOOT_IN = [[-11, LANE_Z], [CAM_POS[0], LANE_Z], [CAM_POS[0], CAM_POS[2]]];
+/** Chemin du soir d'un jour de pluie : de derrière la table, par l'allée, vers la gauche. */
+export const FOOT_OUT = (toX) => [[CAM_POS[0], CAM_POS[2]], [CAM_POS[0], LANE_Z], [toX, LANE_Z]];
+
+/** Arrivée du jour : {foot (à pied sous la pluie), in (fin du trajet), gear (skate posé), walk (derrière la table), end (ouverture)}. */
+export function arrivalOf(w) {
+  const foot = !!w?.slots?.[0]?.rain;
+  const tIn = lenOf(foot ? FOOT_IN : SKATE_IN) / (foot ? FOOT_V : RIDE_V), gear = tIn + HELM;
+  const walk = foot ? gear : gear + MORNING_WALK;
+  return {foot, in:tIn, gear, walk, end:walk + UNFOLD};
+}
+/** Fermeture du stand pendant l'arrivée (flow.js, strategies.js) : les passants arrivés avant l'ouverture l'attendent. */
+export function arrivalClosure(w) {
+  const to = Math.ceil(arrivalOf(w).end);
+  return {from:0, to, hold:true, until:to};
+}
+
+/**
+ * Pose de l'arrivée à la minute m (0 = 9 h) : {cam:{x, z, mode:'ride'|'walk'|'stand'|'unfold', dir, helmet, umbrella}|null,
+ * folded (stand encore plié), skate (posé), helmet (posé)}. cam null : Camille est à sa table, stand ouvert.
+ */
+export function arrivalPose(a, m) {
+  const skate = m >= a.in + HELM / 2, helmet = !a.foot && skate;
+  if (m >= a.end) return {cam:null, folded:false, skate:true, helmet:!a.foot};
+  if (m >= a.walk) return {cam:{x:CAM_POS[0], z:CAM_POS[2], mode:'unfold', dir:1, helmet:false, umbrella:false}, folded:m < a.walk + UNFOLD / 2, skate, helmet};
+  if (m < a.in) {
+    const path = a.foot ? FOOT_IN : SKATE_IN, p = along(path, lenOf(path) * m / a.in);
+    return {cam:{x:p[0], z:p[1], mode:a.foot ? 'walk' : 'ride', dir:1, helmet:!a.foot, umbrella:a.foot}, folded:true, skate:false, helmet:false};
+  }
+  if (m < a.gear) { // il pose son skate et enlève son casque (ou ferme son parapluie)
+    const at = a.foot ? CAM_POS : SKATE_POS;
+    return {cam:{x:at[0], z:at[2], mode:'stand', dir:a.foot ? 1 : -1, helmet:!a.foot && !skate, umbrella:a.foot && !skate}, folded:true, skate, helmet};
+  }
+  const back = [...AROUND].reverse(), p = along(back, AROUND_LEN * (m - a.gear) / MORNING_WALK);
+  return {cam:{x:p[0], z:p[1], mode:'walk', dir:-1, helmet:false, umbrella:false}, folded:true, skate, helmet};
+}

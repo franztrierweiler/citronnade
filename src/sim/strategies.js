@@ -6,6 +6,7 @@ import { simulateDay, FEE_RATE } from './day.js';
 import { adviseOrder, categoryOf, ESTIMATES, phi } from './advisor.js';
 import { potentialPerHour, referencePrice } from './demand.js';
 import { supplierPrices } from './economy.js';
+import { arrivalClosure } from '../render/skate.js';
 import { glassesPerKg, icePerGlass, glassesPossible, addDelivery } from './stock.js';
 import { STANDS, PRESSES, ITEMS, ADS } from './catalog.js';
 import { createRng, gauss } from './rng.js';
@@ -267,7 +268,7 @@ export function playSummer(seed, profile, onDay = null) {
   for (;;) {
     s = startDay(s);
     if (triporteurDay === null && s.equipment.stand === 5) triporteurDay = s.day;
-    const opts = { deliveryMinute: deliveryMinuteFor(s) };
+    const opts = { deliveryMinute: deliveryMinuteFor(s), closed: [arrivalClosure(s.weather[s.day - 1])] }; // arrivée de Camille (flow.js)
     const result = simulateDay(s, opts);
     onDay?.(s, opts, result);
     s = { ...s, order: ZERO_ORDER };

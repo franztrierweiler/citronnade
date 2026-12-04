@@ -3,7 +3,7 @@
 // camille, rndPerson, text, rng, CAB_COLS, GOLD, RW, RH, hud3) ne sont lus qu'à l'appel : le module se charge sous Node.
 
 import { drawPerson } from './people.js';
-import { helmetShape, drawCamilleRide, DECK } from './camille.js';
+import { helmetShape, drawCamilleRide, drawCamilleRain, DECK } from './camille.js';
 
 const S = 0.04; // mètres par pixel des petits objets (comme PX)
 const spr = (pos, px, draw, h, bias) => ({pos, px, h:h || px * S, draw, bias});
@@ -55,9 +55,11 @@ export function personSprite(look, key) {
   }};
 }
 // Camille debout sur son skate, casque sur la tête (dir : 1 vers la droite de l'écran, -1 vers la gauche)
-export const camilleSkate = (m, dir) => (g) => drawCamilleRide(g, 'ride', m, dir, true);
-// Camille à pied loin de sa table (tour en skate, soir, arrivée du jour 1) : mode 'walk' | 'stand' | 'stop'
-export const camilleRide = (mode, m, dir, helmet) => (g) => drawCamilleRide(g, mode, m, dir, helmet);
+export const camilleSkate = (m, dir, bag = false) => (g) => drawCamilleRide(g, 'ride', m, dir, true, bag);
+// Camille à pied loin de sa table (tour en skate, soir, arrivée du matin) : mode 'walk' | 'stand' | 'stop' ; bag : sac à dos
+export const camilleRide = (mode, m, dir, helmet, bag = false) => (g) => drawCamilleRide(g, mode, m, dir, helmet, bag);
+// Camille à pied sous la pluie (arrivée et départ des jours de pluie) : ciré, parapluie, skate sous le bras
+export const camilleRain = (mode, m, dir, umbrella, board) => (g) => drawCamilleRain(g, mode, m, dir, umbrella, board);
 // skate debout sur sa queue, un peu penché (on voit le dessous : plateau arrondi, trucks, quatre roues) ; casque posé au sol à côté
 export function skateLeaning(pos) {
   return spr(pos, 19, (g) => {

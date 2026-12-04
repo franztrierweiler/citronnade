@@ -4,6 +4,7 @@ import { simulateDay } from './sim/day.js';
 import { DAYS } from './sim/calendar.js';
 import { liveDay, euros } from './ui/hud.js';
 import { priceText } from './render/anims.js';
+import { arrivalClosure } from './render/skate.js';
 import { TIMES } from './clock.js';
 import { previousSnapshot, clearDays } from './save.js';
 import { summerEvents, announcementsFor, eventsOn, lateMinute, deliveryByFor } from './sim/events.js';
@@ -14,15 +15,17 @@ import { dayPrices, expressCost } from './sim/economy.js';
 /**
  * Matin : achats livrés, journée simulée d'avance avec la commande de la veille, puis commande remise à zéro
  * (sinon une commande du soir rembourserait la commande déjà livrée). Un beau jour, les clients fidèles
- * gagnés un jour gris viennent en tranche 1 (visites), une seule fois.
+ * gagnés un jour gris viennent en tranche 1 (visites), une seule fois. Stand fermé pendant l'arrivée de Camille
+ * (fermeture {hold:true} : les passants arrivés attendent l'ouverture, sans perte de réputation).
  * Renvoie {day:{morning, deliveryMinute, schedule, visits, closed, result}, state} ; morning garde la commande (animations, barre de suivi).
  */
 export function openDay(state) {
   const morning = startDay(state);
   const deliveryMinute = deliveryMinuteFor(morning);
   const visits = loyalVisits(morning, morning.day, morning.weather[morning.day - 1].slots);
-  const result = simulateDay(morning, { deliveryMinute, visits });
-  return { day: { morning, deliveryMinute, schedule: [], visits, closed: [], result },
+  const closed = [arrivalClosure(morning.weather[morning.day - 1])]; // arrivée de Camille : stand ouvert vers 9 h 25
+  const result = simulateDay(morning, { deliveryMinute, visits, closed });
+  return { day: { morning, deliveryMinute, schedule: [], visits, closed, result },
     state: { ...markLoyalUsed(morning, visits), order: ZERO_ORDER } };
 }
 

@@ -145,7 +145,7 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | 97 | Gros plan sur les mains de Camille qui pressent un citron (jus qui gicle). | changement de presse-agrume | ambiance |
 | 98 | Le drone de livraison décolle de la table, survole les serviettes et dépose un verre. Animation à soigner (voir ci-dessous). | drone acheté | client premium |
 | 99 | Vue depuis la mer : le stand de Camille au milieu de la digue, l'auvent qui ressort. | stand niveau 4 et plus | ambiance |
-| 100 | Fin de journée : la caméra recule, Camille plie le stand et rentre en skate. | chaque soir | ambiance |
+| 100 | Fin de journée : la caméra recule, Camille plie le stand et rentre en skate (casque et sac au dos). Un jour où il est venu à pied (n° 273), il reprend son skate sous le bras et repart à pied par l'allée, parapluie ouvert s'il pleut encore. | chaque soir | ambiance |
 | 202 | Plan rapproché du drone : le drone quitte le survol, s'approche du stand et filme Camille au travail (cadre de caméra, voyant « REC »). | de temps en temps, pendant la vue drone | ambiance |
 
 ## Drone de livraison — séquence détaillée (à soigner)
@@ -190,6 +190,7 @@ Proposition de découpage, à valider :
 | 119 | Camille klaxonne « pouet-pouet » au guidon du triporteur. | triporteur | demande + |
 | 120 | Camille pédale avec le triporteur jusqu'à sa place le matin. | triporteur, ouverture | ambiance |
 | 121 | Camille met un verre de côté pour son grand-père. | jour de visite du grand-père | ambiance |
+| 273 | Arrivée de Camille, chaque matin à 9 h, stand plié. Beau temps : il arrive en skate par la gauche, casque sur la tête et sac au dos, pose skate et casque devant le bout de la table, contourne la table d'un pas pressé, puis déplie le stand (table, chaise, ardoise, verres) et ouvre vers 9 h 25. Pluie à 9 h : il arrive à pied par l'allée derrière le stand, en ciré bleu et bottes jaunes, parapluie ouvert, le skate sous le bras ; il pose le skate derrière la table, ferme son parapluie et déplie le stand. M. Ranvel (n° 72) arrive pour parler à Camille une fois le stand déplié ; le jour 1, il vient à pied à l'ouverture. | chaque matin (skate, ou à pied s'il pleut à 9 h) | stand fermé pendant l'arrivée : les passants arrivés attendent l'ouverture (servis dans les 10 minutes, sinon ils repartent sans compter comme perdus), sans perte de réputation |
 
 ## J. Clients et commerce
 
