@@ -98,6 +98,9 @@ function itemLines(order) {
   return ['Voici ma commande, juste en dessous.'];
 }
 
+/** Commande non nulle : sinon (« Rien à commander »), pas de bouton « Reprendre ces quantités ». */
+export const hasOrder = (order) => !!order && ['lemonsKg', 'sugarKg', 'iceKg', 'cups100'].some((k) => order[k] > 0);
+
 /** Quantités d'une commande sur une ligne, à côté du bouton « Reprendre ces quantités ». */
 export function quantityText(order) {
   const items = [];

@@ -347,3 +347,10 @@ test('petite ardoise un Jour spécial : prix barré et prix bradé', () => {
   assert.equal(priceControls(1.5).was, null);
   assert.equal(priceControls(1.5).text, euros(1.5));
 });
+
+test('« Reprendre ces quantités » seulement si la commande conseillée n\'est pas nulle', async () => {
+  const { hasOrder } = await import('../src/sim/advisor.js');
+  assert.equal(hasOrder({ lemonsKg: 0, sugarKg: 0, iceKg: 0, cups100: 0 }), false);
+  assert.equal(hasOrder({ lemonsKg: 0, sugarKg: 1, iceKg: 0, cups100: 0 }), true);
+  assert.equal(hasOrder(null), false);
+});
