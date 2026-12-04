@@ -6,31 +6,54 @@ import { liveDay } from './ui/hud.js';
 import { priceText } from './render/anims.js';
 import { TIMES } from './clock.js';
 import { previousSnapshot, clearDays } from './save.js';
+import { loyalVisits, markLoyalUsed } from './sim/grey.js';
 
 /**
  * Matin : achats livrés, journée simulée d'avance avec la commande de la veille, puis commande remise à zéro
- * (sinon une commande du soir rembourserait la commande déjà livrée).
- * Renvoie {day:{morning, deliveryMinute, schedule, result}, state} ; morning garde la commande (animations, barre de suivi).
+ * (sinon une commande du soir rembourserait la commande déjà livrée). Un beau jour, les clients fidèles
+ * gagnés un jour gris viennent en tranche 1 (visites), une seule fois.
+ * Renvoie {day:{morning, deliveryMinute, schedule, visits, closed, result}, state} ; morning garde la commande (animations, barre de suivi).
  */
 export function openDay(state) {
   const morning = startDay(state);
   const deliveryMinute = deliveryMinuteFor(morning);
-  const result = simulateDay(morning, { deliveryMinute });
-  return { day: { morning, deliveryMinute, schedule: [], result }, state: { ...morning, order: ZERO_ORDER } };
+  const visits = loyalVisits(morning, morning.day, morning.weather[morning.day - 1].slots);
+  const result = simulateDay(morning, { deliveryMinute, visits });
+  return { day: { morning, deliveryMinute, schedule: [], visits, closed: [], result },
+    state: { ...markLoyalUsed(morning, visits), order: ZERO_ORDER } };
+}
+
+/**
+ * Changement en cours de journée à la minute donnée, journée resimulée depuis l'état du matin en cumulant
+ * les changements déjà faits (identique avant ce moment, par déterminisme). change vaut :
+ * - {price} : prix de l'ardoise, en vigueur à la minute entière suivante, gardé dans state.price pour le lendemain ;
+ * - {visits} : visites {t, qty, who}[] ajoutées ;
+ * - {closed} : fermeture {from, to} (ou liste) ; une fermeture de même début remplace l'ancienne (retour plus tôt).
+ */
+export function resimulate(day, state, minute, change) {
+  let schedule = day.schedule ?? [], visits = day.visits ?? [], closed = day.closed ?? [], next = state;
+  if (change.price !== undefined) {
+    const t = Math.min(720, Math.floor(minute) + 1);
+    schedule = [...schedule.filter((p) => p.t < t), { t, price: change.price }];
+    next = { ...state, price: change.price };
+  }
+  if (change.visits) visits = [...visits, ...change.visits];
+  if (change.closed) {
+    const add = [].concat(change.closed);
+    closed = [...closed.filter((c) => !add.some((a) => a.from === c.from)), ...add].sort((a, b) => a.from - b.from);
+  }
+  const result = simulateDay(day.morning, { deliveryMinute: day.deliveryMinute, priceSchedule: schedule, visits, closed });
+  return { day: { ...day, schedule, visits, closed, result }, state: next };
 }
 
 /**
  * Prix de l'ardoise changé à la minute donnée : en vigueur à la minute entière suivante (les ventes déjà
- * affichées restent) ; journée resimulée depuis le matin, identique avant ce moment par déterminisme.
- * Le nouveau prix reste dans state.price pour le lendemain.
+ * affichées restent) ; journée resimulée depuis le matin (resimulate).
  */
 export function repriceDay(day, state, delta, minute) {
   const next = stepPrice(state, delta);
   if (next.price === state.price) return { day, state };
-  const t = Math.min(720, Math.floor(minute) + 1);
-  const schedule = [...day.schedule.filter((p) => p.t < t), { t, price: next.price }];
-  const result = simulateDay(day.morning, { deliveryMinute: day.deliveryMinute, priceSchedule: schedule });
-  return { day: { ...day, schedule, result }, state: next };
+  return resimulate(day, state, minute, { price: next.price });
 }
 
 /**

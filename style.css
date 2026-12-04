@@ -453,3 +453,14 @@ html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family
 .scr-ask { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.35); }
 .scr-end h2 { color: #2f6f4f; }
 .scr-final b { font-size: 1.2em; }
+
+/* jours gris : heure et éclaircie pendant un mini-jeu, là où chaque jeu laisse de la place */
+.mini-bar { position: absolute; left: 50%; transform: translateX(-50%); z-index: 9; display: flex; align-items: center; gap: 0.8em;
+  padding: 0.35em 1em; border-radius: 1.2em; background: var(--panel2); color: var(--ink); font-weight: 700; white-space: nowrap; }
+.mini-bar.scrooble { bottom: 0.5em; }
+.mini-bar.familles { top: 1.2em; }
+.mini-bar.morpion { top: 4.6em; right: 0.4em; left: auto; transform: none; }
+.mini-bar[hidden], .mini-bar [hidden] { display: none; }
+.mini-clock { color: var(--gold); font-size: 1.1em; font-variant-numeric: tabular-nums; }
+.mini-msg { font-weight: 600; }
+.mini-bar .btn { padding: 0.3em 1em; }

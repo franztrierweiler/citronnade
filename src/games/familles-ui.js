@@ -2,7 +2,7 @@
 // Camille (joueur 0) touche les cartes d'un adversaire, choisit la famille puis le membre ;
 // les trois voisins de cabine jouent seuls, au rythme d'une bulle.
 // Contrat commun des mini-jeux : showFamilles résout {finished, turns} à la fin ou à l'abandon,
-// onTurn(n) est appelé après chaque demande, close() sur la promesse ferme le jeu de l'extérieur.
+// onTurn(n, posées) est appelé après chaque demande (familles posées en tout), close() sur la promesse ferme le jeu de l'extérieur.
 // cardSvg, backSvg et emblemSvg sont purs (chaînes SVG), testables sous Node.
 import { FAMILIES, MEMBERS, newFamilles, ask, botTurn, askPhrase, memberText, cardOf, cardId, canAsk } from './familles.js';
 
@@ -162,7 +162,7 @@ export function showFamilles(root, {seed = 1, onTurn, onQuit, delay = 1} = {}) {
     if (res.got) say(to, to === 0 ? 'Tiens, la voilà !' : 'Bonne pioche !');
     else say(to, 'Pas de chance, pioche !');
     g = res.game;
-    onTurn?.(g.turns);
+    onTurn?.(g.turns, g.players.reduce((n, p) => n + p.families.length, 0)); // demandes jouées, familles posées
     render(from === 0 ? (res.got || res.lucky ? cardId(f, m) : res.drawn) : undefined);
     await wait(1000);
     if (closed) return;

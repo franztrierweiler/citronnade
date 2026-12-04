@@ -7,6 +7,7 @@ import { truckPose, truckBox, TRUCK, vanMeshes, lettering } from './truck.js';
 import { planGestures, gestureAt, planLunch } from './gestures.js';
 import { drawCamille, mealAt } from './camille.js';
 import { rainGear } from './people.js';
+import { isGreyDay } from '../sim/grey.js';
 
 export const ANIM_NUMBERS = [1, 2, 3, 4, 5, 8, 9, 15, 20, 21, 36, 39, 42, 48, 61, 62, 65, 66, 72, 73, 76, 78, 80, 81, 100, 103, 104, 106, 109, 110, 112, 256];
 // animations d'ambiance planifiées : pas deux fois en moins de 3 jours ; forcées après 6 jours d'absence
@@ -32,7 +33,16 @@ const TX = {
   police:['Bonjour jeune homme ! Un commerçant doit toujours afficher ses prix.', 'Je n\'ai rien pour écrire mes prix…', 'Ce n\'est pas une amende, c\'est un conseil !'],
   maire:['Bonjour Camille ! On m\'a dit qu\'un jeune commerçant s\'installait sur la digue.', 'Voici une ardoise et une craie, pour afficher tes prix.',
     'Merci, monsieur le maire !', 'Villers a besoin de jeunes entrepreneurs comme toi. Bon courage !'],
+  // jours gris (n° 258 à 266)
+  away:'Fermé ? Je repasserai !', back:'Je reviens vite !', going:'J\'arrive !', splash:'Splash !', accounts:'Je fais mes comptes en attendant.',
+  who:{scrooble:'Coucou Camille ! On avait promis !', familles:'Bonjour ! Quatre citronnades !', morpion:'Merci d\'avoir joué avec lui !'},
+  morpion:'On fait un morpion ?', won:{o:'Gagné !', x:'Bravo Camille !', nul:'Match nul !', stop:'À une autre fois !'},
 };
+// vignettes des jours gris : ce qu'on voit derrière les fenêtres d'en face (hors du champ de la caméra de jeu)
+export const VIGNETTES = {260:'En face : partie de Scrooble', 261:'Partie d’échecs au bow-window', 262:'Jeu de plateau chez les voisins',
+  scrooble:'Camille joue au Scrooble en face', familles:'Camille joue aux 7 familles'};
+const WHO_N = {scrooble:264, familles:265, morpion:266};
+export const MINI_WALK = 6; // minutes de jeu pour aller chez les voisins (ou revenir)
 
 // M. Ranvel (repliques.md § 10) : [réplique, réponse de Camille]
 const R_J1 = [['Ah, c\'est toi Camille qui as lancé ton commerce !', 'Commande avant 18 h, je livre à 9 h !'], 'D\'accord, merci !'];
@@ -143,7 +153,7 @@ export const BUBBLE_MAX = 42;
 export function allTexts() {
   const out = [];
   const walk = (v) => { if (typeof v === 'string') out.push(v); else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
-  walk([TX, R_J1, R_LATE1, R_LATE2, R_RAIN, R_HOT, R_NONE, R_BIG, R_TINY, R_STAND, R_TRI, R_CAL, R_DAYS, R_SPARE]);
+  walk([TX, VIGNETTES, R_J1, R_LATE1, R_LATE2, R_RAIN, R_HOT, R_NONE, R_BIG, R_TINY, R_STAND, R_TRI, R_CAL, R_DAYS, R_SPARE]);
   return out;
 }
 export const priceText = (p) => p.toFixed(2).replace('.', ',') + ' €';
@@ -312,6 +322,28 @@ export function planDay(day, state, report, timeline, ctx) {
     const it = visit(62, 'lunch', lunch.t - dialogueDur([{}, {}]) + VISIT, [{who:'v', text:TX.lunch}, {who:'c', text:TX.thxMamie}]);
     lunch.t = Math.max(lunch.t, it.t + it.dur - VISIT);
   } else lunch.mamie = false;
+  // jours gris : flaques (258), comptes de Camille (263), fenêtres d'en face (259 à 262) ; passants devant le stand fermé ;
+  // visites des voisins (clients fidèles, famille du morpion : 264 à 266)
+  // (tirage propre au jour : les tirages des autres animations ne bougent pas)
+  if (isGreyDay(state.weather[day - 1])) {
+    const gr = createRng((state.seed * 7717 + day * 31) >>> 0), gpick = (a, b) => a + Math.floor(gr() * (b - a + 1));
+    const wet = [0, 1, 2].filter((k) => slots[k].rain);
+    if (wet.length) {
+      add({n:258, t:wet[Math.floor(gr() * wet.length)] * 240 + gpick(20, 160), dur:40});
+      add({n:263, t:wet[Math.floor(gr() * wet.length)] * 240 + gpick(30, 170), dur:30});
+    }
+    const kinds = [260, 261, 262];
+    for (let i = 0, t = gpick(30, 120); i < 2 && t < 600; i++) {
+      add({n:kinds.splice(Math.floor(gr() * kinds.length), 1)[0], kind:'vignette', t, dur:50});
+      t += 50 + gpick(90, 200);
+    }
+  }
+  for (const e of timeline) if (e.type === 'leave' && e.reason === 'away') says.set(e.clientId, TX.away);
+  for (const e of timeline) {
+    if (e.type !== 'buy' || !e.who || !byId.has(e.clientId)) continue;
+    const c = byId.get(e.clientId);
+    add({n:WHO_N[e.who] ?? 264, kind:'who', who:e.who, clientId:c.id, t:Math.max(0, c.end - BUB), dur:BUB + 2, text:TX.who[e.who] ?? TX.who.scrooble});
+  }
   items.sort((a, b) => a.t - b.t);
   const annotated = timeline.map((e) => (e.type === 'leave' && says.has(e.clientId) ? {...e, say:says.get(e.clientId)} : e));
   return {items, timeline:annotated, lunch};
@@ -351,7 +383,7 @@ export function createAnims(scene, rng) {
     clients = buildClients(r.timeline);
     scene.setTimeline(r.timeline);
     // gestes de Camille d'après la chronologie, ses animations (103, 104, 106) et son repas
-    const POSES = {103:'wipe', 104:'count', 106:'align'};
+    const POSES = {103:'wipe', 104:'count', 106:'align', 263:'count'};
     gestures = planGestures(r.timeline, {rand:createRng(d * 7919 + 13), lunch:r.lunch,
       actions:items.filter((it) => POSES[it.n]).map((it) => ({t0:it.t, t1:it.t + it.dur, pose:POSES[it.n]}))});
     slateOn = !!state.slate || d > 1;
@@ -396,6 +428,8 @@ export function createAnims(scene, rng) {
       visitor(it, m, spr, it.steps);
       return;
     }
+    if (k === 'vignette') { if (!miniInfo) vignetteNow = {kind:it.n, m}; return; } // pas pendant une partie
+    if (k === 'who') return whoSay(it, m);
     if (it.steps) { // visiteurs : grand-père, grand-mère, boulanger
       const look = {papi:A.PAPI, mamie:A.MAMIE, lunch:A.MAMIE, baker:A.BAKER}[k];
       visitor(it, m, actor(it, () => A.personSprite(look, k)), it.steps);
@@ -462,11 +496,80 @@ export function createAnims(scene, rng) {
         }
         return;
       }
+      case 258: return puddles(it, m);
+      case 263: { extras.push(A.notebook([-0.75, TABLE_Y, 3.35])); if (m < BUB) say(camHead(), TX.accounts, 'camille'); return; }
       case 81: { glows = []; LAMPS_X.forEach((x) => [x - 1.05, x + 1.05].forEach((hx) => glows.push([hx, 7.2, LAMP_Z + 0.08]))); glowCount = Math.min(glows.length, Math.floor(m / 1.2) + 1); return; }
       default: return clientAnim(it, m);
     }
   }
   let glows = [], glowCount = 0;
+
+  // ---------- jours gris ----------
+  let miniInfo = null, vignetteNow = null;
+  // n° 258 : flaques sur la promenade, un enfant en ciré saute à pieds joints dans chacune
+  const PUDDLES = [-3, 1.5, 6, 10.5], PUDDLE_Z = 6.4, HOP = 4.5;
+  function puddles(it, m) {
+    PUDDLES.forEach((x, i) => extras.push(A.puddle([x, 0.01, PUDDLE_Z + (i % 2) * 0.4], 14 + (i % 2) * 4)));
+    const kid = actor(it, () => A.personSprite({...A.KID, gear:{...rainGear(day * 31 + 258), hood:true, umbrella:false, boots:true}}, 'puddlekid'));
+    const x = -8 + m * 0.6, hopping = x > PUDDLES[0] - HOP && x < PUDDLES[PUDDLES.length - 1];
+    const ph = (((x - PUDDLES[0]) / HOP) % 1 + 1) % 1, y = hopping ? 0.3 * Math.sin(Math.PI * ph) : 0;
+    kid.pos = [x, y, PUDDLE_Z + 0.1]; kid.o.walk = !hopping && Math.floor(m * 3) % 2 === 0; extras.push(kid);
+    const near = PUDDLES.findIndex((px) => x >= px && x - px < 0.9);
+    if (near >= 0) { extras.push(A.splash([PUDDLES[near], 0.02, PUDDLE_Z + (near % 2) * 0.4], (x - PUDDLES[near]) / 0.9)); if (near === 0) say([x, kid.h + 0.35, PUDDLE_Z], TX.splash, 258); }
+  }
+  // n° 264 à 266 : visite des voisins (clients fidèles, famille du morpion)
+  function whoSay(it, m) {
+    const c = clients.find((x) => x.id === it.clientId); if (!c) return;
+    const p = clientPos(clients, c, it.t + m); if (p.state === 'hidden') return;
+    say([p.x, clientH(c.id) + 0.35, p.z], it.text, c.id);
+  }
+  // Camille traverse la promenade vers la villa d'en face (n° 264, hors champ côté ville) ou court jusqu'à la cabine (n° 265, escalier de la plage)
+  const MINI_PATHS = {scrooble:[[-1.3, 0, 4.3], [-1.3, 0, 2.4], [-6, 0, -1.5], [-9.5, 0, -5.5]],
+    familles:[[-1.3, 0, 4.3], [0.6, 0, 6.6], [14, 0, 9.4], [15, 0, 10.3], [15.4, -1.8, 11.3]]};
+  const HIDDEN = [-200, 0, -200];
+  function along3(pts, k) {
+    const L = pts.slice(1).reduce((s, p, i) => s + Math.hypot(...p.map((v, j) => v - pts[i][j])), 0);
+    let d = Math.max(0, Math.min(1, k)) * L;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], l = Math.hypot(...b.map((v, j) => v - a[j]));
+      if (d <= l && l > 0) return a.map((v, j) => v + (b[j] - v) * d / l);
+      d -= l;
+    }
+    return pts[pts.length - 1];
+  }
+  // grille de morpion de l'ardoise : coups tracés au fil de la partie (deux marques par coup de Camille, 4 minutes de jeu)
+  function morpionMarks(from, minute) {
+    const n = Math.max(0, Math.floor((minute - from) / 2)), round = Math.floor(n / 8), k = n % 8;
+    const r = createRng((Math.floor(from) * 13 + round * 7 + 1) >>> 0), cells = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+    for (let i = 8; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
+    const marks = Array(9).fill('');
+    for (let i = 0; i < k; i++) marks[cells[i]] = i % 2 ? 'o' : 'x';
+    return marks;
+  }
+  // partie en cours (main.js : mini()) ; renvoie le texte ou la grille de l'ardoise, ou null
+  function renderMini(minute) {
+    const mi = miniInfo;
+    if (mi.kind === 'morpion') { // n° 266 : l'enfant s'abrite sous l'auvent, à côté de l'ardoise
+      const kid = actor('morpion-kid', () => A.personSprite({...A.KID, gear:{...rainGear(day * 17 + 266), hood:true, umbrella:false, boots:true}}, 'morpionkid'));
+      kid.pos = [-4.3, 0, 3.1]; extras.push(kid);
+      const head = [kid.pos[0], kid.h + 0.35, kid.pos[2]];
+      if (mi.ask) { say(head, TX.morpion, 266); return null; }
+      if (mi.to == null) return {grid:morpionMarks(mi.from, minute)};
+      if (minute < mi.to + BUB) { say(head, TX.won[mi.result] ?? TX.won.stop, 266); return {grid:morpionMarks(mi.from, mi.to)}; }
+      return null;
+    }
+    const path = MINI_PATHS[mi.kind], slate = TX.back.replace(' vite', '\nvite'), t = minute - mi.from;
+    if (!path || t < 0) return null;
+    const walk = (k) => { const p = along3(path, k); cam.pos = p; cam.draw = A.camilleWalk(scene.raining); };
+    if (t < MINI_WALK) { walk(t / MINI_WALK); if (t < BUB) say(camHead(), TX.going, 'camille'); return {slate}; }
+    if (mi.back == null || minute < mi.back) { cam.pos = [...HIDDEN]; vignetteNow = {kind:mi.kind, m:t - MINI_WALK}; return {slate}; }
+    const tb = minute - mi.back;
+    if (tb < MINI_WALK) { walk(1 - tb / MINI_WALK); return {slate}; }
+    return null;
+  }
+  /** Partie d'un mini-jeu montrée dans la scène, ou null : {kind:'scrooble'|'familles', from, back} (départ, retour),
+   *  {kind:'morpion', ask:true, from} (l'enfant demande), {kind:'morpion', from, to, result} (en jeu, puis fin). */
+  function mini(info) { miniInfo = info || null; }
 
   // n° 72 : le camion monte la rampe, se gare ; M. Ranvel apporte les cagettes, parle, remonte ; le camion repart
   function ranvel(it, m) {
@@ -535,7 +638,7 @@ export function createAnims(scene, rng) {
   function update(minute) {
     if (zoomState) minute = zoomState.minute; // temps de jeu suspendu pendant le plan rapproché
     lastMinute = minute;
-    clearSprites(); bubbles = []; extras = []; fixed = new Set(); leash = null; glowCount = 0;
+    clearSprites(); bubbles = []; extras = []; fixed = new Set(); leash = null; glowCount = 0; vignetteNow = null;
     // n° 72 : emprise du camion (arrivée, stationnement, départ), que promeneurs, clients et visiteurs contournent
     obstacle = null;
     for (const it of items) if (it.n === 72 && minute >= it.t && minute < it.t + it.dur) { const p = truckPose(minute - it.t, it.stay); if (p.visible) obstacle = truckBox(p); }
@@ -554,7 +657,9 @@ export function createAnims(scene, rng) {
     }
     const maire = items.find((x) => x.kind === 'maire'); // jour 1 : l'ardoise existe dès que Camille l'a écrite
     if (maire && minute >= maire.t + VISIT + 3 * BUB) slateOn = true;
-    if (slateOn && ctx.slateText) extras.push(A.slate(SLATE_POS, ctx.slateText));
+    const mg = miniInfo ? renderMini(minute) : null; // jours gris : Camille chez les voisins, morpion à l'ardoise
+    if (slateOn && mg?.grid) extras.push(A.slateGrid(SLATE_POS, mg.grid));
+    else if (slateOn && (mg?.slate || ctx.slateText)) extras.push(A.slate(SLATE_POS, mg?.slate || ctx.slateText));
     // une seule bulle à la fois par personnage : la plus récente
     const byWho = new Map(); for (const b of bubbles) byWho.set(b.who, b); bubbles = [...byWho.values()];
     if (obstacle) for (const s of extras) if (!fixed.has(s) && s.pos) s.pos = [s.pos[0], s.pos[1], avoidBox(s.pos[0], s.pos[2], obstacle, s.pos[2] < 7 ? -1 : 1)];
@@ -565,6 +670,8 @@ export function createAnims(scene, rng) {
   }
 
   // calques : laisse et halos sous les bulles (placées par la scène), plan rapproché par-dessus
+  // vignette des jours gris (fenêtres d'en face, cabine), pas vue du drone
+  scene.overlays.add((g) => { if (vignetteNow && !scene.flying) A.vignette(g, vignetteNow.kind, vignetteNow.m, scene.raining, VIGNETTES[vignetteNow.kind]); });
   scene.overlays.add((g, project) => {
     if (leash) { const a = project(leash[0]), b = project(leash[1]); if (a && b) { g.save(); g.strokeStyle = '#d8312f'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.restore(); } }
     for (let i = 0; i < glowCount; i++) A.lampGlow(g, project(glows[i]));
@@ -587,5 +694,5 @@ export function createAnims(scene, rng) {
   /** n° 111 : Camille sort son téléphone et le regarde pendant ms millisecondes (temps réel). */
   function phone(ms) { phoneUntil = performance.now() + ms; }
 
-  return {plan, update, zoom, phone, get items() { return items; }, get zooming() { return !!zoomState; }, get gestures() { return gestures; }};
+  return {plan, update, zoom, phone, mini, get items() { return items; }, get zooming() { return !!zoomState; }, get gestures() { return gestures; }};
 }

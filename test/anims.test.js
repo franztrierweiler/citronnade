@@ -217,3 +217,51 @@ test('plans rapprochés : minute de déclenchement connue (maire, n° 110)', () 
   assert.ok(maire.zoomAt > maire.t && maire.zoomAt < maire.t + maire.dur);
   for (const d of runSummer(6)) for (const i of d.items.filter((x) => x.n === 110)) assert.equal(i.zoomAt, i.t);
 });
+
+// ---------- jours gris (n° 258 à 266) ----------
+const greyCtx = () => ({rand:createRng(5), last:new Map(), slateText:null});
+function greyDay(slots, extra = {}) {
+  const {base, bigStock} = summer10();
+  const state = {...base, day:12, price:1.5, history:[], slate:true, stock:{...bigStock, lemons:[{kg:40, day:12}]}, order:{lemonsKg:2, sugarKg:1, iceKg:0, cups100:1}};
+  state.weather = state.weather.map((w, i) => (i === 11 ? {...w, slots} : w));
+  const {timeline} = simulateDay(state, {deliveryMinute:0, ...extra});
+  return {state, timeline};
+}
+
+test('jour de pluie : flaques et enfant (258), comptes de Camille (263), voisins derrière leurs fenêtres (259 à 262)', () => {
+  const {state, timeline} = greyDay([rainy, rainy, rainy]);
+  const items = planDay(12, state, null, timeline, greyCtx()).items;
+  assert.ok(items.some((i) => i.n === 258));
+  assert.ok(items.some((i) => i.n === 263));
+  const v = items.filter((i) => i.kind === 'vignette');
+  assert.ok(v.length >= 1 && v.every((i) => [260, 261, 262].includes(i.n)));
+  for (let k = 1; k < v.length; k++) assert.ok(v[k].t >= v[k - 1].t + v[k - 1].dur, 'une fenêtre à la fois');
+});
+
+test('jour froid sans pluie : voisins aux fenêtres, ni flaques ni comptes sous la pluie', () => {
+  const {state, timeline} = greyDay([sunny(15), sunny(16), sunny(15)]);
+  const items = planDay(12, state, null, timeline, greyCtx()).items;
+  assert.ok(items.some((i) => i.kind === 'vignette'));
+  assert.ok(!items.some((i) => i.n === 258 || i.n === 263));
+});
+
+test('beau jour : aucune animation de jour gris', () => {
+  const {state, timeline} = greyDay([sunny(24), sunny(27), sunny(25)]);
+  const items = planDay(12, state, null, timeline, greyCtx()).items;
+  assert.ok(!items.some((i) => i.n >= 258 && i.n <= 266));
+});
+
+test('stand fermé : les passants repartent avec une bulle', () => {
+  const {state, timeline} = greyDay([sunny(24), sunny(27), sunny(25)], {closed:[{from:60, to:400}]});
+  const r = planDay(12, state, null, timeline, greyCtx());
+  const away = r.timeline.filter((e) => e.type === 'leave' && e.reason === 'away');
+  assert.ok(away.length > 0);
+  assert.ok(away.every((e) => typeof e.say === 'string' && e.say.length > 0));
+});
+
+test('visites des voisins (clients fidèles, famille du morpion) : bulle de la famille', () => {
+  const {state, timeline} = greyDay([sunny(24), sunny(27), sunny(25)], {visits:[{t:300, qty:4, who:'scrooble'}, {t:200, qty:3, who:'morpion'}]});
+  const items = planDay(12, state, null, timeline, greyCtx()).items.filter((i) => i.kind === 'who');
+  assert.deepEqual(items.map((i) => i.who).sort(), ['morpion', 'scrooble']);
+  for (const i of items) for (const l of bubbleLines(i.text)) assert.ok(l.length <= BUBBLE_MAX, i.text);
+});

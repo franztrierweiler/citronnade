@@ -50,7 +50,7 @@ export function showMorpion(root, { seed = 1, onTurn = () => {}, onQuit = () => 
     done = true;
     clearTimeout(timer);
     el.remove();
-    resolveFn({ finished, turns, camilleWon: finished && match.winner === 'x' });
+    resolveFn({ finished, turns, camilleWon: finished && match.winner === 'x', winner: finished ? match.winner : null });
   }
 
   function say(t) { msgEl.textContent = t; }
