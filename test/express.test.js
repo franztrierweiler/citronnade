@@ -58,13 +58,13 @@ test('express : coût = prix du jour + 10 €, débité à la commande, dans les
   assert.equal(r.cost, Math.round(cost * 100) / 100);
   assert.equal(r.state.money, Math.round((state.money - r.cost) * 100) / 100);
   const rep = r.day.result.report;
-  assert.equal(rep.costs.express, r.cost);
-  assert.equal(rep.costs.total, Math.round((rep.costs.goods + rep.costs.ads + rep.costs.fees + r.cost) * 100) / 100);
-  assert.equal(liveView(r.day, r.state, 300).report.costs.express, r.cost);
+  assert.equal(rep.costs.express, EXPRESS_FEE); // marchandises comptées à la consommation, sans double compte
+  assert.equal(rep.costs.total, Math.round((rep.costs.goods + rep.costs.ads + rep.costs.fees + EXPRESS_FEE) * 100) / 100);
+  assert.equal(liveView(r.day, r.state, 300).report.costs.express, EXPRESS_FEE);
   // le bilan du soir garde la ligne ; l'argent n'est pas débité deux fois
   const c = closeDay(r.state, r.day.result);
   const last = c.state.history.at(-1);
-  assert.equal(last.costs.express, r.cost);
+  assert.equal(last.costs.express, EXPRESS_FEE);
   assert.equal(c.state.money, Math.round((r.state.money + rep.revenue + rep.tips - rep.fees) * 100) / 100);
   // sans express : champ à 0
   assert.equal(day.result.report.costs.express, 0);
