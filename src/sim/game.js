@@ -12,7 +12,7 @@ import { deliveryMinute, reputationDelta } from './events.js';
 /** @typedef {{slots:[Slot,Slot,Slot], bulletin:Bulletin}} DayWeather   // bulletin = prévision de CE jour, lue la veille */
 /** @typedef {{lemonsKg:number, sugarKg:number, iceKg:number, cups100:number}} Order */
 /** @typedef {{lemons:{kg:number, day:number}[], sugarKg:number, iceKg:number, cups:number, luxe:number}} Stock */
-/** @typedef {{stand:0|1|2|3|4|5, press:'main'|'manivelle'|'colonne'|'electrique', caisse:boolean, tpe:boolean, phone:boolean}} Equipment */
+/** @typedef {{stand:0|1|2|3|4|5, press:'main'|'manivelle'|'colonne'|'electrique', caisse:boolean, tpe:boolean, phone:boolean, drone?:boolean}} Equipment */
 /** @typedef {{type:'tracts100'|'tracts600'|'affiches'|'sandwich'|'voiture'|'avion', day:number, eff:number}} Ad */
 /** @typedef {{day:number, revenue:number, glassesSold:number, clientsLost:number, lostReasons:{price:number, stock:number, wait:number},
  *   tips:number, fees:number, costs:{goods:number, ads:number, fees:number, total:number}, breakEvenGlasses:number,
@@ -139,7 +139,8 @@ export function endDay(state, result) {
   report.wasted.lemonsKg = round6(report.wasted.lemonsKg + spoiled.lostKg);
   report.wasted.iceKg = round6(report.wasted.iceKg + broken.stock.iceKg); // glace perdue le soir
   report.wasted.luxe += broken.lost;
-  let money = round2(state.money + report.revenue + report.tips - report.fees);
+  // électricité du drone de livraison (report.costs.drone, src/sim/drone.js) : payée le soir
+  let money = round2(state.money + report.revenue + report.tips - report.fees - (report.costs?.drone ?? 0));
   let gifts = state.gifts;
   const messages = [...state.messages];
   const gift = giftPlan(state.seed).get(state.day);

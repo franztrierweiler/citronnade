@@ -1,5 +1,6 @@
 // Défis de fin d'été : l'état est la seule source (aucune sauvegarde de plus).
 import { finalScore } from './game.js';
+import { ITEMS } from './catalog.js';
 
 // Seuils calés en C1 (tools/simulate-summer.js) : l'expert les atteint tous, l'appliqué au moins deux.
 // Couverture visée : « Commerçant prometteur » (2 000 €) depuis le calage V2.
@@ -10,7 +11,7 @@ export const CHALLENGES = [
   { id: 'cent', label: `${GOALS.cent} verres dans la journée` }, // id d'origine (100 verres avant C1)
   { id: 'reputation', label: `Réputation à ${GOALS.reputation}` },
   { id: 'palier', label: 'Couverture « Commerçant prometteur »' },
-  { id: 'drone', label: 'Drone remboursé', hidden: true }, // caché jusqu'à la V3
+  { id: 'drone', label: 'Drone remboursé' }, // gains nets du drone (report.drone.net) cumulés sur son prix
 ];
 
 const TIERS = [
@@ -40,6 +41,7 @@ export function challengeStatus(state) {
     cent: best(h, (r) => r.glassesSold) / GOALS.cent,
     reputation: best(h, (r) => r.reputationEnd) / GOALS.reputation,
     palier: finalScore(state).profit / GOALS.palier,
+    drone: h.reduce((s, r) => s + (r.drone?.net ?? 0), 0) / ITEMS.drone.cost,
   };
   return CHALLENGES.filter((c) => !c.hidden).map(({ id, label }) => {
     const p = prog[id];

@@ -78,7 +78,9 @@ export function iceForSale(iceKg, qty, frigo) {
  * opts = {deliveryMinute, priceSchedule?:[{t, price}], visits?:[{t, qty, who}], closed?:[{from, to}]}.
  * priceSchedule : prix affiché à partir de la minute t (triés par t) ; sans calendrier, state.price toute la journée.
  * Un Jour spécial (state.specialDays), le prix payé vaut le prix affiché × 0,7 ; les ventes portent le prix payé (buy.price).
- * visits : acheteurs sûrs (prix sans importance), servis dès que leurs verres sont prêts, tant qu'il reste du stock.
+ * visits : acheteurs sûrs (prix sans importance), servis dès que leurs verres sont prêts, tant qu'il reste du stock ;
+ * en espèces, sauf {pay} ; {extra} : supplément par verre ; {remote:true} : client absent du stand, sans événement 'arrive'
+ * (commande livrée par le drone : pay 'phone', extra 1 €, src/sim/drone.js).
  * closed : stand fermé de from (compris) à to (exclu) ; ni pressage ni vente, les passants repartent (motif 'away')
  * sans compter dans clientsLost ni dans la réputation ; les visites attendent la réouverture.
  * Fermeture {from, to, hold:true, until?} (tour en skate, n° 'balade') : les passants arrivés de from à to attendent
@@ -146,12 +148,13 @@ export function simulateDay(state, opts) {
       count.iced++;
     } else count.lukewarm++;
     ready.splice(0, qty);
-    const pay = c.who ? 'cash' : payMethod(rng, powerOff ? noTpe : eq);
-    timeline.push({ t, type: 'buy', clientId: c.id, foreign: c.foreign, qty, pay, price: paid, ...(c.who ? { who: c.who } : {}) });
+    const pay = c.who ? c.pay ?? 'cash' : payMethod(rng, powerOff ? noTpe : eq);
+    const unit = paid + (c.extra ?? 0); // visite du drone : supplément par verre (src/sim/drone.js)
+    timeline.push({ t, type: 'buy', clientId: c.id, foreign: c.foreign, qty, pay, price: unit, ...(c.who ? { who: c.who } : {}) });
     sold += qty;
     perHour[Math.floor(t / 60)] += qty;
-    revenue += qty * paid;
-    fees += qty * paid * FEE_RATE[pay];
+    revenue += qty * unit;
+    fees += qty * unit * FEE_RATE[pay];
     c.qty -= qty;
     if (c.who) return;
     served++;
@@ -220,8 +223,8 @@ export function simulateDay(state, opts) {
     }
     for (const v of visits) {
       if (v.t !== t || !(v.qty > 0)) continue;
-      const c = { id: ++clientId, maxPrice: Infinity, foreign: false, qty: v.qty, who: v.who, arrival: t, decided: true, serveAt: t };
-      timeline.push({ t, type: 'arrive', clientId: c.id, foreign: false, who: v.who });
+      const c = { id: ++clientId, maxPrice: Infinity, foreign: false, qty: v.qty, who: v.who, pay: v.pay, extra: v.extra, arrival: t, decided: true, serveAt: t };
+      if (!v.remote) timeline.push({ t, type: 'arrive', clientId: c.id, foreign: false, who: v.who }); // remote : pas au stand (drone)
       queue.push(c);
     }
     // Service, client le plus ancien d'abord

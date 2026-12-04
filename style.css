@@ -554,3 +554,11 @@ html, body { margin: 0; height: 100%; height: 100dvh; background: #111; color: #
 .mini-clock { color: var(--gold); font-size: 1.1em; font-variant-numeric: tabular-nums; }
 .mini-msg { font-weight: 600; }
 .mini-bar .btn { padding: 0.3em 1em; }
+
+/* ---------- drone de livraison (V3) : voyant de la barre et du tableau de bord ---------- */
+.dv { display: inline-block; width: 0.55em; height: 0.55em; border-radius: 50%; background: var(--green); box-shadow: 0 0 0.4em var(--green); vertical-align: middle; }
+.dv.red, .bar .it-d.low .dv { background: #ff3b2a; box-shadow: 0 0 0.5em #ff3b2a; animation: blink 1s steps(2) infinite; }
+.bar .it-d[hidden] { display: none; }
+.bar .it-d.fly .ico { animation: drone-hover 0.6s ease-in-out infinite alternate; }
+@keyframes drone-hover { to { transform: translateY(-0.15em); } }
+.shop li small.note { display: block; font-size: 0.8em; color: #a0521a; font-weight: 400; }
