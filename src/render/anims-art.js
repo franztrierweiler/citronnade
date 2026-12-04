@@ -26,6 +26,7 @@ export const DRIVER = {...BASE, h:45, shirt:'#2a6fb5', pants:'#2b3046', hair:'#3
 function extra(g, o) {
   const y0 = -o.h, y1 = y0 + 6.3, tH = Math.round(o.h * 0.3), y2 = y1 + tH, hy = y0 + 3.1;
   switch (o.extra) {
+    case 'bouquet': bouquet(g, 3.6, y1 + tH * 0.7); break; // n° 274 : petit bouquet tenu devant elle
     case 'kepi': rrect(g, -2.9, y0 - 2.4, 5.8, 2.8, 0.6, '#1f3a6e'); P(g, -2.9, y0 - 0.7, 5.8, 0.5, '#d4af37'); P(g, -3.4, y0 + 0.1, 6.8, 0.7, '#111111'); P(g, 1.6, y1 + 1.6, 1.2, 1.2, '#d4af37'); break;
     case 'sash': poly(g, [[-3.6, y1 + 0.4], [-2.4, y1 + 0.4], [3.6, y2 - 0.6], [3.6, y2 + 0.6]], '#ffffff');
       poly(g, [[-3.6, y1 + 0.4], [-3.0, y1 + 0.4], [3.6, y2 - 0.1], [3.6, y2 + 0.6]], '#1f5ab0'); poly(g, [[-2.8, y1 + 0.4], [-2.4, y1 + 0.4], [3.6, y2 - 0.6], [3.6, y2 - 0.2]], '#d8312f'); break;
@@ -138,6 +139,17 @@ export function coinTowers(pos, n) {
 export function cloth(pos) { return spr(pos, 3, (g) => { P(g, -4, -2, 8, 2, '#4aa0d8'); P(g, -4, -1.2, 8, 0.5, '#ffffff'); }, 0.12, 0.4); }
 export function pitcher(pos) {
   return spr(pos, 9, (g) => { P(g, -3, -9, 6, 9, '#cfe8f5'); P(g, -3, -9, 6, 1, '#9fc4d8'); P(g, 3, -7, 2, 1, '#cfe8f5'); P(g, 4, -7, 1, 4, '#cfe8f5'); P(g, 3, -4, 2, 1, '#cfe8f5'); P(g, -2, -1.2, 4, 0.8, '#f7e36a'); }, 0.32, 0.4);
+}
+// n° 274 : petit bouquet du marché (papier kraft, tiges, fleurs des champs) ; posé dans un gobelet sur la table
+const PETALS = ['#e23b2e', '#f2c230', '#ffffff', '#b98be0', '#f28bb5', '#3a7bd5'];
+function bouquet(g, x, y) {
+  for (const [dx, dy, c] of [[-1.6, -6.2, 0], [0, -7.2, 1], [1.6, -6.0, 2], [-0.8, -8.4, 3], [0.9, -8.6, 4], [0.1, -5.6, 5]]) {
+    P(g, x + dx * 0.4 - 0.15, y + dy + 1, 0.3, -dy - 1, '#3f8f3a'); ell(g, x + dx, y + dy, 1.05, 1.05, PETALS[c]); ell(g, x + dx, y + dy, 0.4, 0.4, '#f6d04d');
+  }
+  poly(g, [[x - 2.2, y - 4.6], [x + 2.2, y - 4.6], [x + 0.6, y + 0.4], [x - 0.6, y + 0.4]], '#c8a070');
+}
+export function bouquetCup(pos) {
+  return spr(pos, 13, (g) => { bouquet(g, 0, -4.2); P(g, -1.8, -4.6, 3.6, 4.6, '#ffffff'); P(g, -1.8, -4.6, 3.6, 0.6, '#d8d8d8'); }, 0.4, 0.4);
 }
 export function jar(pos) { return spr(pos, 7, (g) => { P(g, -3, -7, 6, 7, '#dff1fb'); P(g, -3, -7, 6, 1, '#a8cfe6'); ell(g, -1.2, -2, 1, 1, '#d4af37'); ell(g, 1.2, -2.6, 1, 1, '#d4af37'); }, 0.22, 0.4); }
 export function coin(pos) { return spr(pos, 3, (g) => ell(g, 0, -1.5, 1.5, 1.5, '#d4af37'), 0.12, 0.6); }

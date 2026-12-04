@@ -34,6 +34,7 @@ Statut : brouillon. Toutes les répliques du jeu, existantes et nouvelles, class
 | Pression en hausse, petits nuages ronds… demain il fera chaud ! | lecture du bulletin (aide des premiers jours) |
 | Je vais commander plus de glace. | veille d'une journée chaude |
 | À demain ! | fermeture |
+| Merci, elles sont belles ! / Oh, merci beaucoup ! / Elles sont magnifiques, merci ! / Je les mets sur ma table ! / Quel joli bouquet, merci ! / Merci ! Elles sentent bon. / Comme c'est gentil, merci ! / Elles vont égayer mon stand ! | n° 274 (une réplique tirée) |
 
 ## 2. Clients — remarques qui servent d'indices
 
@@ -130,6 +131,7 @@ Statut : brouillon. Toutes les répliques du jeu, existantes et nouvelles, class
 | J'ai trouvé un coquillage ! | marée basse |
 | Il y a une méduse ! | n° 148 |
 | Le drone ! Le drone ! | drone en vol |
+| C'est pour toi ! / Elles sentent bon ! / Tiens, des fleurs pour toi ! / Je les ai choisies au marché ! / Un bouquet pour ton stand ! / C'est un cadeau ! / Pour le marchand de citronnade ! / Sens comme elles sentent bon ! / Maman m'a aidée à les choisir. / J'ai pris les plus jolies ! / Elles sont jaunes, comme toi ! / Pour te dire merci ! | n° 274, la petite fille aux fleurs (une réplique tirée) |
 
 ## 6. Parents et passants
 

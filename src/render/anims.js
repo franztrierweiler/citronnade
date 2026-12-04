@@ -13,6 +13,7 @@ import { planBikers, bikerPose } from './bikers.js';
 import { planRides, ridePose, gearAt, alongPath, pathLength, SKATE_POS, HELMET_POS, LEAVE_WALK, leaveLine, GEAR, HELMET_AT, WALK_T, HELM, RIDE_V,
   arrivalOf, arrivalPose, ARRIVAL_N, RAIN_SKATE_POS, FOOT_OUT, FOOT_V } from './skate.js';
 import { planEast } from './east.js';
+import { planFlowers, bouquetOn } from './flowers.js';
 import { drawEast, drawEastIdle } from './east-art.js';
 import { eventsOn } from '../sim/events.js';
 import { isSpecial, specialPrice } from '../sim/special.js';
@@ -416,6 +417,8 @@ export function planDay(day, state, report, timeline, ctx) {
   items.push(...planRemarks(day, state, clients, new Set(used), rainAt));
   const bk = planBikers(day, state); // n° 268 : les motards (bikers.js), un ou deux beaux jours de l'été
   if (bk) { bk.t = reserve(bk.t, bk.dur); items.push(bk); }
+  const fl = planFlowers(day, state); // n° 274 : la petite fille aux fleurs (flowers.js), un visiteur au stand
+  if (fl) { fl.dur = dialogueDur(fl.steps); fl.t = reserve(fl.t, fl.dur); fl.give = VISIT + BUB; fl.until = CLOSE + BUB + FOLD / 2; items.push(fl); }
   if (!ctx.noEast) items.push(...planEast(day, state)); // n° 270 à 272 : bout est de la digue (east.js), générateur propre
   // tours en skate (skate.js), dans les creux de la chronologie ; ctx.rides : tours déjà fixés (main.js), [] : aucun
   const rides = ctx.rides ?? planRides(day, state, clients, items, lunch, {visit:VISIT});
@@ -450,6 +453,7 @@ const SPOT = [0.55, 3.15];                      // visiteur au bout de la table,
 const LANE = 5.8, LEFT = -12;                  // allée derrière le stand, entrée hors champ à gauche
 const SLATE_POS = [-3.2, 0, 3.4];
 const TABLE_Y = 0.9;
+const BOUQUET_POS = [-2.3, TABLE_Y, 3.5];         // n° 274 : bouquet dans un gobelet, au bout de la table côté ardoise
 const CRATES_POS = [-0.05, 0, 3.75];           // cagettes posées au bout de la table, côté file
 const POSTER_POS = [LAMPS_X[0] - 0.1, 1.3, LAMP_Z - 0.12]; // affiche du jour sur le premier réverbère
 const BANNER_POS = [-1.3, 0.26, 3.04];          // banderole du Jour spécial, sur le devant de la table
@@ -547,6 +551,7 @@ export function createAnims(scene, rng) {
     if (k === 'who' || (k === 'remark' && it.clientId !== undefined)) return whoSay(it, m);
     if (k === 'remark') return remarkSay(it, m);
     if (k === 'bikers') return bikers(it, m);
+    if (k === 'flowers') return flowerVisit(it, m);
     if (k === 'east') return drawEast(it, m, eastApi);
     if (it.steps) { // visiteurs : grand-père, grand-mère, boulanger
       const look = {papi:A.PAPI, mamie:A.MAMIE, lunch:A.MAMIE, baker:A.BAKER, ranvel:A.RANVEL}[k];
@@ -666,6 +671,16 @@ export function createAnims(scene, rng) {
     const p = remarkWalker(it, m), spr = actor(it, () => A.personSprite(it.walker.kid ? A.KID : {}, `remark${day}-${it.t}`));
     spr.pos = [p.x, 0, p.z]; spr.o.walk = p.walk && Math.floor(m * 3) % 2 === 0; extras.push(spr);
     if (p.talk) say([p.x, spr.h + 0.35, p.z], it.text, `remark${it.t}`);
+  }
+  // n° 274 : la petite fille tend son bouquet ; un parent attend un peu plus loin dans l'allée
+  function flowerVisit(it, m) {
+    const girl = actor(it, () => A.personSprite({...A.KID, h:26, dress:true, long:true, shirt:it.dress, extra:'bouquet'}, `fleurs${day}`));
+    girl.o.extra = m < it.give + (it.hold || 0) ? 'bouquet' : null;
+    visitor(it, m, girl, it.steps);
+    if (!it.parent) return;
+    const mom = actor(`parent${it.t}`, () => A.personSprite({}, `parent${day}`)), wait = [SPOT[0] - 3.4, LANE];
+    const path = [[LEFT, LANE], wait], k = Math.min(1, m / VISIT, Math.max(0, (it.dur - m) / VISIT)), p = along(path, k * pathLen(path));
+    mom.pos = [p[0], 0, p[1]]; mom.o.walk = k < 1 && Math.floor(m * 3) % 2 === 0; extras.push(mom);
   }
   // n° 268 : motos garées en rang, motards au stand ; bruit de moteurs à l'arrivée et au départ (rappel onSound)
   function bikers(it, m) {
@@ -824,6 +839,7 @@ export function createAnims(scene, rng) {
       render(it, minute - it.t);
     }
     gearSprites(minute);
+    const fl = items.find((it) => it.kind === 'flowers'); if (bouquetOn(fl, minute)) extras.push(A.bouquetCup(BOUQUET_POS)); // n° 274
     const maire = items.find((x) => x.kind === 'maire'); // jour 1 : l'ardoise existe dès que Camille l'a écrite
     if (maire && minute >= maire.t + VISIT + 3 * BUB) slateOn = true;
     const mg = miniInfo ? renderMini(minute) : null; // jours gris : Camille chez les voisins, morpion à l'ardoise
