@@ -46,9 +46,15 @@ export function createPhone(root) {
     return m;
   };
 
+  let onArrive = null;
   return {
     el: wrap,
-    message(from, lines) { add(from, lines); },
+    /** Arrivée d'un message (bip, bandeau, Camille regarde son téléphone) : cb(from, lines, phoneOpen). */
+    onMessage(cb) { onArrive = cb; },
+    get isOpen() { return !phone.hidden; },
+    open() { open(true); },
+    close() { open(false); },
+    message(from, lines) { add(from, lines); onArrive?.(from, lines, !phone.hidden); },
     /** Liste du soir (16 h 30) : items = eveningChecklist(...) ; ouvre le téléphone (mise à jour sans rouvrir une fois repliée).
      *  fresh : nouvelle soirée, liste dépliée et téléphone ouvert. */
     checklist(items, fresh = false) {
@@ -58,8 +64,9 @@ export function createPhone(root) {
       if (!folded) open(true);
     },
     /** Conseil du soir : advice = adviseOrder(state) ; le bouton reporte advice.order (onApply renvoie false si refusé).
-     *  Les boutons des conseils précédents sont désactivés. */
-    advice(advice, onApply) {
+     *  Les boutons des conseils précédents sont désactivés. Bip et bandeau à la charge de l'appelant (adviceIntro) ;
+     *  opts.open = false : le téléphone reste fermé. */
+    advice(advice, onApply, opts = {}) {
       for (const old of msgs.querySelectorAll('button.apply')) old.disabled = true;
       const m = add('Oncle Franz', advice.text);
       const b = document.createElement('button');
@@ -69,7 +76,7 @@ export function createPhone(root) {
       hint.textContent = 'Tu peux les modifier ensuite dans la commande.';
       m.append(b, hint);
       folded = true; list.dataset.foldable = '1'; drawList();
-      open(true);
+      if (opts.open !== false) open(true);
     },
     /** Rappel de 17 h 45 : le téléphone vibre et son voyant s'allume. */
     vibrate() {

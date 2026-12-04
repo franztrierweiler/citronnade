@@ -16,6 +16,9 @@ import * as P from './ui/panels.js';
 import { createAudio } from './audio.js';
 import { step, nightEnd, TIMES } from './clock.js';
 import { openDay, closeDay, liveView, planState, slateZoomer, priceStep, slateOpen, adviceRefusal, afterBankruptcy } from './flow.js';
+import { createToastQueue, toastText, adviceIntro, primeurAck } from './ui/toasts.js';
+import { resolutionQuery } from './render/dpr.js';
+import { createTour, tourDue } from './ui/tour.js';
 
 const q = new URLSearchParams(location.search), ui = document.getElementById('ui');
 const showError = (msg) => { const p = document.createElement('pre'); p.className = 'error'; p.textContent = msg; ui.appendChild(p); };
@@ -27,13 +30,59 @@ try { storage = globalThis.localStorage; } catch { storage = null; }
 const round2 = (x) => Math.round(x * 100) / 100;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const scene = createScene(document.getElementById('scene'));
+const canvas = document.getElementById('scene');
+const scene = createScene(canvas);
+// netteté : canevas à la densité de l'écran (plafonnée à 2), repère interne 960×540
+// tout changement de densité (fenêtre déplacée vers un autre écran, zoom) : requête refaite sur la densité courante
+let dprQuery = null;
+const fit = () => {
+  const dpr = globalThis.devicePixelRatio || 1;
+  scene.resize(canvas.getBoundingClientRect().width, dpr);
+  const q = resolutionQuery(dpr);
+  if (dprQuery?.media === q) return;
+  dprQuery?.removeEventListener?.('change', fit);
+  dprQuery = matchMedia(q);
+  dprQuery.addEventListener?.('change', fit);
+};
+fit();
+addEventListener('resize', fit);
 let animRand = createRng(1); // tirages des animations, rejoués à l'identique pour un jour donné (replanification)
 const anims = createAnims(scene, () => animRand());
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), true);
 const hud = createHud(ui);
 const phone = createPhone(ui);
+
+// ---------- arrivée d'un message : bip, bandeau sous le bandeau d'état, Camille regarde son téléphone (n° 111) ----------
+const TOAST_MS = 4000;
+const toasts = createToastQueue(TOAST_MS);
+const toastEl = document.createElement('button');
+toastEl.type = 'button'; toastEl.className = 'toast'; toastEl.hidden = true;
+ui.appendChild(toastEl);
+toastEl.addEventListener('click', () => { toasts.dismiss(); toastEl.hidden = true; phone.open(); });
+// Tout message attend la fermeture des panneaux ; téléphone ouvert au moment de l'afficher : bip et geste sans bandeau.
+phone.onMessage((from, lines) => toasts.push({ from, text: toastText(lines) }));
+function stepToasts(now) {
+  const s = toasts.step(now, panelOpen || zoomWait || tour.active);
+  if (s.started) {
+    if (!phone.isOpen) {
+      toastEl.innerHTML = `<b></b><span></span>`;
+      toastEl.querySelector('b').textContent = s.started.from;
+      toastEl.querySelector('span').textContent = s.started.text;
+      toastEl.hidden = false;
+    }
+    audio.beep(); anims.phone(s.started.ms ?? TOAST_MS);
+  } else if (!toasts.current && !toastEl.hidden) toastEl.hidden = true;
+}
+const until = (cond) => new Promise((r) => { const t = () => (cond() ? r() : setTimeout(t, 50)); t(); });
+
+// ---------- explications du jour 1 : bandeau d'état et symboles de la barre ; « ? » pour les revoir ----------
+const tour = createTour(ui);
+const helpBtn = document.createElement('button');
+helpBtn.type = 'button'; helpBtn.className = 'help-btn'; helpBtn.textContent = '?'; helpBtn.setAttribute('aria-label', 'Explications');
+helpBtn.hidden = true; // seulement pendant une journée du joueur (ni écran titre, ni parcours rapide)
+hud.el.appendChild(helpBtn);
+helpBtn.addEventListener('click', () => { if (today) { refreshHud(true); tour.start(); } });
 
 // ---------- commandes : pause, avance rapide, son ; commande de rattrapage avant 18 h ----------
 const SPEAKER = '<path d="M-8-3h4l5-5v16l-5-5h-4z" fill="#fff"/>';
@@ -132,7 +181,7 @@ function frame(now) {
   const dt = last ? now - last : 0;
   last = now;
   clock.speed = night ? 6 : fast ? 4 : 1;
-  clock.paused = userPause || zoomWait || panelOpen || portrait.matches;
+  clock.paused = userPause || zoomWait || panelOpen || tour.active || portrait.matches;
   const prev = clock.minute;
   clock = step(clock, dt);
   if (today) {
@@ -141,6 +190,7 @@ function frame(now) {
     if (today.result.timeline.some((e) => e.type === 'buy' && e.t > prev && e.t <= clock.minute)) audio.till();
     refreshHud(false);
   }
+  stepToasts(now);
   scene.draw(clock.minute);
   if (clock.reached && resolveClock) { const r = resolveClock; resolveClock = null; clock = { ...clock, target: null }; r(); }
   requestAnimationFrame(frame);
@@ -154,16 +204,28 @@ const ordered = (o) => o.lemonsKg + o.sugarKg + o.iceKg + o.cups100 > 0;
 const spend = (view, after) => ({ ...after, stock: game.stock, money: round2(game.money - (view.money - after.money)) });
 const checklist = (fresh) => phone.checklist(eveningChecklist(game, flags), fresh);
 
-async function evening() {
-  panelOpen = true;
+// intro (17 h) : conseil de Franz en bandeau quelques secondes (temps arrêté), puis la soirée ;
+// le bouton du conseil touché pendant ce temps remplit la commande à l'ouverture.
+let introAdvice = null;
+async function evening(intro = false) {
   flags.heardBulletin = true;
-  const view = liveView(today, game, clock.minute).state, adviceDay = game.day;
+  const adviceDay = game.day;
+  if (intro) {
+    introAdvice = {};
+    await adviceIntro(adviseOrder(liveView(today, game, clock.minute).state),
+      { phone, toasts, until, onApply: (order) => applyAdvice(order, adviceDay) });
+  }
+  const pending = introAdvice?.order;
+  introAdvice = null;
+  panelOpen = true;
+  toasts.dismiss(); toastEl.hidden = true;
+  phone.open(); // le conseil reste lisible à côté de la soirée
+  const view = liveView(today, game, clock.minute).state;
   const r = await P.showEvening(ui, view, { onReady: ({ setOrder }) => {
     panelSetOrder = setOrder;
-    phone.advice(adviseOrder(view), (order) => applyAdvice(order, adviceDay));
+    if (pending) setOrder(pending);
   } });
   panelSetOrder = null;
-  panelOpen = false;
   game = spend(view, r.state);
   flags.validated = true; // soirée validée, même sans commande : pas de rappel à 17 h 45
   flags.checkedStock = true;
@@ -171,7 +233,14 @@ async function evening() {
   flags.choseAd = r.ads.length > 0 || flags.choseAd;
   checklist(false);
   if (flags.ordered) reorder.hidden = true;
-  phone.el.querySelector('.close').click(); // la scène reste visible ; la liste et le conseil restent dans le téléphone
+  phone.close(); // la scène reste visible ; la liste et le conseil restent dans le téléphone
+  panelOpen = false;
+  ackOrder();
+}
+// Accusé de réception du primeur (bandeau dès la fermeture du panneau).
+function ackOrder() {
+  const m = primeurAck(flags.ordered);
+  if (m) phone.message(m.from, m.lines);
 }
 
 // Bouton du conseil de Franz (reçu le soir de adviceDay) : dans la soirée ouverte, il remplit la commande ;
@@ -179,6 +248,7 @@ async function evening() {
 function applyAdvice(order, adviceDay) {
   const why = today && !parcoursOn ? adviceRefusal(game, adviceDay, clock.minute) : 'Ce conseil n’est plus valable';
   if (why) { P.notice(ui, why); return false; }
+  if (introAdvice) { introAdvice.order = order; return true; }
   if (panelSetOrder) { panelSetOrder(order); return true; }
   const view = liveView(today, game, clock.minute).state;
   const r = placeOrder(view, order);
@@ -188,6 +258,7 @@ function applyAdvice(order, adviceDay) {
   checklist(false);
   reorder.hidden = true;
   P.notice(ui, 'Commande passée pour demain');
+  ackOrder();
   return true;
 }
 reorder.addEventListener('click', () => { if (!panelOpen && clock.minute < TIMES.orderClose) evening(); });
@@ -203,6 +274,7 @@ function beginDay(state) {
   clock = { ...clock, minute: 0, target: null };
   replan();
   refreshHud(true);
+  helpBtn.hidden = parcoursOn;
   audio.jingle();
   audio.ambience(true);
 }
@@ -211,10 +283,11 @@ async function playDay() {
   beginDay(game);
   const final = game.day >= DAYS; // pas de lendemain : ni liste, ni soirée
   flags = { heardBulletin: false, checkedStock: false, ordered: false, choseAd: false, validated: false };
+  if (tourDue(game.day, parcoursOn)) { await runTo(2); refreshHud(true); await tour.start(); }
   await runTo(TIMES.checklist);
   if (!final) checklist(true);
   await runTo(TIMES.evening);
-  if (!final) await evening();
+  if (!final) await evening(true);
   await runTo(TIMES.reminder);
   if (!final && orderReminderDue(clock.minute, flags.ordered, flags.validated)) { phone.vibrate(); reorder.hidden = false; }
   await runTo(TIMES.orderClose);
@@ -278,7 +351,7 @@ async function parcours(seed, from) {
   }
   audio.ambience(false);
   await P.showEnd(ui, finalScore(s), null, false); // pas de record dans le parcours rapide
-  today = null; game = null; parcoursOn = false;
+  today = null; game = null; parcoursOn = false; helpBtn.hidden = true;
 }
 
 // ---------- démarrage ----------

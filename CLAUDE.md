@@ -11,12 +11,16 @@ Inspiré du programme « Citronnade » publié dans la revue Hebdogiciel en 1985
 
 V1 jouable : un été complet dans le navigateur (JavaScript sans bibliothèque ni build, modules ES chargés par `index.html`), tests avec `node --test`, aucune dépendance npm.
 
+## Version
+
+`src/version.js` : constante `VERSION` (actuellement `'V1.1'`), seule source du numéro affiché sur l'écran titre.
+
 ## Architecture
 
 - `src/sim/` : règles du jeu, pures et testées sous Node (météo, demande, stocks, journée minute par minute `day.js`, état de la partie `game.js`, conseil `advisor.js`, profils automatiques `strategies.js`).
 - `src/flow.js` : enchaînement d'une journée sur l'état (matin, prix changé en cours de journée, barre de suivi, soir) ; `src/clock.js` : horloge de jeu (5 minutes par journée, pas de temps plafonné).
-- `src/render/` : scène 3D de la digue (`scene.js`, `stands.js`) et animations (`anims.js`, `anims-art.js`), qui lisent la chronologie calculée d'avance par `simulateDay`.
-- `src/ui/` : interface DOM (barre de suivi et ardoise, téléphone, panneaux du soir, bilan, magazine) ; `src/save.js` : `localStorage` ; `src/audio.js` : bruitages Web Audio.
+- `src/render/` : scène 3D de la digue (`scene.js`, `stands.js`) et animations (`anims.js`, `anims-art.js`), qui lisent la chronologie calculée d'avance par `simulateDay`. Depuis la V1.1 : netteté à la densité de l'écran (`dpr.js`, plafonnée à 2, repère interne 960×540), état de la mer du jour (`sea.js`), cirés et bottes sous la pluie (`people.js`), gestes de Camille planifiés d'après la chronologie, repas de midi compris (`gestures.js`) et sprite à bras articulés (`camille.js`), camion 3D de M. Ranvel et rampe d'accès (`truck.js`).
+- `src/ui/` : interface DOM (barre de suivi et ardoise, téléphone, panneaux du soir, bilan, magazine, bandeau d'arrivée d'un message `toasts.js`, explications du jour 1 `tour.js`) ; `src/save.js` : `localStorage` ; `src/audio.js` : bruitages Web Audio.
 - `src/main.js` : boucle de jeu (phases de la journée, pause, avance rapide, parcours rapide).
 - `src/engine/` : moteurs de rendu copiés de `cdc/maquettes/` (scripts classiques, globaux lus seulement dans `createScene`).
 - `test/` : tests `*.test.js` ; `tools/simulate-summer.js` : équilibrage par profils ; `cdc/` : cahier des charges et maquettes.

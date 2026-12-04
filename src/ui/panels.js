@@ -3,6 +3,7 @@ import { placeOrder, buy, buyAd, startDay, itemCost } from '../sim/game.js';
 import { supplierPrices, orderCost } from '../sim/economy.js';
 import { STANDS, PRESSES, ITEMS, ADS, canBuy } from '../sim/catalog.js';
 import { adviseOrder, helpLevel, categoryOf } from '../sim/advisor.js';
+import { VERSION } from '../version.js';
 import { bulletinText } from '../sim/weather.js';
 import { dateOfDay, longDate } from '../sim/calendar.js';
 import { glassesPerKg } from '../sim/stock.js';
@@ -150,7 +151,7 @@ export function showTitle(root, record, ctx = {}) {
   const rec = record ? `<p class="record">Record : ${euros(record.profit, 0)} · ${esc(record.title ?? '')}</p>` : '';
   const o = overlay(root, 'title', `<h1>${icon('lemon')}Citronnade</h1><p class="sub">Un été sur la digue de Villers-sur-Mer</p>`
     + `<p class="go">Touche pour commencer</p>${rec}`
-    + '<footer><span>D’après Citronnade, Hebdogiciel 1985 (Exelvision EXL100)</span><button type="button" class="link credits-btn">Crédits</button>'
+    + '<footer><span>D’après Citronnade, Hebdogiciel 1985 (Exelvision EXL100)</span><button type="button" class="link credits-btn">Crédits</button><span class="version">' + VERSION + '</span>'
     + '<span class="save-tools"><button type="button" class="link export-btn">Exporter ma partie</button>'
     + '<button type="button" class="link import-btn">Importer une partie</button><input type="file" accept=".json,application/json" hidden>'
     + '<button type="button" class="link new-btn">Nouvelle partie</button></span></footer>'

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sunsetHour, nightLevel, skyKind, lightAt, buildClients, clientPos, queueSlot, SPEED, placeBubbles, bubbleLines } from '../src/render/scene.js';
+import { sunsetHour, nightLevel, skyKind, lightAt, buildClients, clientPos, queueSlot, SPEED, placeBubbles, bubbleLines, avoidBox } from '../src/render/scene.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≉ ${b}`);
 
@@ -81,4 +81,26 @@ test('bulles : celles qui se chevauchent montent l\'une au-dessus de l\'autre', 
 test('départ : la réplique imposée (say) remplace celle de la raison', () => {
   const cs = buildClients([{t:0, type:'arrive', clientId:1}, {t:2, type:'leave', clientId:1, reason:'wait', say:'Autre !'}]);
   assert.equal(clientPos(cs, cs[0], 3).bubble, 'Autre !');
+});
+
+test('obstacle : promeneurs et clients contournent la boîte interdite (camion garé), sans saut', () => {
+  const box = {x0:0.2, x1:4.9, z0:5.2, z1:8.3};
+  assert.equal(avoidBox(3, 6, null, -1), 6);
+  for (let lane = 4.9; lane <= 8.2; lane += 0.1) {
+    const side = lane < 7 ? -1 : 1;
+    let prev = null;
+    for (let x = -10; x <= 15; x += 0.05) {
+      const z = avoidBox(x, lane, box, side);
+      if (x > box.x0 - 0.3 && x < box.x1 + 0.3) assert.ok(z < box.z0 - 0.3 || z > box.z1 + 0.3, `voie ${lane} en ${x} : ${z}`);
+      if (z > 8.4 && x > box.x0 && x < box.x1) assert.ok(z >= 9.1 && z < 10, 'derrière les bancs, avant le muret');
+      if (prev !== null) assert.ok(Math.abs(z - prev) < 0.2, `saut voie ${lane} en ${x}`);
+      prev = z;
+    }
+    assert.equal(avoidBox(-10, lane, box, side), lane); assert.equal(avoidBox(15, lane, box, side), lane);
+  }
+  // hors de la bande de la boîte : voie inchangée ; vers la ville, jamais plus près de la mer
+  assert.equal(avoidBox(2, 3.4, box, -1), 3.4);
+  for (let z = 3; z < 9; z += 0.05) assert.ok(avoidBox(2, z, box, -1) <= z);
+  // boîte qui touche le muret : contournement côté ville
+  assert.ok(avoidBox(2, 8, {x0:0, x1:4, z0:6, z1:9.8}, 1) < 6);
 });

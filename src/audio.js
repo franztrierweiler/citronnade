@@ -84,10 +84,18 @@ export function createAudio() {
     if (waves) { waves.src.stop(); waves.lfo.stop(); waves = null; }
   }
 
+  // bip de notification d'un message : deux notes brèves (muet si le son est coupé : volume général à 0)
+  function beep() {
+    if (!ready()) return;
+    const t = ctx.currentTime + 0.02;
+    tone(1320, t, 0.12, 'sine', 0.14); tone(1760, t + 0.13, 0.18, 'sine', 0.12);
+  }
+
   return {
     unlock,
     jingle,
     till,
+    beep,
     ambience(on) { ambOn = !!on; if (ambOn) startAmbience(); else stopAmbience(); },
     setMuted(m) {
       muted = !!m;

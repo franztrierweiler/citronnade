@@ -2,6 +2,11 @@
 // Les moteurs (src/engine/) sont des scripts classiques : leurs globaux (T, M, V, BEACH_S, SIGN, person, camille…)
 // ne sont lus qu'à l'intérieur de createScene, pour que les fonctions pures restent testables sous Node.
 import { standMeshes, standSprites } from './stands.js';
+import { backingSize } from './dpr.js';
+import { seaState } from './sea.js';
+import { rainGear, drawPerson } from './people.js';
+import { drawCamille } from './camille.js';
+import { rampMeshes } from './truck.js';
 
 // Caméra reculée par rapport à matin.html (même direction) : stand entier, Camille et la file visibles.
 export const CAMERA = {pos:[-10, 5.2, -6], target:[12, 0.8, 16], fov:62};
@@ -178,6 +183,21 @@ export function clientPos(cs, c, m) {
   return res(along(pout, d), 'leave', d);
 }
 
+// ---------- obstacle (camion de M. Ranvel) ----------
+
+const AV_M = 0.45, AV_RAMP = 2, BENCH_Z = [8.3, 9.2], WALL_Z = 9.9;
+/** Profondeur z d'une personne en x qui contourne la boîte interdite box {x0, x1, z0, z1} (null : aucune) :
+ *  par le côté ville (side < 0) ou mer (side > 0 ; derrière les bancs, et côté ville si la boîte touche le muret).
+ *  Décalage progressif sur AV_RAMP mètres avant et après la boîte : la trajectoire reste continue. */
+export function avoidBox(x, z, box, side) {
+  if (!box) return z;
+  const w = x < box.x0 - AV_M ? 1 - (box.x0 - AV_M - x) / AV_RAMP : x > box.x1 + AV_M ? 1 - (x - box.x1 - AV_M) / AV_RAMP : 1;
+  if (w <= 0) return z;
+  let sea = box.z1 + AV_M; if (sea > BENCH_Z[0]) sea = Math.max(sea, BENCH_Z[1]);
+  if (side > 0 && sea <= WALL_Z) return z + (Math.max(z, sea) - z) * w * (z > box.z0 - AV_M ? 1 : 0);
+  return z + (Math.min(z, box.z0 - AV_M) - z) * w * (z < box.z1 + AV_M ? 1 : 0);
+}
+
 // ---------- scène ----------
 
 const SUNNY = {slots:[{temp:27, rain:false}, {temp:27, rain:false}, {temp:27, rain:false}]};
@@ -187,25 +207,35 @@ export function createScene(canvas) {
   const g = canvas.getContext('2d');
   const bg = document.createElement('canvas'); bg.width = RW; bg.height = RH;
   const bgg = bg.getContext('2d');
+  // netteté : canevas (et décor hors écran) à la densité réelle de l'écran, repère interne 960×540
+  let scale = 1;
+  function resize(cssWidth, dpr) {
+    const s = backingSize(cssWidth, dpr);
+    if (s.scale === scale && canvas.width === s.width) return;
+    scale = s.scale; canvas.width = bg.width = s.width; canvas.height = bg.height = s.height; bgKey = null;
+  }
   const cam = T.camera(CAMERA.pos, CAMERA.target, CAMERA.fov);
-  const winFaces = []; M.forEach((m) => m.faces.forEach((f) => { if (f.c === V.win) winFaces.push(f); }));
+  const winFaces = [], seaFaces = []; M.forEach((m) => m.faces.forEach((f) => { if (f.c === V.win) winFaces.push(f); if (f.c === '#3a80b8' || f.c === '#3c84bc') seaFaces.push([f, f.c === '#3a80b8' ? 0 : 1]); }));
+  const ramp = rampMeshes();
   const lampHeads = [], lampMeshes = [];
   for (const x of LAMPS_X) {
     const z0 = LAMP_Z, z1 = LAMP_Z + 0.16;
     lampMeshes.push(T.box([x - 0.08, 0, z0], [x + 0.08, 7.5, z1], '#f2f2f2'), T.box([x - 1.1, 7.4, z0], [x + 1.1, 7.5, z1], '#f2f2f2'));
     for (const hx of [x - 1.05, x + 1.05]) { const h = T.box([hx - 0.2, 7.1, z0 - 0.05], [hx + 0.2, 7.4, z1 + 0.05], '#ffffff'); lampMeshes.push(h); lampHeads.push({mesh:h, pos:[hx, 7.2, LAMP_Z + 0.08]}); }
   }
-  const extern = new Set(), overlays = new Set(), tops = new Set(), said = [], camille_ = {pos:[-1.3, 0, 4.3], h:31 * PX, px:31, draw:(gg) => camille(gg, 0, 0)};
+  const extern = new Set(), overlays = new Set(), tops = new Set(), said = [], camille_ = {pos:[-1.3, 0, 4.3], h:31 * PX, px:31, draw:(gg) => drawCamille(gg, 'ready')};
+  const meshes = new Set(); // maillages des animations (camion de M. Ranvel)
   let weather = SUNNY, level = 0, day = 1, clients = [], people = new Map(), walkers = [], stand = [], standSpr = [], standBox = null, standMode = 'open', folded = null;
-  let bgKey = null, shadowOn = false;
+  let bgKey = null, shadowOn = false, rainNow = false, twinkle = [], obstacle = null; // obstacle : boîte interdite aux passants (avoidBox)
   const stats = {fps:0, drawMs:0, bgMs:0, slow:false};
   let frames = 0, tStart = 0, tFps = 0, fpsFrames = 0, drawAcc = 0;
 
   // silhouette d'une personne (rndPerson), avec ombre au sol par beau temps
-  const personSprite_ = (o) => ({pos:[0, 0, 0], h:o.h * PX, px:o.h, o, draw:(gg) => {
+  // sous la pluie : ciré, bottes pour une partie, quelques parapluies (rainGear, stable par personne)
+  const personSprite_ = (o, id) => { const gear = rainGear(id); return {pos:[0, 0, 0], h:o.h * PX, px:o.h, o, draw:(gg) => {
     if (shadowOn) { gg.fillStyle = 'rgba(40,20,10,0.28)'; gg.beginPath(); gg.ellipse(0, -0.3, 5, 1.2, 0, 0, Math.PI * 2); gg.fill(); }
-    person(gg, -5, 0, o);
-  }});
+    drawPerson(gg, o, rainNow ? gear : null);
+  }}; };
 
   function setDay(w, standLevel, d) {
     weather = w || SUNNY; level = standLevel | 0; day = d || 1; bgKey = null;
@@ -215,7 +245,7 @@ export function createScene(canvas) {
     standBox = {lo, hi};
     const r = rng(day * 7 + 1);
     walkers = [];
-    for (let i = 0; i < 12; i++) walkers.push({x0:-45 + r() * 90, dir:r() < 0.5 ? -1 : 1, lane:4.9 + r() * 3.3, v:SPEED * (0.8 + r() * 0.4), spr:personSprite_(rndPerson(r, {}))});
+    for (let i = 0; i < 12; i++) walkers.push({x0:-45 + r() * 90, dir:r() < 0.5 ? -1 : 1, lane:4.9 + r() * 3.3, v:SPEED * (0.8 + r() * 0.4), spr:personSprite_(rndPerson(r, {}), day * 100 + i)});
     people = new Map();
   }
   // stand plié pour la nuit : table pliée contre la chaise (niveaux 0 et 1), sinon bâche sur le stand
@@ -257,12 +287,37 @@ export function createScene(canvas) {
     for (const f of winFaces) { const lit = L.windows && rw() < 0.75; f.c = lit ? (rw() < 0.5 ? '#ffd77a' : '#ffc65a') : V.win; f.e = lit || undefined; f._rgb = undefined; }
     for (const h of lampHeads) for (const f of h.mesh.faces) { f.c = L.lamps ? '#fff3c0' : '#ffffff'; f.e = L.lamps || undefined; f._rgb = undefined; }
     shadowOn = L.shadow !== 0;
-    const meshes = M.concat(lampMeshes, shadowOn ? shadows(L.shadow) : []);
+    // mer du jour : couleur, vagues, moutons, ressac (sea.js) ; grise sous la pluie
+    const sea = seaState(weather, L.kind === 'rain');
+    for (const [f, k] of seaFaces) { f.c = sea.colors[k]; f._rgb = undefined; }
+    const all = M.concat(lampMeshes, ramp, shadowOn ? shadows(L.shadow) : []);
     const beach = BEACH_S.slice(0, Math.round(L.beach * BEACH_S.length));
-    T.render(bgg, meshes, cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:beach});
+    T.render(bgg, all, cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:beach.concat(seaSprites(sea, L, rng(day * 17 + 5)))});
+    twinkle = [];
+    if (sea.glitter && L.phase === 'day') { const rt = rng(day * 5 + 1); for (let i = 0; i < 90; i++) { const q = T.project([-40 + rt() * 160, -2.55, 76 + rt() * rt() * 260], cam); if (q) twinkle.push([q[0], q[1], 1 + 120 / q[2], rt() * 7]); } }
     if (L.glitter) { const sx = L.sun[0] * RW, sy = L.sun[1] * RH + 50; // scintillement de la mer sous le soleil
       for (let i = 0; i < 260; i++) { const t = r(), y = sy + 12 + t * 70, x = sx + (r() - 0.5) * (30 + t * 260); bgg.fillStyle = 'rgba(255,240,200,' + (0.9 - t * 0.6) + ')'; bgg.fillRect(x, y, 4 + r() * 10, 1.5); } }
     stats.bgMs = performance.now() - t0;
+  }
+
+  // vagues (crêtes claires), moutons blancs et ressac : sprites posés sur la mer (1 unité = 10 cm), triés avec le décor
+  function seaSprites(sea, L, r) {
+    const out = [], night = L.phase === 'night' ? 0.35 : L.phase === 'dusk' ? 0.7 : 1, sp = (pos, draw) => ({pos, h:1, px:10, bias:3, draw});
+    for (let i = 0; i < sea.waves; i++) {
+      const len = 25 + r() * 35 + sea.wind * 6, a = (0.25 + r() * 0.25) * night;
+      out.push(sp([-60 + r() * 200, -2.55, 76 + r() * r() * 300], (gg) => {
+        gg.strokeStyle = 'rgba(20,40,70,' + (a * 0.6).toFixed(2) + ')'; gg.lineWidth = 2; gg.beginPath(); gg.moveTo(-len / 2, 1.2); gg.quadraticCurveTo(0, -1.5, len / 2, 1.2); gg.stroke();
+        gg.strokeStyle = 'rgba(235,245,250,' + a.toFixed(2) + ')'; gg.lineWidth = 1.6; gg.beginPath(); gg.moveTo(-len / 2, 0); gg.quadraticCurveTo(0, -2.5, len / 2, 0); gg.stroke();
+      }));
+    }
+    for (let i = 0; i < sea.whitecaps; i++) { const w = 6 + r() * 8;
+      out.push(sp([-50 + r() * 180, -2.55, 76 + r() * r() * 220], (gg) => { gg.globalAlpha = 0.85 * night; ell(gg, 0, -0.6, w, 1.6, '#f6fafc'); ell(gg, w * 0.3, -1.4, w * 0.5, 1, '#ffffff'); gg.globalAlpha = 1; })); }
+    const rows = Math.round(sea.surf * 3); // ressac : rouleaux d'écume parallèles au rivage
+    for (let k = 0; k < rows; k++) for (let x = -70; x < 140; x += 4) { const ww = 22 + r() * 18, hh = 1.2 + sea.surf * 2.2;
+      out.push(sp([x + r() * 2, -2.54, 73.4 + k * (1.6 + sea.surf)], (gg) => { gg.globalAlpha = (0.9 - k * 0.2) * night; rrect(gg, -ww, -hh, 2 * ww, hh, hh / 2, '#f4f8fa'); gg.globalAlpha = 1; })); }
+    if (sea.glitter) for (let i = 0; i < 120; i++) { const w = 3 + r() * 6;
+      out.push(sp([-40 + r() * 160, -2.55, 76 + r() * r() * 260], (gg) => { gg.fillStyle = 'rgba(255,250,225,0.85)'; gg.fillRect(-w / 2, -0.3, w, 0.6); })); }
+    return out;
   }
 
   // gouttes de pluie : positions fixes qui défilent avec le temps réel
@@ -287,26 +342,34 @@ export function createScene(canvas) {
   function draw(minute) {
     const now = performance.now();
     const L = lightAt(day, weather, minute);
-    if (L.key !== bgKey) { renderBackground(L); bgKey = L.key; }
-    g.drawImage(bg, 0, 0);
+    g.setTransform(scale, 0, 0, scale, 0, 0);
+    if (L.key !== bgKey) { bgg.setTransform(scale, 0, 0, scale, 0, 0); renderBackground(L); bgKey = L.key; }
+    g.drawImage(bg, 0, 0, RW, RH);
+    rainNow = L.kind === 'rain';
+    if (twinkle.length) { // scintillement de la mer calme
+      g.fillStyle = '#fffbe6';
+      for (const [x, y, w, ph] of twinkle) { const a = Math.sin(now * 0.004 + ph); if (a > 0.55) { g.globalAlpha = (a - 0.55) * 2.2; g.fillRect(x - w, y, 2 * w, 1.2); } }
+      g.globalAlpha = 1;
+    }
     const spr = [camille_, SIGN, ...(standMode === 'open' ? standSpr : [])];
     // promeneurs d'ambiance (moitié moins sur un appareil lent)
     const nW = Math.min(walkers.length, stats.slow ? Math.ceil(L.walkers / 2) : L.walkers);
     for (let i = 0; i < nW; i++) {
       const w = walkers[i], d = w.v * minute, x = ((w.x0 + w.dir * d + 45) % 90 + 90) % 90 - 45;
-      w.spr.pos = [x, 0, w.lane]; w.spr.o.walk = Math.floor(d / 0.6) % 2 === 0; w.spr.o.umbrella = L.kind === 'rain' && i % 2 === 0; spr.push(w.spr);
+      w.spr.pos = [x, 0, avoidBox(x, w.lane, obstacle, w.lane < 7 ? -1 : 1)]; w.spr.o.walk = Math.floor(d / 0.6) % 2 === 0; spr.push(w.spr);
     }
     // clients de la chronologie
     const bubbles = [];
     for (const c of clients) {
       if (minute < c.arrive - 100 || minute > c.end + 100) continue;
       const p = clientPos(clients, c, minute); if (p.state === 'hidden') continue;
-      let s = people.get(c.id); if (!s) { s = personSprite_(rndPerson(rng(c.id * 101 + day), {})); people.set(c.id, s); }
-      s.pos = [p.x, 0, p.z]; s.o.walk = p.state !== 'queue' && p.step === 0; s.o.cup = p.cup; s.o.umbrella = L.kind === 'rain';
+      if (p.state !== 'queue') p.z = avoidBox(p.x, p.z, obstacle, -1); // les clients contournent le camion côté file
+      let s = people.get(c.id); if (!s) { s = personSprite_(rndPerson(rng(c.id * 101 + day), {}), c.id * 7 + day); people.set(c.id, s); }
+      s.pos = [p.x, 0, p.z]; s.o.walk = p.state !== 'queue' && p.step === 0; s.o.cup = p.cup;
       spr.push(s); if (p.bubble) bubbles.push([p, s.h, p.bubble]);
     }
     for (const s of extern) spr.push(s);
-    T.render(g, standMode === 'open' ? stand : folded, cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:spr});
+    T.render(g, (standMode === 'open' ? stand : folded).concat([...meshes]), cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:spr});
     const tint = tintAt(day, weather, minute);
     if (tint[3] > 0) { g.fillStyle = 'rgba(' + tint.slice(0, 3).map(Math.round).join(',') + ',' + tint[3].toFixed(3) + ')'; g.fillRect(0, 0, RW, RH); }
     if (L.lamps) glows();
@@ -328,7 +391,8 @@ export function createScene(canvas) {
   }
 
   setDay(SUNNY, 0, 1);
-  return {setDay, setTimeline, draw, sprites:{add:(s) => extern.add(s), remove:(s) => extern.delete(s)},
+  return {setDay, setTimeline, draw, resize, project:(pt) => T.project(pt, cam), camF:cam.f, camPos:CAMERA.pos, get raining() { return rainNow; }, get sunny() { return shadowOn; },
+    meshes:{add:(m) => meshes.add(m), remove:(m) => meshes.delete(m)}, sprites:{add:(s) => extern.add(s), remove:(s) => extern.delete(s)},
     overlays:{add:(f, top) => (top ? tops : overlays).add(f), remove:(f) => { overlays.delete(f); tops.delete(f); }},
-    bubbles:{add:(pt, text) => said.push([pt, text])}, setStandMode, camille:camille_, stats};
+    bubbles:{add:(pt, text) => said.push([pt, text])}, setStandMode, setObstacle:(box) => { obstacle = box || null; }, camille:camille_, stats};
 }
