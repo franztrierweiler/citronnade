@@ -9,15 +9,22 @@ Inspiré du programme « Citronnade » publié dans la revue Hebdogiciel en 1985
 
 ## État du dépôt
 
-Squelette posé : JavaScript sans bibliothèque ni build, modules ES chargés par `index.html`, tests avec `node --test`.
+V1 jouable : un été complet dans le navigateur (JavaScript sans bibliothèque ni build, modules ES chargés par `index.html`), tests avec `node --test`, aucune dépendance npm.
 
-- `src/sim/` : simulation (sans DOM, testée) ; `src/engine/` : moteurs de rendu copiés de `cdc/maquettes/` (scripts classiques) ; `src/main.js` : point d'entrée.
-- `test/` : tests `*.test.js` important `../src/sim/<module>.js`.
-- `cdc/` : cahier des charges et maquettes.
+## Architecture
+
+- `src/sim/` : règles du jeu, pures et testées sous Node (météo, demande, stocks, journée minute par minute `day.js`, état de la partie `game.js`, conseil `advisor.js`, profils automatiques `strategies.js`).
+- `src/flow.js` : enchaînement d'une journée sur l'état (matin, prix changé en cours de journée, barre de suivi, soir) ; `src/clock.js` : horloge de jeu (5 minutes par journée, pas de temps plafonné).
+- `src/render/` : scène 3D de la digue (`scene.js`, `stands.js`) et animations (`anims.js`, `anims-art.js`), qui lisent la chronologie calculée d'avance par `simulateDay`.
+- `src/ui/` : interface DOM (barre de suivi et ardoise, téléphone, panneaux du soir, bilan, magazine) ; `src/save.js` : `localStorage` ; `src/audio.js` : bruitages Web Audio.
+- `src/main.js` : boucle de jeu (phases de la journée, pause, avance rapide, parcours rapide).
+- `src/engine/` : moteurs de rendu copiés de `cdc/maquettes/` (scripts classiques, globaux lus seulement dans `createScene`).
+- `test/` : tests `*.test.js` ; `tools/simulate-summer.js` : équilibrage par profils ; `cdc/` : cahier des charges et maquettes.
 
 ## Commandes
 
 - `npm test` : tous les tests.
 - `node --test test/<fichier>.test.js` : un seul fichier de test.
-- Ouvrir `index.html` (ou `python -m http.server` si le navigateur bloque les modules en `file://`).
-- `node tools/simulate-summer.js` : simulation d'un été complet (à venir).
+- `python -m http.server 8000` à la racine, puis ouvrir `http://localhost:8000/index.html` (les modules ES ne se chargent pas en `file://`).
+- `index.html?parcours=1` : bouton « Parcours rapide » sur l'écran titre (62 jours de 10 s, profil expert, sans sauvegarde) ; `?seed=N` : graine d'une partie neuve.
+- `node tools/simulate-summer.js` : étés simulés par profil de joueur (équilibrage).

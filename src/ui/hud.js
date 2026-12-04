@@ -96,7 +96,7 @@ export const stockAt = (state, timeline, minute) => replay(state, timeline, minu
 
 /**
  * Chiffres de la journée jusqu'à la minute, pour la barre de suivi ; renvoie {report, stock, money}.
- * state = état du MATIN seulement (stock de la veille, commande pas encore remise à zéro, prix de vente du jour) ;
+ * state = état du MATIN seulement (stock de la veille, commande pas encore remise à zéro), avec le prix affiché (point mort) ;
  * report = rapport complet du jour (seuls day, remarques et pertes en sont repris) ; coûts et point mort calculés en direct.
  */
 export function liveDay(state, report, timeline, minute) {
@@ -106,7 +106,7 @@ export function liveDay(state, report, timeline, minute) {
   for (const e of timeline) {
     if (e.t > minute) break;
     if (e.type === 'buy') {
-      const amount = e.qty * price;
+      const amount = e.qty * (e.price ?? price); // prix de la vente (changé en cours de journée)
       revenue += amount; glasses += e.qty; fees += amount * FEE_RATE[e.pay]; payments[e.pay] += amount;
       if (e.t > minute - 60) lastHour += e.qty;
     } else if (e.type === 'tip') tips += e.qty;

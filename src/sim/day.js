@@ -63,10 +63,16 @@ export function iceForSale(iceKg, qty, frigo) {
   return { iced: true, kg: Math.min(iceKg, perGlass * qty) };
 }
 
-/** @returns {{stock, money:number, reputation:number, report:DayReport, timeline:TimelineEvent[]}} */
+/**
+ * opts = {deliveryMinute, priceSchedule?:[{t, price}]} : prix en vigueur à partir de la minute t (triés par t) ;
+ * sans calendrier, state.price toute la journée. Les ventes portent leur prix (buy.price).
+ * @returns {{stock, money:number, reputation:number, report:DayReport, timeline:TimelineEvent[]}}
+ */
 export function simulateDay(state, opts) {
   const rng = createRng(state.seed * 1000 + state.day);
-  const { day, price, equipment: eq } = state;
+  const { day, equipment: eq } = state;
+  const schedule = opts.priceSchedule ?? [];
+  let price = state.price;
   const slots = state.weather[day - 1].slots;
   const month = dateOfDay(day).month;
   const frigo = eq.stand === 5;
@@ -103,7 +109,7 @@ export function simulateDay(state, opts) {
     } else count.lukewarm++;
     ready.splice(0, qty);
     const pay = payMethod(rng, eq);
-    timeline.push({ t, type: 'buy', clientId: c.id, foreign: c.foreign, qty, pay });
+    timeline.push({ t, type: 'buy', clientId: c.id, foreign: c.foreign, qty, pay, price });
     sold += qty;
     perHour[Math.floor(t / 60)] += qty;
     revenue += qty * price;
@@ -118,6 +124,7 @@ export function simulateDay(state, opts) {
   };
 
   for (let t = 0; t < DAY_MINUTES; t++) {
+    for (const p of schedule) if (p.t === t) price = p.price;
     const slotIndex = Math.floor(t / SLOT_MINUTES);
     const slot = slots[slotIndex];
     // Livraison avant la fonte : la glace livrée en début de tranche fond dès cette tranche

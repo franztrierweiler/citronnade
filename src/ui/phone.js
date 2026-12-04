@@ -49,8 +49,10 @@ export function createPhone(root) {
   return {
     el: wrap,
     message(from, lines) { add(from, lines); },
-    /** Liste du soir (16 h 30) : items = eveningChecklist(...) ; ouvre le téléphone (mise à jour sans rouvrir une fois repliée). */
-    checklist(items) {
+    /** Liste du soir (16 h 30) : items = eveningChecklist(...) ; ouvre le téléphone (mise à jour sans rouvrir une fois repliée).
+     *  fresh : nouvelle soirée, liste dépliée et téléphone ouvert. */
+    checklist(items, fresh = false) {
+      if (fresh) { folded = false; delete list.dataset.foldable; }
       lastItems = items;
       drawList();
       if (!folded) open(true);

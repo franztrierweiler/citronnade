@@ -18,7 +18,7 @@ import { DAYS } from './calendar.js';
  *   wasted:{glasses:number, lemonsKg:number, iceKg:number, luxe:number}, reputationEnd:number,
  *   remarks:{kind:'compliment'|'reproche', text:string}[], deliveryMinute:number, perHour:number[]}} DayReport */
 /** @typedef {{t:number, type:'arrive'|'buy'|'leave'|'press'|'waste'|'delivery'|'tip'|'ask', clientId?:number, foreign?:boolean,
- *   qty?:number, pay?:'cash'|'card'|'phone', reason?:'price'|'stock'|'wait'}} TimelineEvent   // t = minutes depuis 9 h (0..720) */
+ *   qty?:number, pay?:'cash'|'card'|'phone', price?:number, reason?:'price'|'stock'|'wait'}} TimelineEvent   // t = minutes depuis 9 h (0..720) ; price : prix de la vente */
 /** @typedef {{version:2, seed:number, day:number, money:number, reputation:number, price:number, prepareTarget:number, slate:boolean,
  *   stock:Stock, order:Order, equipment:Equipment, pending:string[], ads:Ad[], equipmentValue:number, gifts:number,
  *   weather:DayWeather[], history:DayReport[], messages:{day:number, from:string, text:string}[], over:null|'bankrupt'|'finished'}} GameState */

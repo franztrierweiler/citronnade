@@ -222,3 +222,13 @@ test('franzLines : 3 lignes au plus', () => {
   assert.deepEqual(franzLines(['a', 'b', 'c', 'd']), ['a', 'b', 'c']);
   assert.deepEqual(franzLines(['a']), ['a']);
 });
+test('liveDay : recette au prix de chaque vente (prix changé en cours de journée)', async () => {
+  const { initialState } = await import('../src/sim/game.js');
+  const { simulateDay } = await import('../src/sim/day.js');
+  const hot = { slots: [{ temp: 28, rain: false }, { temp: 31, rain: false }, { temp: 27, rain: false }], bulletin: null };
+  const s = { ...initialState(5), day: 6, slate: true, weather: Array(62).fill(hot), stock: { lemons: [{ kg: 20, day: 6 }], sugarKg: 10, iceKg: 20, cups: 1000, luxe: 0 } };
+  const { report, timeline } = simulateDay(s, { deliveryMinute: 0, priceSchedule: [{ t: 300, price: 2.5 }] });
+  const end = liveDay({ ...s, price: 2.5 }, report, timeline, 720);
+  assert.equal(end.report.revenue, report.revenue);
+  assert.equal(end.report.fees, report.fees);
+});

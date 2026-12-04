@@ -1,150 +1,309 @@
-// Démonstration temporaire de la scène (remplacée par la boucle de jeu, tâche 16).
-// Paramètres d'adresse : ?h=21.5 (heure figée), &stand=0..5, &day=1..62, &w=sun|cloud|rain, &fps=1 (mesures), &bench=1 (banc d'essai), &clients=0 (sans file).
-// Animations : &seed=N (journée simulée par le moteur, avec ses animations), &anim=N (force l'animation N et fige l'heure sur elle),
-// &at=M (minute dans l'animation forcée), &order=0 (rien commandé la veille).
-// Interface : ?ui=bar|dashboard|evening|phone|report|flip|bankrupt|end|title|portrait (voir uiDemo en bas du fichier).
+// Boucle de jeu : titre → matin → journée → 16 h 30 liste du soir → 17 h soirée (temps en pause) → vente jusqu'à 21 h
+// → nuit (stand plié) → bilan → faillite éventuelle → sauvegarde → bascule de date ; après le 31 août, magazine et record.
+// Parcours rapide : ?parcours=1 (bouton sur l'écran titre), &depuis=N pour n'en voir que la fin. Partie neuve : ?seed=N impose la graine.
+// Règles dans src/sim/ ; enchaînement d'une journée dans src/flow.js ; horloge dans src/clock.js.
 import { createScene } from './render/scene.js';
 import { createAnims } from './render/anims.js';
-import { initialState } from './sim/game.js';
-import { simulateDay } from './sim/day.js';
+import { initialState, newSummer, finalScore, placeOrder } from './sim/game.js';
+import { adviseOrder, eveningChecklist, orderReminderDue } from './sim/advisor.js';
+import { PROFILES } from './sim/strategies.js';
 import { createRng } from './sim/rng.js';
+import { DAYS } from './sim/calendar.js';
+import { saveGame, loadGame, loadDay, loadRecord, saveRecord, importGame } from './save.js';
+import { createHud } from './ui/hud.js';
+import { createPhone } from './ui/phone.js';
+import * as P from './ui/panels.js';
+import { createAudio } from './audio.js';
+import { step, nightEnd, TIMES } from './clock.js';
+import { openDay, repriceDay, closeDay, liveView, planState } from './flow.js';
 
 const q = new URLSearchParams(location.search), ui = document.getElementById('ui');
-const showError = (msg) => { const p = document.createElement('pre'); p.style.cssText = 'color:#f55;background:#000c;margin:0;padding:4px'; p.textContent = msg; ui.appendChild(p); };
+const showError = (msg) => { const p = document.createElement('pre'); p.className = 'error'; p.textContent = msg; ui.appendChild(p); };
 addEventListener('error', (e) => showError(String(e.message)));
 addEventListener('unhandledrejection', (e) => showError(String(e.reason)));
 
-const SLOTS = {sun:{temp:28, rain:false}, cloud:{temp:18, rain:false}, rain:{temp:17, rain:true}};
-const slot = SLOTS[q.get('w')] || SLOTS.sun;
-let weather = {slots:[slot, slot, slot]};
-const UI_HOUR = {bar:16.08, dashboard:16.08, evening:17.1, phone:17.75, report:21.2, flip:21.5, bankrupt:21.2, end:16, title:11, portrait:12};
-let fixed = q.has('h') ? (Number(q.get('h')) - 9) * 60 : UI_HOUR[q.get('ui')] ? (UI_HOUR[q.get('ui')] - 9) * 60 : null;
-let day = Number(q.get('day')) || (q.has('ui') ? 8 : 1);
-const stand = Number(q.get('stand')) || 0;
-
-// chronologie factice de 20 clients : arrivées toutes les 3 minutes, service de 6 minutes, un sur cinq repart
-function fakeTimeline(m0) {
-  const ev = [], reasons = ['price', 'stock', 'wait']; let free = 0;
-  for (let i = 0; i < 20; i++) {
-    const t = m0 - 40 + i * 3; ev.push({t, type:'arrive', clientId:i + 1});
-    if (i % 5 === 4) ev.push({t:t + 3, type:'leave', clientId:i + 1, reason:reasons[(i / 5 | 0) % 3]});
-    else { free = Math.max(free, t) + 6; ev.push({t:free, type:'buy', clientId:i + 1, qty:1}); }
-  }
-  return ev.sort((a, b) => a.t - b.t);
-}
-
-// Situation qui remplit la condition de chaque animation forcée (?anim=N), et minute montrée par défaut.
-const SUN = (t) => ({temp:t, rain:false}), RAIN = {temp:16, rain:true};
-const SCEN = {
-  1:{at:3}, 2:{price:4, at:1}, 3:{hot:true, prepare:0, busy:true, at:1}, 4:{rep:90, at:3}, 5:{luxe:true, at:1}, 8:{price:4, at:1}, 9:{at:1}, 15:{day:40, at:3}, 20:{day:8, at:4},
-  21:{at:9}, 36:{at:31}, 39:{at:6}, 42:{bad:true, at:24}, 48:{at:10}, 61:{day:1, at:9}, 62:{hot:true, at:9}, 65:{at:9}, 66:{bad:true, at:9},
-  72:{at:9}, 73:{slots:[SUN(22), RAIN, RAIN], at:3}, 76:{hot:true, at:2}, 78:{at:12}, 80:{day:50, at:16}, 81:{day:20, at:3.5}, 100:{at:7},
-  103:{at:3}, 104:{at:2}, 106:{at:9}, 109:{at:4}, 110:{day:3, at:0.5}, 112:{stockOut:true, at:2}, 256:{day:1, at:9},
-};
+let storage = null; // localStorage bloqué (navigation privée, réglages) : les fonctions de save.js échouent proprement
+try { storage = globalThis.localStorage; } catch { storage = null; }
+const round2 = (x) => Math.round(x * 100) / 100;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const scene = createScene(document.getElementById('scene'));
-let anims = null, forced = null;
-if (q.has('anim') || q.has('seed')) {
-  const seed = Number(q.get('seed')) || 1, n = q.has('anim') ? Number(q.get('anim')) : undefined, sc = SCEN[n] || {};
-  if (!q.has('day')) day = sc.day || (n === undefined ? 1 : 2); // jour 2 par défaut : hors du scénario du jour 1
-  const base = initialState(seed);
-  const slots = sc.slots || (sc.hot ? [SUN(31), SUN(34), SUN(33)] : q.has('w') ? weather.slots : n !== undefined ? [SUN(25), SUN(27), SUN(26)] : base.weather[day - 1].slots);
-  base.weather[day - 1] = {...base.weather[day - 1], slots};
-  if (sc.bad) base.weather[day] = {...base.weather[day], slots:[RAIN, RAIN, SUN(19)]};
-  const history = Array.from({length:day - 1}, (_, i) => ({day:i + 1, glassesSold:30, deliveryMinute:0, reputationEnd:sc.rep || 60}));
-  const state = {...base, day, history, price:sc.price || 1.5, reputation:sc.rep || 60, slate:day > 1, prepareTarget:sc.prepare ?? 10,
-    stock:sc.stockOut ? {lemons:[{kg:0.4, day}], sugarKg:1, iceKg:1, cups:40, luxe:0} : {lemons:[{kg:20, day}], sugarKg:10, iceKg:10, cups:500, luxe:sc.luxe ? 30 : 0},
-    order:q.get('order') === '0' ? {lemonsKg:0, sugarKg:0, iceKg:0, cups100:0} : {lemonsKg:sc.stockOut ? 0 : 3, sugarKg:1, iceKg:4, cups100:1}, equipment:{...base.equipment, stand},
-    ads:sc.busy ? [{type:'avion', day, eff:1}, {type:'voiture', day, eff:1}] : []};
-  weather = base.weather[day - 1];
-  const {timeline} = simulateDay(state, {deliveryMinute:0});
-  scene.setDay(weather, stand, day);
-  anims = createAnims(scene, createRng(seed * 13 + 1));
-  if (n === 110) anims.plan(day, {...state, price:2}, null, timeline); // la veille du changement : ardoise à 2,00 €
-  const items = anims.plan(day, state, null, timeline, n);
-  if (n !== undefined) {
-    forced = items.find((i) => i.n === n);
-    if (!forced) showError(`animation ${n} non planifiée`);
-    else if (fixed === null) fixed = forced.t + (q.has('at') ? Number(q.get('at')) : sc.at ?? 2);
-  }
-} else {
-  scene.setDay(weather, stand, day);
-  scene.setTimeline(q.get('clients') === '0' ? [] : fakeTimeline(fixed ?? 300));
+let animRand = createRng(1); // tirages des animations, rejoués à l'identique pour un jour donné (replanification)
+const anims = createAnims(scene, () => animRand());
+const audio = createAudio();
+addEventListener('pointerdown', () => audio.unlock(), true);
+const hud = createHud(ui);
+const phone = createPhone(ui);
+
+// ---------- commandes : pause, avance rapide, son ; commande de rattrapage avant 18 h ----------
+const SPEAKER = '<path d="M-8-3h4l5-5v16l-5-5h-4z" fill="#fff"/>';
+const ctrl = document.createElement('div');
+ctrl.className = 'ctrl';
+ctrl.innerHTML = '<button type="button" class="pause" aria-label="Pause">II</button><button type="button" class="fast" aria-label="Avance rapide">×4</button>'
+  + '<button type="button" class="mute" aria-label="Couper le son"><svg class="ico" viewBox="-11 -14 22 26"></svg></button>';
+ui.appendChild(ctrl);
+const reorder = document.createElement('button');
+reorder.type = 'button'; reorder.className = 'btn reorder'; reorder.textContent = 'Commander avant 18 h'; reorder.hidden = true;
+ui.appendChild(reorder);
+
+let userPause = false, fast = false;
+const drawMute = () => {
+  ctrl.querySelector('.mute svg').innerHTML = SPEAKER + (audio.muted ? '<path d="M4-4l6 7M10-4l-6 7" stroke="#ff6b5a" stroke-width="2"/>'
+    : '<path d="M4-4q3 4 0 8M7-7q5 7 0 14" stroke="#fff" stroke-width="1.6" fill="none"/>');
+  ctrl.querySelector('.mute').classList.toggle('off', audio.muted);
+};
+drawMute();
+ctrl.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.matches('.pause')) { userPause = !userPause; b.textContent = userPause ? '▶' : 'II'; b.classList.toggle('on', userPause); }
+  if (b.matches('.fast')) { fast = !fast; b.classList.toggle('on', fast); }
+  if (b.matches('.mute')) { audio.setMuted(!audio.muted); drawMute(); }
+});
+
+// ---------- état de la boucle ----------
+let game = null;          // GameState de la partie en cours (ou du parcours rapide)
+let today = null;         // journée simulée : {morning, deliveryMinute, schedule, result}
+let prevReport = null;    // bilan de la veille (animations)
+let clock = { minute: 180, target: null, speed: 1, paused: false };
+let resolveClock = null, zoomWait = false, panelOpen = false, night = false, parcoursOn = false, hudKey = null;
+let flags = {}, panelSetOrder = null, warned = false;
+
+/** Fait tourner l'horloge jusqu'à la minute visée. */
+function runTo(target) {
+  clock = { ...clock, target: Math.max(clock.minute, target) };
+  return new Promise((r) => { resolveClock = r; });
 }
 
-const label = document.createElement('div'); label.style.cssText = 'position:absolute;left:8px;top:8px;font:14px monospace;background:#0008;padding:2px 6px'; ui.appendChild(label);
-label.hidden = q.has('ui');
-// ?bench=1 : 300 images dessinées d'affilée, temps moyen par image (horloge murale)
-if (q.has('bench')) {
-  const m0 = fixed ?? 300; scene.draw(m0); const w0 = Date.now();
-  for (let i = 0; i < 300; i++) scene.draw(m0 + (i % 30) / 10);
-  const p = document.createElement('div'); p.style.cssText = 'position:absolute;left:8px;top:30px;font:14px monospace;background:#000a;padding:2px 6px';
-  p.textContent = `banc : ${((Date.now() - w0) / 300).toFixed(2)} ms par image`; ui.appendChild(p);
+function save(state) {
+  if (parcoursOn) return; // le parcours rapide ne touche pas à la partie du joueur
+  if (!saveGame(storage, state) && !warned) { warned = true; P.saveWarning(ui); }
 }
-const t0 = performance.now();
+
+// Animations du jour, rejouées à l'identique (même tirage) après un changement de prix ;
+// les plans rapprochés déjà passés ne sont pas rejoués.
+function replan() {
+  animRand = createRng(game.seed * 13 + game.day);
+  anims.plan(game.day, planState(today, game), prevReport, today.result.timeline);
+  for (const it of anims.items) if (it.zoom && it.zoomAt <= clock.minute) it.zoomed = true;
+}
+
+function refreshHud(force) {
+  if (!today) return;
+  const k = Math.floor(clock.minute * 2);
+  if (!force && k === hudKey) return;
+  hudKey = k;
+  const l = liveView(today, game, clock.minute);
+  hud.update(l.state, l.report, clock.minute);
+}
+
+hud.onPriceStep((delta) => {
+  if (!today || parcoursOn || !game.slate || clock.minute >= TIMES.close) return;
+  const r = repriceDay(today, game, delta, clock.minute);
+  if (r.day === today) return;
+  today = r.day; game = r.state;
+  replan();
+  refreshHud(true);
+});
+hud.el.querySelector('.bar').addEventListener('click', () => { flags.checkedStock = true; });
+
+// ---------- image ----------
+let last = 0;
+document.addEventListener('visibilitychange', () => { last = 0; }); // retour d'arrière-plan : pas de bond
 function frame(now) {
-  // sans heure figée : de 9 h à 23 h en 60 secondes
-  const minute = fixed ?? ((now - t0) / 60000 * 840) % 840;
-  if (anims) anims.update(minute);
-  scene.draw(minute);
-  const h = 9 + minute / 60, s = scene.stats;
-  label.textContent = `jour ${day} · stand ${stand} · ${Math.floor(h)} h ${String(Math.floor((h % 1) * 60)).padStart(2, '0')}` + (forced ? ` · animation ${forced.n}` : '')
-    + (q.has('fps') ? ` · ${s.fps.toFixed(0)} img/s · ${s.drawMs.toFixed(1)} ms/image · décor ${s.bgMs.toFixed(0)} ms${s.slow ? ' · lent' : ''}` : '');
+  const dt = last ? now - last : 0;
+  last = now;
+  clock.speed = night ? 6 : fast ? 4 : 1;
+  clock.paused = userPause || zoomWait || panelOpen;
+  const prev = clock.minute;
+  clock = step(clock, dt);
+  if (today) {
+    const z = anims.update(clock.minute);
+    if (z && !zoomWait) { zoomWait = true; z.then(() => { zoomWait = false; }); }
+    if (today.result.timeline.some((e) => e.type === 'buy' && e.t > prev && e.t <= clock.minute)) audio.till();
+    refreshHud(false);
+  }
+  scene.draw(clock.minute);
+  if (clock.reached && resolveClock) { const r = resolveClock; resolveClock = null; clock = { ...clock, target: null }; r(); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
-// ?ui=… : démonstration des panneaux sur un état du jour 8 (&day, &money, &price, &stand, &low=1 stocks bas,
-// &slate=open boutons de l'ardoise, &apply=1 conseil repris, &tab=shop|ads, &buy=stand1 achat, &at=0.6 bascule figée, &profit=N, &nosave=1).
-async function uiDemo(kind) {
-  const H = await import('./ui/hud.js'), P = await import('./ui/panels.js'), T = await import('./ui/phone.js');
-  const G = await import('./sim/game.js'), A = await import('./sim/advisor.js');
-  const s0 = initialState(3), d = Number(q.get('day')) || 8, minute = fixed ?? 425;
-  let morning = {...s0, day:d, money:Number(q.get('money') ?? 64.2), price:Number(q.get('price') ?? 1.8), slate:true,
-    stock:q.has('low') ? {lemons:[{kg:0.4, day:d - 1}], sugarKg:0.3, iceKg:0, cups:60, luxe:0} : {lemons:[{kg:2.5, day:d - 1}], sugarKg:1.2, iceKg:3, cups:120, luxe:0},
-    order:q.has('low') ? {...G.ZERO_ORDER} : {lemonsKg:3, sugarKg:1, iceKg:5, cups100:1}, equipment:{...s0.equipment, stand, tpe:true, phone:true}};
-  const {report, timeline} = simulateDay(morning, {deliveryMinute:0});
-  const live = () => { const l = H.liveDay(morning, report, timeline, minute); return {state:{...morning, stock:l.stock, money:q.has('money') ? morning.money : l.money, order:{...G.ZERO_ORDER}}, report:l.report}; };
-  if (q.has('nosave')) P.saveWarning(ui);
-  if (kind === 'portrait') return document.getElementById('portrait').classList.add('force');
-  if (kind === 'title') return P.showTitle(ui, {profit:2340, title:'Commerçant prometteur'});
-  if (['bar', 'dashboard', 'phone', 'evening'].includes(kind)) {
-    const hud = H.createHud(ui);
-    const refresh = () => { const l = live(); hud.update(l.state, l.report, minute); };
-    hud.onPriceStep((delta) => { morning = G.stepPrice(morning, delta); refresh(); });
-    refresh();
-    if (kind === 'dashboard') hud.el.querySelector('.bar').click();
-    if (q.get('slate') === 'open') hud.el.querySelector('.slate-ctl').classList.add('open');
-    if (kind === 'phone') {
-      const phone = T.createPhone(ui), st = live().state;
-      phone.checklist(A.eveningChecklist(st, {heardBulletin:true, checkedStock:true}));
-      phone.message('M. Ranvel', ['Citrons à 2,90 € demain.', 'Commande avant 18 h !']);
-      phone.advice(A.adviseOrder(st), (order) => P.notice(ui, `Quantités reprises : ${order.lemonsKg} kg de citrons`));
-      phone.vibrate();
-    }
-    if (kind === 'evening') {
-      const r = await P.showEvening(ui, live().state, {onReady:({setOrder}) => {
-        if (q.has('apply')) ui.querySelector('.evening .apply').click();
-        if (q.has('tab')) ui.querySelector(`.tabs [data-tab="${q.get('tab')}"]`).click();
-        for (const id of q.getAll('buy')) ui.querySelector(`.shop [data-id="${id}"] .pick`)?.click();
-      }});
-      P.notice(ui, `Validé : il reste ${H.euros(r.state.money)}`);
-    }
-    return;
+// ---------- soirée ----------
+const ordered = (o) => o.lemonsKg + o.sugarKg + o.iceKg + o.cups100 > 0;
+// Dépense du soir faite sur la vue en direct (recette du jour comprise), reportée sur l'état de la partie
+// (endDay ajoute ensuite la recette de toute la journée).
+const spend = (view, after) => ({ ...after, stock: game.stock, money: round2(game.money - (view.money - after.money)) });
+const checklist = (fresh) => phone.checklist(eveningChecklist(game, flags), fresh);
+
+async function evening() {
+  panelOpen = true;
+  flags.heardBulletin = true;
+  const view = liveView(today, game, clock.minute).state;
+  const r = await P.showEvening(ui, view, { onReady: ({ setOrder }) => {
+    panelSetOrder = setOrder;
+    phone.advice(adviseOrder(view), applyAdvice);
+  } });
+  panelSetOrder = null;
+  panelOpen = false;
+  game = spend(view, r.state);
+  flags.checkedStock = true;
+  flags.ordered = ordered(game.order);
+  flags.choseAd = r.ads.length > 0 || flags.choseAd;
+  checklist(false);
+  if (flags.ordered) reorder.hidden = true;
+  phone.el.querySelector('.close').click(); // la scène reste visible ; la liste et le conseil restent dans le téléphone
+}
+
+// Bouton du conseil de Franz : dans la soirée ouverte, il remplit la commande ; sinon il la passe (avant 18 h).
+function applyAdvice(order) {
+  if (panelSetOrder) return panelSetOrder(order);
+  if (clock.minute >= TIMES.orderClose) return P.notice(ui, 'Trop tard : le primeur ne prend plus de commande après 18 h');
+  const view = liveView(today, game, clock.minute).state;
+  const r = placeOrder(view, order);
+  if (!r.ok) return P.notice(ui, 'Pas assez d’argent pour cette commande');
+  game = spend(view, r.state);
+  flags.ordered = ordered(game.order);
+  checklist(false);
+  reorder.hidden = true;
+  P.notice(ui, 'Commande passée pour demain');
+}
+reorder.addEventListener('click', () => { if (!panelOpen && clock.minute < TIMES.orderClose) evening(); });
+
+// ---------- journée ----------
+function beginDay(state) {
+  const o = openDay(state);
+  today = o.day; game = o.state;
+  prevReport = game.history[game.history.length - 1] ?? null;
+  scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day);
+  clock = { ...clock, minute: 0, target: null };
+  replan();
+  refreshHud(true);
+  audio.jingle();
+  audio.ambience(true);
+}
+
+// Jour de repli après une faillite : un instantané quelques jours plus tôt, de la même partie.
+function previousSnapshot(state) {
+  for (let n = Math.max(1, state.day - 3); n >= 1; n--) {
+    const s = loadDay(storage, n);
+    if (!s || s.seed !== state.seed) continue;
+    try { return importGame(JSON.stringify(s)); } catch { /* instantané abîmé : jour d'avant */ }
   }
-  if (kind === 'report') return P.showReport(ui, report);
-  if (kind === 'flip') {
-    for (;;) {
-      const p = P.showDateFlip(ui, d, d + 1);
-      if (q.has('at')) for (const e of ui.querySelectorAll('.flip .cal-old, .flip .frrt')) { e.style.animationDelay = `-${q.get('at')}s`; e.style.animationPlayState = 'paused'; }
-      await p;
-    }
+  return null;
+}
+
+async function playDay() {
+  beginDay(game);
+  const final = game.day >= DAYS; // pas de lendemain : ni liste, ni soirée
+  flags = { heardBulletin: false, checkedStock: false, ordered: false, choseAd: false };
+  await runTo(TIMES.checklist);
+  if (!final) checklist(true);
+  await runTo(TIMES.evening);
+  if (!final) await evening();
+  await runTo(TIMES.reminder);
+  if (!final && orderReminderDue(clock.minute, flags.ordered)) { phone.vibrate(); reorder.hidden = false; }
+  await runTo(TIMES.orderClose);
+  reorder.hidden = true;
+  await runTo(TIMES.close);
+  night = true; // n° 100 : Camille plie le stand ; la nuit tombe
+  await runTo(nightEnd(game.day));
+  night = false;
+  audio.ambience(false);
+
+  const before = game.messages.length;
+  const c = closeDay(game, today.result);
+  panelOpen = true;
+  await P.showReport(ui, c.state.history[c.state.history.length - 1]);
+  for (const m of c.state.messages.slice(before)) phone.message(m.from, [m.text]);
+  if (c.bankrupt) {
+    const v = await P.showBankruptcy(ui, c.reasons);
+    game = (v === 'reload' && previousSnapshot(c.state)) || newSummer(c.state);
+    save(game);
+  } else if (c.state.over === 'finished') {
+    game = c.state;
+    save(game);
+    const score = finalScore(game), record = loadRecord(storage);
+    saveRecord(storage, score);
+    await P.showEnd(ui, score, record);
+    game = newSummer(game);
+    save(game);
+  } else {
+    game = c.state;
+    save(game);
+    await P.showDateFlip(ui, game.day - 1, game.day);
   }
-  if (kind === 'bankrupt') return P.notice(ui, await P.showBankruptcy(ui, ['Du stock perdu : verres pas frais, citrons abîmés, glace fondue', "Prix trop bas : le point mort n'était pas atteint"]));
-  if (kind === 'end') {
-    const profit = Number(q.get('profit') ?? 3890);
-    const score = G.finalScore({history:[{revenue:profit * 1.06, tips:0}], money:profit + 50, equipmentValue:0, gifts:0});
-    return P.showEnd(ui, score, {profit:2500});
+  panelOpen = false;
+}
+
+// ---------- parcours rapide : profil expert, 10 s par jour, sans sauvegarde ----------
+const PARCOURS_SCENE_MS = 7800; // + 2,2 s de bascule de date = 10 s par jour
+async function parcours(seed, from) {
+  parcoursOn = true;
+  let s = initialState(seed);
+  while (s.day < from) { // ?depuis=N : jours précédents calculés sans affichage (vérification de la fin)
+    const o = openDay(s);
+    const c = closeDay(PROFILES.expert(o.state), o.day.result);
+    if (c.bankrupt || c.state.over) break;
+    s = c.state;
+  }
+  P.notice(ui, 'Parcours rapide : 62 jours, 10 secondes chacun', 5000);
+  for (;;) {
+    beginDay(s);
+    runTo(TIMES.close);
+    await wait(PARCOURS_SCENE_MS); // début des animations du jour
+    clock = { ...clock, target: null };
+    resolveClock = null;
+    s = game;
+    if (s.day < DAYS) s = PROFILES.expert(s);
+    const c = closeDay(s, today.result);
+    s = c.state;
+    if (c.bankrupt || s.over) break;
+    await P.showDateFlip(ui, s.day - 1, s.day);
+  }
+  audio.ambience(false);
+  await P.showEnd(ui, finalScore(s), loadRecord(storage));
+  today = null; game = null; parcoursOn = false;
+}
+
+// ---------- démarrage ----------
+const seedParam = Number(q.get('seed'));
+const freshSeed = () => (Number.isInteger(seedParam) && seedParam > 0 ? seedParam : 1 + Math.floor(Math.random() * 1e6));
+
+// Partie sauvegardée valide et en cours, sinon nouvel été.
+function resumeOrNew() {
+  const saved = loadGame(storage);
+  if (saved) {
+    try {
+      const s = importGame(JSON.stringify(saved));
+      return s.over ? newSummer(s) : s;
+    } catch { /* partie illisible : nouvel été */ }
+  }
+  return initialState(freshSeed());
+}
+
+async function title() {
+  const p = P.showTitle(ui, loadRecord(storage));
+  let quick = false;
+  if (q.get('parcours') === '1') { // bouton réservé du parcours rapide
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn parcours-btn'; b.textContent = 'Parcours rapide';
+    b.addEventListener('click', () => { quick = true; });
+    ui.querySelector('.ov.title').appendChild(b);
+  }
+  await p;
+  return quick;
+}
+
+async function start() {
+  for (;;) {
+    if (await title()) { await parcours(freshSeed(), Math.min(DAYS, Math.max(1, Number(q.get('depuis')) || 1))); continue; }
+    game = resumeOrNew();
+    save(game);
+    for (;;) await playDay();
   }
 }
-if (q.has('ui')) uiDemo(q.get('ui'));
+
+// accès en lecture pour les vérifications (console, navigateur piloté)
+globalThis.citronnade = { get state() { return game; }, get today() { return today; }, get minute() { return clock.minute; } };
+start();

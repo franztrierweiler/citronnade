@@ -106,3 +106,21 @@ test('chaque client arrivé est servi ou perdu', () => {
     assert.equal(n('buy') + r.report.clientsLost, n('arrive'));
   }
 });
+test('prix changé en cours de journée : le passé est inchangé, les ventes suivent le prix en vigueur', () => {
+  const s = base({ weather: Array(62).fill(hot), price: 1.5, stock: { lemons: [{ kg: 20, day: 6 }], sugarKg: 10, iceKg: 20, cups: 1000, luxe: 0 } });
+  const t = 300;
+  const before = simulateDay(s, { deliveryMinute: 0 });
+  const after = simulateDay(s, { deliveryMinute: 0, priceSchedule: [{ t, price: 2.5 }] });
+  const head = (r) => r.timeline.filter((e) => e.t < t);
+  assert.deepEqual(head(after), head(before));
+  const buys = after.timeline.filter((e) => e.type === 'buy');
+  assert.ok(buys.some((e) => e.t >= t));
+  for (const e of buys) assert.equal(e.price, e.t < t ? 1.5 : 2.5);
+  const revenue = Math.round(buys.reduce((x, e) => x + e.qty * e.price, 0) * 100) / 100;
+  assert.equal(after.report.revenue, revenue);
+  assert.notDeepEqual(after.report, before.report);
+});
+test('sans calendrier de prix : identique au prix du matin', () => {
+  const s = base({ weather: Array(62).fill(hot) });
+  assert.deepEqual(simulateDay(s, { deliveryMinute: 0, priceSchedule: [] }), simulateDay(s, { deliveryMinute: 0 }));
+});
