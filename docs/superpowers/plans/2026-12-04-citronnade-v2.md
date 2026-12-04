@@ -426,6 +426,38 @@ Décisions :
 
 ## Vague C — équilibre, version, relecture
 
+### Task C0 : explications complètes au début du jeu
+
+**Files :** Modify `src/ui/tour.js`, `src/main.js`, `style.css` ; Test `test/tour.test.js`.
+
+Demande de l'utilisateur (4 décembre 2026) : au début du jeu, présenter les bandeaux et toutes les commandes, pour apprendre. Aujourd'hui, `TOUR` (13 étapes, jour 1) ne couvre que le bandeau d'état et la barre de suivi repliée.
+
+Décisions :
+- **Jour 1, matin** : l'horloge est arrêtée, un toucher passe à l'étape suivante. Une bulle pointe chaque élément, dans cet ordre :
+  1. le bandeau d'état ;
+  2. la barre de suivi repliée et sa jauge du palier ;
+  3. le bouton de dépliage, puis, barre dépliée, les boutons Carnet et Business Intelligence ;
+  4. l'ardoise et le changement de prix ;
+  5. les boutons pause, ×4 et son ;
+  6. le bouton drone ;
+  7. le téléphone ;
+  8. le bouton « Commander avant 18 h » ;
+  9. le « ? ».
+- **Jour 1, premier soir** (panneau du soir) : une seconde série présente le bulletin et ses quatre indices, la commande (+ et −), le bouton de l'oncle Franz qui reporte ses quantités, le catalogue d'équipements, la publicité et la case Jour spécial.
+- Une étape dont la cible est absente ou cachée est sautée.
+- Chaque texte tient en 2 lignes de 42 caractères au plus.
+- Le « ? » rejoue la série du moment (journée ou soir).
+- Rien dans le parcours rapide.
+
+- [ ] **Step 1 : tests** — `test/tour.test.js` :
+  - `chaque commande présentée` : les sélecteurs des deux séries couvrent la liste ci-dessus ;
+  - `textes courts` ;
+  - `cible absente sautée` : fonction pure `nextStep(steps, i, exists)`.
+- [ ] **Step 2 :** lancer le test ; échec attendu.
+- [ ] **Step 3 :** écrire le code ; captures par CDP de chaque étape d'une nouvelle partie.
+- [ ] **Step 4 :** lancer `npm test`.
+- [ ] **Step 5 :** commit « Explications complètes du premier jour ».
+
 ### Task C1 : calage de l'équilibre
 
 **Files :** Modify `src/sim/events.js` (effets), `src/sim/challenges.js` (seuils), `src/sim/strategies.js` (le profil expert choisit un Jour spécial par semaine, le jour le plus chaud annoncé), `tools/simulate-summer.js`.
