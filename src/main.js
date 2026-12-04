@@ -89,12 +89,19 @@ function stepToasts(now) {
 const until = (cond) => new Promise((r) => { const t = () => (cond() ? r() : setTimeout(t, 50)); t(); });
 
 // ---------- explications du jour 1 : bandeau d'état et symboles de la barre ; « ? » pour les revoir ----------
-const tour = createTour(ui);
+const tour = createTour(ui, {
+  phone: () => { if (phone.isOpen) return () => {}; phone.open(); return () => phone.close(); },
+  suggest: () => { // bulle d'exemple près de Camille, le temps de l'étape
+    if (!suggestEl.hidden || !placeSuggest()) return () => {};
+    suggestEl.textContent = 'Bientôt plus de gobelets : commande !'; suggestEl.hidden = false;
+    return () => { suggestEl.hidden = true; };
+  },
+});
 const helpBtn = document.createElement('button');
 helpBtn.type = 'button'; helpBtn.className = 'help-btn'; helpBtn.textContent = '?'; helpBtn.setAttribute('aria-label', 'Explications');
 helpBtn.hidden = true; // seulement pendant une journée du joueur (ni écran titre, ni parcours rapide)
 hud.el.appendChild(helpBtn);
-helpBtn.addEventListener('click', () => { if (today) { refreshHud(true); tour.start(); } });
+helpBtn.addEventListener('click', () => { if (today) { refreshHud(true); tour.start('day'); } });
 
 // ---------- B2 : carnet et Business Intelligence (barre dépliée), horloge arrêtée pendant ces panneaux ;
 // bruitages de la journée ; messages du soir de l'oncle Franz (défis réussis, commentaire d'un graphe) ----------
@@ -425,6 +432,7 @@ async function evening(intro = false) {
   const r = await P.showEvening(ui, view, { news: eveningNews(game.seed, game.day).line, onReady: ({ setOrder }) => {
     panelSetOrder = setOrder;
     if (pending) setOrder(pending);
+    eveningHelp(); // « ? » du soir ; premier soir : explications d'office
   } });
   panelSetOrder = null;
   game = spend(view, r.state);
@@ -438,6 +446,17 @@ async function evening(intro = false) {
   panelOpen = false;
   ackOrder();
   announceSpecial(r.special);
+}
+// « ? » de la soirée : rejoue la série du soir ; le premier soir (aide « explications »), elle démarre d'elle-même.
+function eveningHelp() {
+  if (parcoursOn) return;
+  const sheet = ui.querySelector('.ov.evening .sheet');
+  if (!sheet) return;
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'help-btn ev-help'; b.textContent = '?'; b.setAttribute('aria-label', 'Explications');
+  b.addEventListener('click', () => tour.start('evening'));
+  sheet.appendChild(b);
+  if (tourDue(game.day, parcoursOn)) tour.start('evening');
 }
 // Accusé de réception du primeur (bandeau dès la fermeture du panneau).
 function ackOrder() {
@@ -490,7 +509,7 @@ async function playDay() {
   beginDay(game);
   const final = game.day >= DAYS; // pas de lendemain : ni liste, ni soirée
   flags = { heardBulletin: false, checkedStock: false, ordered: false, choseAd: false, validated: false };
-  if (tourDue(game.day, parcoursOn)) { await runTo(2); refreshHud(true); await tour.start(); }
+  if (tourDue(game.day, parcoursOn)) { await runTo(2); refreshHud(true); await tour.start('day'); }
   await runTo(TIMES.checklist - 30);
   if (!final) postNews();
   await runTo(TIMES.checklist);

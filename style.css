@@ -279,7 +279,13 @@ html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family
 .bar.open ~ .help-btn { display: none; }
 .help-btn { position: absolute; right: 0.6em; top: 2.75em; width: 1.7em; height: 1.7em; border-radius: 50%; border: 2px solid var(--gold);
   background: var(--panel); color: var(--gold); font-weight: 800; line-height: 1; padding: 0; }
-.tour { position: absolute; z-index: 5; max-width: 17em; padding: 0.6em 0.9em; border-radius: 0.7em; background: var(--paper); color: #2a2a2a;
+.evening .sheet { position: relative; }
+.evening header { padding-right: 2.4em; }
+.help-btn.ev-help { right: 0.8em; top: 0.7em; }
+.tour-veil { position: absolute; inset: 0; z-index: 7; }
+.tour-hl { outline: 3px solid var(--gold); outline-offset: 2px; }
+.tour.up::before { top: auto; bottom: -0.65em; border-top: 0.6em solid var(--gold); border-bottom: 0; }
+.tour { position: absolute; z-index: 8; max-width: 17em; padding: 0.6em 0.9em; border-radius: 0.7em; background: var(--paper); color: #2a2a2a;
   border: 2px solid var(--gold); box-shadow: 0 0.2em 0.8em #000a; cursor: pointer; }
 .tour::before { content: ''; position: absolute; top: -0.65em; left: calc(var(--arrow, 2em) - 0.6em); border: 0.6em solid transparent;
   border-top: 0; border-bottom-color: var(--gold); }
