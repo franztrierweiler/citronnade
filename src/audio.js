@@ -154,6 +154,24 @@ export function createAudio() {
     }
   }
 
+  // motos (n° 268) : grondement de plusieurs moteurs qui pétaradent, monte puis s'éloigne (2,6 s)
+  function motos() {
+    if (!playable()) return;
+    const t = ctx.currentTime + 0.01, dur = 2.6;
+    const lp = ctx.createBiquadFilter(), gain = ctx.createGain();
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(380, t); lp.frequency.linearRampToValueAtTime(760, t + dur * 0.45); lp.frequency.linearRampToValueAtTime(300, t + dur);
+    gain.gain.setValueAtTime(0.0001, t); gain.gain.exponentialRampToValueAtTime(0.09, t + 0.8); gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    lp.connect(gain).connect(master);
+    for (let i = 0; i < 4; i++) {
+      const o = ctx.createOscillator(), am = ctx.createGain(), lfo = ctx.createOscillator(), depth = ctx.createGain(), f = 46 + i * 9;
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 1.4, t + dur * 0.5); o.frequency.linearRampToValueAtTime(f * 1.1, t + dur);
+      am.gain.value = 0.5; lfo.frequency.value = 11 + i * 2.3; depth.gain.value = 0.35; // pétarade
+      lfo.connect(depth).connect(am.gain);
+      o.connect(am).connect(lp);
+      o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+    }
+  }
+
   // boucles (pluie, drone) : démarrent seulement si le son est actif, repartent à la remise du son
   const wantLoop = { rain: false, drone: false }, loops = {};
   const makeLoop = {
@@ -201,7 +219,7 @@ export function createAudio() {
     jingle,
     till,
     beep,
-    press, tpe, horn, cards, chalk, cheer,
+    press, tpe, horn, cards, chalk, cheer, motos,
     rain(on) { loop('rain', on); },
     drone(on) { loop('drone', on); },
     ambience(on) { ambOn = !!on; if (ambOn) startAmbience(); else stopAmbience(); },

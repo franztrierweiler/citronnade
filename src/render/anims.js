@@ -8,6 +8,8 @@ import { planGestures, gestureAt, planLunch } from './gestures.js';
 import { drawCamille, mealAt } from './camille.js';
 import { rainGear } from './people.js';
 import { pickPhrase, langOf } from './phrases.js';
+import { planRemarks, remarkWalker } from './remarks.js';
+import { planBikers, bikerPose } from './bikers.js';
 import { eventsOn } from '../sim/events.js';
 import { isSpecial, specialPrice } from '../sim/special.js';
 import { isGreyDay } from '../sim/grey.js';
@@ -49,7 +51,16 @@ const WHO_N = {scrooble:264, familles:265, morpion:266};
 export const MINI_WALK = 6; // minutes de jeu pour aller chez les voisins (ou revenir)
 
 // M. Ranvel (repliques.md § 10) : [réplique, réponse de Camille]
-const R_J1 = [['Ah, c\'est toi Camille qui as lancé ton commerce !', 'Commande avant 18 h, je livre à 9 h !'], 'D\'accord, merci !'];
+// jour 1 : il vient à pied, sans camion ni cagettes (rien à livrer), se présenter et raconter son métier
+const R_J1 = [
+  {who:'v', text:'Bonjour ! Je suis M. Ranvel, le primeur de Villers.'},
+  {who:'v', text:'Ah, c\'est toi Camille qui as lancé ton commerce !'},
+  {who:'c', text:'Bonjour M. Ranvel ! Vous vendez des citrons ?'},
+  {who:'v', text:'Chaque matin, je choisis les plus beaux citrons au marché.'},
+  {who:'v', text:'Puis je fais ma tournée en camion : épiceries, hôtels, casino…'},
+  {who:'v', text:'Commande avant 18 h, je livre à 9 h !'},
+  {who:'c', text:'D\'accord, merci ! À demain !'},
+];
 const R_LATE1 = ['Désolé pour le retard, mon camion a fait des siennes !', 'Pas grave, merci !'];
 const R_LATE2 = ['Encore en retard… Je t\'ai mis un citron de plus pour me faire pardonner.', 'Merci M. Ranvel !'];
 const R_RAIN = ['Avec cette pluie, tu vas avoir du mal aujourd\'hui… Courage !', 'Je vais attendre que ça se lève.'];
@@ -136,7 +147,7 @@ export function ranvelLines(seed, infos) {
   let lates = 0, k = 0, spare = 0;
   return infos.map((info, i) => {
     const day = i + 1, one = ([s, reply], situation) => ({say:[s], reply, situation});
-    if (day === 1) return {say:[...R_J1[0]], reply:R_J1[1], situation:'j1'};
+    if (day === 1) return {say:R_J1.filter((st) => st.who === 'v').map((st) => st.text), reply:R_J1[R_J1.length - 1].text, steps:R_J1, situation:'j1'};
     if (info.late) return one(++lates === 1 ? R_LATE1 : R_LATE2, 'late');
     if (R_CAL[day]) return one(R_CAL[day], 'calendar');
     if (info.stand === 'tri') return one(R_TRI, 'tri');
@@ -184,7 +195,7 @@ const badDay = (w) => !!w && w.slots.some((s) => s.rain || s.temp < 18);
 const sunsetMinute = (day) => Math.round((sunsetHour(day) - 9) * 60);
 
 // Dialogue d'un visiteur : arrivée à pied (VISIT minutes), répliques de BUB minutes, départ.
-export const VISIT = 8;
+export const VISIT = 12; // environ 0,8 m/s : on marche sans se presser
 // n° 72 : M. Ranvel descend du camion garé, porte les cagettes jusqu'au stand, parle, puis remonte (minutes de jeu)
 export const RANVEL_WALK = 3;
 export const ranvelStay = (lines) => 2 * RANVEL_WALK + BUB * (lines + 1) + 1;
@@ -222,10 +233,11 @@ export function planDay(day, state, report, timeline, ctx) {
   const reserve = (t, dur) => { for (let k = 0; k < 20; k++) { const c = busy.find(([a, b]) => t < b && t + dur > a); if (!c) break; t = c[1] + 1; } busy.push([t, t + dur]); return t; };
   const visit = (n, kind, t, steps, extra = {}) => { const dur = dialogueDur(steps); return add({n, kind, t:reserve(t, dur), dur, steps, ...extra}); };
 
-  // jour 1 : arrivée en skate, policier vers 10 h, maire vers 14 h (ardoise)
+  // jour 1 : arrivée en skate, M. Ranvel à pied (n° 72 sans camion), policier vers 10 h, maire vers 14 h (ardoise)
   const first = day === 1;
   if (first) {
     add({n:256, kind:'skate', t:0, dur:10});
+    visit(72, 'ranvel', 12, R_J1);
     visit(256, 'police', 60, [{who:'v', text:TX.police[0]}, {who:'c', text:TX.police[1]}, {who:'v', text:TX.police[2]}]);
     visit(256, 'maire', 300, [{who:'v', text:TX.maire[0]}, {who:'v', text:TX.maire[1]}, {who:'c', text:TX.maire[2]}, {zoom:true}, {who:'v', text:TX.maire[3]}],
       {zoom:true, zoomAt:300 + VISIT + 3 * BUB, text:priceText(state.price)});
@@ -235,7 +247,7 @@ export function planDay(day, state, report, timeline, ctx) {
 
   // n° 72 : livraison de M. Ranvel, une réplique différente chaque jour
   const delivery = timeline.find((e) => e.type === 'delivery');
-  const tR = first ? 10 : delivery ? delivery.t : 0;
+  const tR = delivery ? delivery.t : 0;
   // niveau du stand de chaque jour, gardé par ctx (inconnu des jours précédant un rechargement)
   ctx.stands = ctx.stands || new Map(); ctx.stands.set(day, state.equipment?.stand ?? 0);
   const standInfo = (d) => { const a = ctx.stands.get(d - 1), b = ctx.stands.get(d); return a === undefined || b === undefined || b <= a ? null : b === 5 ? 'tri' : 'new'; };
@@ -246,16 +258,18 @@ export function planDay(day, state, report, timeline, ctx) {
     infos.push({late, rain:w.some((s) => s.rain), hot:Math.max(...w.map((s) => s.temp)) >= 30, order:d === day ? orderToday : null, stand:standInfo(d)});
   }
   const sub = substituteDay(state.seed, day); // n° 209 : la camionnette du grossiste et son livreur remplacent M. Ranvel
-  const line = sub ? {say:[TX.sub], reply:TX.subReply} : ranvelLines(state.seed, infos)[day - 1];
-  const stay = ranvelStay(line.say.length);
-  const r72 = add({n:72, t:tR, dur:TRUCK.tIn + stay + TRUCK.tOut, stay, say:line.say, reply:line.reply, ice:first, crates:first || orderToday !== 'none',
-    by:sub ? 'grossiste' : 'ranvel'});
+  if (!first) { // le jour 1, il est venu à pied (plus haut)
+    const line = sub ? {say:[TX.sub], reply:TX.subReply} : ranvelLines(state.seed, infos)[day - 1];
+    const stay = ranvelStay(line.say.length);
+    const r72 = add({n:72, t:tR, dur:TRUCK.tIn + stay + TRUCK.tOut, stay, say:line.say, reply:line.reply, crates:orderToday !== 'none',
+      by:sub ? 'grossiste' : 'ranvel'});
+    // n° 109 : glace livrée
+    if (state.order?.iceKg > 0 && ambient(109)) add({n:109, t:r72.t + TRUCK.tIn + stay - RANVEL_WALK, dur:12});
+  }
   // n° 72 bis : livraison express, même trajet ; cagettes posées à la minute où le stock arrive
   const xp = timeline.find((e) => e.type === 'express');
   if (xp) { const xs = ranvelStay(1); add({n:72, express:true, t:Math.max(0, xp.t - TRUCK.tIn - RANVEL_WALK), dur:TRUCK.tIn + xs + TRUCK.tOut, stay:xs,
     say:['Livraison express ! Ça fait 10 € de plus.'], reply:'Merci, vous me sauvez !', ice:xp.order.iceKg > 0, crates:true, by:'ranvel'}); }
-  // n° 109 : glace livrée (le jour 1, M. Ranvel offre 3 kg)
-  if ((first || state.order?.iceKg > 0) && ambient(109)) add({n:109, t:r72.t + TRUCK.tIn + stay - RANVEL_WALK, dur:12});
 
   // ouverture : cabines (78), pyramide de verres (106)
   const open = first ? 12 : 0;
@@ -272,7 +286,7 @@ export function planDay(day, state, report, timeline, ctx) {
   if (!slots[hottest].rain && slots[hottest].temp >= 30 && ambient(62))
     visit(62, 'mamie', hottest * 240 + pick(30, 150), [{who:'v', text:TX.gouter}, {who:'v', text:TX.cap}, {who:'c', text:TX.thxMamie}]);
   // passants : enfant au ballon (21), chien (36), mouettes (39), hors pluie
-  for (const n of [21, 36, 39]) { const t = pick(60, 600); if (!rainAt(t) && ambient(n)) add({n, t, dur:n === 39 ? 25 : 36}); }
+  for (const n of [21, 36, 39]) { const t = pick(60, 600); if (!rainAt(t) && ambient(n)) add({n, t, dur:n === 39 ? 25 : 55}); }
 
   // queue vide (103) ; caisse de la fin de matinée (104)
   const queueAt = (t) => clients.filter((c) => c.arrive <= t && c.end > t).length;
@@ -391,6 +405,11 @@ export function planDay(day, state, report, timeline, ctx) {
     }
   }
   const annotated = timeline.map((e) => ((e.type === 'leave' || e.type === 'buy') && says.has(e.clientId) ? {...e, say:says.get(e.clientId)} : e));
+  // remarques des passants et des clients (remarks.js), planifiées en dernier avec leur propre générateur
+  items.push(...planRemarks(day, state, clients, new Set(used), rainAt));
+  const bk = planBikers(day, state); // n° 268 : les motards (bikers.js), un ou deux beaux jours de l'été
+  if (bk) { bk.t = reserve(bk.t, bk.dur); items.push(bk); }
+  items.sort((a, b) => a.t - b.t);
   return {items, timeline:annotated, lunch};
 }
 
@@ -427,6 +446,7 @@ export function createAnims(scene, rng) {
   let eve = false; // veille d'un Jour spécial annoncée : l'ardoise l'affiche jusqu'à la fin de la journée
   let gestures = [], phoneUntil = 0, meshes = [], obstacle = null, fixed = new Set(); // obstacle : emprise du camion ; fixed : sprites qui ne le contournent pas
   const people = new Map(); // apparence des visiteurs, par animation
+  let soundHook = null; // bruitage demandé par une animation (main.js : anims.onSound = (k) => audio[k]?.())
 
   function plan(d, state, report, timeline, force) {
     day = d; ctx.force = force;
@@ -484,9 +504,11 @@ export function createAnims(scene, rng) {
     if (k === 'banner') { extras.push(A.banner(BANNER_POS)); return; }
     if (it.n === 243) { if (m < BUB) say(camHead(), it.text, 'camille'); return; }
     if (k === 'vignette') { if (!miniInfo) vignetteNow = {kind:it.n, m}; return; } // pas pendant une partie
-    if (k === 'who') return whoSay(it, m);
+    if (k === 'who' || (k === 'remark' && it.clientId !== undefined)) return whoSay(it, m);
+    if (k === 'remark') return remarkSay(it, m);
+    if (k === 'bikers') return bikers(it, m);
     if (it.steps) { // visiteurs : grand-père, grand-mère, boulanger
-      const look = {papi:A.PAPI, mamie:A.MAMIE, lunch:A.MAMIE, baker:A.BAKER}[k];
+      const look = {papi:A.PAPI, mamie:A.MAMIE, lunch:A.MAMIE, baker:A.BAKER, ranvel:A.RANVEL}[k];
       visitor(it, m, actor(it, () => A.personSprite(look, k)), it.steps);
       return;
     }
@@ -546,7 +568,7 @@ export function createAnims(scene, rng) {
       case 80: { // coucher de soleil : des promeneurs s'arrêtent face à la mer
         for (let i = 0; i < 4; i++) {
           const spr = actor(it.n * 10 + i, () => A.personSprite({}, 'sunset' + i)), to = [1 + i * 1.6, 9.6], from = [to[0] + 14, 7.2];
-          const k2 = Math.min(1, m / 7), p = [from[0] + (to[0] - from[0]) * k2, from[1] + (to[1] - from[1]) * k2];
+          const k2 = Math.min(1, m / 11), p = [from[0] + (to[0] - from[0]) * k2, from[1] + (to[1] - from[1]) * k2];
           spr.pos = [p[0], 0, p[1]]; spr.o.back = k2 >= 1; spr.o.walk = k2 < 1 && Math.floor(m * 4) % 2 === 0; extras.push(spr);
         }
         return;
@@ -571,6 +593,25 @@ export function createAnims(scene, rng) {
     kid.pos = [x, y, PUDDLE_Z + 0.1]; kid.o.walk = !hopping && Math.floor(m * 3) % 2 === 0; extras.push(kid);
     const near = PUDDLES.findIndex((px) => x >= px && x - px < 0.9);
     if (near >= 0) { extras.push(A.splash([PUDDLES[near], 0.02, PUDDLE_Z + (near % 2) * 0.4], (x - PUDDLES[near]) / 0.9)); if (near === 0) say([x, kid.h + 0.35, PUDDLE_Z], TX.splash, 258); }
+  }
+  // remarque d'un promeneur (ou d'un enfant) qui s'arrête un instant devant le stand
+  function remarkSay(it, m) {
+    const p = remarkWalker(it, m), spr = actor(it, () => A.personSprite(it.walker.kid ? A.KID : {}, `remark${day}-${it.t}`));
+    spr.pos = [p.x, 0, p.z]; spr.o.walk = p.walk && Math.floor(m * 3) % 2 === 0; extras.push(spr);
+    if (p.talk) say([p.x, spr.h + 0.35, p.z], it.text, `remark${it.t}`);
+  }
+  // n° 268 : motos garées en rang, motards au stand ; bruit de moteurs à l'arrivée et au départ (rappel onSound)
+  function bikers(it, m) {
+    const p = bikerPose(it, m), heads = new Map();
+    for (const mo of p.motos) extras.push(A.moto([mo.x, 0, mo.z], it.look[mo.i].moto, mo.ridden ? it.look[mo.i] : null, mo.roll, mo.flip));
+    for (const r of p.riders) {
+      const lk = it.look[r.i], spr = actor(`biker${r.i}`, () => A.personSprite({h:46, hat:false, glasses:false, long:false, dress:false,
+        shirt:lk.jacket, pants:'#1f2533', helmet:lk.helmet, extra:'biker'}, `biker${day}-${r.i}`));
+      spr.pos = [r.x, 0, r.z]; spr.o.walk = r.walk && Math.floor(m * 3) % 2 === 0; spr.o.cup = r.cup; extras.push(spr);
+      heads.set(r.i, [r.x, spr.h + 0.35, r.z]);
+    }
+    if (p.say) { const h = p.say.who === 'c' ? camHead() : heads.get(p.say.who); if (h) say(h, p.say.text, p.say.who === 'c' ? 'camille' : `biker${p.say.who}`); }
+    if (p.sound && !it[`heard_${p.sound}`]) { it[`heard_${p.sound}`] = true; soundHook?.('motos'); }
   }
   // n° 264 à 266 : visite des voisins (clients fidèles, famille du morpion)
   function whoSay(it, m) {
@@ -646,7 +687,7 @@ export function createAnims(scene, rng) {
       fixed.add(man); extras.push(man);
       if (!walking) { const k = Math.floor((u - RANVEL_WALK) / BUB); if (k < it.say.length) say([q[0], man.h + 0.35, q[1]], it.say[k], 72); else say(camHead(), it.reply, 'camille'); }
     }
-    if (it.crates && u >= RANVEL_WALK) extras.push(A.crates(CRATES_POS, it.ice));
+    if (it.crates && u >= RANVEL_WALK) extras.push(A.crates(CRATES_POS));
   }
   function jogger(it, m) {
     const spr = actor(it, () => A.personSprite(A.JOGGER, 'jog')), path = [[LEFT, 5.3], [10, 5.3], [SPOT[0], 5.3], SPOT], L = pathLen(path), tRun = L / 4;
@@ -657,17 +698,17 @@ export function createAnims(scene, rng) {
     spr.pos = [p[0], 0, p[1]]; spr.o.walk = walk && Math.floor(m * 8) % 2 === 0; extras.push(spr);
   }
   function kid(it, m) {
-    const spr = actor(it, () => A.personSprite(A.KID, 'kid')), x = LEFT + m * 1.2, z = 5.0;
+    const spr = actor(it, () => A.personSprite(A.KID, 'kid')), x = LEFT + m * 0.8, z = 5.0;
     spr.pos = [x, 0, z]; spr.o.walk = Math.floor(m * 3) % 2 === 0; extras.push(spr);
     extras.push(A.ball([x + 0.45, Math.abs(Math.sin(m * 2.2)) * 0.35, z - 0.1]));
     if (x > -4 && x < 2) say([x, spr.h + 0.35, z], TX.kid, 21);
   }
   function dogWalk(it, m) {
-    const man = actor(it, () => A.personSprite({}, 'dogman')), stopX = 0.9, x0 = 30, tStop = (x0 - stopX) / 1.0;
+    const man = actor(it, () => A.personSprite({}, 'dogman')), stopX = 0.9, x0 = 30, v = 0.65, tStop = (x0 - stopX) / v;
     let x, dog;
-    if (m < tStop) { x = x0 - m; dog = [x - 0.9, 5.0]; }
+    if (m < tStop) { x = x0 - m * v; dog = [x - 0.9, 5.0]; }
     else if (m < tStop + 5) { x = stopX; const k2 = Math.sin(Math.PI * (m - tStop) / 5); dog = [stopX - 0.9 + (-0.15 - stopX + 0.9) * k2, 5.0 + (3.5 - 5.0) * k2]; }
-    else { x = stopX - (m - tStop - 5); dog = [x - 0.9, 5.0]; }
+    else { x = stopX - (m - tStop - 5) * v; dog = [x - 0.9, 5.0]; }
     man.pos = [x, 0, 5.0]; man.o.walk = !(m >= tStop && m < tStop + 5) && Math.floor(m * 3) % 2 === 0; extras.push(man);
     extras.push(A.dog([dog[0], 0, dog[1]], m));
     leash = [[x + 0.3, man.h * 0.55, 5.0], [dog[0] + 0.25, 0.3, dog[1]]];
@@ -699,7 +740,7 @@ export function createAnims(scene, rng) {
     clearSprites(); bubbles = []; extras = []; fixed = new Set(); leash = null; glowCount = 0; vignetteNow = null;
     // n° 72 : emprise du camion (arrivée, stationnement, départ), que promeneurs, clients et visiteurs contournent
     obstacle = null;
-    for (const it of items) if (it.n === 72 && minute >= it.t && minute < it.t + it.dur) { const p = truckPose(minute - it.t, it.stay); if (p.visible) obstacle = truckBox(p); }
+    for (const it of items) if (it.n === 72 && !it.steps && minute >= it.t && minute < it.t + it.dur) { const p = truckPose(minute - it.t, it.stay); if (p.visible) obstacle = truckBox(p); }
     scene.setObstacle?.(obstacle);
     cam.pos = [...CAM_POS]; scene.setStandMode('open');
     // Camille n'est jamais immobile : geste du moment (chronologie), ou il regarde son téléphone (n° 111)
@@ -756,5 +797,5 @@ export function createAnims(scene, rng) {
   /** Veille d'un Jour spécial : on = true après le plan rapproché de l'annonce ; false au matin. */
   function setEve(on) { eve = !!on; }
 
-  return {plan, update, zoom, phone, setEve, mini, get items() { return items; }, get zooming() { return !!zoomState; }, get gestures() { return gestures; }};
+  return {plan, update, zoom, phone, setEve, mini, set onSound(f) { soundHook = f; }, get items() { return items; }, get zooming() { return !!zoomState; }, get gestures() { return gestures; }};
 }

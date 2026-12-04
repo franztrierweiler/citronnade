@@ -151,6 +151,21 @@ Statut : brouillon. Toutes les répliques du jeu, existantes et nouvelles, class
 | Tu as vu le voilier sur la plage ? | n° 219 |
 | C'est le tournage d'un film ! | n° 240 |
 
+### Remarques des promeneurs et des clients
+
+Règle (décidé) : un promeneur s'arrête un instant devant le stand, ou un client de la file parle, en bulle, deux à cinq fois par jour (jamais deux remarques à moins de 20 minutes de jeu). Les remarques sur le matériel ne sont tirées que si elles sont vraies et disparaissent quand l'équipement est acheté. Liste complète : `src/render/phrases.js` (`nocaisse`, `small`, `kids`, `curious`).
+
+| Réplique (exemples) | Quand |
+|---|---|
+| C'est nul, il met l'argent dans sa poche ! | pas de caisse enregistreuse |
+| Il lui faudrait une caisse enregistreuse. | pas de caisse enregistreuse |
+| C'est tout petit, son magasin. | petite table (stand 0, parfois 1) |
+| Il est pauvre, on dirait… | petite table |
+| C'est pas juste, il est obligé de travailler ! | enfant qui passe |
+| Tu fais du jus d'orange aussi ? | question curieuse |
+| Ah, tu ressembles à un acteur ! | question curieuse |
+| Faites-vous du café, jeune homme ? | question curieuse |
+
 ## 7. Personnages récurrents
 
 | Personnage | Réplique | Quand |
@@ -163,8 +178,13 @@ Statut : brouillon. Toutes les répliques du jeu, existantes et nouvelles, class
 | Grand-mère | Voilà 20 € pour ta cagnotte. | don |
 | Boulanger | Pour bien commencer la journée ! | n° 65 |
 | Boulanger | Un croissant pour le petit commerçant ! | n° 65 |
-| Primeur, M. Ranvel | Ah, c'est toi Camille qui as lancé ton commerce ! | jour 1, il passe devant le stand avec son camion |
-| Primeur, M. Ranvel | Commande avant 18 h, je livre à 9 h ! | jour 1, juste après |
+| Primeur, M. Ranvel | Bonjour ! Je suis M. Ranvel, le primeur de Villers. | jour 1, il vient à pied se présenter, sans camion et sans rien apporter |
+| Primeur, M. Ranvel | Ah, c'est toi Camille qui as lancé ton commerce ! | jour 1, juste après |
+| Camille | Bonjour M. Ranvel ! Vous vendez des citrons ? | jour 1, réponse |
+| Primeur, M. Ranvel | Chaque matin, je choisis les plus beaux citrons au marché. | jour 1 |
+| Primeur, M. Ranvel | Puis je fais ma tournée en camion : épiceries, hôtels, casino… | jour 1 |
+| Primeur, M. Ranvel | Commande avant 18 h, je livre à 9 h ! | jour 1 |
+| Camille | D'accord, merci ! À demain ! | jour 1, M. Ranvel repart à pied |
 | Primeur, M. Ranvel | Bonjour Camille ! Tes citrons. | livraison |
 | Primeur, M. Ranvel | Livraison du jour ! | livraison |
 | Primeur, M. Ranvel | Désolé pour le retard, mon camion a fait des siennes ! | livraison tardive |
@@ -197,6 +217,12 @@ Statut : brouillon. Toutes les répliques du jeu, existantes et nouvelles, class
 | Facteur | Bonjour Camille ! | n° 64 |
 | Habitué, M. Lucien | Comme d'habitude ! | n° 20 |
 | Paléontologue | Un thème différent chaque semaine : voir § 11. | n° 254 |
+| Motard | Salut ! Cinq bières bien fraîches, s'il te plaît ! | n° 268, au stand (quatre, cinq ou six) |
+| Camille | Désolé, je ne vends que de la citronnade ! | n° 268 |
+| Motard | Pas de bière ? Bon, on va ailleurs… | n° 268 |
+| Motard | De la citronnade… Et pourquoi pas du lait ? · Une digue sans bière, quelle misère ! · Bon, tant pis… La route nous attend. · Ah, la jeunesse ! Bonne vente quand même. · Même pas une petite bière ? Dommage ! | n° 268, un des cinq, en repartant |
+| Motard | Moi, je veux bien une citronnade, tiens ! | n° 268, variante |
+| Camille | Merci, et bonne route ! | n° 268, variante |
 
 ## 8. Messages sur le téléphone de Camille
 
@@ -281,7 +307,7 @@ Règle (décidé) : le dialogue de livraison change chaque jour. **[Proposition]
 
 | Jour | M. Ranvel | Camille |
 |---|---|---|
-| J1 jeu 1 juil. | Ah, c'est toi Camille qui as lancé ton commerce ! … Commande avant 18 h, je livre à 9 h ! | D'accord, merci ! |
+| J1 jeu 1 juil. | (à pied, sans livraison : dialogue de présentation du § 7) Bonjour ! Je suis M. Ranvel… · Ah, c'est toi Camille qui as lancé ton commerce ! · Chaque matin, je choisis les plus beaux citrons au marché. · Puis je fais ma tournée en camion… · Commande avant 18 h, je livre à 9 h ! | Bonjour M. Ranvel ! Vous vendez des citrons ? · D'accord, merci ! À demain ! |
 | J3 sam 3 | C'est le grand week-end des départs, la plage va être pleine ! | Super ! |
 | J14 mer 14 | Bonne fête nationale ! Ce soir, feu d'artifice, tu vas vendre jusqu'à la nuit. | J'ai hâte ! |
 | J16 ven 16 | Tu as vu ? Un voilier s'est échoué cette nuit, il y a déjà du monde sur la digue ! | Je vais avoir des clients ! |

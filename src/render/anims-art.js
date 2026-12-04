@@ -33,6 +33,15 @@ function extra(g, o) {
     case 'sailor': rrect(g, -2.9, y0 - 1.9, 5.8, 2.2, 0.6, '#1f2a44'); P(g, -3.3, y0 + 0.1, 6.6, 0.6, '#111111'); P(g, 1.6, hy + 1.3, 3, 0.6, '#5e3a1e'); P(g, 4.4, hy + 0.5, 1, 1.2, '#5e3a1e'); break;
     case 'band': P(g, -2.9, y0 + 1.5, 5.8, 0.9, '#ffffff'); break;
     case 'apron': P(g, -2.6, y1 + 2.2, 5.2, tH - 1, '#ece4cf'); rrect(g, -2.9, y0 - 1.5, 5.8, 1.9, 0.8, '#6b5a3a'); break;
+    case 'biker': { // n° 268 : blouson à manches longues, fermeture éclair, casque à visière
+      const aT = y1 + 1.5, aB = y1 + tH + 0.8, st = o.walk ? 0.9 : 0;
+      poly(g, [[-2.6 - st, y2], [-0.2 - st, y2], [-0.8 - st, -1.2], [-2.2 - st, -1.2]], o.pants); // pantalon long
+      poly(g, [[0.2 + st, y2], [2.6 + st, y2], [2.2 + st, -1.2], [0.8 + st, -1.2]], o.pants);
+      poly(g, [[-4.1, aT], [-2.9, aT], [-3.3, aB - 0.6], [-4.5, aB - 0.6]], o.shirt); poly(g, [[2.9, aT], [4.1, aT], [4.5, aB - 0.6], [3.3, aB - 0.6]], o.shirt);
+      P(g, -0.15, y1 + 1.4, 0.3, tH - 1.2, '#c8ccd0');
+      ell(g, 0, hy - 1, 3.4, 3.2, o.helmet); P(g, -2.7, hy - 0.7, 5.4, 1.7, '#26303a'); P(g, -2, hy - 0.5, 1.4, 0.5, '#8fa3b5');
+      break;
+    }
   }
   if (o.jacket) { P(g, -5.5, y0 - 1.8, 11, 3, '#e23b2e'); P(g, -5.5, y0 + 1.2, 1.5, 3, '#e23b2e'); P(g, 4, y0 + 1.2, 1.5, 3, '#e23b2e'); }
 }
@@ -51,13 +60,41 @@ export function camilleSkate(g) {
   ell(g, -6, -0.9, 0.9, 0.9, '#f0ead0'); ell(g, 6, -0.9, 0.9, 0.9, '#f0ead0');
 }
 
-// cagettes de citrons (et pains de glace offerts le jour 1)
+// cagettes de citrons (ice : pains de glace dans la seconde)
 export function crates(pos, ice) {
   return spr(pos, 12, (g) => {
     for (let i = 0; i < 2; i++) { const cx = -11 + i * 11; P(g, cx, -6, 10, 6, '#c79a52'); P(g, cx, -6, 10, 1, '#8a6a2a');
       if (ice && i === 1) { P(g, cx + 1, -9, 4, 3, '#d8f2ff'); P(g, cx + 5, -9, 4, 3, '#a9dcf2'); P(g, cx + 3, -12, 4, 3, '#d8f2ff'); }
       else { lemon(g, cx + 1, -9); lemon(g, cx + 5, -9); } }
   }, 0.55, 0.3);
+}
+// moto vue de côté (n° 268), sans marque, phare vers la droite (flip : vers la gauche) ; rider : {jacket, helmet} du motard en selle
+export function moto(pos, color, rider, roll, flip) {
+  return spr(pos, rider ? 40 : 26, (g) => {
+    if (flip) g.scale(-1, 1);
+    for (const wx of [-14, 14]) { // roues : pneu, jante, rayons qui tournent
+      ell(g, wx, -6, 6, 6, '#1d1d1d'); ell(g, wx, -6, 4, 4, '#aab0b6'); ell(g, wx, -6, 3, 3, '#3a3d42');
+      for (let k = 0; k < 3; k++) { const a = roll + k * 1.05; P(g, wx + Math.cos(a) * 2.6 - 0.4, -6 + Math.sin(a) * 2.6 - 0.4, 0.8, 0.8, '#aab0b6'); }
+      ell(g, wx, -6, 1, 1, '#d8dce0');
+    }
+    poly(g, [[-20, -12], [-9, -12.5], [-9, -10.5], [-19, -10]], color);              // garde-boue arrière
+    rrect(g, -18, -7.5, 12, 2.2, 1.1, '#c8ccd0');                                     // échappement chromé
+    poly(g, [[-14, -6], [-6, -12], [-4, -11], [-12, -5]], '#3a3d42');                 // bras oscillant
+    rrect(g, -6, -12.5, 11, 7.5, 2.5, '#5a5f66'); P(g, -4, -10, 7, 0.8, '#7d838a');   // moteur
+    poly(g, [[12.5, -21], [14.5, -21], [15, -6], [13, -6]], '#aab0b6');               // fourche
+    ell(g, 2.5, -15, 7.5, 3.8, color); ell(g, 1, -16.3, 4, 1.2, '#ffffff55');          // réservoir arrondi et reflet
+    rrect(g, -12.5, -16.2, 11, 3.2, 1.6, '#1a1a1a');                                  // selle
+    rrect(g, 9, -23, 7, 1.6, 0.8, '#2a2a2a');                                          // guidon
+    ell(g, 16.5, -17.5, 2.4, 2.4, '#3a3d42'); ell(g, 17, -17.5, 1.6, 1.6, '#fff3b0'); // phare
+    P(g, -20.5, -13.5, 1.8, 1.2, '#d8312f');                                          // feu arrière
+    if (!rider) return;
+    const pants = '#1f2533';
+    poly(g, [[-9, -16.5], [-2, -17], [3, -13], [1, -11]], pants); rrect(g, 0.6, -13, 2.6, 6.5, 1, pants); rrect(g, -0.2, -7, 4.6, 2, 0.8, '#1a1a1a'); // jambe, botte
+    poly(g, [[-9.5, -16], [-2.5, -16.5], [1.5, -28], [-5, -29]], rider.jacket);       // buste penché
+    poly(g, [[-3, -27], [-0.5, -28], [12.5, -23], [11.5, -21]], rider.jacket); ell(g, 12.5, -22.3, 1.3, 1.3, '#1a1a1a'); // bras, gant
+    P(g, -2.2, -31, 2.2, 2.4, '#e0ac85');                                              // cou
+    ell(g, -1, -34, 4, 3.8, rider.helmet); P(g, 0.6, -35, 3.6, 2, '#26303a');         // casque, visière
+  }, rider ? 1.64 : 1.07, 0.2);
 }
 // glacière, vapeur froide qui monte
 export function cooler(pos, m) {

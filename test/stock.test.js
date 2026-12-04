@@ -17,7 +17,7 @@ test('verres de luxe : pas de gobelet consommé', () => {
   assert.equal(s.cups, 50);
 });
 test('frigo : 50 verres par kg et pas de fonte', () => {
-  assert.ok(Math.abs(consumeGlass(START_STOCK, 'main', true, true).iceKg - 2.98) < 1e-9);
+  assert.ok(Math.abs(consumeGlass({ ...START_STOCK, iceKg: 3 }, 'main', true, true).iceKg - 2.98) < 1e-9);
   assert.equal(meltIce({ ...START_STOCK, iceKg: 10 }, 33, true).lostKg, 0);
 });
 test('fonte', () => {
@@ -57,7 +57,7 @@ test('livraison', () => {
   const s = addDelivery(START_STOCK, { lemonsKg: 3, sugarKg: 1, iceKg: 2, cups100: 2 }, 5);
   assert.deepEqual(s.lemons, [{ kg: 2, day: 1 }, { kg: 3, day: 5 }]);
   assert.equal(s.sugarKg, 2);
-  assert.equal(s.iceKg, 5);
+  assert.equal(s.iceKg, 2);
   assert.equal(s.cups, 250);
   assert.equal(addDelivery(START_STOCK, { lemonsKg: 0, sugarKg: 0, iceKg: 0, cups100: 0 }, 5).lemons.length, 1);
 });

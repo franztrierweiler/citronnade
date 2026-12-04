@@ -16,8 +16,8 @@ import { phraseAt } from './phrases.js';
 import { CAMERA } from './camera.js';
 export { CAMERA };
 const GAME_MIN_S = 300 / 720;          // secondes réelles par minute de jeu (une heure = 25 s)
-export const SPEED = 1.2 * GAME_MIN_S; // 1,2 m/s en mètres par minute de jeu
-const STEP = 1.2 / SPEED;              // durée pour avancer d'une place dans la file
+export const SPEED = 0.78 * GAME_MIN_S; // 0,78 m/s (pas tranquille de promenade) en mètres par minute de jeu
+const STEP = 2.4;                      // durée pour avancer d'une place dans la file (minutes de jeu)
 const DUSK_H = 0.75;                   // crépuscule de 45 minutes
 const REASONS = {price:'price', stock:'stock', wait:'wait', away:'away'}; // motif de départ -> situation (phrases.js)
 const reasonSay = (c) => (REASONS[c.reason] ? phraseAt(REASONS[c.reason], c.id) : null);
@@ -346,7 +346,7 @@ export function createScene(canvas) {
     // clients de la chronologie
     const bubbles = [];
     for (const c of clients) {
-      if (minute < c.arrive - 100 || minute > c.end + 100) continue;
+      if (minute < c.arrive - 160 || minute > c.end + 160) continue; // trajets de 50 m au plus
       const p = clientPos(clients, c, minute); if (p.state === 'hidden') continue;
       if (p.state !== 'queue') p.z = avoidBox(p.x, p.z, obstacle, -1); // les clients contournent le camion côté file
       let s = people.get(c.id); if (!s) { s = personSprite_(rndPerson(rng(c.id * 101 + day), {}), c.id * 7 + day); people.set(c.id, s); }

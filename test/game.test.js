@@ -11,7 +11,7 @@ import { deliveryByFor } from '../src/sim/events.js';
 
 const empty = { lemons: [], sugarKg: 0, iceKg: 0, cups: 0, luxe: 0 };
 
-test('état initial', () => { const s=initialState(1); assert.equal(s.money,50); assert.equal(s.stock.iceKg,3); assert.equal(s.slate,false); assert.equal(glassesPossible(s.stock,'main'),50); });
+test('état initial', () => { const s=initialState(1); assert.equal(s.money,50); assert.equal(s.stock.iceKg,0); assert.equal(s.slate,false); assert.equal(glassesPossible(s.stock,'main'),50); });
 test('argent jamais négatif en cumulant commande, achat et publicité', () => { let s=initialState(1);
   s=placeOrder(s,{lemonsKg:5,sugarKg:1,iceKg:5,cups100:1}).state; const b=buy(s,'stand1'); const a=buyAd(b.state,'sandwich');
   assert.equal(a.ok,false); assert.ok(a.state.money>=0); });

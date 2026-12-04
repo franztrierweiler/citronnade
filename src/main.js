@@ -61,6 +61,7 @@ fit();
 addEventListener('resize', fit);
 let animRand = createRng(1); // tirages des animations, rejoués à l'identique pour un jour donné (replanification)
 const anims = createAnims(scene, () => animRand());
+anims.onSound = (k) => audio[k]?.(); // sons des animations (motos des motards)
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), true);
 const hud = createHud(ui);
