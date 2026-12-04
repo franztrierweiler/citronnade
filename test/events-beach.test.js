@@ -11,6 +11,7 @@ import { planDay, bubbleLines, BUBBLE_MAX } from '../src/render/anims.js';
 import { initialState } from '../src/sim/game.js';
 import { simulateDay } from '../src/sim/day.js';
 import { createRng } from '../src/sim/rng.js';
+import { isGreyDay } from '../src/sim/grey.js';
 
 // moteurs chargés comme dans index.html (scripts classiques) : les dessins lisent P, ell, poly… à l'appel
 const engine = (f) => readFileSync(new URL(`../src/engine/${f}.js`, import.meta.url), 'utf8');
@@ -161,7 +162,18 @@ test('dessin : chaque animation dessine sans erreur au long de sa fenêtre, bull
     assert.ok(seen.has(k), k);
 });
 
-test('concours de pêche : cannes plantées le matin, pesée sur la promenade, puis on remballe', () => {
+test('visiteurs du stand : jamais un jour gris (mini-jeux possibles), place au stand réservée sinon', () => {
+  const grey = 9, dg = dayOf(grey, 'joggeurs'); // graine 9 : pluie toute la journée des joggeurs
+  assert.ok(isGreyDay(initialState(grey).weather[dg - 1]));
+  assert.ok(plan(grey, dg).some((it) => it.kind === 'joggers'), 'le groupe passe quand même');
+  assert.ok(!plan(grey, dg).some((it) => it.kind === 'visit'));
+  const fine = 13, df = dayOf(fine, 'joggeurs'), asked = [];
+  assert.ok(!isGreyDay(initialState(fine).weather[df - 1]));
+  const v = plan(fine, df, {reserve:(t, dur) => { asked.push([t, dur]); return t + 5; }}).find((it) => it.kind === 'visit');
+  assert.ok(v && v.steps.length === 3 && asked.length === 1 && v.t === asked[0][0] + 5);
+});
+
+test('concours de pêche :cannes plantées le matin, pesée sur la promenade, puis on remballe', () => {
   const seed = 9, d = dayOf(seed, 'peche'), it = plan(seed, d).find((x) => x.kind === 'fishing');
   assert.equal(it.n, 238);
   const at = (m) => { const api = fakeApi(d); drawBeach(it, m, api); return api.rec; };

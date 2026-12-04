@@ -15,6 +15,7 @@ import { eventsOn } from '../sim/events.js';
 import { DAYS, longDate } from '../sim/calendar.js';
 import { seaState } from './sea.js';
 import { rainGear } from './people.js';
+import { isGreyDay } from '../sim/grey.js';
 import { frameFlight, flagMesh } from './drone-view.js';
 import * as B from './events-beach-art.js';
 
@@ -109,7 +110,7 @@ function planJoggers(r, ctx) {
   const out = [group];
   const steps = [{who:0, text:TX.joggers.visit[0]}, {who:'c', text:TX.joggers.visit[1]}, {who:1, text:TX.joggers.visit[2]}];
   const dur = ctx.visitDur(steps), at = 140 + Math.floor(r() * 12); // fin de matinée, entre deux vols automatiques du drone (11 h, 13 h)
-  if (!ctx.rainAt(at)) out.push({n:213, kind:'visit', event:'joggeurs', t:ctx.reserve(at, dur), dur, steps, who:[{...JOGGER, shirt:shirts[0]}, {...JOGGER, shirt:shirts[1], long:true}]});
+  if (ctx.visitOk(at)) out.push({n:213, kind:'visit', event:'joggeurs', t:ctx.reserve(at, dur), dur, steps, who:[{...JOGGER, shirt:shirts[0]}, {...JOGGER, shirt:shirts[1], long:true}]});
   return out;
 }
 const JOGGER = {hat:false, glasses:false, dress:false, pants:'#1a1a1a', extra:'band'};
@@ -140,7 +141,7 @@ function planColony(r, ctx) {
     says:TX.colonie.play.map((text) => ({who:'kid', text}))});
   const steps = [{who:0, text:TX.colonie.visit[0]}, {who:'c', text:TX.colonie.visit[1]}, {who:1, text:TX.colonie.visit[2]}];
   const dur = ctx.visitDur(steps), at = 140 + Math.floor(r() * 12);
-  if (!ctx.rainAt(at)) out.push({n:231, kind:'visit', event:'colonie', t:ctx.reserve(at, dur), dur, steps, group:6,
+  if (ctx.visitOk(at)) out.push({n:231, kind:'visit', event:'colonie', t:ctx.reserve(at, dur), dur, steps, group:6,
     who:[{hat:false, glasses:false, dress:false, shirt:COLO_CAP, pants:'#2b3046'}, ...Array.from({length:6}, (_, i) => ({h:28, hat:false, glasses:false, dress:false, shirt:COLO_CAP, long:i % 2 === 1}))]});
   return out;
 }
@@ -154,7 +155,7 @@ function planRace(r, ctx) {
   const out = [race];
   const steps = [{who:0, text:TX.course.visit[0]}, {who:'c', text:TX.course.visit[1]}];
   const dur = ctx.visitDur(steps), at = 60 + Math.floor(r() * 14);
-  if (!ctx.rainAt(at)) out.push({n:234, kind:'visit', event:'course', t:ctx.reserve(at, dur), dur, steps, who:[{...JOGGER, shirt:runners[0].shirt, bib:runners[0].num}]});
+  if (ctx.visitOk(at)) out.push({n:234, kind:'visit', event:'course', t:ctx.reserve(at, dur), dur, steps, who:[{...JOGGER, shirt:runners[0].shirt, bib:runners[0].num}]});
   return out;
 }
 
@@ -205,6 +206,8 @@ export function planBeach(day, state, ctx) {
   if (!Number.isFinite(seed)) return [];
   const r = ctx.rng, w = state.weather?.[day - 1], wind = w ? seaState(w).wind : 2;
   const c = {rainAt:() => false, reserve:(t) => t, visitDur:(steps) => 2 * VISIT + steps.length * BUB, ...ctx};
+  // jour gris : Camille peut partir jouer chez les voisins (mini-jeux, grey.js) ; aucun visiteur de ce module au stand
+  c.visitOk = (t) => !(w && isGreyDay(w)) && !c.rainAt(t);
   const out = [];
   if (day < DAYS) for (const e of eventsOn(seed, day + 1)) {
     if (e.day !== day + 1 || !EVE_IDS.has(e.id)) continue;
