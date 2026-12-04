@@ -51,7 +51,7 @@ export function camilleSkate(g) {
   ell(g, -6, -0.9, 0.9, 0.9, '#f0ead0'); ell(g, 6, -0.9, 0.9, 0.9, '#f0ead0');
 }
 
-// cagettes de citrons (et pains de glace offerts le jour 1)
+// cagettes de citrons (ice : pains de glace dans la seconde)
 export function crates(pos, ice) {
   return spr(pos, 12, (g) => {
     for (let i = 0; i < 2; i++) { const cx = -11 + i * 11; P(g, cx, -6, 10, 6, '#c79a52'); P(g, cx, -6, 10, 1, '#8a6a2a');

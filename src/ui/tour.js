@@ -14,7 +14,7 @@ export const TOUR = [
   {target:'.it-l', text:'Le nombre de citrons qui te restent.'},
   {target:'.it-s', text:'Le sucre qui te reste, en kilos.'},
   {target:'.it-c', text:'Les gobelets qui te restent.'},
-  {target:'.it-i', text:'La glace qui te reste, en kilos.'},
+  {target:'.it-i', text:'La glace, en kilos : à commander la veille.'},
   {target:'.it-l', text:'En rouge : stock bas, pense à commander !', low:true},
   {target:'.bar .fold', text:'Touche ici pour ouvrir le tableau de bord.'},
 ];

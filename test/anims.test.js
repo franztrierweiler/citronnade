@@ -36,8 +36,11 @@ test('M. Ranvel : jour 1, puis une réplique différente chaque jour pendant 62 
   infos[6].rain = true; infos[7].rain = true; infos[9].hot = true; infos[11].hot = true;
   const lines = ranvelLines(42, infos);
   assert.equal(lines.length, 62);
-  assert.equal(lines[0].say[0], 'Ah, c\'est toi Camille qui as lancé ton commerce !');
-  assert.equal(lines[0].say[1], 'Commande avant 18 h, je livre à 9 h !');
+  assert.ok(lines[0].say.includes('Ah, c\'est toi Camille qui as lancé ton commerce !'));
+  assert.ok(lines[0].say.includes('Commande avant 18 h, je livre à 9 h !'));
+  // jour 1 : dialogue de 5 à 7 bulles, dont 1 ou 2 réponses de Camille
+  const st = lines[0].steps, cam = st.filter((x) => x.who === 'c').length;
+  assert.ok(st.length >= 5 && st.length <= 7 && cam >= 1 && cam <= 2);
   assert.equal(lines[4].say[0], 'Désolé pour le retard, mon camion a fait des siennes !');
   assert.match(lines[20].say[0], /^Encore en retard/);
   assert.match(lines[6].say[0], /^Avec cette pluie/);
@@ -117,16 +120,22 @@ test('10 jours simulés : chaque animation apparaît au moins une fois', () => {
   assert.deepEqual(missing, []);
 });
 
-test('jour 1 : arrivée en skate, M. Ranvel, policier vers 10 h, maire vers 14 h avec l\'ardoise', () => {
+test('jour 1 : arrivée en skate, M. Ranvel à pied, policier vers 10 h, maire vers 14 h avec l\'ardoise', () => {
   const [d1] = runSummer(1);
   const j1 = d1.items.filter((i) => i.n === 256);
   assert.ok(j1.some((i) => i.kind === 'skate' && i.t === 0));
-  assert.ok(j1.some((i) => i.kind === 'police' && i.t === 60));
+  const police = j1.find((i) => i.kind === 'police');
+  assert.ok(police.t >= 60 && police.t <= 80, `${police.t}`);
   assert.ok(j1.some((i) => i.kind === 'maire' && i.t === 300 && i.zoom));
-  const ranvel = d1.items.find((i) => i.n === 72);
-  assert.equal(ranvel.say[1], 'Commande avant 18 h, je livre à 9 h !');
-  assert.ok(ranvel.ice, 'M. Ranvel offre 3 kg de glace');
-  assert.ok(ranvel.t >= j1.find((i) => i.kind === 'skate').t + 8);
+  // M. Ranvel vient à pied se présenter : pas de camion, pas de cagettes, pas de glace (n° 109)
+  const ranvel = d1.items.filter((i) => i.n === 72);
+  assert.equal(ranvel.length, 1);
+  assert.equal(ranvel[0].kind, 'ranvel');
+  assert.ok(ranvel[0].steps.some((st) => st.text === 'Commande avant 18 h, je livre à 9 h !'));
+  assert.ok(!ranvel[0].crates && !ranvel[0].stay, 'sans camion ni cagettes');
+  assert.ok(!d1.items.some((i) => i.n === 109));
+  assert.ok(ranvel[0].t >= j1.find((i) => i.kind === 'skate').t + 10);
+  assert.ok(ranvel[0].t + ranvel[0].dur <= police.t, 'un visiteur à la fois');
   // les clients du jour 1 demandent le prix avant l'ardoise
   assert.ok(j1.some((i) => i.kind === 'ask' && i.t < 300));
   assert.ok(j1.filter((i) => i.kind === 'ask').every((i) => i.t < 300));

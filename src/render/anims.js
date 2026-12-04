@@ -50,7 +50,16 @@ const WHO_N = {scrooble:264, familles:265, morpion:266};
 export const MINI_WALK = 6; // minutes de jeu pour aller chez les voisins (ou revenir)
 
 // M. Ranvel (repliques.md § 10) : [réplique, réponse de Camille]
-const R_J1 = [['Ah, c\'est toi Camille qui as lancé ton commerce !', 'Commande avant 18 h, je livre à 9 h !'], 'D\'accord, merci !'];
+// jour 1 : il vient à pied, sans camion ni cagettes (rien à livrer), se présenter et raconter son métier
+const R_J1 = [
+  {who:'v', text:'Bonjour ! Je suis M. Ranvel, le primeur de Villers.'},
+  {who:'v', text:'Ah, c\'est toi Camille qui as lancé ton commerce !'},
+  {who:'c', text:'Bonjour M. Ranvel ! Vous vendez des citrons ?'},
+  {who:'v', text:'Chaque matin, je choisis les plus beaux citrons au marché.'},
+  {who:'v', text:'Puis je fais ma tournée en camion : épiceries, hôtels, casino…'},
+  {who:'v', text:'Commande avant 18 h, je livre à 9 h !'},
+  {who:'c', text:'D\'accord, merci ! À demain !'},
+];
 const R_LATE1 = ['Désolé pour le retard, mon camion a fait des siennes !', 'Pas grave, merci !'];
 const R_LATE2 = ['Encore en retard… Je t\'ai mis un citron de plus pour me faire pardonner.', 'Merci M. Ranvel !'];
 const R_RAIN = ['Avec cette pluie, tu vas avoir du mal aujourd\'hui… Courage !', 'Je vais attendre que ça se lève.'];
@@ -137,7 +146,7 @@ export function ranvelLines(seed, infos) {
   let lates = 0, k = 0, spare = 0;
   return infos.map((info, i) => {
     const day = i + 1, one = ([s, reply], situation) => ({say:[s], reply, situation});
-    if (day === 1) return {say:[...R_J1[0]], reply:R_J1[1], situation:'j1'};
+    if (day === 1) return {say:R_J1.filter((st) => st.who === 'v').map((st) => st.text), reply:R_J1[R_J1.length - 1].text, steps:R_J1, situation:'j1'};
     if (info.late) return one(++lates === 1 ? R_LATE1 : R_LATE2, 'late');
     if (R_CAL[day]) return one(R_CAL[day], 'calendar');
     if (info.stand === 'tri') return one(R_TRI, 'tri');
@@ -223,10 +232,11 @@ export function planDay(day, state, report, timeline, ctx) {
   const reserve = (t, dur) => { for (let k = 0; k < 20; k++) { const c = busy.find(([a, b]) => t < b && t + dur > a); if (!c) break; t = c[1] + 1; } busy.push([t, t + dur]); return t; };
   const visit = (n, kind, t, steps, extra = {}) => { const dur = dialogueDur(steps); return add({n, kind, t:reserve(t, dur), dur, steps, ...extra}); };
 
-  // jour 1 : arrivée en skate, policier vers 10 h, maire vers 14 h (ardoise)
+  // jour 1 : arrivée en skate, M. Ranvel à pied (n° 72 sans camion), policier vers 10 h, maire vers 14 h (ardoise)
   const first = day === 1;
   if (first) {
     add({n:256, kind:'skate', t:0, dur:10});
+    visit(72, 'ranvel', 12, R_J1);
     visit(256, 'police', 60, [{who:'v', text:TX.police[0]}, {who:'c', text:TX.police[1]}, {who:'v', text:TX.police[2]}]);
     visit(256, 'maire', 300, [{who:'v', text:TX.maire[0]}, {who:'v', text:TX.maire[1]}, {who:'c', text:TX.maire[2]}, {zoom:true}, {who:'v', text:TX.maire[3]}],
       {zoom:true, zoomAt:300 + VISIT + 3 * BUB, text:priceText(state.price)});
@@ -236,7 +246,7 @@ export function planDay(day, state, report, timeline, ctx) {
 
   // n° 72 : livraison de M. Ranvel, une réplique différente chaque jour
   const delivery = timeline.find((e) => e.type === 'delivery');
-  const tR = first ? 10 : delivery ? delivery.t : 0;
+  const tR = delivery ? delivery.t : 0;
   // niveau du stand de chaque jour, gardé par ctx (inconnu des jours précédant un rechargement)
   ctx.stands = ctx.stands || new Map(); ctx.stands.set(day, state.equipment?.stand ?? 0);
   const standInfo = (d) => { const a = ctx.stands.get(d - 1), b = ctx.stands.get(d); return a === undefined || b === undefined || b <= a ? null : b === 5 ? 'tri' : 'new'; };
@@ -247,12 +257,14 @@ export function planDay(day, state, report, timeline, ctx) {
     infos.push({late, rain:w.some((s) => s.rain), hot:Math.max(...w.map((s) => s.temp)) >= 30, order:d === day ? orderToday : null, stand:standInfo(d)});
   }
   const sub = substituteDay(state.seed, day); // n° 209 : la camionnette du grossiste et son livreur remplacent M. Ranvel
-  const line = sub ? {say:[TX.sub], reply:TX.subReply} : ranvelLines(state.seed, infos)[day - 1];
-  const stay = ranvelStay(line.say.length);
-  const r72 = add({n:72, t:tR, dur:TRUCK.tIn + stay + TRUCK.tOut, stay, say:line.say, reply:line.reply, ice:first, crates:first || orderToday !== 'none',
-    by:sub ? 'grossiste' : 'ranvel'});
-  // n° 109 : glace livrée (le jour 1, M. Ranvel offre 3 kg)
-  if ((first || state.order?.iceKg > 0) && ambient(109)) add({n:109, t:r72.t + TRUCK.tIn + stay - RANVEL_WALK, dur:12});
+  if (!first) { // le jour 1, il est venu à pied (plus haut)
+    const line = sub ? {say:[TX.sub], reply:TX.subReply} : ranvelLines(state.seed, infos)[day - 1];
+    const stay = ranvelStay(line.say.length);
+    const r72 = add({n:72, t:tR, dur:TRUCK.tIn + stay + TRUCK.tOut, stay, say:line.say, reply:line.reply, crates:orderToday !== 'none',
+      by:sub ? 'grossiste' : 'ranvel'});
+    // n° 109 : glace livrée
+    if (state.order?.iceKg > 0 && ambient(109)) add({n:109, t:r72.t + TRUCK.tIn + stay - RANVEL_WALK, dur:12});
+  }
 
   // ouverture : cabines (78), pyramide de verres (106)
   const open = first ? 12 : 0;
@@ -486,7 +498,7 @@ export function createAnims(scene, rng) {
     if (k === 'who' || (k === 'remark' && it.clientId !== undefined)) return whoSay(it, m);
     if (k === 'remark') return remarkSay(it, m);
     if (it.steps) { // visiteurs : grand-père, grand-mère, boulanger
-      const look = {papi:A.PAPI, mamie:A.MAMIE, lunch:A.MAMIE, baker:A.BAKER}[k];
+      const look = {papi:A.PAPI, mamie:A.MAMIE, lunch:A.MAMIE, baker:A.BAKER, ranvel:A.RANVEL}[k];
       visitor(it, m, actor(it, () => A.personSprite(look, k)), it.steps);
       return;
     }
@@ -652,7 +664,7 @@ export function createAnims(scene, rng) {
       fixed.add(man); extras.push(man);
       if (!walking) { const k = Math.floor((u - RANVEL_WALK) / BUB); if (k < it.say.length) say([q[0], man.h + 0.35, q[1]], it.say[k], 72); else say(camHead(), it.reply, 'camille'); }
     }
-    if (it.crates && u >= RANVEL_WALK) extras.push(A.crates(CRATES_POS, it.ice));
+    if (it.crates && u >= RANVEL_WALK) extras.push(A.crates(CRATES_POS));
   }
   function jogger(it, m) {
     const spr = actor(it, () => A.personSprite(A.JOGGER, 'jog')), path = [[LEFT, 5.3], [10, 5.3], [SPOT[0], 5.3], SPOT], L = pathLen(path), tRun = L / 4;
@@ -705,7 +717,7 @@ export function createAnims(scene, rng) {
     clearSprites(); bubbles = []; extras = []; fixed = new Set(); leash = null; glowCount = 0; vignetteNow = null;
     // n° 72 : emprise du camion (arrivée, stationnement, départ), que promeneurs, clients et visiteurs contournent
     obstacle = null;
-    for (const it of items) if (it.n === 72 && minute >= it.t && minute < it.t + it.dur) { const p = truckPose(minute - it.t, it.stay); if (p.visible) obstacle = truckBox(p); }
+    for (const it of items) if (it.n === 72 && !it.steps && minute >= it.t && minute < it.t + it.dur) { const p = truckPose(minute - it.t, it.stay); if (p.visible) obstacle = truckBox(p); }
     scene.setObstacle?.(obstacle);
     cam.pos = [...CAM_POS]; scene.setStandMode('open');
     // Camille n'est jamais immobile : geste du moment (chronologie), ou il regarde son téléphone (n° 111)

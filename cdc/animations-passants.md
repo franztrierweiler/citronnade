@@ -98,7 +98,7 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | 69 | Un camarade de classe de Camille passe en vacances (bulle « T'es là tout l'été ? »). | aléatoire | client |
 | 70 | Un journaliste du journal local interviewe Camille. | réputation très haute | réputation +, demande + les jours suivants |
 | 71 | L'oncle Franz passe un jour d'août, achète un verre et laisse un gros pourboire. | une fois en août | recette + |
-| 72 | Le primeur de Villers, M. Ranvel, livre la commande vers 9 h avec son camion à tôle ondulée, qui ressemble à un Citroën Type H (sans logo de marque). | chaque matin | ambiance |
+| 72 | Le primeur de Villers, M. Ranvel, livre la commande vers 9 h avec son camion à tôle ondulée, qui ressemble à un Citroën Type H (sans logo de marque). Le jour 1, il n'y a rien à livrer : il vient à pied, sans camion, se présenter et raconter son métier. | chaque matin | ambiance |
 
 ## F. Météo et heure du jour
 
