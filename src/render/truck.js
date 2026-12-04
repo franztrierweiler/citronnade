@@ -123,13 +123,31 @@ function build() {
   // arrière, les tranches s'arrêtent net au sommet du passage de roue (sans face de dessous, jamais vue d'en haut)
   // et un panneau de bas de caisse découpé en arc, sur chaque flanc, ferme le dessous (pas d'escalier à jour)
   const noBottom = (m) => ({...m, faces:m.faces.slice(0, 5)});      // 6e face de T.box : le dessous
+  const noFace = (m, k) => ({...m, faces:m.faces.filter((_, i) => i !== k)});
+  // face arrière des portes en carreaux (colonnes zs) : en bas, à hauteur des feux arrière, des carreaux étroits qui se
+  // trient bien avec eux ; au-dessus, un seul carreau par battant
+  const rearTiles = (x, zs, y0, cols, y1) => {
+    for (let i = 0; i + 1 < zs.length; i++) out.push(quad([x, y0, zs[i]], [x, y0, zs[i + 1]], [x, 0.82, zs[i + 1]], [x, 0.82, zs[i]], cols[i]));
+    const zm = zs[Math.floor(zs.length / 2)];
+    for (const [za, zb] of [[zs[0], zm], [zm, zs[zs.length - 1]]]) out.push(quad([x, 0.82, za], [x, 0.82, zb], [x, y1, zb], [x, y1, za], cols[0])); };
   let xa = Infinity, xb = -Infinity;
   for (let k = 0; k * P < XC - 1e-9; k++) {
     const a = k * P, m = a + P * 0.6, b = a + P;
+    // face arrière d'une tranche cachée par la précédente : retirée (pleine largeur, elle passerait devant les feux
+    // arrière au tri du peintre) ; la nervure garde ses deux bouts qui dépassent des flancs
+    // (la première tranche, derrière les portes, ne garde que les bords autour des portes, en carreaux)
+    const slice = (mesh) => { if (k === 0) {
+      for (const [za, zb] of [[z0, z0 + 0.05], [z1 - 0.05, z1]]) for (const [ya, yb] of [[0.42, 0.82], [0.82, 2.2]]) out.push(quad([0, ya, za], [0, ya, zb], [0, yb, zb], [0, yb, za], GRV));
+      for (const [ya, yb] of [[0.42, 0.45], [2.15, 2.2]]) out.push(quad([0, ya, z0 + 0.05], [0, ya, z1 - 0.05], [0, yb, z1 - 0.05], [0, yb, z0 + 0.05], GRV)); }
+      return {...mesh, faces:mesh.faces.filter((_, i) => i !== 2)}; };
+    const rib = (mesh) => { const [x, y] = mesh.verts[0], y2 = mesh.verts[2][1];
+      for (const [za, zb] of [[z0 - 0.03, z0], [z1, z1 + 0.03]]) for (let j = 0; j < 3; j++) { const ya = y + (y2 - y) * j / 3, yb = y + (y2 - y) * (j + 1) / 3;
+        out.push(quad([x, ya, za], [x, ya, zb], [x, yb, zb], [x, yb, za], RIB)); }
+      return {...mesh, faces:mesh.faces.filter((_, i) => i !== 2)}; };
     if (archMax(a, b, RX) > 0.42) {
-      out.push(noBottom(box([a, ARCH_TOP, z0], [m, 2.2, z1], GRV)), noBottom(box([m, ARCH_TOP, z0 - 0.03], [b, 2.2, z1 + 0.03], RIB)));
+      out.push(slice(noBottom(box([a, ARCH_TOP, z0], [m, 2.2, z1], GRV))), rib(noBottom(box([m, ARCH_TOP, z0 - 0.03], [b, 2.2, z1 + 0.03], RIB))));
       xa = Math.min(xa, a); xb = Math.max(xb, b);
-    } else out.push(box([a, 0.42, z0], [m, 2.2, z1], GRV), box([m, 0.42, z0 - 0.03], [b, 2.2, z1 + 0.03], RIB));
+    } else out.push(slice(box([a, 0.42, z0], [m, 2.2, z1], GRV)), rib(box([m, 0.42, z0 - 0.03], [b, 2.2, z1 + 0.03], RIB)));
     parts.ribs++;
   }
   const cut = []; for (let k = 0; k <= 10; k++) { const d = -0.395 + k * 0.079; cut.push([RX + d, 0.36 + Math.sqrt(0.16 - d * d)]); }
@@ -194,7 +212,8 @@ function build() {
     out.push(T.prism(circle(wx, WR, 0.19, 10), wz - 0.008, wz + 0.233, G), T.prism(circle(wx, WR, 0.07, 8), wz - 0.016, wz + 0.241, CHR)); }));
   out.push(box([xn, 0.3, z0 - 0.02], [xn + 0.08, 0.37, z1 + 0.02], CHR), box([-0.1, 0.3, z0], [0.02, 0.37, z1], CHR));
   // portes arrière : deux battants nervurés en bas, vitre à gauche
-  out.push(box([-0.02, 0.45, z0 + 0.05], [0, 2.15, z1 - 0.05], G), box([-0.03, 0.45, WID / 2 - 0.01], [-0.01, 2.15, WID / 2 + 0.01], DK), box([-0.04, 1.45, z0 + 0.3], [-0.02, 1.9, z0 + 0.8], GL));
+  out.push(noFace(box([-0.02, 0.45, z0 + 0.05], [0, 2.15, z1 - 0.05], G), 2), box([-0.03, 0.45, WID / 2 - 0.01], [-0.01, 2.15, WID / 2 + 0.01], DK), box([-0.04, 1.45, z0 + 0.3], [-0.02, 1.9, z0 + 0.8], GL));
+  rearTiles(-0.02, [z0 + 0.05, z0 + 0.14, WID / 2, z1 - 0.14, z1 - 0.05], 0.45, [G, G, G, G], 2.15);
   for (let zr = z0 + 0.12; zr < z1 - 0.1; zr += 0.15) if (Math.abs(zr + 0.025 - WID / 2) > 0.06) out.push(box([-0.05, 0.55, zr], [-0.02, 1.3, zr + 0.05], RIB));
   // étal : volet fermé pour rouler, relevé une fois garé (cagettes de citrons)
   const e = z1 + 0.03, xe = XC - 0.1;
@@ -205,9 +224,10 @@ function build() {
     for (let j = 0; j < 3; j++) open.push(box([cx + 0.05 + j * 0.15, 1.25, z1 + 0.15], [cx + 0.15 + j * 0.15, 1.33, z1 + 0.3], k === 2 ? '#e8a020' : '#f5d614')); }
   // feux arrière dans les angles bas : feu rouge, feu de recul blanc au-dessus, allumé en marche arrière (halo compris)
   const lamps = (lit) => [z0 - 0.01, z1 - 0.11].flatMap((zz) => {
-    const m = [box([-0.08, 0.5, zz], [-0.03, 0.6, zz + 0.12], '#b8241c'), box([-0.08, 0.62, zz], [-0.03, 0.72, zz + 0.12], lit ? '#ffffff' : '#dcdcd4')];
+    const m = [box([-0.08, 0.47, zz], [-0.03, 0.6, zz + 0.12], '#b8241c'), box([-0.08, 0.62, zz], [-0.03, 0.77, zz + 0.12], lit ? '#ffffff' : '#dcdcd4')];
     if (lit) { m[1] = {...m[1], faces:m[1].faces.map((f) => ({...f, e:true}))};
-      m.push({verts:[[-0.075, 0.59, zz - 0.04], [-0.075, 0.59, zz + 0.16], [-0.075, 0.75, zz + 0.16], [-0.075, 0.75, zz - 0.04]], faces:[{i:[0, 1, 2, 3], c:'#fff4c4', e:true}]}); }
+      m.push({verts:[[-0.05, 0.57, zz - 0.05], [-0.05, 0.57, zz + 0.17], [-0.05, 0.83, zz + 0.17], [-0.05, 0.83, zz - 0.05], [-0.02, 0.7, zz + 0.06]],
+        faces:[{i:[0, 1, 2, 3], c:'#fff1b0', e:true, ci:4}]}); }     // halo, vu seulement de l'arrière
     return m; });
   parts.reverseLights = 2;
   return {body:out, shut, open, parts, rearOff:lamps(false), rearOn:lamps(true), shadow:[quad([-0.2, 0.012, -0.15], [xn + 0.2, 0.012, -0.15], [xn + 0.2, 0.012, z1 + 0.15], [-0.2, 0.012, z1 + 0.15], '#6a3a34')]};
