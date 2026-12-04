@@ -320,6 +320,39 @@ export const PHRASES = {
     'Je creuse jusqu\'en Chine !',
     'Le tracteur ramasse les cailloux.',
   ],
+  // ---- V3, A9 : météo, gags et indices de la veille (catalog-weather.js ; l\'ordre compte : lu par rang) ----
+  meteo_wind: [
+    'Ma casquette ! Rattrapez ma casquette !', 'Hé ! Reviens, sale casquette !', 'Ça forcit ! On ferme les parasols !',
+    'Le vent se lève, on range tout !', 'Tiens bon ton parasol, Jacques !', 'Mes gobelets ! Attrapez-les !',
+    'Zut, le vent a tout renversé !', 'Un cerf-volant dans mon auvent !', 'Pardon ! Il m\'a échappé !',
+    'Merci, jeune homme ! Il est tout neuf.', 'Quelle rafale ! Accrochez-vous !', 'Je les ramasse, ne bougez pas !',
+  ],
+  meteo_gag: [
+    'Il me copie ! Il fait tout comme moi !', 'Bravo l\'artiste !', 'Il est très drôle, ce mime !',
+    'Un pied dans chaque hémisphère !', 'Souris ! Tu es pile sur la ligne !', 'Prends-moi en entier, avec la plage !',
+    'Paléospace : venez voir les fossiles !', 'Un prospectus ? Offert par un dinosaure !', 'Grrr ! Visitez le Paléospace !',
+    'Ohé du bateau ! Coucou la plage !', 'Aïe ! Qui a laissé ça par terre ?', 'Pardon, monsieur ! Je le range !',
+    'Bravo les mariés !', 'Quel beau mariage !', 'Rex ! Tu es tout seul ?', 'Tiens, bois un peu, mon chien.',
+    'Rex ! Te voilà, vilain !', 'Merci de l\'avoir gardé !', 'Regardez, une montgolfière !',
+    'Un colis pour Camille !', 'Merci ! Il est lourd !', 'Un nouveau presse-agrume ! Génial !',
+    'Un citron tout tordu ! Merci !', 'Pouet pouet ! Désolé du retard !', 'On est tes plus fidèles clients !',
+    'Les sauveteurs ! Ça doit être grave !',
+  ],
+  meteo_wx: [
+    'On n\'y voit rien dans ce brouillard !', 'Brr, la brume est épaisse ce matin.', 'Les bateaux ont disparu !',
+    'Ça se lève, on revoit le large !', 'Regardez, un arc-en-ciel !', 'Enfin le soleil ! On y retourne !',
+    'Un orage éclate au loin sur Le Havre !', 'Regarde l\'horizon, tout est noir !', 'Vite, je range mon stand !',
+    'Quel coup de tonnerre !', 'Vite, abritons-nous chez Camille !', 'Ouf, on est au sec sous l\'auvent !',
+    'Merci de nous faire de la place !', 'Bonjour Camille ! Belle matinée !', 'Bonne course !',
+    'Pas de train ce matin, mes cousins de Paris ne viendront pas !', 'On a pris le bus depuis Deauville !',
+    'Le train est en panne, quelle galère !',
+  ],
+  meteo_veille: [
+    'Demain, drapeau rouge, ça va souffler.', 'Merci, j\'en tiens compte pour ma commande !',
+    'Radio : canicule demain, jusqu\'à 35 degrés !', 'Alors je prends de la glace ce soir !',
+    'Demain, le marché s\'installe ici !', 'Le camion arrive déjà, ça va grouiller !',
+    'Ciel rouge ce soir, beau temps demain !',
+  ],
 };
 
 const CATALOG_KEYS = Object.keys(PHRASES).filter((k) => /^cat\d/.test(k)); // listes de catalog-life.js
@@ -333,6 +366,7 @@ export const SITUATIONS = {
   // V3, A8 : numéros 22 à 60 du catalogue (catalog-life.js)
   catalogue:CATALOG_KEYS,
   plage:['plage'],
+  meteogags:['meteo_wind', 'meteo_gag', 'meteo_wx', 'meteo_veille'], // V3, A9
 };
 
 export const LANGS = ['en', 'en', 'de', 'nl']; // langue d'un client étranger : LANGS[id % 4]
