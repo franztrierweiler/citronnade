@@ -16,12 +16,15 @@ import { DAYS } from './calendar.js';
 /** @typedef {{day:number, revenue:number, glassesSold:number, clientsLost:number, lostReasons:{price:number, stock:number, wait:number},
  *   tips:number, fees:number, costs:{goods:number, ads:number, fees:number, total:number}, breakEvenGlasses:number,
  *   wasted:{glasses:number, lemonsKg:number, iceKg:number, luxe:number}, reputationEnd:number,
- *   remarks:{kind:'compliment'|'reproche', text:string}[], deliveryMinute:number, perHour:number[]}} DayReport */
+ *   remarks:{kind:'compliment'|'reproche', text:string}[], deliveryMinute:number, perHour:number[], away:number, special:boolean,
+ *   stockEnd:{lemonsKg:number, sugarKg:number, cups:number, iceKg:number}, middle:{temp:number, demandClass:number}}} DayReport
+ *   // away : passants venus stand fermé ; stockEnd : stock du soir avant la nuit ; middle : météo de la tranche 1 */
 /** @typedef {{t:number, type:'arrive'|'buy'|'leave'|'press'|'waste'|'delivery'|'tip'|'ask', clientId?:number, foreign?:boolean,
- *   qty?:number, pay?:'cash'|'card'|'phone', price?:number, reason?:'price'|'stock'|'wait'}} TimelineEvent   // t = minutes depuis 9 h (0..720) ; price : prix de la vente */
+ *   qty?:number, pay?:'cash'|'card'|'phone', price?:number, reason?:'price'|'stock'|'wait'|'away', who?:string}} TimelineEvent   // t = minutes depuis 9 h (0..720) ; price : prix payé ; who : visite */
 /** @typedef {{version:2, seed:number, day:number, money:number, reputation:number, price:number, prepareTarget:number, slate:boolean,
  *   stock:Stock, order:Order, equipment:Equipment, pending:string[], ads:Ad[], equipmentValue:number, gifts:number,
- *   weather:DayWeather[], history:DayReport[], messages:{day:number, from:string, text:string}[], over:null|'bankrupt'|'finished'}} GameState */
+ *   weather:DayWeather[], history:DayReport[], messages:{day:number, from:string, text:string}[], over:null|'bankrupt'|'finished',
+ *   specialDays:number[], loyal:{who:'scrooble'|'familles'|'morpion', used:boolean}[], invites:{day:number, game:string, accepted:boolean}[]}} GameState */
 
 /** @returns {GameState} */
 export function initialState(seed) {
@@ -33,6 +36,7 @@ export function initialState(seed) {
     pending: [], ads: [], equipmentValue: 0, gifts: 0,
     weather: generateSummer(seed),
     history: [], messages: [], over: null,
+    specialDays: [], loyal: [], invites: [],
   };
 }
 

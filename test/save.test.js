@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { initialState } from '../src/sim/game.js';
-import { saveGame, loadGame, loadDay, saveRecord, loadRecord, exportGame, importGame, clearDays, previousSnapshot, resetGame, SAVE_KEY } from '../src/save.js';
+import { demandClass } from '../src/sim/weather.js';
+import { saveGame, loadGame, loadDay, saveRecord, loadRecord, exportGame, importGame, clearDays, previousSnapshot, resetGame, migrate, SAVE_KEY } from '../src/save.js';
 
 const mem = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
 
@@ -68,4 +69,28 @@ test('remise à zéro : nouvel été au jour 1, instantanés effacés, record ga
 });
 test('remise à zéro : stockage indisponible signalé', () => {
   assert.equal(resetGame({ getItem() { throw 0; }, setItem() { throw 0; }, removeItem() { throw 0; } }, 3), false);
+});
+
+test('partie V1.2 chargée : même jour, nouveaux champs vides', () => {
+  const v12 = { ...initialState(6), day: 12, money: 140 };
+  delete v12.specialDays; delete v12.loyal; delete v12.invites;
+  v12.history = [{ day: 11, revenue: 30, costs: { goods: 5, ads: 0, fees: 0, total: 5 } }];
+  const st = mem(); st.setItem(SAVE_KEY, JSON.stringify(v12));
+  const s = loadGame(st);
+  assert.ok(s);
+  assert.equal(s.day, 12);
+  assert.equal(s.money, 140);
+  assert.deepEqual([s.specialDays, s.loyal, s.invites], [[], [], []]);
+  const slot = v12.weather[10].slots[1];
+  assert.deepEqual(s.history[0], { ...v12.history[0], special: false, middle: { temp: slot.temp, demandClass: demandClass(slot) } });
+  assert.deepEqual(importGame(JSON.stringify(v12)), s);
+  st.setItem(`${SAVE_KEY}.day.9`, JSON.stringify({ ...v12, day: 9 }));
+  assert.deepEqual(previousSnapshot(st, s).specialDays, []);
+  assert.deepEqual(migrate(s), s);
+  assert.equal(migrate(null), null);
+});
+test('nouveaux champs vérifiés', () => {
+  const s = initialState(3);
+  for (const b of [{ ...s, specialDays: ['x'] }, { ...s, loyal: [1] }, { ...s, invites: null }])
+    assert.throws(() => importGame(JSON.stringify(b)), /Fichier de partie invalide/);
 });
