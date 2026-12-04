@@ -63,7 +63,7 @@ toastEl.addEventListener('click', () => { toasts.dismiss(); toastEl.hidden = tru
 // Tout message attend la fermeture des panneaux ; téléphone ouvert au moment de l'afficher : bip et geste sans bandeau.
 phone.onMessage((from, lines) => toasts.push({ from, text: toastText(lines) }));
 function stepToasts(now) {
-  const s = toasts.step(now, panelOpen || zoomWait || tour.active);
+  const s = toasts.step(now, panelOpen || zoomWait || tour.active || userPause);
   if (s.started) {
     if (!phone.isOpen) {
       toastEl.innerHTML = `<b></b><span></span>`;
@@ -112,6 +112,7 @@ ctrl.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.matches('.pause')) {
+    if (ui.querySelector('.ov.pause')) return; // menu déjà ouvert (Espace ou Entrée sur le bouton caché)
     setPause(!userPause);
     if (userPause && today && !parcoursOn) P.showPause(ui).then((c) => (c === 'restart' ? restartSummer() : setPause(false)));
   }
@@ -378,7 +379,7 @@ function resumeOrNew() {
   return summer(initialState(freshSeed()));
 }
 
-// Écran titre : export et import de la partie sauvegardée, nouvelle partie.
+// Écran titre : export et import de la partie sauvegardée, recommencer l'été.
 function exportSave() {
   const saved = loadGame(storage);
   if (!saved) { P.notice(ui, 'Aucune partie à exporter'); return; }

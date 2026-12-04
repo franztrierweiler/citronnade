@@ -145,6 +145,7 @@ export function notice(root, text, ms = 4000, cls = '') {
 export function confirmBox(root, text, yes = 'Oui', no = 'Non') {
   const o = overlay(root, 'confirm', `<div class="box"><p>${esc(text)}</p><div class="row">`
     + `<button type="button" class="btn alt no">${esc(no)}</button><button type="button" class="btn yes">${esc(yes)}</button></div></div>`);
+  o.querySelector('.no').focus();
   return new Promise((resolve) => {
     o.addEventListener('click', (e) => {
       const b = e.target.closest('.yes, .no');
@@ -158,12 +159,13 @@ export function confirmBox(root, text, yes = 'Oui', no = 'Non') {
 export function showPause(root) {
   const o = overlay(root, 'pause', '<div class="box"><h2>Pause</h2><button type="button" class="btn resume">Reprendre</button>'
     + '<button type="button" class="link restart">Recommencer l’été</button></div>');
+  o.querySelector('.resume').focus();
   return new Promise((resolve) => {
     o.addEventListener('click', async (e) => {
       if (e.target.closest('.restart')) {
         o.hidden = true;
         if (await confirmBox(root, 'Effacer la partie et recommencer l’été le 1er juillet ?')) { o.remove(); resolve('restart'); return; }
-        o.hidden = false; return;
+        o.hidden = false; o.querySelector('.resume').focus(); return;
       }
       if (e.target.closest('.resume') || !e.target.closest('.box')) { o.remove(); resolve('resume'); }
     });
@@ -174,7 +176,7 @@ export const saveWarning = (root) => notice(root, 'La partie ne pourra pas être
 
 /**
  * Écran titre ; un toucher (hors crédits et boutons de partie) le ferme.
- * ctx = {onExport(), onImport(file), onNew()} : boutons « Exporter ma partie », « Importer une partie », « Nouvelle partie ».
+ * ctx = {onExport(), onImport(file), onNew()} : boutons « Exporter ma partie », « Importer une partie », « Recommencer l’été ».
  */
 export function showTitle(root, record, ctx = {}) {
   const rec = record ? `<p class="record">Record : ${euros(record.profit, 0)} · ${esc(record.title ?? '')}</p>` : '';

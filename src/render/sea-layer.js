@@ -24,7 +24,7 @@ export function createSeaLayer({T, cam, M, RW, RH, rng}) {
   const layer = document.createElement('canvas'), lg = layer.getContext('2d');
   const mask = document.createElement('canvas'), mg = mask.getContext('2d');
   const scratch = document.createElement('canvas'), sg = scratch.getContext('2d', {willReadFrequently:true});
-  let scale = 1, sea = null, m = null, items = null, dim = 1, fogFar = 1200, sunGlints = [], ok = false;
+  let maskKey = '', scale = 1, sea = null, m = null, items = null, dim = 1, fogFar = 1200, sunGlints = [], ok = false;
   const stats = {ms:0, maskMs:0};
   // copies blanches (sol) et noires (obstacles) des maillages, faces lumineuses : couleurs exactes sans éclairage
   const paint = (mesh, c) => ({verts:mesh.verts, faces:mesh.faces.map((f) => ({i:f.i, ci:f.ci, c, e:true}))});
@@ -45,6 +45,17 @@ export function createSeaLayer({T, cam, M, RW, RH, rng}) {
     scale = sc; sea = seaNow; m = seaMotion(sea); dim = seaDim(L.phase, sea.grey); fogFar = L.fogFar;
     items = seaItems(sea, rng(day * 17 + 5));
     const w = Math.round(RW * scale), y0 = Math.round(top * scale), h = Math.round(H * scale);
+    // le masque ne dépend que de l'échelle, du nombre de vacanciers et des ombres : refait seulement s'ils changent
+    const key = `${w}|${beach.length}|${L.shadow}|${all.length}`;
+    if (key !== maskKey) { maskKey = key; buildMask(w, h, y0, all, beach); }
+    // reflets du soleil bas sur la mer (matin), en coordonnées d'image
+    sunGlints = [];
+    if (L.glitter && L.sun) { const r = rng(day * 31 + 9), sx = L.sun[0] * RW, sy = L.sun[1] * RH + 50;
+      for (let i = 0; i < 200; i++) { const u = r(); sunGlints.push({x:sx + (r() - 0.5) * (30 + u * 260), y:sy + 12 + u * 70, w:4 + r() * 10, a:0.9 - u * 0.6, ph:r() * 7}); } }
+    ok = true; stats.maskMs = performance.now() - t0;
+  }
+
+  function buildMask(w, h, y0, all, beach) {
     for (const c of [layer, mask, scratch]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     sg.setTransform(1, 0, 0, 1, 0, 0); sg.clearRect(0, 0, w, h);
     sg.setTransform(scale, 0, 0, scale, 0, -y0);
@@ -55,11 +66,6 @@ export function createSeaLayer({T, cam, M, RW, RH, rng}) {
     // blanc (même partiellement couvert, aux joints des dalles) : sol visible ; noir ou gris : obstacle
     for (let i = 0; i < b.length; i += 4) { const white = b[i] > 235 && b[i + 1] > 235 && b[i + 2] > 235; b[i] = b[i + 1] = b[i + 2] = 255; b[i + 3] = white ? Math.min(255, b[i + 3] * 2) : 0; }
     mg.putImageData(img, 0, 0);
-    // reflets du soleil bas sur la mer (matin), en coordonnées d'image
-    sunGlints = [];
-    if (L.glitter && L.sun) { const r = rng(day * 31 + 9), sx = L.sun[0] * RW, sy = L.sun[1] * RH + 50;
-      for (let i = 0; i < 200; i++) { const u = r(); sunGlints.push({x:sx + (r() - 0.5) * (30 + u * 260), y:sy + 12 + u * 70, w:4 + r() * 10, a:0.9 - u * 0.6, ph:r() * 7}); } }
-    ok = true; stats.maskMs = performance.now() - t0;
   }
 
   // dessin de la couche à l'instant now (ms, temps réel), puis collage sur g (repère interne déjà posé)

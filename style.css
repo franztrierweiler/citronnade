@@ -272,3 +272,4 @@ html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family
 .ov .box .row { display: flex; gap: 1em; }
 .ov.pause .link { color: #b5402e; }
 .ov.confirm { z-index: 7; }
+.ov[hidden] { display: none; }
