@@ -13,7 +13,7 @@ V1 jouable : un été complet dans le navigateur (JavaScript sans bibliothèque 
 
 ## Version
 
-`src/version.js` : constante `VERSION` (actuellement `'V1.1'`), seule source du numéro affiché sur l'écran titre.
+`src/version.js` : constante `VERSION` (actuellement `'V1.2'`), seule source du numéro affiché sur l'écran titre.
 
 ## Architecture
 
