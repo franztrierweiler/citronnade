@@ -1,5 +1,11 @@
 // Bruitages de synthèse (Web Audio) : jingle du matin, vagues et mouettes en fond, caisse à chaque vente.
 // Le contexte audio naît au premier toucher (règle des navigateurs) ; sans Web Audio, tout est muet.
+/** Limiteur : ok(now) vrai au plus une fois par gapMs (horloge réelle en ms) ; le premier appel passe. */
+export function gapLimiter(gapMs) {
+  let last = -Infinity;
+  return (now) => { if (now - last < gapMs) return false; last = now; return true; };
+}
+
 export function createAudio() {
   const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
   let ctx = null, master = null, noise = null, waves = null, gullTimer = 0, ambOn = false, muted = false, lastTill = 0;

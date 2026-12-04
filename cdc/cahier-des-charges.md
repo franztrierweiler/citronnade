@@ -317,7 +317,7 @@ Le prix d'une campagne suit son impact. Chaque achat supplémentaire du même su
   - Commande dans le téléphone (bouton « Livraison express ») : mêmes unités et mêmes boutons + et − que la commande du soir, prix du jour, supplément de 10 € et total affichés. Les suggestions « Plus que 10 gobelets ! » et « Presque plus de citrons ! » ouvrent ce formulaire pendant ses heures.
   - Une seule par jour, de 9 h 30 à 18 h, une fois passée la livraison du matin. L'argent (caisse du moment, recette du jour comprise) est débité à la validation ; s'il ne suffit pas, la commande est refusée avec un message clair.
   - Le camion arrive environ une heure plus tard (au plus tôt deux heures après la livraison du matin, pour ne pas croiser le premier camion), par le même trajet que le matin, avec sa réplique (« Livraison express ! Ça fait 10 € de plus. ») ; les marchandises entrent dans le stock à son arrivée.
-  - Le coût (marchandises au prix du jour + 10 €) compte dans les coûts du jour et le point mort ; le bilan du soir l'affiche sur une ligne « Livraison express ». Le parcours rapide ne s'en sert pas.
+  - Le joueur paie à la commande les marchandises au prix du jour et le supplément de 10 €. Seul le supplément compte dans les coûts du jour et le point mort ; le bilan du soir l'affiche sur une ligne « Livraison express ». Les marchandises livrées entrent dans les coûts comme les autres, quand elles sont consommées ou perdues. Le parcours rapide ne s'en sert pas.
 - Le primeur prévient par message sur le téléphone de Camille (prix, retards).
 - Les cinq premiers jours, la commande est guidée (§ 18) ; ensuite, l'oncle Franz suggère des quantités chaque soir, que le joueur reprend ou non.
 

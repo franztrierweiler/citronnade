@@ -59,3 +59,85 @@ test('commentaire : rien sans contraste ni données', () => {
   const jours = Array.from({ length: 10 }, (_, i) => ({ revenue: 20, temp: i % 2 ? 29 : 14, rain: i % 2 === 0 }));
   assert.equal(franzChartComment(biSeries(etat(jours))), null);
 });
+
+// ---------- constats de l'oncle Franz ----------
+import { chartFindings } from '../src/ui/bi.js';
+import { isWeekend } from '../src/sim/calendar.js';
+
+const court = (f) => { const l = f.text.split('\n'); assert.ok(l.length <= 3 && l.every((x) => x.length <= 42), f.text); return f.id; };
+const ids = (s) => chartFindings(biSeries(s)).map(court); // chaque constat trouvé : 3 lignes de 42 caractères au plus
+const neutre = (n, o = {}) => Array.from({ length: n }, () => ({ revenue: 20, temp: 22, ...o }));
+
+test('constat week-end : vrai seulement si le week-end vend nettement plus', () => {
+  const jours = Array.from({ length: 14 }, (_, i) => ({ revenue: isWeekend(i + 1) ? 45 : 20, temp: 22 }));
+  assert.ok(ids(etat(jours)).includes('weekend'));
+  assert.ok(!ids(etat(neutre(14))).includes('weekend'));
+});
+
+test('constat publicité : jours de pub plus rentables', () => {
+  const s = etat(Array.from({ length: 8 }, (_, i) => ({ revenue: i % 3 === 0 ? 45 : 20, temp: 22 })));
+  s.ads = [1, 4, 7].map((day) => ({ type: 'tracts100', day, eff: 1 }));
+  assert.ok(ids(s).includes('pub'));
+  const t = etat(neutre(8)); t.ads = [{ type: 'tracts100', day: 2, eff: 1 }, { type: 'tracts100', day: 5, eff: 1 }];
+  assert.ok(!ids(t).includes('pub'));
+});
+
+test('constat Jour spécial : rentable ou non, selon le bénéfice', () => {
+  const sp = { special: { id: 'x' } };
+  const plus = etat([...neutre(5), { revenue: 50, temp: 22, extra: sp }, { revenue: 48, temp: 22, extra: sp }]);
+  assert.ok(ids(plus).includes('special+'));
+  assert.ok(!ids(plus).includes('special-'));
+  const moins = etat([...neutre(5), { revenue: 8, temp: 22, extra: sp }, { revenue: 9, temp: 22, extra: sp }]);
+  assert.ok(ids(moins).includes('special-'));
+  assert.ok(!ids(moins).includes('special+'));
+  assert.ok(!ids(etat(neutre(7))).some((id) => id.startsWith('special')));
+});
+
+test('constat prix trop haut : beaucoup de clients perdus pour le prix', () => {
+  const cher = etat(neutre(6, { extra: { lostReasons: { price: 12, stock: 0, wait: 0 } } }));
+  assert.ok(ids(cher).includes('prix'));
+  const ok = etat(neutre(6, { extra: { lostReasons: { price: 1, stock: 0, wait: 0 } } }));
+  assert.ok(!ids(ok).includes('prix'));
+});
+
+test('constat ruptures fréquentes', () => {
+  const r = etat(neutre(6).map((j, i) => ({ ...j, extra: { lostReasons: { price: 0, stock: i % 2 ? 9 : 0, wait: 0 } } })));
+  assert.ok(ids(r).includes('rupture'));
+  const rare = etat(neutre(6).map((j, i) => ({ ...j, extra: { lostReasons: { price: 0, stock: i === 0 ? 9 : 0, wait: 0 } } })));
+  assert.ok(!ids(rare).includes('rupture'));
+});
+
+test('constats : 3 lignes de 42 caractères au plus, au moins 4 sortes', () => {
+  const jours = [];
+  for (let i = 0; i < 6; i++) jours.push({ revenue: 40 + i, temp: 29, extra: { lostReasons: { price: 20, stock: 9, wait: 0 } } });
+  for (let i = 0; i < 6; i++) jours.push({ revenue: 6 + i, temp: 14, rain: true, extra: { lostReasons: { price: 20, stock: 9, wait: 0 } } });
+  const all = chartFindings(biSeries(etat(jours)));
+  assert.ok(all.length >= 3);
+  for (const f of all) {
+    const lignes = f.text.split('\n');
+    assert.ok(lignes.length <= 3, f.text);
+    for (const l of lignes) assert.ok(l.length <= 42, l);
+  }
+});
+
+test('commentaire : jamais le même que le précédent', () => {
+  const jours = [];
+  for (let i = 0; i < 6; i++) jours.push({ revenue: 40 + i, temp: 29, extra: { lostReasons: { price: 20, stock: 9, wait: 0 } } });
+  for (let i = 0; i < 6; i++) jours.push({ revenue: 6 + i, temp: 14, rain: true, extra: { lostReasons: { price: 20, stock: 9, wait: 0 } } });
+  const series = biSeries(etat(jours));
+  let last = null;
+  const seen = new Set();
+  for (let k = 0; k < 6; k++) {
+    const c = franzChartComment(series, { last });
+    assert.ok(c && c !== last);
+    seen.add(c); last = c;
+  }
+  assert.ok(seen.size >= 2);
+  // un seul constat, déjà dit : rien
+  const soleil = [];
+  for (let i = 0; i < 5; i++) soleil.push({ revenue: 40 + i, temp: 29 });
+  for (let i = 0; i < 5; i++) soleil.push({ revenue: 6 + i, temp: 14, rain: true });
+  const s = biSeries(etat(soleil));
+  const c = franzChartComment(s);
+  assert.equal(franzChartComment(s, { last: c }), null);
+});

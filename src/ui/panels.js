@@ -2,7 +2,7 @@
 import { placeOrder, buy, buyAd, startDay, itemCost } from '../sim/game.js';
 import { supplierPrices, orderCost } from '../sim/economy.js';
 import { STANDS, PRESSES, ITEMS, ADS, canBuy } from '../sim/catalog.js';
-import { adviseOrder, helpLevel, categoryOf, quantityText } from '../sim/advisor.js';
+import { adviseOrder, helpLevel, categoryOf, quantityText, hasOrder } from '../sim/advisor.js';
 import { canPlanSpecial, planSpecial, isSpecial } from '../sim/special.js';
 import { VERSION } from '../version.js';
 import { bulletinText } from '../sim/weather.js';
@@ -265,7 +265,7 @@ export function showEvening(root, state, ctx = {}) {
         <div class="card bulletin"><h3>Bulletin de 17 h · demain</h3><ul>${b ? bulletinHtml(b) : ''}</ul></div>
         ${helpHtml ? `<div class="card help">${helpHtml}</div>` : ''}
         <div class="msg franz"><b>Oncle Franz</b><div class="advice-text">${franzLines(advice.text).map((l) => `<p>${esc(l)}</p>`).join('')}</div>
-          <button type="button" class="apply">Reprendre ces quantités</button><small class="advice-qty">${esc(quantityText(advice.order))}</small></div>
+          <button type="button" class="apply"${hasOrder(advice.order) ? '' : ' hidden'}>Reprendre ces quantités</button><small class="advice-qty">${esc(quantityText(advice.order))}</small></div>
       </section>
       <section class="right">
         <nav class="tabs"><button type="button" data-tab="order" class="on">Commande</button><button type="button" data-tab="shop">Matériel</button><button type="button" data-tab="ads">Publicité</button></nav>
@@ -350,6 +350,7 @@ export function showEvening(root, state, ctx = {}) {
     advice = adviseOrder(planSpecial(state, e.target.checked));
     $('.advice-text').innerHTML = franzLines(advice.text).map((l) => `<p>${esc(l)}</p>`).join('');
     $('.advice-qty').textContent = quantityText(advice.order);
+    $('.franz .apply').hidden = !hasOrder(advice.order); // rien à commander : pas de bouton
   });
 
   render();

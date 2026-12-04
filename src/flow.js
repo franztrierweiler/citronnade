@@ -3,7 +3,8 @@ import { startDay, deliveryMinuteFor, ZERO_ORDER, stepPrice, endDay, checkBankru
 import { simulateDay } from './sim/day.js';
 import { DAYS } from './sim/calendar.js';
 import { liveDay, euros } from './ui/hud.js';
-import { priceText } from './render/anims.js';
+import { priceText, slateText } from './render/anims.js';
+import { isSpecial } from './sim/special.js';
 import { TIMES } from './clock.js';
 import { previousSnapshot, clearDays } from './save.js';
 import { summerEvents, announcementsFor, eventsOn, lateMinute, deliveryByFor } from './sim/events.js';
@@ -78,8 +79,17 @@ const ORDER_KEYS = ['lemonsKg', 'sugarKg', 'iceKg', 'cups100'];
 export const expressArrival = (day, minute) =>
   Math.min(DAY_END - 1, Math.max(Math.floor(minute) + EXPRESS_DELAY, (day.deliveryMinute ?? 0) + EXPRESS_AFTER_MORNING));
 
-/** Formulaire express à la minute : {open, why, prices, money, arrival} ; why = raison du refus (null si ouvert). */
-export function expressInfo(day, state, minute) {
+/** Camion express pas encore reparti à la minute : arrivé à d.t, reparti `after` minutes plus tard. */
+export const expressOnRoad = (day, minute, after) => (day.deliveries ?? []).some((d) => minute < d.t + after);
+
+/** Message de refus de l'express pendant un mini-jeu (invitation en cours, partie, aller ou retour de Camille). */
+export const EXPRESS_BUSY = 'Camille est en pleine partie : pas de livraison express maintenant.';
+
+/**
+ * Formulaire express à la minute : {open, why, prices, money, arrival} ; why = raison du refus (null si ouvert).
+ * opts.busy : mini-jeu en cours, express refusée.
+ */
+export function expressInfo(day, state, minute, { busy = false } = {}) {
   const prices = dayPrices(state, state.day);
   const money = liveView(day, state, minute).state.money; // caisse du moment, recette du jour comprise
   let why = null;
@@ -87,6 +97,7 @@ export function expressInfo(day, state, minute) {
   else if (minute < EXPRESS_FROM) why = 'La livraison express ouvre à 9 h 30.';
   else if (minute >= EXPRESS_UNTIL) why = 'Trop tard : pas de livraison express après 18 h.';
   else if (minute < day.deliveryMinute) why = 'M. Ranvel n’est pas encore passé ce matin.';
+  else if (busy) why = EXPRESS_BUSY;
   return { open: why === null, why, prices, money, arrival: expressArrival(day, minute) };
 }
 
@@ -94,8 +105,8 @@ export function expressInfo(day, state, minute) {
  * Livraison express commandée à la minute : refus {ok:false, why} (heure, déjà commandée, quantité vide, argent),
  * sinon argent débité tout de suite et journée resimulée avec la livraison : {ok:true, day, state, cost, t}.
  */
-export function orderExpress(day, state, minute, order) {
-  const info = expressInfo(day, state, minute);
+export function orderExpress(day, state, minute, order, opts = {}) {
+  const info = expressInfo(day, state, minute, opts);
   if (!info.open) return { ok: false, why: info.why };
   const valid = ORDER_KEYS.every((k) => Number.isInteger(order[k]) && order[k] >= 0);
   if (!valid || ORDER_KEYS.every((k) => order[k] === 0)) return { ok: false, why: 'Choisis d’abord ce qu’il te faut.' };
@@ -136,9 +147,12 @@ export function slateZoomer(zoom, { delay = 1000, setTimer = setTimeout, clearTi
 /** Toucher + ou − de l'ardoise : journée resimulée (repriceDay) et plan rapproché demandé si le prix a changé. */
 export function priceStep(day, state, delta, minute, zoomer) {
   const r = repriceDay(day, state, delta, minute);
-  if (r.day !== day) zoomer.request(priceText(r.state.price));
+  if (r.day !== day) zoomer.request(slateNow(r.state)); // Jour spécial : prix barré et prix bradé
   return r;
 }
+
+/** Texte actuel de l'ardoise : prix, ou prix barré et prix bradé un Jour spécial. */
+export const slateNow = (state) => slateText(state.price, isSpecial(state, state.day) ? 'special' : null);
 
 /** Ardoise réglable : dès le jour 2, ou le jour 1 une fois fini le plan rapproché du maire (n° 256). */
 export function slateOpen(state, items, minute, zooming) {

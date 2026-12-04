@@ -3,7 +3,7 @@
 // Parcours rapide : ?parcours=1 (bouton sur l'écran titre), &depuis=N pour n'en voir que la fin. Partie neuve : ?seed=N impose la graine.
 // Règles dans src/sim/ ; enchaînement d'une journée dans src/flow.js ; horloge dans src/clock.js.
 import { createScene } from './render/scene.js';
-import { createAnims, priceText, MINI_WALK } from './render/anims.js';
+import { createAnims, MINI_WALK } from './render/anims.js';
 import { initialState, newSummer, finalScore, placeOrder } from './sim/game.js';
 import { adviseOrder, eveningChecklist, orderReminderDue } from './sim/advisor.js';
 import { decideEvening } from './sim/strategies.js';
@@ -13,20 +13,20 @@ import { saveGame, loadGame, loadRecord, saveRecord, importGame, exportGame, cle
 import { createHud, slotAt } from './ui/hud.js';
 import { createPhone } from './ui/phone.js';
 import * as P from './ui/panels.js';
-import { createAudio } from './audio.js';
+import { createAudio, gapLimiter } from './audio.js';
 import { step, nightEnd, TIMES } from './clock.js';
-import { openDay, closeDay, liveView, planState, slateZoomer, priceStep, slateOpen, adviceRefusal, afterBankruptcy, resimulate } from './flow.js';
+import { openDay, closeDay, liveView, planState, slateZoomer, priceStep, slateOpen, slateNow as slateTextOf, adviceRefusal, afterBankruptcy, resimulate } from './flow.js';
 import { createToastQueue, toastText, toastLines, notifHtml, adviceIntro, primeurAck } from './ui/toasts.js';
 import { showCarnet } from './ui/carnet.js';
 import { showBI } from './ui/bi.js';
 import { franzEveningNotes } from './ui/franz.js';
 import { eventsOn } from './sim/events.js';
 import { resolutionQuery } from './render/dpr.js';
-import { createTour, tourDue } from './ui/tour.js';
+import { createTour, tourDue, slateTourDue } from './ui/tour.js';
 import { flightPath, autoFlightDue, flightKind } from './render/drone-view.js';
 import { eveningNews, suggestionContext, suggestionSteps } from './flow.js';
 import { nextSuggestion } from './sim/suggest.js';
-import { isSpecial, specialComparison } from './sim/special.js';
+import { specialComparison } from './sim/special.js';
 import { slateText } from './render/anims.js';
 import { invitationFor, miniSession, BIG_GAMES, MINI_MINUTES, INVITES } from './sim/grey.js';
 import { showScrooble } from './games/scrooble-ui.js';
@@ -226,6 +226,15 @@ function replan() {
 // Ardoise réglable : dès le jour 2, ou le jour 1 après le plan rapproché du maire (acquis pour la journée).
 let slateOn = false;
 const slateReady = () => (slateOn ||= slateOpen(game, anims.items, clock.minute, anims.zooming));
+// Jour 1 : explications de l'ardoise dès qu'elle s'ouvre (après le maire), horloge arrêtée pendant la série.
+let slateTourShown = false;
+function stepSlateTour() {
+  if (!today || tour.active || zoomWait || anims.zooming || panelOpen || asking || mini?.phase === 'play' || userPause || night) return;
+  if (!slateTourDue(game.day, parcoursOn, slateReady(), slateTourShown)) return;
+  slateTourShown = true;
+  refreshHud(true); // ardoise visible avant la bulle
+  tour.start('slate');
+}
 
 function refreshHud(force) {
   if (!today) return;
@@ -268,6 +277,7 @@ function frame(now) {
     if (today.result.timeline.some((e) => e.type === 'buy' && e.t > prev && e.t <= clock.minute)) audio.till();
     daySounds(prev, clock.minute, now);
     refreshHud(false);
+    stepSlateTour();
   }
   stepToasts(now);
   stepSuggest();
@@ -285,6 +295,7 @@ requestAnimationFrame(frame);
 // Morpion : stand ouvert, partie à l'ardoise ; le prochain client l'interrompt ; la famille de l'enfant achète 3 verres.
 let invite = null, mini = null, asking = false;
 const miniBusy = () => asking || !!mini;
+const cardsSound = gapLimiter(3000); // 7 familles : au plus un son de cartes toutes les 3 s réelles
 const MINI_RATE = 45; // minutes de jeu par seconde réelle quand un tour pousse l'horloge
 const miniBar = document.createElement('div');
 miniBar.className = 'mini-bar'; miniBar.hidden = true;
@@ -336,7 +347,7 @@ function openGame() {
   const onTurn = (a, b) => {
     if (mini?.session !== session) return;
     mini.pending += session.turn(kind === 'scrooble' ? { turn: a } : kind === 'familles' ? { turns: a, posed: b } : { turns: a });
-    if (kind === 'morpion') audio.chalk(); else if (kind === 'familles') audio.cards();
+    if (kind === 'morpion') audio.chalk(); else if (kind === 'familles' && cardsSound(performance.now())) audio.cards();
   };
   const p = SHOW[kind](ui, { seed: game.seed * 100 + game.day, onTurn });
   mini.promise = p;
@@ -365,15 +376,17 @@ function finishMini() {
   const kind = mini.kind;
   mini = null;
   anims.mini(null);
-  if (kind === 'morpion' && !night && slateReady()) anims.zoom('slate', priceText(game.price));
+  if (kind === 'morpion' && !night && slateReady()) anims.zoom('slate', slateNow()); // Jour spécial : prix barré et prix bradé
 }
 
 // à chaque image : invitation à son heure ; partie : horloge poussée par les tours, éclaircie, client ; retour de Camille
 const DT_CAP = 100;
 function stepMini(dt) {
   if (!today || parcoursOn) return;
+  // invitation différée pendant une livraison express (formulaire ouvert, camion en route ou à quai)
   if (invite && !invite.sent && !mini && !asking && clock.minute >= invite.at && clock.minute < TIMES.checklist
-    && !panelOpen && !zoomWait && !anims.zooming && !tour.active && !userPause && !night) {
+    && !panelOpen && !zoomWait && !anims.zooming && !tour.active && !userPause && !night
+    && !phone.expressOpen && !expressOnRoad(today, clock.minute, EXPRESS_AWAY)) {
     invite.sent = true;
     offer(invite);
   }
@@ -488,7 +501,7 @@ reorder.addEventListener('click', () => { if (!panelOpen && clock.minute < TIMES
 // ---------- journée ----------
 function beginDay(state) {
   slateZoom.cancel();
-  slateOn = false;
+  slateOn = false; slateTourShown = false;
   const o = openDay(state);
   today = o.day; game = o.state;
   prevReport = game.history[game.history.length - 1] ?? null;
@@ -559,7 +572,7 @@ async function playDay() {
 
 // ---------- événements, Jour spécial, actions suggérées (V2, B1) ----------
 // Texte de l'ardoise : prix, ou prix barré et prix bradé un Jour spécial.
-const slateNow = () => slateText(game.price, isSpecial(game, game.day) ? 'special' : null);
+const slateNow = () => slateTextOf(game);
 
 // 16 h : annonces des événements de demain (radio, journal, primeur, oncle Franz), avant la commande de 18 h.
 function postNews() {
@@ -623,7 +636,7 @@ suggestEl.addEventListener('click', () => {
     replan();
     refreshHud(true);
   } else if (s.action.type === 'order') {
-    if (expressOffer()) phone.openExpress(s.id === 'gobelets' ? { cups100: 1 } : { lemonsKg: 2 }); // livraison express, de 9 h 30 à 18 h
+    if (expressOffer() && !miniBusy()) phone.openExpress(s.id === 'gobelets' ? { cups100: 1 } : { lemonsKg: 2 }); // livraison express, de 9 h 30 à 18 h
     else if (!panelOpen && clock.minute >= TIMES.evening && clock.minute < TIMES.orderClose && game.day < DAYS) evening();
     else P.notice(ui, 'Ce soir, avant 18 h : commander plus pour demain.');
   }
@@ -632,13 +645,14 @@ suggestEl.addEventListener('click', () => {
 // ---------- livraison express : M. Ranvel repasse en journée (10 € de plus), une fois par jour, de 9 h 30 à 18 h ----------
 // Formulaire dans le téléphone (horloge arrêtée tant qu'il est ouvert) ; argent débité à la commande ;
 // camion environ 1 heure plus tard (n° 72), marchandises au stock à son arrivée. Jamais dans le parcours rapide.
-import { orderExpress, expressInfo, EXPRESS_FROM, EXPRESS_UNTIL } from './flow.js';
+import { orderExpress, expressInfo, expressOnRoad, EXPRESS_FROM, EXPRESS_UNTIL } from './flow.js';
 import { euros } from './ui/hud.js';
-const expressHours = () => !!today && !parcoursOn && !night && !miniBusy() && clock.minute >= EXPRESS_FROM && clock.minute < EXPRESS_UNTIL;
+// pendant un mini-jeu : formulaire ouvert, commande refusée avec un message (EXPRESS_BUSY)
+const expressHours = () => !!today && !parcoursOn && !night && clock.minute >= EXPRESS_FROM && clock.minute < EXPRESS_UNTIL;
 const expressOffer = () => expressHours() && !(today.deliveries ?? []).length;
-phone.express(() => (expressOffer() ? expressInfo(today, game, clock.minute) : null), (order) => { // bouton caché une fois commandée
+phone.express(() => (expressOffer() ? expressInfo(today, game, clock.minute, { busy: miniBusy() }) : null), (order) => { // bouton caché une fois commandée
   if (!expressHours()) return { ok: false, why: 'Pas de livraison express maintenant.' };
-  const r = orderExpress(today, game, clock.minute, order);
+  const r = orderExpress(today, game, clock.minute, order, { busy: miniBusy() });
   if (!r.ok) return r;
   today = r.day; game = r.state;
   dropRidesFor(r.t); // tour en skate qui croiserait le camion : annulé
@@ -663,6 +677,8 @@ import { AUTO_EVERY } from './render/drone-view.js';
 import { TRUCK } from './render/truck.js';
 import { ranvelStay, RANVEL_WALK } from './render/anims.js';
 let rides = [], rideFlown = new Set();
+/** Minutes entre l'arrivée du camion express au stand et son départ de la digue (marge comprise). */
+const EXPRESS_AWAY = ranvelStay(1) + TRUCK.tOut + 5;
 /** Matin : tours planifiés avec les animations du jour (aucun dans le parcours rapide), fixés, stand fermé pendant chacun. */
 function setupRides() {
   anims.setRides(parcoursOn ? [] : undefined);
@@ -685,7 +701,7 @@ function rideFlightDue() {
 }
 /** Livraison express arrivant à la minute donnée : un tour pas encore commencé qui croiserait le camion est annulé (stand rouvert). */
 function dropRidesFor(arrival) {
-  const from = arrival - TRUCK.tIn - RANVEL_WALK - 5, to = arrival + ranvelStay(1) + TRUCK.tOut + 5;
+  const from = arrival - TRUCK.tIn - RANVEL_WALK - 5, to = arrival + EXPRESS_AWAY;
   const gone = rides.filter((it) => it.out > clock.minute + 1 && it.out < to && it.back > from);
   if (!gone.length) return;
   rides = rides.filter((it) => !gone.includes(it));

@@ -1,7 +1,8 @@
 // Explications du début du jeu : une bulle pointe tour à tour chaque élément, un toucher passe au suivant.
-// Deux séries : le matin du jour 1 (« day ») et le premier soir (« evening ») ; le « ? » rejoue la série du moment.
+// Trois séries : le matin du jour 1 (« day »), l'ardoise du jour 1 une fois ouverte après le maire (« slate »)
+// et le premier soir (« evening ») ; le « ? » rejoue la série du moment.
 // SERIES, TOUR, tourDue, nextStep et tempText sont purs ; createTour pose la bulle dans le DOM.
-// Étape : {target, text, low?, open?, demo?, below?} ; open = conteneur à ouvrir pendant l'étape ('dash', 'phone', 'suggest'),
+// Étape : {target, text, low?, open?, demo?, below?} ; open = conteneur à ouvrir pendant l'étape ('dash', 'slate', 'phone', 'suggest'),
 // remis dans son état d'avant ensuite ; below = la bulle se place sous cet élément (pour ne pas cacher les voisins) ; demo = cible normalement cachée à cette heure, montrée le temps de l'étape.
 import { helpLevel } from '../sim/advisor.js';
 
@@ -26,7 +27,7 @@ export const SERIES = {
     {target:'.dash-tools [data-tool="carnet"]', text:'Carnet : les bulletins, les conseils et les défis.', open:'dash'},
     {target:'.dash-tools [data-tool="bi"]', text:'Business Intelligence : des graphiques de ton été.', open:'dash'},
     {target:'.slate-ctl .slate', text:'L\'ardoise : touche-la pour changer ton prix.'},
-    {target:'.slate-ctl .plus', text:'+ et − : le prix d\'un verre, par pas de 10 cents.'},
+    {target:'.slate-ctl .plus', text:'+ et − : le prix d\'un verre, par pas de 10 cents.', open:'slate'},
     {target:'.ctrl .pause', text:'Pause : le jeu s\'arrête, tu peux recommencer l\'été.'},
     {target:'.ctrl .fast', text:'×4 : la journée passe quatre fois plus vite.'},
     {target:'.ctrl .mute', text:'Le haut-parleur coupe ou remet le son.'},
@@ -36,6 +37,11 @@ export const SERIES = {
     {target:'.suggest', text:'Camille propose parfois une idée : touche-la.', open:'suggest'},
     {target:'.reorder', text:'Si tu as oublié de commander : ce bouton, avant 18 h.', demo:true},
     {target:'.help-btn', text:'Le « ? » te redonne ces explications.'},
+  ],
+  // jour 1 : l'ardoise n'apparaît qu'après le plan rapproché du maire, vers 14 h ; ses étapes du matin sont sautées
+  slate: [
+    {target:'.slate-ctl .slate', text:"L'ardoise : touche-la pour changer ton prix."},
+    {target:'.slate-ctl .plus', text:"+ et − : le prix d'un verre, par pas de 10 cents.", open:'slate'},
   ],
   evening: [
     {target:EV + '.bulletin', text:'Le bulletin de 17 h : le temps de demain.'},
@@ -57,6 +63,9 @@ export const TOUR = SERIES.day;
 
 /** Explications au début du jour 1 (aide « explications »), jamais dans le parcours rapide. */
 export const tourDue = (day, parcours) => day === 1 && helpLevel(day) === 'explications' && !parcours;
+
+/** Série de l'ardoise : le jour 1, dès que l'ardoise s'ouvre (slate), une seule fois (shown), jamais dans le parcours rapide. */
+export const slateTourDue = (day, parcours, slate, shown) => tourDue(day, parcours) && slate && !shown;
 
 /** Indice de la première étape à partir de i (comprise) dont exists(étape) est vrai ; -1 s'il n'y en a plus. */
 export function nextStep(steps, i, exists) {
@@ -85,6 +94,12 @@ export function createTour(root, opens = {}) {
       if (!bar || !dash || !dash.hidden) return () => {};
       bar.click();
       return () => { if (!dash.hidden) bar.click(); };
+    },
+    slate: () => { // + et − de l'ardoise, montrés le temps de l'étape (sans toucher au prix)
+      const c = root.querySelector('.slate-ctl');
+      if (!c || c.classList.contains('open')) return () => {};
+      c.classList.add('open');
+      return () => c.classList.remove('open');
     },
     ...opens,
   };
@@ -138,7 +153,7 @@ export function createTour(root, opens = {}) {
   tip.addEventListener('click', next);
   veil.addEventListener('click', next);
   return {
-    /** series : 'day' | 'evening' ; une série déjà en cours n'est pas relancée. */
+    /** series : 'day' | 'slate' | 'evening' ; une série déjà en cours n'est pas relancée. */
     start(series = 'day') {
       if (i >= 0) return new Promise((r) => { const d = done; done = () => { d?.(); r(); }; });
       steps = SERIES[series]; i = 0; shown = 0;

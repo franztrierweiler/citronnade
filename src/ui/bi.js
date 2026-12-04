@@ -1,6 +1,6 @@
 // Business Intelligence : recette, bénéfice et stocks par jour (CDC § 16).
-// biSeries et franzChartComment sont purs (testés sous Node) ; showBI dessine deux graphes sur canvas.
-import { formatDate } from '../sim/calendar.js';
+// biSeries, chartFindings et franzChartComment sont purs (testés sous Node) ; showBI dessine deux graphes sur canvas.
+import { formatDate, isWeekend } from '../sim/calendar.js';
 import { euros } from './hud.js';
 
 const round2 = (x) => Math.round(x * 100) / 100;
@@ -31,7 +31,8 @@ export function biSeries(state, { eventsOf = () => [] } = {}) {
     if (r.special) marks.push('special');
     return {
       day: r.day, revenue, profit: round2(revenue - r.costs.total), temp: w.temp, rain: w.rain, kind: w.kind,
-      sold: r.glassesSold, lost: r.clientsLost,
+      sold: r.glassesSold, lost: r.clientsLost, lostPrice: r.lostReasons?.price ?? 0, lostStock: r.lostReasons?.stock ?? 0,
+      weekend: isWeekend(r.day),
       price: r.price ?? (r.glassesSold > 0 ? round2(r.revenue / r.glassesSold) : state.price ?? 0),
       stock: r.stockEnd ? { ...r.stockEnd } : null, marks,
     };
@@ -49,14 +50,50 @@ function wrap(text) {
   return lines.join('\n');
 }
 
-/** Commentaire de Franz sur le graphe, ou null : jours de soleil contre jours de pluie (3 de chaque, au moins). */
-export function franzChartComment(series) {
-  const sun = series.days.filter((d) => !d.rain && d.temp >= 24);
-  const rain = series.days.filter((d) => d.rain);
-  if (sun.length < 3 || rain.length < 3) return null;
-  const mean = (a) => sum(a.map((d) => d.revenue)) / a.length;
-  if (mean(sun) < 1.5 * mean(rain) || mean(sun) < 5) return null;
-  return wrap('Regarde : tes meilleurs jours sont les jours de grand soleil.');
+const mean = (a, k = 'revenue') => sum(a.map((d) => d[k])) / a.length;
+/** a nettement au-dessus de b (moyenne de k) : au moins `ratio` fois, et d'au moins `gap` euros. */
+const above = (a, b, k, ratio, gap) => mean(a, k) >= ratio * Math.max(0, mean(b, k)) && mean(a, k) - mean(b, k) >= gap;
+
+/**
+ * Constats vrais sur la série de l'été : [{id, text}], text en 3 lignes de 42 caractères au plus.
+ * Soleil contre pluie, week-end contre semaine (jours secs), publicité, Jour spécial rentable ou non,
+ * prix trop haut (clients perdus pour le prix), ruptures fréquentes.
+ */
+export function chartFindings(series) {
+  const days = series.days, out = [];
+  const add = (id, text) => out.push({ id, text: wrap(text) });
+  const sun = days.filter((d) => !d.rain && d.temp >= 24), rain = days.filter((d) => d.rain);
+  if (sun.length >= 3 && rain.length >= 3 && mean(sun) >= 5 && mean(sun) >= 1.5 * mean(rain))
+    add('soleil', 'Regarde : tes meilleurs jours sont les jours de grand soleil.');
+  const dry = days.filter((d) => !d.rain);
+  const we = dry.filter((d) => d.weekend), wk = dry.filter((d) => !d.weekend);
+  if (we.length >= 2 && wk.length >= 3 && above(we, wk, 'revenue', 1.3, 5))
+    add('weekend', 'Le week-end, tu vends bien plus qu’en semaine : prévois du stock le vendredi soir.');
+  const ad = dry.filter((d) => d.marks.includes('ad')), noAd = dry.filter((d) => !d.marks.includes('ad'));
+  if (ad.length >= 2 && noAd.length >= 3 && above(ad, noAd, 'revenue', 1.2, 5))
+    add('pub', 'Tes jours de publicité rapportent plus que les autres : la pub paie.');
+  const sp = days.filter((d) => d.marks.includes('special')), plain = dry.filter((d) => !d.marks.includes('special'));
+  if (sp.length >= 1 && plain.length >= 3) {
+    if (above(sp, plain, 'profit', 1.1, 3)) add('special+', 'Tes Jours spéciaux rapportent plus que tes jours ordinaires : bonne idée !');
+    else if (mean(sp, 'profit') <= mean(plain, 'profit') - 3) add('special-', 'Tes Jours spéciaux rapportent moins que tes jours ordinaires : choisis-les mieux.');
+  }
+  const lostPrice = sum(days.map((d) => d.lostPrice));
+  const arrivals = sum(days.map((d) => d.sold + Math.max(d.lost ?? 0, d.lostPrice + d.lostStock)));
+  if (days.length >= 3 && lostPrice >= 15 && lostPrice >= 0.2 * arrivals)
+    add('prix', 'Beaucoup de passants repartent sans verre : ton prix est trop haut pour eux.');
+  const short = days.filter((d) => d.lostStock >= 5).length;
+  if (short >= 3 && short >= 0.25 * days.length)
+    add('rupture', 'Tu tombes souvent en rupture de stock : commande un peu plus chaque soir.');
+  return out;
+}
+
+/**
+ * Commentaire de Franz sur le graphe, ou null : un constat vrai, tiré selon la série (nombre de jours joués),
+ * jamais le même que le précédent (opts.last, texte du dernier commentaire).
+ */
+export function franzChartComment(series, { last = null } = {}) {
+  const pool = chartFindings(series).filter((f) => f.text !== last);
+  return pool.length ? pool[series.days.length % pool.length].text : null;
 }
 
 // ---------- DOM et canvas ----------

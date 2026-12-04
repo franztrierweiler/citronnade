@@ -1,7 +1,7 @@
 // Téléphone de Camille : messages, liste du soir, conseil de l'oncle Franz avec bouton, vibration.
 import { icon, euros } from './hud.js';
 import { APP_ICON, MSG_APP } from './toasts.js';
-import { quantityText } from '../sim/advisor.js';
+import { quantityText, hasOrder } from '../sim/advisor.js';
 import { expressCost, orderCost, EXPRESS_FEE } from '../sim/economy.js';
 
 /** Messages de l'oncle Franz : 3 lignes au plus. */
@@ -130,14 +130,16 @@ export function createPhone(root) {
     advice(advice, onApply, opts = {}) {
       for (const old of msgs.querySelectorAll('button.apply')) old.disabled = true;
       const m = add('Oncle Franz', advice.text);
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'apply'; b.textContent = 'Reprendre ces quantités';
-      b.addEventListener('click', () => { if (onApply(advice.order) === false) return; b.textContent = 'Quantités reprises ✓'; b.disabled = true; });
-      const qty = document.createElement('small');
-      qty.className = 'advice-qty'; qty.textContent = quantityText(advice.order); // quantités à côté du bouton
-      const hint = document.createElement('small');
-      hint.textContent = 'Tu peux les modifier ensuite dans la commande.';
-      m.append(b, qty, hint);
+      if (hasOrder(advice.order)) { // « Rien à commander » : pas de bouton
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'apply'; b.textContent = 'Reprendre ces quantités';
+        b.addEventListener('click', () => { if (onApply(advice.order) === false) return; b.textContent = 'Quantités reprises ✓'; b.disabled = true; });
+        const qty = document.createElement('small');
+        qty.className = 'advice-qty'; qty.textContent = quantityText(advice.order); // quantités à côté du bouton
+        const hint = document.createElement('small');
+        hint.textContent = 'Tu peux les modifier ensuite dans la commande.';
+        m.append(b, qty, hint);
+      }
       folded = true; list.dataset.foldable = '1'; drawList();
       if (opts.open !== false) open(true);
     },
