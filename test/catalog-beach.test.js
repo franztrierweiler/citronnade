@@ -14,7 +14,7 @@ import { createRng } from '../src/sim/rng.js';
 
 const engine = (f) => readFileSync(new URL(`../src/engine/${f}.js`, import.meta.url), 'utf8');
 for (const f of ['moteur', 'personnages', 'poly3d', 'monde3d']) vm.runInThisContext(engine(f), {filename:f});
-globalThis.T = globalThis.CAM.P3;
+
 
 const mod = () => registered().find((m) => m.id === 'catalog-beach');
 const ctxFor = (seed, day) => ({rng:moduleRng(seed, day, 'catalog-beach'), reserve:(t) => t, visitDur:(steps) => steps.length * 6 + 4, items:[]});
@@ -155,7 +155,7 @@ test('plage animée : serviettes et parasols se remplissent en journée, beau te
 });
 
 test('repères de Villers : panneau, méridien, kiosque, Paléospace dans le décor fixe', () => {
-  const meshes = catalogDecor(globalThis.T);
+  const meshes = catalogDecor(globalThis.CAM.P3);
   assert.ok(meshes.length >= 25);
   for (const m of meshes) for (const v of m.verts) assert.ok(v.every(Number.isFinite));
   assert.ok(meshes.some((m) => m.verts.some((v) => Math.abs(v[0] - MERIDIAN_X) < 0.2) && m.faces.some((f) => f.c === '#c9a227')), 'ligne de laiton du méridien');
@@ -172,4 +172,14 @@ test('vue depuis la mer (n° 99) : vol demandé au stand de niveau 4 et plus, un
   const low = {...stateOf(4, 5), equipment:{...initialState(4).equipment, stand:1}};
   for (let d = 1; d <= 62; d++) assert.ok(!planCatalog(d, {...low, day:d}, ctxFor(4, d)).some((it) => it.n === 99));
   void TX;
+});
+
+test('tracteur du matin : le tracteur et sa herse sont dessinés pendant son passage, plus après', () => {
+  const {s, report, timeline} = dayOf(5, 1), sc = fakeScene(), a = createAnims(sc, createRng(4));
+  a.plan(1, s, report, timeline);
+  const it = a.items.find((x) => x.n === 142);
+  assert.ok(it, 'tracteur planifié le jour 1');
+  const count = (minute) => { const before = sc.rec.meshes; a.update(minute); return sc.rec.meshes - before; };
+  assert.ok(count(it.t + 12) >= 2, 'tracteur et herse');
+  assert.equal(count(it.t + it.dur + 20) >= 2, false);
 });

@@ -68,6 +68,8 @@ const person = (api, key, look, x, y, z, walk = false) => {
 };
 const say = (api, s, text, who) => { if (s) api.bubble([s.pos[0], s.pos[1] + s.h + 0.35, s.pos[2]], text, who); };
 const KID = {h:28}, ADULT = {};
+// moteur poly3d : T est une constante globale de monde3d.js (pas une propriété de globalThis dans le navigateur)
+const engineT = () => (typeof T === 'undefined' ? null : T);
 
 // ---------- dessins (sprites 2D ; P, ell, poly, rrect : moteurs globaux, lus seulement à l'appel) ----------
 const parasolSpr = (pos, col, open) => spr(pos, 26, 2.2, (g) => {
@@ -348,7 +350,7 @@ DRAW[166] = (it, m, api) => { // la fanfare répète au kiosque
   api.overlay((g, project) => { for (let i = 0; i < 3; i++) { const u = ((m * 0.5 + i * 0.33) % 1), p = project([kx + (i - 1) * 0.9, 3 + u * 2.5, kz]); if (!p) continue; g.globalAlpha = 1 - u; musicNote(g, p[0], p[1], '#f2c81a'); g.globalAlpha = 1; } });
 };
 DRAW[167] = (it, m, api) => { // cinéma en plein air sur la plage
-  const T = globalThis.T, w = 8, x = 8, z = 34, glow = sm(m / 10);
+  const T = engineT(), w = 8, x = 8, z = 34, glow = sm(m / 10);
   if (!T) return;
   api.mesh(T.box([x, SAND, z], [x + w, SAND + 4.4, z + 0.3], '#33363c'));
   api.mesh(T.box([x + 0.4, SAND + 0.8, z - 0.02], [x + w - 0.4, SAND + 4.0, z - 0.01], glow > 0.5 ? '#f4f0dc' : '#d8d8d0'));
@@ -426,7 +428,7 @@ export function sweeperPose(m) {
   return {tr:place(s + 1.7, s - 1.7, 0), rake:place(s - 2.6, s - 3.8, onSand ? 0 : 0.4), onSand};
 }
 DRAW[142] = (it, m, api) => {
-  const T = globalThis.T; if (!T) return;
+  const T = engineT(); if (!T) return;
   const p = sweeperPose(m), K = eastMeshes(), put = (mesh, q) => T.transform(mesh, {rx:q.pitch || 0, ry:q.yaw || 0, t:[q.x, q.y, q.z]});
   api.mesh(put(K.tractor, p.tr)); api.mesh(put(K.rake, p.rake));
   const s = api.actor('142-d', () => { const q = api.art.personSprite({h:44, shirt:'#3a5a3a', pants:'#2b3046', hat:true}, '142-d'), d = q.draw;
