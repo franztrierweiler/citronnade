@@ -156,6 +156,16 @@ export const PHRASES = {
     'Non, je me dégourdis les jambes.', 'J\'y retourne, il m\'attend !', 'Parfaite pour une citronnade !', 'Chez Papi et Mamie, cet été.',
     'Et pour mon skate aussi !', 'Ce soir, d\'accord !',
   ],
+  // n° 274 (flowers.js) : la petite fille qui offre un bouquet du marché, puis le merci de Camille
+  fleurs_v: [
+    'C\'est pour toi !', 'Elles sentent bon !', 'Tiens, des fleurs pour toi !', 'Je les ai choisies au marché !',
+    'Un bouquet pour ton stand !', 'C\'est un cadeau !', 'Pour le marchand de citronnade !', 'Sens comme elles sentent bon !',
+    'Maman m\'a aidée à les choisir.', 'J\'ai pris les plus jolies !', 'Elles sont jaunes, comme toi !', 'Pour te dire merci !',
+  ],
+  fleurs_c: [
+    'Merci, elles sont belles !', 'Oh, merci beaucoup !', 'Elles sont magnifiques, merci !', 'Je les mets sur ma table !',
+    'Quel joli bouquet, merci !', 'Merci ! Elles sentent bon.', 'Comme c\'est gentil, merci !', 'Elles vont égayer mon stand !',
+  ],
   // stand fermé un moment (motif 'away', « Je reviens vite ! »)
   away: [
     'Ah, c\'est fermé…', 'Il n\'y a personne ?', 'Le vendeur est parti ?', 'Zut, il n\'est pas là !',
@@ -223,7 +233,7 @@ export const SITUATIONS = {
   ask:['ask'], order:['order', 'order2'], price:['price'], lukewarm:['lukewarm'], wait:['wait'], stock:['stock'],
   compliment:['fresh', 'taste', 'stand', 'seller'], weather:['hot', 'wind', 'cloud'], thanks:['thanks'],
   foreign:['en_order', 'en_order2', 'en_thanks', 'de_order', 'de_order2', 'de_thanks', 'nl_order', 'nl_order2', 'nl_thanks'],
-  away:['away'], remark:['nocaisse', 'small', 'kids', 'curious'], balade:['balade_v', 'balade_c'], petanque:['petanque', 'petanque_kids'],
+  away:['away'], remark:['nocaisse', 'small', 'kids', 'curious'], balade:['balade_v', 'balade_c'], fleurs:['fleurs_v', 'fleurs_c'], petanque:['petanque', 'petanque_kids'],
 };
 
 export const LANGS = ['en', 'en', 'de', 'nl']; // langue d'un client étranger : LANGS[id % 4]

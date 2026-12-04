@@ -99,3 +99,33 @@ test('limiteur : au plus un son toutes les 3 s', async () => {
   assert.equal(ok(4000), false);
   assert.equal(ok(6500), true);
 });
+
+test('drone : bruit filtré doux, fondu de 0,5 s à l\'apparition et à la disparition, muet quand le son est coupé', () => {
+  const counter = { n: 0 }, ramps = [], filters = [];
+  const Base = fakeContext(counter);
+  globalThis.AudioContext = class extends Base {
+    createGain() { const g = super.createGain(); g.gain.linearRampToValueAtTime = (v, at) => ramps.push([v, at - this.currentTime]); return g; }
+    createBiquadFilter() { const f = super.createBiquadFilter(); filters.push(f); return f; }
+  };
+  try {
+    const a = createAudio();
+    a.setMuted(true);
+    a.unlock();
+    const base = counter.n;
+    a.drone(true);
+    assert.equal(counter.n, base, 'son coupé : rien');
+    a.drone(false);
+    a.setMuted(false);
+    a.drone(true);
+    assert.ok(counter.n > base);
+    const band = filters.find((f) => f.type === 'bandpass');
+    assert.ok(band && band.frequency.value >= 180 && band.frequency.value <= 300, 'passe-bande vers 180 à 300 Hz');
+    assert.deepEqual(ramps.at(-1), [1, 0.5], 'apparition en fondu');
+    a.drone(false);
+    assert.deepEqual(ramps.at(-1), [0, 0.5], 'disparition en fondu');
+    a.setMuted(true);
+    const n = counter.n;
+    a.drone(true);
+    assert.equal(counter.n, n, 'son recoupé : rien');
+  } finally { delete globalThis.AudioContext; }
+});

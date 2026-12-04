@@ -124,9 +124,10 @@ test('10 jours simulés : chaque animation apparaît au moins une fois', () => {
 test('jour 1 : arrivée en skate, M. Ranvel à pied, policier vers 10 h, maire vers 14 h avec l\'ardoise', () => {
   const [d1] = runSummer(1);
   const j1 = d1.items.filter((i) => i.n === 256);
-  assert.ok(j1.some((i) => i.kind === 'skate' && i.t === 0));
+  const arrive = d1.items.find((i) => i.n === 273); // arrivée du matin (skate.js)
+  assert.ok(arrive.kind === 'skate' && arrive.t === 0);
   const police = j1.find((i) => i.kind === 'police');
-  assert.ok(police.t >= 60 && police.t <= 80, `${police.t}`);
+  assert.ok(police.t >= 60 && police.t <= 90, `${police.t}`); // après M. Ranvel, venu à l'ouverture
   assert.ok(j1.some((i) => i.kind === 'maire' && i.t === 300 && i.zoom));
   // M. Ranvel vient à pied se présenter : pas de camion, pas de cagettes, pas de glace (n° 109)
   const ranvel = d1.items.filter((i) => i.n === 72);
@@ -135,7 +136,7 @@ test('jour 1 : arrivée en skate, M. Ranvel à pied, policier vers 10 h, maire v
   assert.ok(ranvel[0].steps.some((st) => st.text === 'Commande avant 18 h, je livre à 9 h !'));
   assert.ok(!ranvel[0].crates && !ranvel[0].stay, 'sans camion ni cagettes');
   assert.ok(!d1.items.some((i) => i.n === 109));
-  assert.ok(ranvel[0].t >= j1.find((i) => i.kind === 'skate').t + 10);
+  assert.ok(ranvel[0].t >= arrive.t + 10);
   assert.ok(ranvel[0].t + ranvel[0].dur <= police.t, 'un visiteur à la fois');
   // les clients du jour 1 demandent le prix avant l'ardoise
   assert.ok(j1.some((i) => i.kind === 'ask' && i.t < 300));

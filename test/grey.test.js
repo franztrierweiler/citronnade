@@ -162,7 +162,7 @@ test('resimulate cumule prix, visites et fermeture depuis l\'état du matin', ()
   const r3 = resimulate(r2.day, r2.state, 200, { closed: { from: 201, to: 400 } });
   assert.deepEqual(r3.day.schedule, [{ t: 101, price: 1.6 }]);
   assert.deepEqual(r3.day.visits, [{ t: 151, qty: 3, who: 'morpion' }]);
-  assert.deepEqual(r3.day.closed, [{ from: 201, to: 400 }]);
+  assert.deepEqual(r3.day.closed, [o.day.closed[0], { from: 201, to: 400 }]); // arrivée de Camille, puis la partie
   const tl = r3.day.result.timeline;
   assert.ok(tl.some((e) => e.type === 'buy' && e.who === 'morpion'));
   assert.ok(!tl.some((e) => e.type === 'buy' && e.t >= 201 && e.t < 400), 'stand fermé');
@@ -172,6 +172,6 @@ test('resimulate cumule prix, visites et fermeture depuis l\'état du matin', ()
   assert.deepEqual(head(r3.day), head(o.day));
   // fermeture raccourcie (retour plus tôt) : même départ, nouvelle fin
   const r4 = resimulate(r3.day, r3.state, 300, { closed: { from: 201, to: 310 } });
-  assert.deepEqual(r4.day.closed, [{ from: 201, to: 310 }]);
+  assert.deepEqual(r4.day.closed.slice(1), [{ from: 201, to: 310 }]);
   assert.ok(r4.day.result.timeline.some((e) => e.type === 'buy' && e.t >= 310));
 });
