@@ -16,16 +16,16 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | 7 | Une adolescente paie avec son téléphone (petit son de validation). | paiement par téléphone | client |
 | 8 | Un client sans monnaie fouille ses poches et repart déçu. | pas de TPE | client perdu |
 | 9 | Un client laisse un pourboire dans un bocal (pièce qui tinte). | client satisfait | recette + |
-| 10 | Un groupe de cinq cyclistes s'arrête d'un coup et commande cinq verres. | week-end, chaleur | client ×5 |
-| 11 | Un client commande « un verre sans sucre » ; Camille hausse les épaules. | aléatoire | ambiance |
-| 12 | Une serveuse du casino voisin vient acheter un plateau de verres. | après-midi chaud | client ×6 |
-| 13 | Un client renverse son verre, Camille lui en offre un autre. | aléatoire | stock −1, réputation + |
-| 14 | Un client photographie le stand avec son téléphone. | stand niveau 3 et plus | réputation + |
+| 10 | Un groupe de cinq cyclistes s'arrête d'un coup et commande cinq verres. | week-end, chaleur | client ×5 — V3, fait (animation seule : l'effet « client ×5 » n'est pas appliqué) |
+| 11 | Un client commande « un verre sans sucre » ; Camille hausse les épaules. | aléatoire | ambiance — V3, fait |
+| 12 | Une serveuse du casino voisin vient acheter un plateau de verres. | après-midi chaud | client ×6 — V3, fait (animation seule : l'effet « client ×6 » n'est pas appliqué) |
+| 13 | Un client renverse son verre, Camille lui en offre un autre. | aléatoire | stock −1, réputation + — V3, fait (animation seule : l'effet « stock −1, réputation + » n'est pas appliqué) |
+| 14 | Un client photographie le stand avec son téléphone. | stand niveau 3 et plus | réputation + — V3, fait (animation seule : l'effet « réputation + » n'est pas appliqué) |
 | 15 | Un touriste anglais demande « One lemonade, please! ». | juillet-août | client |
-| 16 | Un client fait la queue avec son chien qui boit dans une gamelle d'eau posée par Camille. | chaleur | ambiance |
-| 17 | Un client attiré par l'affiche montre l'affiche du doigt en arrivant. | affiches posées | client |
-| 18 | Un client a un tract à la main et le tend à Camille. | tracts distribués | client |
-| 19 | Un client lève les yeux vers l'avion à banderole puis se dirige vers le stand. | avion acheté | client |
+| 16 | Un client fait la queue avec son chien qui boit dans une gamelle d'eau posée par Camille. | chaleur | ambiance — V3, fait |
+| 17 | Un client attiré par l'affiche montre l'affiche du doigt en arrivant. | affiches posées | client — V3, fait (animation seule : l'effet « client » n'est pas appliqué) |
+| 18 | Un client a un tract à la main et le tend à Camille. | tracts distribués | client — V3, fait (animation seule : l'effet « client » n'est pas appliqué) |
+| 19 | Un client lève les yeux vers l'avion à banderole puis se dirige vers le stand. | avion acheté | client — V3, fait (animation seule : l'effet « client » n'est pas appliqué) |
 | 20 | Un habitué arrive chaque jour à la même heure (bulle « Comme d'habitude ! »). | après 5 jours de vente | client fidèle |
 
 ## B. Familles et enfants
@@ -170,13 +170,13 @@ Proposition de découpage, à valider :
 
 | N° | Animation | Quand | Effet |
 |---|---|---|---|
-| 102 | Camille presse un citron, le jus lui gicle sur le nez ; Camille rit. | pressage | ambiance |
+| 102 | Camille presse un citron, le jus lui gicle sur le nez ; Camille rit. | pressage | ambiance — V3, fait |
 | 103 | Camille essuie la table avec un chiffon entre deux clients. | file vide | ambiance |
 | 104 | Camille compte la caisse, les pièces s'empilent en petites tours. | fin de tranche | ambiance |
-| 105 | Camille goûte sa citronnade, grimace, rajoute du sucre. | premier verre du jour | ambiance |
+| 105 | Camille goûte sa citronnade, grimace, rajoute du sucre. | premier verre du jour | ambiance — V3, fait |
 | 106 | Camille aligne les verres en pyramide sur la table. | ouverture | ambiance |
-| 107 | Camille bâille, s'étire, puis se remet au travail. | creux d'après-midi | ambiance |
-| 108 | Camille met sa casquette à l'envers et s'éponge le front. | plus de 30 °C | ambiance |
+| 107 | Camille bâille, s'étire, puis se remet au travail. | creux d'après-midi | ambiance — V3, fait |
+| 108 | Camille met sa casquette à l'envers et s'éponge le front. | plus de 30 °C | ambiance — V3, fait |
 | 109 | Camille vide la glace dans la glacière, une vapeur froide monte. | livraison de glace | ambiance |
 | 110 | Camille écrit le prix du jour à la craie sur une ardoise ; plan rapproché : on voit sa main tracer les chiffres, puis il recule pour vérifier. | changement de prix | indice (prix) |
 | 111 | Camille consulte son téléphone, une bulle de messagerie apparaît. | message reçu | ambiance |
@@ -184,38 +184,38 @@ Proposition de découpage, à valider :
 | 113 | Camille fait tourner la manivelle du presse-agrume à toute vitesse. | presse à manivelle | ambiance |
 | 114 | Camille tire le levier du presse à colonne, d'un geste fier. | presse à colonne | ambiance |
 | 115 | Le presse électrique ronronne ; une petite lumière verte s'allume. | presse électrique | ambiance |
-| 116 | Camille range les sacs sous la table et resserre le filet de citrons. | tables basiques, matin | ambiance |
-| 117 | Camille plie soigneusement la nappe à carreaux le soir. | très belle table, soir | ambiance |
-| 118 | Camille fait sonner la cloche du stand pour attirer les passants. | file vide, très belle table | demande + |
-| 119 | Camille klaxonne « pouet-pouet » au guidon du triporteur. | triporteur | demande + |
+| 116 | Camille range les sacs sous la table et resserre le filet de citrons. | tables basiques, matin | ambiance — V3, fait |
+| 117 | Camille plie soigneusement la nappe à carreaux le soir. | très belle table, soir | ambiance — V3, fait |
+| 118 | Camille fait sonner la cloche du stand pour attirer les passants. | file vide, très belle table | demande + — V3, fait (animation seule : l'effet « demande + » n'est pas appliqué) |
+| 119 | Camille klaxonne « pouet-pouet » au guidon du triporteur. | triporteur | demande + — V3, fait (animation seule : l'effet « demande + » n'est pas appliqué) |
 | 120 | Camille pédale avec le triporteur jusqu'à sa place le matin. | triporteur, ouverture | ambiance |
-| 121 | Camille met un verre de côté pour son grand-père. | jour de visite du grand-père | ambiance |
+| 121 | Camille met un verre de côté pour son grand-père. | jour de visite du grand-père | ambiance — V3, fait |
 | 273 | Arrivée de Camille, chaque matin à 9 h, stand plié. Beau temps : il arrive en skate par la gauche, casque sur la tête et sac au dos, pose skate et casque devant le bout de la table, contourne la table d'un pas pressé, puis déplie le stand (table, chaise, ardoise, verres) et ouvre vers 9 h 25. Pluie à 9 h : il arrive à pied par l'allée derrière le stand, en ciré bleu et bottes jaunes, parapluie ouvert, le skate sous le bras ; il pose le skate derrière la table, ferme son parapluie et déplie le stand. M. Ranvel (n° 72) arrive pour parler à Camille une fois le stand déplié ; le jour 1, il vient à pied à l'ouverture. | chaque matin (skate, ou à pied s'il pleut à 9 h) | stand fermé pendant l'arrivée : les passants arrivés attendent l'ouverture (servis dans les 10 minutes, sinon ils repartent sans compter comme perdus), sans perte de réputation |
 
 ## J. Clients et commerce
 
 | N° | Animation | Quand | Effet |
 |---|---|---|---|
-| 122 | Une cliente demande une paille ; Camille en sort une rayée. | verres de luxe | réputation + |
-| 123 | Un client lâche une pièce qui roule jusqu'au garde-corps. | aléatoire | ambiance |
-| 124 | Une famille de six commande « une pour chacun ! ». | week-end | client ×6 |
-| 125 | Un adolescent filme Camille pour ses réseaux sociaux, pouce levé. | réputation haute | demande + le lendemain |
-| 126 | Un client allemand compte ses pièces en allemand (« eins, zwei… »). | août | client |
-| 127 | Une Néerlandaise à vélo s'arrête et béquille son vélo d'un coup de pied. | août | client |
-| 128 | Un client tend un billet de 50 € ; Camille fouille pour rendre la monnaie. | pas de TPE | ambiance |
-| 129 | Un livreur à vélo commande « deux à emporter » pour ses collègues. | midi | client ×2 |
-| 130 | Un client trouve la citronnade trop acide et le dit fort. | sucre insuffisant | réputation − |
-| 131 | Un client revient rendre son verre de luxe. | verres de luxe | ambiance |
-| 132 | Une mamie paie avec des pièces de 10 centimes, une par une. | aléatoire | ambiance |
-| 133 | Un client demande « c'est fait maison ? » ; Camille montre le presse-agrume. | aléatoire | réputation + |
-| 134 | Un groupe de scouts se cotise pour un pichet. | semaine | client (grande commande) |
-| 135 | Un client repart à cause du prix, puis revient, assoiffé. | prix élevé, forte chaleur | client |
+| 122 | Une cliente demande une paille ; Camille en sort une rayée. | verres de luxe | réputation + — V3, fait (animation seule : l'effet « réputation + » n'est pas appliqué) |
+| 123 | Un client lâche une pièce qui roule jusqu'au garde-corps. | aléatoire | ambiance — V3, fait |
+| 124 | Une famille de six commande « une pour chacun ! ». | week-end | client ×6 — V3, fait (animation seule : l'effet « client ×6 » n'est pas appliqué) |
+| 125 | Un adolescent filme Camille pour ses réseaux sociaux, pouce levé. | réputation haute | demande + le lendemain — V3, fait (animation seule : l'effet « demande + le lendemain » n'est pas appliqué) |
+| 126 | Un client allemand compte ses pièces en allemand (« eins, zwei… »). | août | client — V3, fait (animation seule : l'effet « client » n'est pas appliqué) |
+| 127 | Une Néerlandaise à vélo s'arrête et béquille son vélo d'un coup de pied. | août | client — V3, fait (animation seule : l'effet « client » n'est pas appliqué) |
+| 128 | Un client tend un billet de 50 € ; Camille fouille pour rendre la monnaie. | pas de TPE | ambiance — V3, fait |
+| 129 | Un livreur à vélo commande « deux à emporter » pour ses collègues. | midi | client ×2 — V3, fait (animation seule : l'effet « client ×2 » n'est pas appliqué) |
+| 130 | Un client trouve la citronnade trop acide et le dit fort. | sucre insuffisant | réputation − — V3, fait (animation seule : l'effet « réputation − » n'est pas appliqué) |
+| 131 | Un client revient rendre son verre de luxe. | verres de luxe | ambiance — V3, fait |
+| 132 | Une mamie paie avec des pièces de 10 centimes, une par une. | aléatoire | ambiance — V3, fait |
+| 133 | Un client demande « c'est fait maison ? » ; Camille montre le presse-agrume. | aléatoire | réputation + — V3, fait (animation seule : l'effet « réputation + » n'est pas appliqué) |
+| 134 | Un groupe de scouts se cotise pour un pichet. | semaine | client (grande commande) — V3, fait (animation seule : l'effet « client (grande commande) » n'est pas appliqué) |
+| 135 | Un client repart à cause du prix, puis revient, assoiffé. | prix élevé, forte chaleur | client — V3, fait (animation seule : l'effet « client » n'est pas appliqué) |
 | 136 | Une commande par drone tombe pendant que la file attend ; tout le monde regarde le drone partir. | drone acheté | ambiance |
-| 137 | Le terminal affiche « Refusé » ; le client paie en pièces. | TPE | ambiance |
-| 138 | Un client sans casquette demande s'il peut rester à l'ombre de l'auvent. | plus de 30 °C, auvent | client |
-| 139 | Une cliente laisse un mot gentil sur une serviette en papier. | réputation haute | ambiance |
-| 140 | Un client commande « la même chose que lui » en montrant un autre client. | file longue | client |
-| 141 | Une file se forme d'un coup après le passage d'une célébrité locale. | rare | demande ++ |
+| 137 | Le terminal affiche « Refusé » ; le client paie en pièces. | TPE | ambiance — V3, fait |
+| 138 | Un client sans casquette demande s'il peut rester à l'ombre de l'auvent. | plus de 30 °C, auvent | client — V3, fait (animation seule : l'effet « client » n'est pas appliqué) |
+| 139 | Une cliente laisse un mot gentil sur une serviette en papier. | réputation haute | ambiance — V3, fait |
+| 140 | Un client commande « la même chose que lui » en montrant un autre client. | file longue | client — V3, fait (animation seule : l'effet « client » n'est pas appliqué) |
+| 141 | Une file se forme d'un coup après le passage d'une célébrité locale. | rare | demande ++ — V3, fait (animation seule : l'effet « demande ++ » n'est pas appliqué) |
 
 ## K. Plage et mer
 
