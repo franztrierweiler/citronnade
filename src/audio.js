@@ -180,6 +180,7 @@ export function createAudio() {
 
   // boucles (pluie, drone) : démarrent seulement si le son est actif, repartent à la remise du son
   const wantLoop = { rain: false, drone: false }, loops = {};
+  const DRONE_FADE = 0.5; // secondes d'apparition et de disparition du drone
   const makeLoop = {
     rain() { // bruit large, doux
       const src = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), gain = ctx.createGain();
@@ -191,28 +192,42 @@ export function createAudio() {
       src.start();
       return { gain, stops: [src] };
     },
-    drone() { // bourdonnement d'hélices : grave scié, trémolo rapide
-      const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), gain = ctx.createGain();
-      const lfo = ctx.createOscillator(), depth = ctx.createGain();
-      o.type = 'sawtooth'; o.frequency.value = 95;
-      lp.type = 'lowpass'; lp.frequency.value = 600;
-      gain.gain.value = 0.03;
-      lfo.frequency.value = 38; depth.gain.value = 0.012;
-      lfo.connect(depth).connect(gain.gain);
-      o.connect(lp).connect(gain).connect(master);
-      o.start(); lfo.start();
-      return { gain, stops: [o, lfo] };
+    drone() { // bourdonnement doux et lointain : bruit passe-bande vers 180 à 300 Hz, un peu de souffle, modulation lente
+      const t = ctx.currentTime;
+      const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), hum = ctx.createGain();
+      const air = ctx.createBiquadFilter(), airGain = ctx.createGain(), gain = ctx.createGain();
+      const lfo = ctx.createOscillator(), sweep = ctx.createGain(), swell = ctx.createGain();
+      src.buffer = noise; src.loop = true;
+      bp.type = 'bandpass'; bp.frequency.value = 240; bp.Q.value = 1.6;
+      hum.gain.value = 0.12;
+      air.type = 'bandpass'; air.frequency.value = 900; air.Q.value = 0.7;
+      airGain.gain.value = 0.02;
+      lfo.frequency.value = 0.35; // le drone tourne : la hauteur et le volume ondulent lentement
+      sweep.gain.value = 50; swell.gain.value = 0.03;
+      lfo.connect(sweep).connect(bp.frequency);
+      lfo.connect(swell).connect(hum.gain);
+      src.connect(bp).connect(hum).connect(gain);
+      src.connect(air).connect(airGain).connect(gain);
+      gain.connect(master);
+      gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(1, t + DRONE_FADE); // apparition en fondu
+      src.start(); lfo.start();
+      return { gain, stops: [src, lfo], fade: DRONE_FADE };
     },
   };
   function syncLoop(name) {
     const run = wantLoop[name] && playable();
     if (run && !loops[name]) loops[name] = makeLoop[name]();
     else if (!run && loops[name]) {
-      const { gain, stops } = loops[name];
+      const { gain, stops, fade } = loops[name];
       loops[name] = null;
       const t = ctx.currentTime;
-      gain.gain.setTargetAtTime(0, t, 0.08);
-      stops.forEach((n) => n.stop(t + 0.5));
+      if (fade) { // disparition en fondu linéaire
+        gain.gain.cancelScheduledValues(t); gain.gain.setValueAtTime(gain.gain.value, t); gain.gain.linearRampToValueAtTime(0, t + fade);
+        stops.forEach((n) => n.stop(t + fade + 0.05));
+      } else {
+        gain.gain.setTargetAtTime(0, t, 0.08);
+        stops.forEach((n) => n.stop(t + 0.5));
+      }
     }
   }
   function loop(name, on) {
