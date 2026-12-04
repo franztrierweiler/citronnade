@@ -142,21 +142,7 @@ export const QUEUE_X = 1.5, QUEUE_DX = 1.1, QUEUE_Z = 3.4;
 export function queueSlot(rank) { return [QUEUE_X + QUEUE_DX * rank, QUEUE_Z]; }
 
 // Clients tirés de la chronologie (arrivée, puis achat ou départ), triés par arrivée.
-// File visible (affichage seulement, ventes inchangées) : la simulation sert un acheteur dès son arrivée, la file resterait vide.
-// Avec opts.queue, un acheteur se met en file avant d'être servi (à l'heure de la chronologie) : 3 minutes par acheteur
-// servi dans les 12 minutes qui précèdent, 12 au plus ; l'ordre de la file reste celui du service.
-const QUEUE_LEAD = 3, QUEUE_LEAD_MAX = 12, QUEUE_SPAN = 12;
-function queueLead(list) {
-  const buyers = list.filter((c) => c.outcome === 'buy').sort((a, b) => a.end - b.end || a.id - b.id);
-  let prev = -Infinity;
-  for (const c of buyers) {
-    const k = buyers.filter((d) => d.end <= c.end && d.end > c.end - QUEUE_SPAN).length;
-    c.arrive = Math.min(c.arrive, Math.max(prev, c.end - Math.min(QUEUE_LEAD_MAX, QUEUE_LEAD * k)));
-    prev = c.arrive;
-  }
-  return list.sort((a, b) => a.arrive - b.arrive || a.id - b.id);
-}
-export function buildClients(events, opts = {}) {
+export function buildClients(events) {
   const byId = new Map();
   for (const e of events) {
     if (e.type === 'arrive') byId.set(e.clientId, {id:e.clientId, arrive:e.t, end:Infinity, outcome:null, reason:null, foreign:!!e.foreign,
@@ -167,8 +153,7 @@ export function buildClients(events, opts = {}) {
       if (e.say !== undefined) c.say = e.say; // réplique imposée par une animation ('' = muet)
     }
   }
-  const list = [...byId.values()].sort((a, b) => a.arrive - b.arrive || a.id - b.id);
-  return opts.queue ? queueLead(list) : list;
+  return [...byId.values()].sort((a, b) => a.arrive - b.arrive || a.id - b.id);
 }
 // clients encore dans la file devant c à la minute m ; départ le plus récent parmi eux (moins de STEP minutes)
 function ahead(cs, c, m) {
@@ -299,7 +284,7 @@ export function createScene(canvas) {
       T.box([lo[0] + 0.3, top, lo[2]], [lo[0] + 0.36, top + 0.02, hi[2]], '#d8c890'), T.box([hi[0] - 0.36, top, lo[2]], [hi[0] - 0.3, top + 0.02, hi[2]], '#d8c890')];
   }
   function setStandMode(mode) { standMode = mode === 'folded' ? 'folded' : 'open'; if (standMode === 'folded' && !folded) folded = foldedMeshes(); }
-  function setTimeline(events) { clients = buildClients(events || [], {queue:true}); people = new Map(); }
+  function setTimeline(events) { clients = buildClients(events || []); people = new Map(); }
 
   // ombres portées au sol (beau temps) : décor proche et stand ; dx = décalage par mètre de hauteur
   function shadows(dx) {
