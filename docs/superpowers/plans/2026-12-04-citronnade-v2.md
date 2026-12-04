@@ -37,10 +37,10 @@
 
 ### Task A1 : calendrier des événements
 
-**Files :** Create `src/sim/events.js`, `test/events.test.js` ; Modify `src/sim/demand.js` (une ligne dans `potentialPerHour`), `src/sim/game.js` (seulement `deliveryMinuteFor`).
+**Files :** Create `src/sim/events.js`, `test/events.test.js` ; Modify `src/sim/demand.js` (une ligne dans `potentialPerHour`), `src/sim/game.js` (seulement `deliveryMinuteFor`, signature inchangée).
 
 **Interfaces :**
-- Produces : `EVENTS` (tableau de `{id, n:number[], label, day, span, fixed, announce, demand, slots?, from, text}`) ; `summerEvents(seed) -> {day, ...event}[]` (mémoïsé par graine) ; `eventsOn(seed, day) -> event[]` ; `eventFactor(seed, day, slotIndex) -> number` ; `announcementsFor(seed, day) -> {from, lines:string[]}[]` (événements de `day + 1` à annoncer le soir de `day`).
+- Produces : `EVENTS` (tableau de `{id, n:number[], label, day, span, fixed, announce, demand, slots?, from, text}`) ; `summerEvents(seed) -> {day, ...event}[]` (mémoïsé par graine) ; `eventsOn(seed, day) -> event[]` ; `eventFactor(seed, day, slotIndex) -> number` ; `announcementsFor(seed, day) -> {from, lines:string[]}[]` (événements de `day + 1` à annoncer le soir de `day`) ; `deliveryByFor(state) -> 'ranvel' | 'grossiste'`.
 - Consumes : `createRng`, `dateOfDay`, `DAYS`.
 
 Décisions :
@@ -94,7 +94,7 @@ Décisions :
   - `effet sur la demande` : à `state` égal, `potentialPerHour` × `eventFactor` donne 0,95 un jour de grève hors samedi.
   - `messages courts` : `franzLines` est sans perte, et chaque ligne fait au plus 42 caractères.
 - [ ] **Step 2 :** lancer `node --test test/events.test.js` ; échec attendu.
-- [ ] **Step 3 :** écrire `events.js`, puis multiplier `potentialPerHour` par `eventFactor(state.seed, day, slotIndex)`. Faire suivre la livraison de 209 et du retard par `deliveryMinuteFor`, avec un champ `deliveryBy: 'ranvel' | 'grossiste'` dans son retour (objet `{minute, by}` ; mettre à jour ses appelants).
+- [ ] **Step 3 :** écrire `events.js`, puis multiplier `potentialPerHour` par `eventFactor(state.seed, day, slotIndex)`. `deliveryMinuteFor` (toujours un nombre) rend une minute entre 30 et 90 le jour de 209, en plus du retard tiré ; `deliveryByFor` dit qui livre (la camionnette du grossiste le jour de 209).
 - [ ] **Step 4 :** lancer `npm test` (tout vert) et `node tools/simulate-summer.js` ; noter dans le rapport le jour du triporteur pour le profil expert.
 - [ ] **Step 5 :** commit « Calendrier des événements de l'été, annoncés la veille ».
 
@@ -112,7 +112,7 @@ Décisions :
   - `simulateDay(state, opts)` accepte en plus :
     - `opts.visits: {t, qty, who}[]` : acheteurs sûrs, servis s'il y a du stock, au prix du moment ;
     - `opts.closed: {from, to}[]` : stand fermé ; un client arrivé repart avec le motif `'away'`, sans baisse de réputation et sans compter dans `clientsLost`.
-  - `report.special: boolean` ; `report.stockEnd: {lemonsKg, sugarKg, cups, iceKg}` (stock du soir avant pertes de la nuit) ; `report.events: string[]` (ids du jour, via `eventsOn` : importer A1 seulement après sa fusion, sinon `[]`).
+  - `report.special: boolean` ; `report.stockEnd: {lemonsKg, sugarKg, cups, iceKg}` (stock du soir avant pertes de la nuit).
   - `migrate(s) -> s` dans `save.js`, appelé par `loadGame` et `importGame` avant `validGame`.
 
 Décisions :
@@ -161,10 +161,10 @@ Décisions : seuils **[Hypothèse]** recalés en C1, pour que le profil expert l
 
 **Interfaces :**
 - Produces :
-  - `biSeries(state) -> {days:[{day, revenue, profit, temp, rain, sold, lost, price, stock:{lemonsKg, sugarKg, cups, iceKg}, marks:string[]}]}`. `marks` : `'event'`, `'ad'`, `'buy'`, `'special'`.
+  - `biSeries(state, {eventsOf = () => []} = {}) -> {days:[{day, revenue, profit, temp, rain, sold, lost, price, stock:{lemonsKg, sugarKg, cups, iceKg}, marks:string[]}]}`. `marks` : `'event'`, `'ad'`, `'buy'`, `'special'`.
   - `franzChartComment(series) -> string | null` : au plus une phrase de 3 lignes au plus. Exemple : « Regarde : tes meilleurs jours sont les jours de grand soleil ».
   - `showBI(root, state) -> Promise<void>`.
-- Consumes : `report.stockEnd`, `report.events`, `report.special` (A2 ; un champ absent compte comme vide) ; `state.weather` ; `state.ads`.
+- Consumes : `report.stockEnd`, `report.special` (A2 ; un champ absent compte comme vide) ; `eventsOf(day)` fourni par B2 (`eventsOn` de A1) ; `state.weather` ; `state.ads`.
 
 Décisions :
 - Deux graphes sur canvas :
