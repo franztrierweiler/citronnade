@@ -7,6 +7,7 @@ import { STANDS, PRESSES, ADS } from './catalog.js';
 import { potentialPerHour, referencePrice, drawClient, buys } from './demand.js';
 import { demandClass } from './weather.js';
 import { isSpecial, hasBonus, specialPrice, SPECIAL_BONUS, SPECIAL_REPUTATION } from './special.js';
+import { pickPhrase } from '../render/phrases.js';
 
 const DAY_MINUTES = 720;
 const SLOT_MINUTES = 240;
@@ -43,18 +44,19 @@ function payMethod(rng, eq) {
 }
 
 // Remarques des clients : reproches selon la cause, sinon compliments ; 3 au plus, la cause la plus lourde d'abord.
-function remarksOf(c, stand, served) {
+// Texte tiré dans phrases.js avec rng, générateur à part : la suite aléatoire des ventes ne change pas.
+function remarksOf(c, stand, served, rng) {
   let out = [];
-  if (c.arrivals > 0 && c.price / c.arrivals > 0.3) out.push({ kind: 'reproche', text: 'Trop cher !', w: c.price });
-  if (c.lukewarm > 0) out.push({ kind: 'reproche', text: 'Elle est tiède…', w: c.lukewarm });
-  if (c.wait >= 3) out.push({ kind: 'reproche', text: "J'ai attendu longtemps !", w: c.wait });
-  if (c.stock >= 1) out.push({ kind: 'reproche', text: 'Plus de verres ?', w: c.stock });
+  if (c.arrivals > 0 && c.price / c.arrivals > 0.3) out.push({ kind: 'reproche', say: 'price', w: c.price });
+  if (c.lukewarm > 0) out.push({ kind: 'reproche', say: 'lukewarm', w: c.lukewarm });
+  if (c.wait >= 3) out.push({ kind: 'reproche', say: 'wait', w: c.wait });
+  if (c.stock >= 1) out.push({ kind: 'reproche', say: 'stock', w: c.stock });
   if (out.length === 0) {
-    if (c.iced > 0) out.push({ kind: 'compliment', text: 'Bien fraîche !', w: c.iced });
-    if (stand >= 2) out.push({ kind: 'compliment', text: 'Super stand !', w: served });
+    if (c.iced > 0) out.push({ kind: 'compliment', say: 'fresh', w: c.iced });
+    if (stand >= 2) out.push({ kind: 'compliment', say: 'stand', w: served });
   }
   out = out.sort((a, b) => b.w - a.w).slice(0, 3); // tri stable : ordre de la liste à égalité
-  return out.map(({ kind, text }) => ({ kind, text }));
+  return out.map(({ kind, say }) => ({ kind, text: pickPhrase(say, rng) }));
 }
 
 // Glace d'une vente : glacée si la glace couvre un verre ; on prend au plus ce qui reste.
@@ -251,7 +253,7 @@ export function simulateDay(state, opts) {
     breakEvenGlasses: Math.ceil(total / paid - EPS),
     wasted: { glasses: wastedGlasses, lemonsKg: 0, iceKg: Math.round(meltedKg * 1e6) / 1e6, luxe: 0 },
     reputationEnd: reputation,
-    remarks: remarksOf(count, eq.stand, served),
+    remarks: remarksOf(count, eq.stand, served, createRng(state.seed * 7 + state.day)),
     deliveryMinute: opts.deliveryMinute,
     perHour,
     special,
