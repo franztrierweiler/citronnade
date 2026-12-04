@@ -432,7 +432,7 @@ export function createAnims(scene, rng) {
     scene.setTimeline(r.timeline);
     // gestes de Camille d'après la chronologie, ses animations (103, 104, 106) et son repas
     const POSES = {103:'wipe', 104:'count', 106:'align', 263:'count'};
-    gestures = planGestures(r.timeline, {rand:createRng(d * 7919 + 13), lunch:r.lunch,
+    gestures = planGestures(r.timeline, {rand:createRng(d * 7919 + 13), lunch:r.lunch, equipment:state.equipment,
       actions:items.filter((it) => POSES[it.n]).map((it) => ({t0:it.t, t1:it.t + it.dur, pose:POSES[it.n]}))});
     slateOn = !!state.slate || d > 1;
     people.clear();
@@ -702,7 +702,7 @@ export function createAnims(scene, rng) {
     // pendant le repas, il pose son sandwich ou sa salade sur la table dès qu'il fait autre chose, puis le reprend
     { const gs = gestureAt(gestures, minute), phone = performance.now() < phoneUntil, meal = mealAt(gestures, minute), held = meal && meal.on === 'hand' && !phone;
       const table = meal && !held ? {food:meal.food, on:'table'} : null;
-      cam.draw = phone ? (g) => drawCamille(g, 'phone', 0, minute, null, table) : gs ? (g) => drawCamille(g, gs.pose, gs.k, minute, gs.food, table) : (g) => drawCamille(g, 'ready', 0, minute, null, table); }
+      cam.draw = phone ? (g) => drawCamille(g, 'phone', 0, minute, null, table) : gs ? (g) => drawCamille(g, gs.pose, gs.k, minute, gs.food, table, gs) : (g) => drawCamille(g, 'ready', 0, minute, null, table); }
     // plans rapprochés : dès que la minute est atteinte, une seule fois
     for (const it of items) if (it.zoom && !it.zoomed && minute >= it.zoomAt) { it.zoomed = true; zoom('slate', it.text); }
     for (const it of items) {
