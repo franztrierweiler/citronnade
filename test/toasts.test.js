@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createToastQueue, toastText, adviceIntro, primeurAck, ADVICE_LEAD_MS } from '../src/ui/toasts.js';
+import { createToastQueue, toastText, adviceIntro, primeurAck, PRIMEUR_ACKS, ADVICE_LEAD_MS } from '../src/ui/toasts.js';
 
 test('messages : affichés un par un, quelques secondes chacun', () => {
   const q = createToastQueue(4000);
@@ -69,6 +69,9 @@ test('17 h : conseil de Franz en bandeau (téléphone fermé), environ 3 s, puis
 });
 
 test('primeur : accusé de réception après une commande validée, rien sans commande', () => {
-  assert.deepEqual(primeurAck(true), {from:'M. Ranvel', lines:['Commande bien reçue, à demain 9 h !']});
+  assert.equal(primeurAck(true).from, 'M. Ranvel');
+  const days = Array.from({length:15}, (_, i) => primeurAck(true, i + 1).lines[0]);
+  assert.equal(new Set(days).size, 15);
+  assert.ok(days.every((l, i) => PRIMEUR_ACKS.includes(l) && l.length <= 40 && (i === 0 || l !== days[i - 1])));
   assert.equal(primeurAck(false), null);
 });

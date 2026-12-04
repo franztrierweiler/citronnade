@@ -248,7 +248,7 @@ async function evening(intro = false) {
 }
 // Accusé de réception du primeur (bandeau dès la fermeture du panneau).
 function ackOrder() {
-  const m = primeurAck(flags.ordered);
+  const m = primeurAck(flags.ordered, game.day);
   if (m) phone.message(m.from, m.lines);
 }
 

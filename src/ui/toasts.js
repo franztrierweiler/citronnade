@@ -43,4 +43,22 @@ export async function adviceIntro(advice, { phone, toasts, until, onApply }) {
 }
 
 /** Message du primeur après une commande validée (cdc/repliques.md § 8), null sans commande. */
-export const primeurAck = (ordered) => (ordered ? {from:'M. Ranvel', lines:['Commande bien reçue, à demain 9 h !']} : null);
+// Accusés de réception de M. Ranvel : un par jour, jamais le même deux jours de suite (pas de 4, premier avec 15).
+export const PRIMEUR_ACKS = [
+  'Commande bien reçue, à demain 9 h !',
+  'C’est noté, Camille ! À demain matin.',
+  'Bien reçu ! Je livre vers 9 h.',
+  'Parfait, je prépare tes cagettes !',
+  'Commande notée. Belle soirée !',
+  'Merci Camille ! Livraison demain 9 h.',
+  'Reçu cinq sur cinq, à demain !',
+  'C’est parti, je mets tout de côté.',
+  'Bien noté ! Mes citrons sont superbes.',
+  'Merci ! Je passe demain vers 9 h.',
+  'OK pour la commande, à demain !',
+  'Noté, petit patron ! À demain matin.',
+  'Commande reçue, dors bien Camille !',
+  'Tout est noté. Rendez-vous à 9 h !',
+  'Merci pour la commande, à demain !',
+];
+export const primeurAck = (ordered, day = 1) => (ordered ? {from:'M. Ranvel', lines:[PRIMEUR_ACKS[(day * 4) % PRIMEUR_ACKS.length]]} : null);
