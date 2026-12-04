@@ -24,3 +24,4 @@
 - Après B3 : quand la soirée attend la fin d'une partie, les minutes des tours restants sont perdues ; vignette des villas petite et souvent cachée ; sons de cartes à chaque demande (~90 par partie, à espacer).
 - Corrigé à la fusion de B3 : retour à la ligne collé dans main.js (fusion B1) qui empêchait le jeu de se charger ; les tests Node ne chargent pas main.js → C2 : ajouter un test qui vérifie la syntaxe de tous les modules (node --check) et un essai de chargement headless.
 - Après C0 : l'ardoise n'est pas expliquée le jour 1 (reçue du maire vers 14 h) → montrer ses deux étapes juste après le plan rapproché du maire ; « ? » du hud visible derrière le panneau du soir.
+- Retours de test de l'utilisateur (V2.0 locale) — vague de corrections finale : falaises des Vaches Noires mieux dessinées (strates sombres, éboulis, végétation au sommet, forme découpée) ; roues du tracteur de la cale (east-art.js) bien circulaires (plus de facettes, jantes).
