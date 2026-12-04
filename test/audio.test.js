@@ -88,3 +88,14 @@ test('sans AudioContext : aucune exception', () => {
   for (const s of LOOPS) { a[s](true); a[s](false); }
   a.setMuted(true);
 });
+
+test('limiteur : au plus un son toutes les 3 s', async () => {
+  const { gapLimiter } = await import('../src/audio.js');
+  const ok = gapLimiter(3000);
+  assert.equal(ok(0), true);
+  assert.equal(ok(1000), false);
+  assert.equal(ok(2999), false);
+  assert.equal(ok(3000), true);
+  assert.equal(ok(4000), false);
+  assert.equal(ok(6500), true);
+});

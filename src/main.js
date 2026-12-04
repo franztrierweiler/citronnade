@@ -13,7 +13,7 @@ import { saveGame, loadGame, loadRecord, saveRecord, importGame, exportGame, cle
 import { createHud, slotAt } from './ui/hud.js';
 import { createPhone } from './ui/phone.js';
 import * as P from './ui/panels.js';
-import { createAudio } from './audio.js';
+import { createAudio, gapLimiter } from './audio.js';
 import { step, nightEnd, TIMES } from './clock.js';
 import { openDay, closeDay, liveView, planState, slateZoomer, priceStep, slateOpen, slateNow as slateTextOf, adviceRefusal, afterBankruptcy, resimulate } from './flow.js';
 import { createToastQueue, toastText, toastLines, notifHtml, adviceIntro, primeurAck } from './ui/toasts.js';
@@ -295,6 +295,7 @@ requestAnimationFrame(frame);
 // Morpion : stand ouvert, partie à l'ardoise ; le prochain client l'interrompt ; la famille de l'enfant achète 3 verres.
 let invite = null, mini = null, asking = false;
 const miniBusy = () => asking || !!mini;
+const cardsSound = gapLimiter(3000); // 7 familles : au plus un son de cartes toutes les 3 s réelles
 const MINI_RATE = 45; // minutes de jeu par seconde réelle quand un tour pousse l'horloge
 const miniBar = document.createElement('div');
 miniBar.className = 'mini-bar'; miniBar.hidden = true;
@@ -346,7 +347,7 @@ function openGame() {
   const onTurn = (a, b) => {
     if (mini?.session !== session) return;
     mini.pending += session.turn(kind === 'scrooble' ? { turn: a } : kind === 'familles' ? { turns: a, posed: b } : { turns: a });
-    if (kind === 'morpion') audio.chalk(); else if (kind === 'familles') audio.cards();
+    if (kind === 'morpion') audio.chalk(); else if (kind === 'familles' && cardsSound(performance.now())) audio.cards();
   };
   const p = SHOW[kind](ui, { seed: game.seed * 100 + game.day, onTurn });
   mini.promise = p;
