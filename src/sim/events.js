@@ -1,14 +1,15 @@
 // Calendrier des événements de l'été (CDC § 9) : calendrier de référence mélangé dans chaque semaine
 // selon la graine, événements tirés au hasard, effets sur la demande, annonces de la veille.
 import { createRng, randInt } from './rng.js';
-import { dateOfDay, DAYS } from './calendar.js';
+import { dateOfDay, isWeekend, DAYS } from './calendar.js';
 
 /**
  * Événements du calendrier de référence. day : jour de référence ; span : nombre de jours ;
  * fixed : reste à sa date ; ambient : ambiance sur plusieurs jours, peut tomber le jour d'un grand événement ;
  * announce : annoncé la veille (from, text : 3 lignes de 42 caractères au plus) ;
  * demand : multiplicateur des clients potentiels (slots : tranches concernées, toutes si absent) ;
- * saturday : multiplicateur un samedi ; reputation : bonus le jour même ; reputationNext : bonus le lendemain.
+ * weekend : tombe un samedi ou un dimanche ; saturday : multiplicateur un samedi ;
+ * reputation : bonus le jour même ; reputationNext : bonus le lendemain.
  * Effets [Hypothèse], recalés en C1.
  */
 export const EVENTS = [
@@ -30,7 +31,7 @@ export const EVENTS = [
     from: 'Radio', text: ['Demain, fête nationale : fanfare,', 'Patrouille de France et feu d\'artifice !'] },
   { id: 'voilier', n: [219], label: 'Voilier échoué', day: 16, span: 1, fixed: false, announce: false, demand: 1.05,
     from: 'Radio', text: [] },
-  { id: 'course', n: [170, 234], label: 'Course à pied', day: 18, span: 1, fixed: false, announce: true, demand: 1.2,
+  { id: 'course', n: [170, 234], label: 'Course à pied', day: 18, span: 1, fixed: false, weekend: true, announce: true, demand: 1.2,
     from: 'Oncle Franz', text: ['Il paraît qu\'il y a un marathon', 'demain sur la digue.'] },
   { id: 'greve', n: [207], label: 'Grève du train', day: 20, span: 1, fixed: false, announce: true, demand: 0.95, saturday: 0.92,
     from: 'Radio', text: ['Mouvement de grève demain', 'sur la ligne Paris – Deauville.'] },
@@ -38,7 +39,7 @@ export const EVENTS = [
     from: 'Journal', text: ['Régates demain devant la plage', 'de Villers !'] },
   { id: 'reportage', n: [246], label: 'Reportage photo', day: 23, span: 1, fixed: false, announce: true, demand: 1, reputationNext: 5,
     from: 'Journal', text: ['La presse locale fait un reportage', 'sur les commerces de la digue demain.'] },
-  { id: 'cerfs', n: [237], label: 'Festival de cerfs-volants', day: 24, span: 1, fixed: false, announce: true, demand: 1.2,
+  { id: 'cerfs', n: [237], label: 'Festival de cerfs-volants', day: 24, span: 1, fixed: false, weekend: true, announce: true, demand: 1.2,
     from: 'Journal', text: ['Demain, festival de cerfs-volants', 'sur la plage !'] },
   { id: 'primeur', n: [209], label: 'Livraison de dépannage', day: 26, span: 1, fixed: false, announce: true, demand: 1,
     from: 'Primeur', text: ['Demain, je ne peux pas livrer :', 'un collègue me remplace.'] },
@@ -80,7 +81,7 @@ export const EVENTS = [
     from: 'Radio', text: [] },
   { id: 'maire', n: [241], label: 'Visite du maire', day: 59, span: 1, fixed: false, announce: true, demand: 1, reputation: 3,
     from: 'Journal', text: ['Le maire visitera la digue demain.'] },
-  { id: 'cycliste', n: [245], label: 'Course cycliste', day: 60, span: 1, fixed: false, announce: true, demand: 1.2,
+  { id: 'cycliste', n: [245], label: 'Course cycliste', day: 60, span: 1, fixed: false, weekend: true, announce: true, demand: 1.2,
     from: 'Journal', text: ['Demain, course cycliste', 'derrière la promenade !'] },
   { id: 'journaliste', n: [200, 201], label: 'Le journaliste du magazine', day: 62, span: 1, fixed: true, announce: true, demand: 1,
     from: 'Oncle Franz', text: ['Demain, dernier jour de l\'été !', 'Un journaliste veut te rencontrer.'] },
@@ -117,10 +118,11 @@ function placeWeek(rng, movable, busy, first, last) {
     const taken = new Set(busy);
     const placed = [];
     let ok = true;
-    for (const e of shuffle(rng, movable)) {
+    // les événements du week-end d'abord, pour qu'un autre ne leur prenne pas le samedi et le dimanche
+    for (const e of shuffle(rng, movable).sort((a, b) => Number(!!b.weekend) - Number(!!a.weekend))) {
       const starts = [];
       for (let d = first; d + e.span - 1 <= last; d++) {
-        let free = true;
+        let free = !e.weekend || isWeekend(d);
         if (!e.ambient) for (let k = 0; k < e.span; k++) if (taken.has(d + k)) free = false;
         if (free) starts.push(d);
       }
