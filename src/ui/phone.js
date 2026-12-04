@@ -46,9 +46,14 @@ export function createPhone(root) {
     return m;
   };
 
+  let onArrive = null;
   return {
     el: wrap,
-    message(from, lines) { add(from, lines); },
+    /** Arrivée d'un message (bip, bandeau, Camille regarde son téléphone) : cb(from, lines, phoneOpen). */
+    onMessage(cb) { onArrive = cb; },
+    get isOpen() { return !phone.hidden; },
+    open() { open(true); },
+    message(from, lines) { add(from, lines); onArrive?.(from, lines, !phone.hidden); },
     /** Liste du soir (16 h 30) : items = eveningChecklist(...) ; ouvre le téléphone (mise à jour sans rouvrir une fois repliée).
      *  fresh : nouvelle soirée, liste dépliée et téléphone ouvert. */
     checklist(items, fresh = false) {
@@ -62,6 +67,7 @@ export function createPhone(root) {
     advice(advice, onApply) {
       for (const old of msgs.querySelectorAll('button.apply')) old.disabled = true;
       const m = add('Oncle Franz', advice.text);
+      onArrive?.('Oncle Franz', advice.text, true);
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'apply'; b.textContent = 'Reprendre ces quantités';
       b.addEventListener('click', () => { if (onApply(advice.order) === false) return; b.textContent = 'Quantités reprises ✓'; b.disabled = true; });

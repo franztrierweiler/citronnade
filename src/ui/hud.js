@@ -4,6 +4,7 @@ import { supplierPrices } from '../sim/economy.js';
 import { ADS } from '../sim/catalog.js';
 import { iceForSale, FEE_RATE } from '../sim/day.js';
 import { formatDate, longDate } from '../sim/calendar.js';
+import { tempText } from './tour.js';
 
 const NB = ' ', THIN = ' ';
 const round2 = (x) => Math.round(x * 100) / 100;
@@ -217,8 +218,9 @@ export function createHud(root) {
     update(state, report, minute) {
       const slot = state.weather[state.day - 1]?.slots[slotAt(minute)] ?? { temp: 20, rain: false };
       const wx = slot.rain ? 'rain' : slot.temp < 20 ? 'cloud' : 'sun';
-      const sh = `<span>JOUR ${state.day}</span><span>${formatDate(state.day)}</span><span>${clock(minute)}</span>`
-        + `<span>${icon(wx)} ${Math.round(slot.temp)}${NB}°C</span><span class="money">${euros(state.money)}</span>`;
+      const [deg, unit] = tempText(slot.temp).split('\u202f');
+      const sh = `<span class="day">JOUR ${state.day}<span>${formatDate(state.day)}</span></span><span class="time">${clock(minute)}</span>`
+        + `<span class="wx">${icon(wx)}</span><span class="temp">${deg}<span class="deg">\u202f${unit}</span></span><span class="money">${euros(state.money)}</span>`;
       if (sh !== statusHtml) { status.innerHTML = sh; statusHtml = sh; } // réécrit seulement s'il change
       const st = state.stock, low = lowStock(st, state.equipment.press, slot.temp);
       const r = report ?? { revenue: 0, glassesSold: 0, lastHour: 0 };

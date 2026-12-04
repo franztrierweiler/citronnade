@@ -16,6 +16,8 @@ import * as P from './ui/panels.js';
 import { createAudio } from './audio.js';
 import { step, nightEnd, TIMES } from './clock.js';
 import { openDay, closeDay, liveView, planState, slateZoomer, priceStep, slateOpen, adviceRefusal, afterBankruptcy } from './flow.js';
+import { createToastQueue, toastText } from './ui/toasts.js';
+import { createTour, tourDue } from './ui/tour.js';
 
 const q = new URLSearchParams(location.search), ui = document.getElementById('ui');
 const showError = (msg) => { const p = document.createElement('pre'); p.className = 'error'; p.textContent = msg; ui.appendChild(p); };
@@ -27,13 +29,47 @@ try { storage = globalThis.localStorage; } catch { storage = null; }
 const round2 = (x) => Math.round(x * 100) / 100;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const scene = createScene(document.getElementById('scene'));
+const canvas = document.getElementById('scene');
+const scene = createScene(canvas);
+// netteté : canevas à la densité de l'écran (plafonnée à 2), repère interne 960×540
+const fit = () => scene.resize(canvas.getBoundingClientRect().width, globalThis.devicePixelRatio || 1);
+fit();
+addEventListener('resize', fit);
+matchMedia('(resolution: 1dppx)').addEventListener?.('change', fit);
 let animRand = createRng(1); // tirages des animations, rejoués à l'identique pour un jour donné (replanification)
 const anims = createAnims(scene, () => animRand());
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), true);
 const hud = createHud(ui);
 const phone = createPhone(ui);
+
+// ---------- arrivée d'un message : bip, bandeau sous le bandeau d'état, Camille regarde son téléphone (n° 111) ----------
+const TOAST_MS = 4000;
+const toasts = createToastQueue(TOAST_MS);
+const toastEl = document.createElement('button');
+toastEl.type = 'button'; toastEl.className = 'toast'; toastEl.hidden = true;
+ui.appendChild(toastEl);
+toastEl.addEventListener('click', () => { toasts.dismiss(); toastEl.hidden = true; phone.open(); });
+phone.onMessage((from, lines, open) => {
+  if (open) { audio.beep(); anims.phone(TOAST_MS); return; } // déjà lisible dans le téléphone ouvert
+  toasts.push({ from, text: toastText(lines) });
+});
+function stepToasts(now) {
+  const s = toasts.step(now, panelOpen || zoomWait || tour.active);
+  if (s.started) {
+    toastEl.innerHTML = `<b></b><span></span>`;
+    toastEl.querySelector('b').textContent = s.started.from;
+    toastEl.querySelector('span').textContent = s.started.text;
+    toastEl.hidden = false; audio.beep(); anims.phone(TOAST_MS);
+  } else if (!toasts.current && !toastEl.hidden) toastEl.hidden = true;
+}
+
+// ---------- explications du jour 1 : bandeau d'état et symboles de la barre ; « ? » pour les revoir ----------
+const tour = createTour(ui);
+const helpBtn = document.createElement('button');
+helpBtn.type = 'button'; helpBtn.className = 'help-btn'; helpBtn.textContent = '?'; helpBtn.setAttribute('aria-label', 'Explications');
+hud.el.appendChild(helpBtn);
+helpBtn.addEventListener('click', () => { if (today) { refreshHud(true); tour.start(); } });
 
 // ---------- commandes : pause, avance rapide, son ; commande de rattrapage avant 18 h ----------
 const SPEAKER = '<path d="M-8-3h4l5-5v16l-5-5h-4z" fill="#fff"/>';
@@ -132,7 +168,7 @@ function frame(now) {
   const dt = last ? now - last : 0;
   last = now;
   clock.speed = night ? 6 : fast ? 4 : 1;
-  clock.paused = userPause || zoomWait || panelOpen || portrait.matches;
+  clock.paused = userPause || zoomWait || panelOpen || tour.active || portrait.matches;
   const prev = clock.minute;
   clock = step(clock, dt);
   if (today) {
@@ -141,6 +177,7 @@ function frame(now) {
     if (today.result.timeline.some((e) => e.type === 'buy' && e.t > prev && e.t <= clock.minute)) audio.till();
     refreshHud(false);
   }
+  stepToasts(now);
   scene.draw(clock.minute);
   if (clock.reached && resolveClock) { const r = resolveClock; resolveClock = null; clock = { ...clock, target: null }; r(); }
   requestAnimationFrame(frame);
@@ -211,6 +248,7 @@ async function playDay() {
   beginDay(game);
   const final = game.day >= DAYS; // pas de lendemain : ni liste, ni soirée
   flags = { heardBulletin: false, checkedStock: false, ordered: false, choseAd: false, validated: false };
+  if (tourDue(game.day, parcoursOn)) { await runTo(2); refreshHud(true); await tour.start(); }
   await runTo(TIMES.checklist);
   if (!final) checklist(true);
   await runTo(TIMES.evening);
