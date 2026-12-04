@@ -273,3 +273,20 @@ html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family
 .ov.pause .link { color: #b5402e; }
 .ov.confirm { z-index: 7; }
 .ov[hidden] { display: none; }
+
+/* bi */
+.ov.bi { z-index: 6; }
+.bi-sheet { display: flex; flex-direction: column; gap: 0.4em; }
+.bi-head { display: flex; align-items: center; justify-content: space-between; }
+.bi-sheet h3 { margin: 0.3em 0 0; font-size: 0.85em; color: #2a2a2a; }
+.bi-sheet h3 small { font-weight: 400; color: #6b6b6b; }
+.bi-scroll { flex: 1; min-height: 0; overflow-x: auto; overflow-y: auto; }
+.bi-inner { display: inline-block; min-width: 100%; }
+.bi-inner canvas { display: block; touch-action: pan-x pan-y; cursor: pointer; }
+.bi-leg { display: flex; flex-wrap: wrap; gap: 0.2em 1em; margin: 0.1em 0 0; padding: 0; list-style: none; font-size: 0.6em; color: #4a4a4a; position: sticky; left: 0; }
+.bi-leg li { display: flex; align-items: center; gap: 0.35em; }
+.bi-leg .sw { display: inline-block; width: 1.4em; height: 0.5em; border-radius: 0.25em; background: var(--c); }
+.bi-ln { width: 1.8em; height: 0.5em; }
+.bi-mk { width: 1em; height: 1em; fill: #2a2a2a; }
+.bi-detail { margin: 0; min-height: 2.4em; font-size: 0.65em; color: #2a2a2a; }
+.bi-empty { margin: 2em; color: #4a4a4a; }
