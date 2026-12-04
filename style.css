@@ -96,6 +96,7 @@ html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family
 .msg.franz { background: #e7f5e9; }
 .msg .apply { display: block; margin: 0.5em auto 0.2em; padding: 0.45em 1.1em; border: 0; border-radius: 1.2em; background: var(--green); color: #fff; font-weight: 700; }
 .msg .apply:disabled { background: #8fbf98; cursor: default; }
+.msg .apply[hidden] { display: none; } /* rien à commander : pas de bouton */
 .msg small { display: block; text-align: center; color: #666; font-size: 0.8em; }
 /* livraison express : bouton sous l'en-tête du téléphone, formulaire à la place des messages
    (marge du bas : les boutons de commande du jeu recouvrent le bas du téléphone) */
