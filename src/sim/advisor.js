@@ -38,7 +38,40 @@ export function phi(x) {
   return 0.5 * (1 + (x < 0 ? -erf : erf));
 }
 
-export const ADVICE_INTRO = 'J’ai regardé le bulletin météo :';
+// Introductions du conseil du soir : une par jour, sans répétition d'un jour sur l'autre (pas de 11, premier avec 30).
+export const ADVICE_INTROS = [
+  'Salut Camille ! J’ai lu le bulletin :',
+  'Coucou ! J’ai regardé la météo marine :',
+  'Bonsoir Camille ! Le bulletin dit :',
+  'Hello champion ! J’ai écouté la météo :',
+  'Coucou Camille ! Bulletin regardé :',
+  'Salut ! J’ai regardé le bulletin météo :',
+  'Bonsoir ! La radio annonce pour demain :',
+  'Coucou mon grand ! J’ai lu la météo :',
+  'Salut l’artiste ! Le bulletin est là :',
+  'Hello Camille ! Bulletin décodé :',
+  'Bonsoir patron ! Côté météo :',
+  'Coucou de Paris ! J’ai vu la météo :',
+  'Salut Camille ! Petit point météo :',
+  'Bonsoir ! J’ai écouté la radio :',
+  'Coucou ! Voici ce que dit le bulletin :',
+  'Salut capitaine ! Météo marine lue :',
+  'Hello ! J’ai jeté un œil au bulletin :',
+  'Bonsoir Camille ! J’ai noté la météo :',
+  'Coucou ! Le baromètre de Paris m’a dit :',
+  'Salut ! Bulletin de 17 h bien reçu :',
+  'Bonsoir mon neveu ! Côté ciel :',
+  'Coucou Camille ! J’ai suivi la météo :',
+  'Salut le roi du citron ! La météo :',
+  'Hello ! Les nouvelles du ciel :',
+  'Bonsoir ! J’ai étudié le bulletin :',
+  'Coucou ! J’ai regardé le ciel :',
+  'Salut Camille ! Météo de demain lue :',
+  'Bonsoir ! Petit bulletin pour toi :',
+  'Coucou champion ! Bulletin décodé :',
+  'Salut ! J’ai lu la météo de Villers :',
+];
+export const adviceIntro = (seed, day) => ADVICE_INTROS[(seed * 7 + day * 11) % ADVICE_INTROS.length];
 
 // Ligne de quantités (40 caractères au plus) : le message de l'oncle Franz tient en 3 lignes,
 // après l'introduction et le titre ; trop longue, elle renvoie aux quantités du bouton.
@@ -86,7 +119,7 @@ export function adviseOrder(state) {
     iceKg: iced ? Math.ceil(e * icePerGlass(state.equipment.stand === 5) * 1.1) : 0,
     cups100: state.stock.luxe >= 1 ? 0 : Math.max(0, Math.ceil((e - state.stock.cups) / 100)),
   };
-  return { order, text: [ADVICE_INTRO, HEADLINES[cat], ...itemLines(order)] };
+  return { order, text: [adviceIntro(state.seed, d), HEADLINES[cat], ...itemLines(order)] };
 }
 
 /** Niveau d'aide selon le jour : jours 1-2, 3-4, 5, puis rien. */

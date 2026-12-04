@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { initialState } from '../src/sim/game.js';
-import { adviseOrder, helpLevel, eveningChecklist, orderReminderDue } from '../src/sim/advisor.js';
+import { adviseOrder, ADVICE_INTROS, helpLevel, eveningChecklist, orderReminderDue } from '../src/sim/advisor.js';
 
 test('conseil fondé sur le bulletin, pas sur la météo réelle', () => {
   const s = initialState(2); const t = JSON.parse(JSON.stringify(s));
@@ -57,8 +57,11 @@ test('été généré : les bulletins réels donnent plusieurs catégories', () 
   assert.ok(headlines.size >= 2, [...headlines].join(' / '));
 });
 
-test('conseil du soir : commence par le bulletin regardé', () => {
-  const a = adviseOrder(initialState(2));
-  assert.equal(a.text[0], 'J’ai regardé le bulletin météo :');
-  assert.equal(a.text.length, 3);
+test('conseil du soir : introduction qui change chaque jour', () => {
+  const s = initialState(2);
+  const intros = [];
+  for (let day = 1; day <= 30; day++) intros.push(adviseOrder({ ...s, day }).text[0]);
+  assert.equal(new Set(intros).size, 30);
+  assert.ok(intros.every((l, i) => ADVICE_INTROS.includes(l) && l.length <= 40 && l.endsWith(':') && (i === 0 || l !== intros[i - 1])));
+  assert.equal(adviseOrder(s).text.length, 3);
 });
