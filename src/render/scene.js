@@ -14,6 +14,7 @@ import { replacePlanters } from './planter.js';
 import { eastDecor } from './east.js';
 import { detailDecor, lampMesh, lodHidden } from './decor.js';
 import { phraseAt } from './phrases.js';
+import { replaceCliffs, farCoast } from './coast.js';
 import { createRenderer, prepared } from './fly-render.js';
 import { flyItems, flyCandidates, flySelect, samplePoses } from './fly-list.js';
 
@@ -229,6 +230,7 @@ export function createScene(canvas) {
   }
   const cam = T.camera(CAMERA.pos, CAMERA.target, CAMERA.fov);
   let view = cam; // caméra courante : celle du jeu, ou celle du drone pendant un vol
+  replaceCliffs(M, T); M.push(...farCoast(T)); // Vaches Noires détaillées, côte jusqu'à Deauville et Trouville
   const winFaces = [], seaFaces = []; M.forEach((m) => m.faces.forEach((f) => { if (f.c === V.win) winFaces.push(f); if (f.c === '#3a80b8' || f.c === '#3c84bc') seaFaces.push([f, f.c === '#3a80b8' ? 0 : 1]); }));
   const PAVE = new Set(['#9c4f46', '#984b43', '#a05349', '#7b7f86', '#777b82']);
   const isPavement = (m) => m.faces.length > 1 && m.verts.every((v) => v[1] === 0) && m.faces.every((f) => PAVE.has(f.c));
@@ -471,10 +473,14 @@ export function createScene(canvas) {
     grid(-1000, -40, 10, [-2, 4, 10], 0, (i, j) => pro[(i * 2 + j) % 3]);
     grid(-1000, 60, 40, [-14, -8, -2.4], 0, alt('#7b7f86', '#777b82'));
     grid(-1600, 300, 40, [10.55, 36, 62], -2.5, alt('#dcc79c', '#d8c398'));
-    grid(-1600, 300, 80, [62, 71.5], -2.5, () => '#b9a57c');
-    grid(-1600, 300, 80, [71.5, 73], -2.52, () => '#c9b68e');
+    grid(-7000, -1600, 300, [10.55, 40, 62], -2.5, alt('#dcc79c', '#d8c398'));
+    grid(300, 3300, 150, [10.55, 36, 62], -2.5, alt('#dcc79c', '#d8c398'));
+    grid(-7000, 3300, 100, [62, 71.5], -2.5, () => '#b9a57c');
+    grid(-7000, 3300, 100, [71.5, 73], -2.52, () => '#c9b68e');
     grid(-1600, 600, 60, [73, 100, 145, 210, 300, 430], -2.55, alt('#3a80b8', '#3c84bc'), true);
-    grid(-3000, 3000, 300, [430, 700, 1200, 2000, 4000], -2.55, alt('#3a80b8', '#3c84bc'), true);
+    grid(-7000, -1600, 300, [73, 145, 250, 430], -2.55, alt('#3a80b8', '#3c84bc'), true);
+    grid(600, 5000, 200, [73, 145, 250, 430], -2.55, alt('#3a80b8', '#3c84bc'), true);
+    grid(-7000, 5000, 400, [430, 700, 1200, 2000, 4000], -2.55, alt('#3a80b8', '#3c84bc'), true);
     paintKey = null; // couleur de la mer du jour à la prochaine image
     return {verts, faces}; // un seul maillage : jamais écarté par sa taille
   }

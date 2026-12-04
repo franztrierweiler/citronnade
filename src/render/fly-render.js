@@ -6,7 +6,8 @@
 // - rendu en plusieurs fois : begin, add (maillages), sprites, sort, puis draw(g, de, à) par tranches sur plusieurs images ;
 // - faces coupées au plan proche de la caméra (le moteur écarte une face dont un sommet est derrière la caméra) ;
 // - faces marquées seam (mer, sable : sol plat sous tout le reste) dessinées d'abord, triées entre elles, et agrandies de
-//   seam unités autour de leur centre : pas de joint clair entre deux dalles, dalles aussi grandes qu'on veut.
+//   seam unités autour de leur centre : pas de joint clair entre deux dalles, dalles aussi grandes qu'on veut ;
+//   faces marquées grow (falaises) agrandies de même, sans changer d'ordre.
 // Pur (aucun global) : testable sous Node.
 
 const COLORS = new Map();
@@ -122,7 +123,7 @@ export function createRenderer(W, H) {
       fDepth[n] = depth; fStart[n] = npts; fCount[n] = nv; fColor[n] = (q6(r) << 16) | (q6(gg) << 8) | q6(b); fSpr[n] = null; fUnder[n] = fc.seam ? 1 : 0;
       // même sens de parcours à l'écran pour toutes les faces (règle « nonzero » des tracés regroupés)
       let cx = 0, cyy = 0, e = 0;
-      if (seam && fc.seam) { for (let a = 0; a < nv; a++) { cx += Z[a * 3]; cyy += Z[a * 3 + 1]; } cx /= nv; cyy /= nv; e = seam; }
+      if (seam && (fc.seam || fc.grow)) { for (let a = 0; a < nv; a++) { cx += Z[a * 3]; cyy += Z[a * 3 + 1]; } cx /= nv; cyy /= nv; e = seam; }
       for (let a = 0; a < nv; a++) {
         const p = (ar >= 0 ? a : nv - 1 - a) * 3; let x = Z[p], y = Z[p + 1];
         if (e) { const dx = x - cx, dy = y - cyy, l = Math.hypot(dx, dy) || 1; x += dx / l * e; y += dy / l * e; }
