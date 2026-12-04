@@ -2,19 +2,20 @@
 import { finalScore } from './game.js';
 
 // Seuils calés en C1 (tools/simulate-summer.js) : l'expert les atteint tous, l'appliqué au moins deux.
-export const GOALS = { recette: 200, cent: 80, reputation: 90 };
+// Couverture visée : « Commerçant prometteur » (2 000 €) depuis le calage V2.
+export const GOALS = { recette: 200, cent: 80, reputation: 90, palier: 2000 };
 
 export const CHALLENGES = [
   { id: 'recette', label: `Plus de ${GOALS.recette} € en un jour` },
   { id: 'cent', label: `${GOALS.cent} verres dans la journée` }, // id d'origine (100 verres avant C1)
   { id: 'reputation', label: `Réputation à ${GOALS.reputation}` },
-  { id: 'palier', label: "Couverture « Entrepreneur de l'été »" },
+  { id: 'palier', label: 'Couverture « Commerçant prometteur »' },
   { id: 'drone', label: 'Drone remboursé', hidden: true }, // caché jusqu'à la V3
 ];
 
 const TIERS = [
   { from: -Infinity, title: 'Jeune pousse de la digue' },
-  { from: 2000, title: 'Commerçant prometteur' },
+  { from: GOALS.palier, title: 'Commerçant prometteur' },
   { from: 3700, title: "Entrepreneur de l'été" },
   { from: 5000, title: 'Le roi de la citronnade normande' },
 ];
@@ -38,7 +39,7 @@ export function challengeStatus(state) {
     recette: best(h, (r) => r.revenue + (r.tips ?? 0)) / GOALS.recette,
     cent: best(h, (r) => r.glassesSold) / GOALS.cent,
     reputation: best(h, (r) => r.reputationEnd) / GOALS.reputation,
-    palier: finalScore(state).profit / 3700,
+    palier: finalScore(state).profit / GOALS.palier,
   };
   return CHALLENGES.filter((c) => !c.hidden).map(({ id, label }) => {
     const p = prog[id];

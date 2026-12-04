@@ -42,6 +42,15 @@ test('palier : bénéfice 4000', () => {
   assert.ok(g.ratio > 0 && g.ratio < 1);
   assert.equal(get(s, 'palier').done, true);
   assert.equal(tierGauge(avec([], { money: 9000 })).next, null);
+});
+
+test('défi de couverture : « Commerçant prometteur », 2 000 € de bénéfice', () => {
+  assert.equal(get(avec([]), 'palier').label, 'Couverture « Commerçant prometteur »');
+  const at = (money) => get(avec([rapport(1)], { money }), 'palier');
+  assert.equal(tierGauge(avec([rapport(1)], { money: 2050 })).title, 'Commerçant prometteur');
+  assert.equal(at(2050).done, true); // bénéfice 2 000 €
+  assert.equal(at(1550).done, false); // bénéfice 1 500 €
+  assert.equal(at(1550).progress, 0.75);
   assert.equal(tierGauge(avec([], { money: 0 })).ratio, 0);
 });
 
