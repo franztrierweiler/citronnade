@@ -24,7 +24,7 @@ import { eventsOn } from './sim/events.js';
 import { resolutionQuery } from './render/dpr.js';
 import { createTour, tourDue, slateTourDue } from './ui/tour.js';
 import { flightPath, autoFlightDue, flightKind } from './render/drone-view.js';
-import { soundRegistered, flightRegistered, uiRegistered } from './render/registry.js';
+import { soundRegistered, flightRegistered, uiRegistered, nightEndRegistered, nightSpeedRegistered } from './render/registry.js';
 import { eveningNews, suggestionContext, suggestionSteps } from './flow.js';
 import { nextSuggestion } from './sim/suggest.js';
 import { specialComparison } from './sim/special.js';
@@ -278,7 +278,8 @@ document.addEventListener('visibilitychange', () => { last = 0; }); // retour d'
 function frame(now) {
   const dt = last ? now - last : 0;
   last = now;
-  clock.speed = night ? 6 : fast && !mini ? 4 : 1; // avance rapide hors mini-jeu
+  const slowNight = night && game ? nightSpeedRegistered(game.day, clock.minute) : null; // 14 juillet : flambeaux et feu d'artifice
+  clock.speed = night ? (slowNight ? slowNight * (fast ? 4 : 1) : 6) : fast && !mini ? 4 : 1; // avance rapide hors mini-jeu
   clock.paused = userPause || zoomWait || panelOpen || tour.active || portrait.matches || asking || mini?.phase === 'play' || phone.expressOpen;
   const prev = clock.minute;
   clock = step(clock, dt);
@@ -551,7 +552,7 @@ async function playDay() {
   await runTo(TIMES.close);
   await closeMini(); // 21 h : le mini-jeu encore ouvert est fermé
   night = true; // n° 100 : Camille plie le stand ; la nuit tombe
-  await runTo(nightEnd(game.day));
+  await runTo(nightEndRegistered(game.day, nightEnd(game.day))); // 14 juillet : jusqu'à 23 h (modules du registre)
   night = false;
   audio.ambience(false);
   soundDay = false; audio.rain(false);

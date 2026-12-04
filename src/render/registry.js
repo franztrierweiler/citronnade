@@ -15,6 +15,8 @@
 // - sounds : {nom: (audio) => …} ; joué par api.sound(nom) ; audio.custom donne {ctx, out, noise, tone} (audio.js).
 // - flight(item, m, day) -> trajet {kind, duration, at(t)} ou null : vol du drone qui cadre l'événement (une fois par item,
 //   seulement quand un vol est permis) ; frameFlight(target) de drone-view.js en fait un simple.
+// - nightEnd(day) -> minute | null : fin de la soirée affichée prolongée (14 juillet : 23 h) ; main.js garde la plus tardive.
+// - nightSpeed(day, minute) -> vitesse | null : horloge de la nuit ralentie (6 sinon) ; main.js garde la plus lente.
 // - ui(hooks) : une fois au démarrage (main.js) ; hooks = {root (#ui), ctrl (barre des boutons), scene, audio, anims, phone,
 //   game(), today(), minute(), fly(path) -> false si un vol n'est pas permis (panneau, pause, parcours rapide…)}.
 // Les items avec steps ou HARD (skate.js) écartent les tours en skate ; ctx.reserve décale les visiteurs suivants (fleurs) :
@@ -98,3 +100,15 @@ export function flightRegistered(items, minute, day) {
 }
 /** Éléments d'interface des modules : ui(hooks), une fois au démarrage. */
 export function uiRegistered(hooks) { for (const m of registered()) m.ui?.(hooks); }
+/** Fin de la soirée : la plus tardive de base et des nightEnd(day) des modules. */
+export function nightEndRegistered(day, base) {
+  let end = base;
+  for (const m of registered()) { const v = m.nightEnd?.(day); if (Number.isFinite(v) && v > end) end = v; }
+  return end;
+}
+/** Vitesse de l'horloge la nuit demandée par les modules (la plus lente), ou null : vitesse habituelle. */
+export function nightSpeedRegistered(day, minute) {
+  let s = null;
+  for (const m of registered()) { const v = m.nightSpeed?.(day, minute); if (Number.isFinite(v) && v > 0 && (s === null || v < s)) s = v; }
+  return s;
+}
