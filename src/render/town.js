@@ -35,7 +35,7 @@ export const GROUP = 4;
 /** Distances (m) à la caméra du drone : villas simples jusqu'à VILLA_FAR (blocs au-delà) ; dalles détaillées jusqu'à
  *  TERRAIN_LOD ; maisons et arbres détaillés jusqu'à HOUSE_LOD, simples jusqu'à HOUSE_FAR, en rangées au-delà ; arbres des
  *  jardins jusqu'à GARDEN_FAR. */
-export const VILLA_FAR = 150, TERRAIN_LOD = 160, HOUSE_LOD = 150, HOUSE_FAR = 280, GARDEN_FAR = 120;
+export const VILLA_FAR = 150, TERRAIN_LOD = 120, HOUSE_LOD = 110, HOUSE_FAR = 260, GARDEN_FAR = 80;
 /** Rue qui monte : largeur de la chaussée (m), au milieu de sa colonne de 12 m, bordée de jardins et d'arbres. */
 export const LACET_W = 4;
 
