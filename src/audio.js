@@ -120,6 +120,12 @@ export function createAudio() {
     tone(2400, t + 0.15, 0.14, 'square', 0.035);
   }
 
+  // bip de recul du camion : une note brève, aiguë et assez discrète (0,25 s)
+  function reverse() {
+    if (!playable()) return;
+    tone(1050, ctx.currentTime + 0.01, 0.22, 'square', 0.025);
+  }
+
   // klaxon « pouet-pouet » du triporteur (0,5 s)
   function horn() {
     if (!playable()) return;
@@ -219,7 +225,7 @@ export function createAudio() {
     jingle,
     till,
     beep,
-    press, tpe, horn, cards, chalk, cheer, motos,
+    press, tpe, horn, cards, chalk, cheer, motos, reverse,
     rain(on) { loop('rain', on); },
     drone(on) { loop('drone', on); },
     ambience(on) { ambOn = !!on; if (ambOn) startAmbience(); else stopAmbience(); },

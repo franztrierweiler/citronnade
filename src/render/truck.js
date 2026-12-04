@@ -2,7 +2,7 @@
 // sans logo de marque, avec l'inscription « Primeur Ranvel – Villers-sur-Mer ». Il arrive de la rue, monte tout doucement
 // la rampe d'accès en pavés qui franchit la bordure côté ville (au bord de l'image, en bas à droite), tourne sur la
 // promenade, fait demi-tour au-delà du bout de la file, se gare le long de la promenade derrière le stand (étal et
-// inscription vers la caméra), puis repart vers l'ouest, contourne le stand et redescend par la même rampe.
+// inscription vers la caméra), puis repart en marche arrière par le même chemin (feux de recul allumés) jusqu'à la rue.
 // truckPose, rampHeight et truckBox sont purs ; vanMeshes, rampMeshes et lettering lisent les globaux des moteurs à l'appel.
 
 let cache = null;
@@ -33,8 +33,6 @@ const arc = (c, r, f0, f1) => { const sg = Math.sign(f1 - f0);
 const TURN = 3.5, ZT = LANE - TURN;                 // virage entre la rampe et la voie devant la file ; z de début du virage
 const UX = 14.2, UR = (7 - LANE) / 2;              // demi-tour : centre en x (au-delà de la 12e place de la file), rayon
 const PARK = [2.5, 7];
-// départ : demi-tour à l'ouest du stand (entre le stand et le panneau), voie entre le stand et la jardinière
-const WX = -2.85, DL = 0.4, WR = (PARK[1] - DL) / 2, ZD = DL - TURN;
 const ARRIVE = [
   {...line([XS, -14], [XS, -6.2]), dur:2.5},                          // rue, hors champ, vers la digue
   {...line([XS, -6.2], [XS, ZT]), dur:5},                             // montée de la rampe, tout doucement, en entrant dans le champ
@@ -43,21 +41,26 @@ const ARRIVE = [
   {...arc([UX, LANE + UR], UR, -Math.PI / 2, Math.PI / 2), dur:7},     // demi-tour au-delà du bout de la file
   {...line([UX, PARK[1]], PARK), dur:6, ease:'out'},                   // se gare le long de la promenade
 ];
+// départ en marche arrière : le trajet d'arrivée parcouru à l'envers, avant du camion dans le sens de l'arrivée
+// (recule vers l'est derrière la file, contourne son bout, recule devant la file puis redescend la rampe), lentement
+const back = (sg, dur, ease) => ({len:sg.len, dur, ease, at:(s) => sg.at(sg.len - s)});
 const LEAVE = [
-  {...line(PARK, [WX, PARK[1]]), dur:4, ease:'in'},                    // vers l'ouest, derrière Camille
-  {...arc([WX, DL + WR], WR, Math.PI / 2, 3 * Math.PI / 2), dur:3.2},   // demi-tour à l'ouest du stand
-  {...line([WX, DL], [XS - TURN, DL]), dur:1.1},                       // devant le stand, vers l'est (au premier plan : sans traîner)
-  {...arc([XS - TURN, ZD], TURN, Math.PI / 2, 0), dur:3.2},            // à droite, vers la rampe
-  {...line([XS, ZD], [XS, -6.2]), dur:3.4},                            // descente de la rampe, tout doucement
-  {...line([XS, -6.2], [XS, -14]), dur:2.5},                           // rue, hors champ
+  back(ARRIVE[5], 9, 'start'),                                         // recule vers l'est, derrière la file, en démarrant doucement
+  back(ARRIVE[4], 8),                                                  // contourne en reculant le bout de la file
+  back(ARRIVE[3], 4.5),                                                // recule le long de la promenade, devant la file
+  back(ARRIVE[2], 5),                                                  // braque, arrière vers la rampe
+  back(ARRIVE[1], 5.5),                                                // redescend la rampe en arrière, tout doucement
+  back(ARRIVE[0], 2.5),                                                // rue, hors champ
 ];
 const total = (segs) => segs.reduce((s, x) => s + x.dur, 0);
 export const TRUCK = {tIn:total(ARRIVE), tOut:total(LEAVE), park:PARK};
 
+// démarrage doux : accélère sur le premier tiers puis vitesse constante
+const START = 0.3, startEase = (u) => (u < START ? u * u / (2 * START) : u - START / 2) / (1 - START / 2);
 function follow(segs, m) {
   for (const sg of segs) {
     if (m < sg.dur) {
-      const u = m / sg.dur, k = sg.ease === 'out' ? 1 - (1 - u) * (1 - u) : sg.ease === 'in' ? u * u : u;
+      const u = m / sg.dur, k = sg.ease === 'out' ? 1 - (1 - u) * (1 - u) : sg.ease === 'in' ? u * u : sg.ease === 'start' ? startEase(u) : u;
       return sg.at(sg.len * k);
     }
     m -= sg.dur;
@@ -67,13 +70,13 @@ function follow(segs, m) {
 const yawOf = (dx, dz) => { let a = Math.atan2(-dz, dx); if (a <= -Math.PI + 1e-12) a += 2 * Math.PI; return Math.abs(a) < 1e-12 ? 0 : a; };
 
 /** Pose du camion m minutes après le début de la livraison, garé stay minutes :
- *  {x, y, z, yaw (rotation ry du moteur), pitch (capot levé si > 0), phase, visible}. */
+ *  {x, y, z, yaw (rotation ry du moteur), pitch (capot levé si > 0), phase, reverse (marche arrière), visible}. */
 export function truckPose(m, stay) {
   const {tIn, tOut} = TRUCK;
-  if (m >= tIn && m < tIn + stay) return {x:PARK[0], y:0, z:PARK[1], yaw:Math.PI, pitch:0, phase:'parked', visible:true};
+  if (m >= tIn && m < tIn + stay) return {x:PARK[0], y:0, z:PARK[1], yaw:Math.PI, pitch:0, phase:'parked', reverse:false, visible:true};
   const leave = m >= tIn + stay, [x, z, dx, dz] = leave ? follow(LEAVE, m - tIn - stay) : follow(ARRIVE, Math.max(0, m));
   const hf = rampHeight(x + dx * AXLE, z + dz * AXLE), hr = rampHeight(x - dx * AXLE, z - dz * AXLE);
-  return {x, z, y:(hf + hr) / 2, yaw:yawOf(dx, dz), pitch:Math.atan2(hf - hr, 2 * AXLE), phase:leave ? 'leave' : 'arrive', visible:!(leave && m >= tIn + stay + tOut)};
+  return {x, z, y:(hf + hr) / 2, yaw:yawOf(dx, dz), pitch:Math.atan2(hf - hr, 2 * AXLE), phase:leave ? 'leave' : 'arrive', reverse:leave, visible:!(leave && m >= tIn + stay + tOut)};
 }
 
 // repère local → monde (rotation ry autour du centre PIVOT, comme T.transform)
@@ -200,16 +203,23 @@ function build() {
     quad([0.2, 2.15, e + 0.01], [xe + 0.05, 2.15, e + 0.01], [xe + 0.05, 2.95, e + 0.74], [0.2, 2.95, e + 0.74], '#2e9d5a')];
   for (let k = 0; k < 4; k++) { const cx = 0.32 + k * 0.62; open.push(box([cx, 1.0, e + 0.03], [cx + 0.5, 1.25, z1 + 0.5], '#c79a52'));
     for (let j = 0; j < 3; j++) open.push(box([cx + 0.05 + j * 0.15, 1.25, z1 + 0.15], [cx + 0.15 + j * 0.15, 1.33, z1 + 0.3], k === 2 ? '#e8a020' : '#f5d614')); }
-  return {body:out, shut, open, parts, shadow:[quad([-0.2, 0.012, -0.15], [xn + 0.2, 0.012, -0.15], [xn + 0.2, 0.012, z1 + 0.15], [-0.2, 0.012, z1 + 0.15], '#6a3a34')]};
+  // feux arrière dans les angles bas : feu rouge, feu de recul blanc au-dessus, allumé en marche arrière (halo compris)
+  const lamps = (lit) => [z0 - 0.01, z1 - 0.11].flatMap((zz) => {
+    const m = [box([-0.08, 0.5, zz], [-0.03, 0.6, zz + 0.12], '#b8241c'), box([-0.08, 0.62, zz], [-0.03, 0.72, zz + 0.12], lit ? '#ffffff' : '#dcdcd4')];
+    if (lit) { m[1] = {...m[1], faces:m[1].faces.map((f) => ({...f, e:true}))};
+      m.push({verts:[[-0.075, 0.59, zz - 0.04], [-0.075, 0.59, zz + 0.16], [-0.075, 0.75, zz + 0.16], [-0.075, 0.75, zz - 0.04]], faces:[{i:[0, 1, 2, 3], c:'#fff4c4', e:true}]}); }
+    return m; });
+  parts.reverseLights = 2;
+  return {body:out, shut, open, parts, rearOff:lamps(false), rearOn:lamps(true), shadow:[quad([-0.2, 0.012, -0.15], [xn + 0.2, 0.012, -0.15], [xn + 0.2, 0.012, z1 + 0.15], [-0.2, 0.012, z1 + 0.15], '#6a3a34')]};
 }
 /** Maquette du camion dans son repère local (avant vers +x) : {body, shut, open, shadow, parts (décompte des éléments)}. */
 export function vanModel() { return cache || (cache = build()); }
 const place = (m, p) => T.transform(m, {pivot:PIVOT, rz:p.pitch, ry:p.yaw, t:[p.x - PIVOT[0], p.y, p.z - PIVOT[2]]});
 
-/** Maillages du camion à la pose p (truckPose) ; volet relevé une fois garé. */
+/** Maillages du camion à la pose p (truckPose) ; volet relevé une fois garé, feux de recul allumés en marche arrière. */
 export function vanMeshes(p, sunny) {
   vanModel();
-  const parts = [...cache.body, ...(p.phase === 'parked' ? cache.open : cache.shut), ...(sunny ? cache.shadow : [])];
+  const parts = [...cache.body, ...(p.phase === 'parked' ? cache.open : cache.shut), ...(p.reverse ? cache.rearOn : cache.rearOff), ...(sunny ? cache.shadow : [])];
   return parts.map((m) => place(m, p));
 }
 /** Rampe d'accès : pavés en rangées décalées sur la montée, le plateau et la descente, bordés de pierres de bordure.
