@@ -3,7 +3,18 @@ import assert from 'node:assert/strict';
 import { initialState } from '../src/sim/game.js';
 import { simulateDay } from '../src/sim/day.js';
 import { dayPrices, orderCost, EXPRESS_FEE } from '../src/sim/economy.js';
-import { openDay, closeDay, liveView, orderExpress, expressInfo, resimulate, EXPRESS_DELAY } from '../src/flow.js';
+import { openDay, closeDay, liveView, planState, orderExpress, expressInfo, resimulate, EXPRESS_DELAY, EXPRESS_AFTER_MORNING } from '../src/flow.js';
+import { planDay, bubbleLines, BUBBLE_MAX, RANVEL_WALK } from '../src/render/anims.js';
+import { TRUCK } from '../src/render/truck.js';
+import { createRng } from '../src/sim/rng.js';
+import { expressSums } from '../src/ui/phone.js';
+
+test('formulaire express : marchandises + 10 €, argent suffisant ou non', () => {
+  const prices = { lemonsKg: 3, sugarKg: 1.5, iceKg: 1, cups100: 5 };
+  const s = expressSums({ lemonsKg: 2, sugarKg: 1, iceKg: 0, cups100: 1 }, prices, 20);
+  assert.deepEqual(s, { goods: 12.5, fee: 10, total: 22.5, enough: false });
+  assert.equal(expressSums({ lemonsKg: 2, sugarKg: 1, iceKg: 0, cups100: 1 }, prices, 22.5).enough, true);
+});
 
 const hot = { slots: [{ temp: 28, rain: false }, { temp: 31, rain: false }, { temp: 27, rain: false }], bulletin: null };
 // stock bas : 20 gobelets, rupture en fin de matinée
@@ -83,6 +94,27 @@ test('express : refus si l’argent manque, rien ne change', () => {
   assert.equal(r.ok, false);
   assert.match(r.why, /Pas assez d’argent/);
   assert.equal(r.day, undefined);
+});
+
+test('animation : second passage du camion (n° 72), cagettes posées à la livraison, réplique express', () => {
+  const { day, state } = openDay(lowDay());
+  const r = orderExpress(day, state, 240, ORDER);
+  const ctx = { rand: createRng(1), last: new Map(), slateText: null };
+  const items = planDay(6, planState(r.day, r.state), null, r.day.result.timeline, ctx).items.filter((i) => i.n === 72);
+  assert.equal(items.length, 2);
+  const xp = items.find((i) => i.express);
+  assert.equal(xp.t + TRUCK.tIn + RANVEL_WALK, r.t);
+  assert.ok(xp.crates);
+  assert.match(xp.say[0], /express.*10 €/);
+  for (const s of [...xp.say, xp.reply]) assert.ok(bubbleLines(s).length <= 2 && bubbleLines(s).every((l) => l.length <= BUBBLE_MAX));
+  // les deux camions ne se croisent pas, même commandée dès 9 h 30
+  for (const at of [30, 240]) {
+    const e = orderExpress(day, state, at, ORDER);
+    const [a, b] = planDay(6, planState(e.day, e.state), null, e.day.result.timeline, { rand: createRng(1), last: new Map(), slateText: null })
+      .items.filter((i) => i.n === 72).sort((x, y) => x.t - y.t);
+    assert.ok(a.t + a.dur <= b.t, `commande à ${at}`);
+  }
+  assert.equal(orderExpress(day, state, 30, ORDER).t, EXPRESS_AFTER_MORNING);
 });
 
 test('resimulate {delivery} : livraison EXPRESS_DELAY minutes plus tard', () => {

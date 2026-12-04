@@ -249,7 +249,7 @@ function frame(now) {
   const dt = last ? now - last : 0;
   last = now;
   clock.speed = night ? 6 : fast && !mini ? 4 : 1; // avance rapide hors mini-jeu
-  clock.paused = userPause || zoomWait || panelOpen || tour.active || portrait.matches || asking || mini?.phase === 'play';
+  clock.paused = userPause || zoomWait || panelOpen || tour.active || portrait.matches || asking || mini?.phase === 'play' || phone.expressOpen;
   const prev = clock.minute;
   clock = step(clock, dt);
   stepMini(dt);
@@ -262,6 +262,7 @@ function frame(now) {
   }
   stepToasts(now);
   stepSuggest();
+  stepExpress();
   stepFlight();
   scene.draw(clock.minute);
   if (clock.reached && resolveClock) { const r = resolveClock; resolveClock = null; clock = { ...clock, target: null }; r(); }
@@ -601,10 +602,34 @@ suggestEl.addEventListener('click', () => {
     replan();
     refreshHud(true);
   } else if (s.action.type === 'order') {
-    if (!panelOpen && clock.minute >= TIMES.evening && clock.minute < TIMES.orderClose && game.day < DAYS) evening();
+    if (expressOffer()) phone.openExpress(); // livraison express, de 9 h 30 à 18 h
+    else if (!panelOpen && clock.minute >= TIMES.evening && clock.minute < TIMES.orderClose && game.day < DAYS) evening();
     else P.notice(ui, 'Ce soir, avant 18 h : commander plus pour demain.');
   }
 });
+
+// ---------- livraison express : M. Ranvel repasse en journée (10 € de plus), une fois par jour, de 9 h 30 à 18 h ----------
+// Formulaire dans le téléphone (horloge arrêtée tant qu'il est ouvert) ; argent débité à la commande ;
+// camion environ 1 heure plus tard (n° 72), marchandises au stock à son arrivée. Jamais dans le parcours rapide.
+import { orderExpress, expressInfo, EXPRESS_FROM, EXPRESS_UNTIL } from './flow.js';
+import { euros } from './ui/hud.js';
+const expressHours = () => !!today && !parcoursOn && !night && !miniBusy() && clock.minute >= EXPRESS_FROM && clock.minute < EXPRESS_UNTIL;
+const expressOffer = () => expressHours() && !(today.deliveries ?? []).length;
+phone.express(() => (expressHours() ? expressInfo(today, game, clock.minute) : null), (order) => {
+  if (!expressHours()) return { ok: false, why: 'Pas de livraison express maintenant.' };
+  const r = orderExpress(today, game, clock.minute, order);
+  if (!r.ok) return r;
+  today = r.day; game = r.state;
+  replan();
+  refreshHud(true);
+  phone.message('M. Ranvel', [`Bien reçu ! J’arrive vers ${clockText(r.t)}.`, `Ça fait ${euros(r.cost)}, avec les 10 € de l’express.`]);
+  return r;
+});
+let expressMinute = -1;
+function stepExpress() {
+  const m = Math.floor(clock.minute);
+  if (m !== expressMinute) { expressMinute = m; phone.refreshExpress(); }
+}
 
 // ---------- parcours rapide : profil expert, 10 s par jour, sans sauvegarde ----------
 const PARCOURS_SCENE_MS = 7800; // + 2,2 s de bascule de date = 10 s par jour

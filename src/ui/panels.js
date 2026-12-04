@@ -373,6 +373,7 @@ export function showReport(root, report, ctx = {}) {
     ['Recette', euros(report.revenue)], ['Pourboires', euros(report.tips)],
     ['Marchandises', minus(report.costs.goods)], ['Publicité', minus(report.costs.ads)], ['Frais de carte et de téléphone', minus(report.costs.fees)],
   ];
+  if (report.costs.express > 0) rows.push(['Livraison express', minus(report.costs.express)]);
   const be = report.glassesSold >= report.breakEvenGlasses;
   const o = overlay(root, 'report', `<div class="sheet small-sheet"><h2>Bilan du ${esc(longDate(report.day).toLowerCase())}</h2>
     <div class="cols"><section><dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}

@@ -1,10 +1,21 @@
 // Téléphone de Camille : messages, liste du soir, conseil de l'oncle Franz avec bouton, vibration.
-import { icon } from './hud.js';
+import { icon, euros } from './hud.js';
 import { APP_ICON, MSG_APP } from './toasts.js';
 import { quantityText } from '../sim/advisor.js';
+import { expressCost, orderCost, EXPRESS_FEE } from '../sim/economy.js';
 
 /** Messages de l'oncle Franz : 3 lignes au plus. */
 export const franzLines = (lines) => lines.slice(0, 3);
+
+// Formulaire de livraison express : citrons au kg, sucre au kg, gobelets par 100, glace au kg.
+export const EXPRESS_ROWS = [['lemonsKg', 'lemon', 'Citrons', 'kg'], ['sugarKg', 'sugar', 'Sucre', 'kg'], ['cups100', 'cup', 'Gobelets', '100'], ['iceKg', 'ice', 'Glace', 'kg']];
+const EXPRESS_MAX = 20;
+const hourText = (m) => `${9 + Math.floor(m / 60)} h ${String(Math.floor(m % 60)).padStart(2, '0')}`; // minute de jeu (0 = 9 h)
+/** Totaux du formulaire express : {goods, fee, total, enough}. */
+export function expressSums(order, prices, money) {
+  const total = expressCost(order, prices);
+  return { goods: orderCost(order, prices), fee: EXPRESS_FEE, total, enough: total <= money + 1e-9 };
+}
 
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 const isFranz = (from) => /franz/i.test(from);
@@ -14,14 +25,15 @@ export function createPhone(root) {
   wrap.className = 'phone-wrap';
   wrap.innerHTML = `<button type="button" class="phone-btn" aria-label="Téléphone">${icon('phone')}<span class="badge" hidden></span></button>`
     + '<div class="phone" hidden><div class="phone-screen"><header>' + APP_ICON + '<span class="app-name">' + MSG_APP + '</span><button type="button" class="close" aria-label="Fermer">×</button></header>'
-    + '<div class="checklist" hidden></div><div class="msgs"></div></div></div>';
+    + '<div class="checklist" hidden></div><div class="msgs"></div><div class="express" hidden></div>'
+    + '<button type="button" class="express-btn" hidden>Livraison express</button></div></div>';
   root.appendChild(wrap);
   const btn = wrap.querySelector('.phone-btn'), phone = wrap.querySelector('.phone'), badge = wrap.querySelector('.badge');
   const msgs = wrap.querySelector('.msgs'), list = wrap.querySelector('.checklist');
   let unread = 0, folded = false, lastItems = [];
   // Liste du soir ; repliée en une ligne une fois le conseil arrivé (un toucher la déplie)
   const drawList = () => {
-    list.hidden = lastItems.length === 0;
+    list.hidden = lastItems.length === 0 || xpShown();
     const done = lastItems.filter((it) => it.done).length;
     list.classList.toggle('folded', folded);
     list.innerHTML = folded
@@ -30,9 +42,53 @@ export function createPhone(root) {
   };
   list.addEventListener('click', () => { if (list.dataset.foldable) { folded = !folded; drawList(); } });
 
+  // Livraison express : provider() -> null (pas de bouton) ou {open, why, prices, money} ; submit(order) -> {ok, why}
+  const xpEl = wrap.querySelector('.express'), xpBtn = wrap.querySelector('.express-btn');
+  let xpProvider = null, xpSubmit = null, xpOrder = null;
+  const xpShown = () => !xpEl.hidden;
+  const drawExpress = () => {
+    const info = xpProvider?.();
+    if (!info) { showExpress(false); return; }
+    const s = expressSums(xpOrder, info.prices, info.money);
+    xpEl.innerHTML = `<h4>Livraison express</h4><p class="xp-hint">M. Ranvel passera vers ${hourText(info.arrival)}.</p>`
+      + '<table>' + EXPRESS_ROWS.map(([k, ic, label, unit]) => `<tr data-k="${k}"><td>${icon(ic)}</td><td>${label}<small>${euros(info.prices[k])} ${unit === 'kg' ? 'le kg' : 'les 100'}</small></td>`
+        + `<td class="qty"><button type="button" class="step" data-d="-1" ${xpOrder[k] <= 0 ? 'disabled' : ''}>−</button>`
+        + `<b>${unit === 'kg' ? `${xpOrder[k]} kg` : xpOrder[k] * 100}</b><button type="button" class="step" data-d="1" ${xpOrder[k] >= EXPRESS_MAX ? 'disabled' : ''}>+</button></td></tr>`).join('')
+      + `</table><dl><dt>Marchandises</dt><dd>${euros(s.goods)}</dd><dt>Supplément express</dt><dd>${euros(s.fee)}</dd>`
+      + `<dt class="total">Total</dt><dd class="total">${euros(s.total)}</dd><dt>Ton argent</dt><dd>${euros(info.money)}</dd></dl>`
+      + `<p class="why" ${info.why || !s.enough ? '' : 'hidden'}>${esc(info.why ?? (s.enough ? '' : 'Pas assez d’argent : enlève quelque chose.'))}</p>`
+      + `<div class="row"><button type="button" class="back">Retour</button><button type="button" class="send" ${info.open ? '' : 'disabled'}>Commander</button></div>`;
+  };
+  function showExpress(on) {
+    if (on && !xpShown()) xpOrder = { lemonsKg: 0, sugarKg: 0, iceKg: 0, cups100: 0 };
+    xpEl.hidden = !on; msgs.hidden = on; list.hidden = on || lastItems.length === 0;
+    if (on) drawExpress();
+    else if (list.hidden === false) drawList();
+    refreshExpressBtn();
+  }
+  function refreshExpressBtn() { xpBtn.hidden = xpShown() || !xpProvider?.(); }
+  xpBtn.addEventListener('click', () => showExpress(true));
+  xpEl.addEventListener('click', (e) => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if (t.matches('.back')) return showExpress(false);
+    if (t.matches('.step')) {
+      const k = t.closest('tr').dataset.k;
+      xpOrder = { ...xpOrder, [k]: Math.min(EXPRESS_MAX, Math.max(0, xpOrder[k] + Number(t.dataset.d))) };
+      return drawExpress();
+    }
+    if (t.matches('.send')) {
+      const r = xpSubmit?.({ ...xpOrder });
+      if (r?.ok) { showExpress(false); return; }
+      const why = xpEl.querySelector('.why');
+      why.hidden = false; why.textContent = r?.why ?? 'Commande impossible.';
+    }
+  });
+
   const open = (on) => {
     phone.hidden = !on;
-    if (on) { unread = 0; badge.hidden = true; btn.classList.remove('alert'); msgs.scrollTop = msgs.scrollHeight; }
+    if (on) { unread = 0; badge.hidden = true; btn.classList.remove('alert'); msgs.scrollTop = msgs.scrollHeight; refreshExpressBtn(); }
+    else if (xpShown()) showExpress(false);
   };
   btn.addEventListener('click', () => open(phone.hidden));
   wrap.querySelector('.close').addEventListener('click', () => open(false));
@@ -84,6 +140,13 @@ export function createPhone(root) {
       folded = true; list.dataset.foldable = '1'; drawList();
       if (opts.open !== false) open(true);
     },
+    /** Livraison express : provider() -> null (bouton caché) ou {open, why, prices, money} ; submit(order) -> {ok, why}. */
+    express(provider, submit) { xpProvider = provider; xpSubmit = submit; refreshExpressBtn(); },
+    /** Téléphone ouvert sur le formulaire express (suggestion « Plus que 10 gobelets ! »). */
+    openExpress() { open(true); showExpress(true); },
+    /** Formulaire express affiché (horloge arrêtée) ; refresh() le redessine (heure, argent). */
+    get expressOpen() { return !phone.hidden && xpShown(); },
+    refreshExpress() { if (xpShown()) drawExpress(); else refreshExpressBtn(); },
     /** Rappel de 17 h 45 : le téléphone vibre et son voyant s'allume. */
     vibrate() {
       btn.classList.add('alert');

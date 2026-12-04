@@ -59,7 +59,8 @@ export function resimulate(day, state, minute, change) {
     if (!changed) return { day, state };
     next = { ...day, closed: closed.sort((a, b) => a.from - b.from) };
   } else if (change.delivery) {
-    const arrival = Math.min(DAY_END - 1, Math.floor(minute) + EXPRESS_DELAY);
+    // le camion du matin doit être reparti (trajet, arrêt et départ : 1 h 30 environ)
+    const arrival = expressArrival(day, minute);
     next = { ...day, deliveries: [...(day.deliveries ?? []), { t: arrival, order: { ...change.delivery } }] };
   } else return { day, state };
   return { day: { ...next, result: simulateDay(day.morning, dayOptions(next)) }, state: s };
@@ -69,10 +70,15 @@ export function resimulate(day, state, minute, change) {
 export const EXPRESS_FROM = 30;    // 9 h 30
 export const EXPRESS_UNTIL = TIMES.orderClose; // 18 h (exclu)
 export const EXPRESS_DELAY = 60;   // minutes de jeu entre la commande et l'arrivée du camion
+export const EXPRESS_AFTER_MORNING = 120; // livraison express au plus tôt 2 h après celle du matin (un seul camion sur la digue)
 const DAY_END = TIMES.close;
 const ORDER_KEYS = ['lemonsKg', 'sugarKg', 'iceKg', 'cups100'];
 
-/** Formulaire express à la minute : {open, why, prices, money} ; why = raison du refus (null si ouvert). */
+/** Minute d'arrivée d'une express commandée à la minute donnée ; le camion du matin doit être reparti (1 h 30 environ). */
+export const expressArrival = (day, minute) =>
+  Math.min(DAY_END - 1, Math.max(Math.floor(minute) + EXPRESS_DELAY, (day.deliveryMinute ?? 0) + EXPRESS_AFTER_MORNING));
+
+/** Formulaire express à la minute : {open, why, prices, money, arrival} ; why = raison du refus (null si ouvert). */
 export function expressInfo(day, state, minute) {
   const prices = dayPrices(state, state.day);
   const money = liveView(day, state, minute).state.money; // caisse du moment, recette du jour comprise
@@ -81,7 +87,7 @@ export function expressInfo(day, state, minute) {
   else if (minute < EXPRESS_FROM) why = 'La livraison express ouvre à 9 h 30.';
   else if (minute >= EXPRESS_UNTIL) why = 'Trop tard : pas de livraison express après 18 h.';
   else if (minute < day.deliveryMinute) why = 'M. Ranvel n’est pas encore passé ce matin.';
-  return { open: why === null, why, prices, money };
+  return { open: why === null, why, prices, money, arrival: expressArrival(day, minute) };
 }
 
 /**
