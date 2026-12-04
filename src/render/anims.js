@@ -3,6 +3,10 @@
 import { buildClients, clientPos, sunsetHour, bubbleLines, LAMPS_X, LAMP_Z } from './scene.js';
 import { createRng } from '../sim/rng.js';
 import * as A from './anims-art.js';
+import { truckPose, TRUCK, vanMeshes, lettering } from './truck.js';
+import { planGestures, gestureAt, planLunch } from './gestures.js';
+import { drawCamille } from './camille.js';
+import { rainGear } from './people.js';
 
 export const ANIM_NUMBERS = [1, 2, 3, 4, 5, 8, 9, 15, 20, 21, 36, 39, 42, 48, 61, 62, 65, 66, 72, 73, 76, 78, 80, 81, 100, 103, 104, 106, 109, 110, 112, 256];
 // animations d'ambiance planifiées : pas deux fois en moins de 3 jours ; forcées après 6 jours d'absence
@@ -20,7 +24,7 @@ const TX = {
   luxe:'Mmm, délicieux !', nochange:'Zut, pas de monnaie…', thanks:'Merci beaucoup !', keep:'Garde la monnaie !',
   en1:'One lemonade, please!', en2:'Two lemonades, please!', usual:'Comme d\'habitude !', lucien:'Bonjour M. Lucien !',
   kid:'Salut Camille !', jog:'Un verre, vite !', papi:'Pas mal, mon grand !', thxPapi:'Merci Papi !',
-  gouter:'Je t\'ai apporté un goûter.', cap:'Et ta casquette ?', thxMamie:'Merci Mamie !',
+  gouter:'Je t\'ai apporté un goûter.', cap:'Et ta casquette ?', thxMamie:'Merci Mamie !', lunch:'Ton déjeuner, mon grand !',
   baker:['Pour bien commencer la journée !', 'Un croissant pour le petit commerçant !'],
   fisherRain:'Goélands à terre, tempête en mer.', fisherSky:'Ciel pommelé, femme fardée…',
   rain:'Il pleut… tant pis, je range.', hot:'Quelle chaleur !', open:'C\'est parti !', bye:'À demain !',
@@ -152,6 +156,9 @@ const sunsetMinute = (day) => Math.round((sunsetHour(day) - 9) * 60);
 
 // Dialogue d'un visiteur : arrivée à pied (VISIT minutes), répliques de BUB minutes, départ.
 export const VISIT = 8;
+// n° 72 : M. Ranvel descend du camion garé, porte les cagettes jusqu'au stand, parle, puis remonte (minutes de jeu)
+export const RANVEL_WALK = 3;
+export const ranvelStay = (lines) => 2 * RANVEL_WALK + BUB * (lines + 1) + 1;
 const dialogueDur = (steps) => 2 * VISIT + steps.reduce((s, st) => s + (st.zoom ? 1 : BUB), 0);
 
 /**
@@ -208,9 +215,10 @@ export function planDay(day, state, report, timeline, ctx) {
     infos.push({late, rain:w.some((s) => s.rain), hot:Math.max(...w.map((s) => s.temp)) >= 30, order:d === day ? orderToday : null, stand:standInfo(d)});
   }
   const line = ranvelLines(state.seed, infos)[day - 1];
-  const r72 = add({n:72, t:tR, dur:2 * VISIT + BUB * (line.say.length + 1), say:line.say, reply:line.reply, ice:first, crates:first || orderToday !== 'none'});
+  const stay = ranvelStay(line.say.length);
+  const r72 = add({n:72, t:tR, dur:TRUCK.tIn + stay + TRUCK.tOut, stay, say:line.say, reply:line.reply, ice:first, crates:first || orderToday !== 'none'});
   // n° 109 : glace livrée (le jour 1, M. Ranvel offre 3 kg)
-  if ((first || state.order?.iceKg > 0) && ambient(109)) add({n:109, t:r72.t + r72.dur - VISIT, dur:12});
+  if ((first || state.order?.iceKg > 0) && ambient(109)) add({n:109, t:r72.t + TRUCK.tIn + stay - RANVEL_WALK, dur:12});
 
   // ouverture : cabines (78), pyramide de verres (106)
   const open = first ? 12 : 0;
@@ -298,9 +306,15 @@ export function planDay(day, state, report, timeline, ctx) {
   if (!state.equipment?.tpe && pricey.length && rand() < 0.5) { const c = pricey.shift(); add({n:8, clientId:c.id, t:c.end, dur:BUB}); says.set(c.id, TX.nochange); }
   for (const c of pricey.slice(0, 3)) { add({n:2, clientId:c.id, t:c.end, dur:BUB}); says.set(c.id, TX.price); }
 
+  // repas de midi (gestes de Camille) ; certains jours, la grand-mère l'apporte (si elle n'est pas déjà venue)
+  const lunch = planLunch(timeline, rand);
+  if (lunch.mamie && !items.some((x) => x.n === 62)) {
+    const it = visit(62, 'lunch', lunch.t - dialogueDur([{}, {}]) + VISIT, [{who:'v', text:TX.lunch}, {who:'c', text:TX.thxMamie}]);
+    lunch.t = Math.max(lunch.t, it.t + it.dur - VISIT);
+  } else lunch.mamie = false;
   items.sort((a, b) => a.t - b.t);
   const annotated = timeline.map((e) => (e.type === 'leave' && says.has(e.clientId) ? {...e, say:says.get(e.clientId)} : e));
-  return {items, timeline:annotated};
+  return {items, timeline:annotated, lunch};
 }
 
 // ---------- lecture dans la scène ----------
@@ -326,7 +340,8 @@ export function createAnims(scene, rng) {
   const rand = rng || Math.random;
   const ctx = {rand, last:new Map(), slateText:null, force:undefined};
   let items = [], clients = [], day = 1, slateOn = false, lastMinute = 0, zoomState = null, bubbles = [], extras = [], sprites = [];
-  const cam = scene.camille, camDraw = cam.draw;
+  const cam = scene.camille;
+  let gestures = [], phoneUntil = 0, meshes = [];
   const people = new Map(); // apparence des visiteurs, par animation
 
   function plan(d, state, report, timeline, force) {
@@ -335,6 +350,10 @@ export function createAnims(scene, rng) {
     items = r.items.map((it) => ({...it}));
     clients = buildClients(r.timeline);
     scene.setTimeline(r.timeline);
+    // gestes de Camille d'après la chronologie, ses animations (103, 104, 106) et son repas
+    const POSES = {103:'wipe', 104:'count', 106:'align'};
+    gestures = planGestures(r.timeline, {rand:createRng(d * 7919 + 13), lunch:r.lunch,
+      actions:items.filter((it) => POSES[it.n]).map((it) => ({t0:it.t, t1:it.t + it.dur, pose:POSES[it.n]}))});
     slateOn = !!state.slate || d > 1;
     people.clear();
     return items;
@@ -378,7 +397,7 @@ export function createAnims(scene, rng) {
       return;
     }
     if (it.steps) { // visiteurs : grand-père, grand-mère, boulanger
-      const look = {papi:A.PAPI, mamie:A.MAMIE, baker:A.BAKER}[k];
+      const look = {papi:A.PAPI, mamie:A.MAMIE, lunch:A.MAMIE, baker:A.BAKER}[k];
       visitor(it, m, actor(it, () => A.personSprite(look, k)), it.steps);
       return;
     }
@@ -416,7 +435,7 @@ export function createAnims(scene, rng) {
       }
       case 73: { // averse : passants qui courent sous leur parapluie
         for (let i = 0; i < 4; i++) {
-          const spr = actor(it.n * 10 + i, () => A.personSprite({umbrella:i !== 3, jacket:i === 3}, 'rain' + i));
+          const spr = actor(it.n * 10 + i, () => A.personSprite({gear:{...rainGear(day * 10 + i), umbrella:i % 2 === 0, hood:i % 2 === 1}}, 'rain' + i));
           const dir = i % 2 ? -1 : 1, x = dir > 0 ? LEFT + m * 3.2 - i * 3 : 34 - m * 3.2 + i * 3;
           spr.pos = [x, 0, 5 + i * 0.8]; spr.o.walk = Math.floor(m * 6) % 2 === 0; extras.push(spr);
         }
@@ -449,16 +468,23 @@ export function createAnims(scene, rng) {
   }
   let glows = [], glowCount = 0;
 
+  // n° 72 : le camion monte la rampe, se gare ; M. Ranvel apporte les cagettes, parle, remonte ; le camion repart
   function ranvel(it, m) {
-    const tIn = VISIT, talk = BUB * (it.say.length + 1), stop = 3, x0 = -32;
-    const x = m < tIn ? x0 + (stop - x0) * (m / tIn) : m < tIn + talk ? stop : stop + (m - tIn - talk) * 5;
-    extras.push(A.truck([x, 0, 6.7], m >= tIn + talk));
-    if (m >= tIn && m < tIn + talk) {
-      const man = actor('ranvel', () => A.personSprite(A.RANVEL, 'ranvel')); man.pos = [0.7, 0, 5.3]; extras.push(man);
-      const k = Math.floor((m - tIn) / BUB);
-      if (k < it.say.length) say([0.7, man.h + 0.35, 5.3], it.say[k], 72); else say(camHead(), it.reply, 'camille');
-      if (k >= it.say.length && it.crates) extras.push(A.crates(CRATES_POS, it.ice));
-    } else if (m >= tIn + talk && it.crates) extras.push(A.crates(CRATES_POS, it.ice));
+    const p = truckPose(m, it.stay);
+    if (p.visible) { meshes.push(...vanMeshes(p, scene.sunny)); extras.push(lettering(p, scene.project, scene.camF, scene.camPos)); }
+    const u = m - TRUCK.tIn - 0.5, talk = BUB * (it.say.length + 1), door = [TRUCK.park[0] - 0.6, TRUCK.park[1] - 1.5], spot = [0.9, 4.6];
+    const lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+    if (u >= 0 && u < 2 * RANVEL_WALK + talk) {
+      const man = actor('ranvel', () => A.personSprite(A.RANVEL, 'ranvel'));
+      let q, walking = true;
+      if (u < RANVEL_WALK) q = lerp(door, spot, u / RANVEL_WALK);
+      else if (u < RANVEL_WALK + talk) { q = spot; walking = false; }
+      else q = lerp(spot, door, (u - RANVEL_WALK - talk) / RANVEL_WALK);
+      man.pos = [q[0], 0, q[1]]; man.o.walk = walking && Math.floor(u * 3) % 2 === 0; man.o.crate = it.crates && u < RANVEL_WALK;
+      extras.push(man);
+      if (!walking) { const k = Math.floor((u - RANVEL_WALK) / BUB); if (k < it.say.length) say([q[0], man.h + 0.35, q[1]], it.say[k], 72); else say(camHead(), it.reply, 'camille'); }
+    }
+    if (it.crates && u >= RANVEL_WALK) extras.push(A.crates(CRATES_POS, it.ice));
   }
   function jogger(it, m) {
     const spr = actor(it, () => A.personSprite(A.JOGGER, 'jog')), path = [[LEFT, 5.3], [10, 5.3], [SPOT[0], 5.3], SPOT], L = pathLen(path), tRun = L / 4;
@@ -502,14 +528,17 @@ export function createAnims(scene, rng) {
     }
   }
 
-  function clearSprites() { for (const s of sprites) scene.sprites.remove(s); sprites = []; }
+  function clearSprites() { for (const s of sprites) scene.sprites.remove(s); sprites = []; for (const m of meshes) scene.meshes.remove(m); meshes = []; }
 
   // une image : acteurs et bulles des animations actives à la minute donnée
   function update(minute) {
     if (zoomState) minute = zoomState.minute; // temps de jeu suspendu pendant le plan rapproché
     lastMinute = minute;
     clearSprites(); bubbles = []; extras = []; leash = null; glowCount = 0;
-    cam.pos = [...CAM_POS]; cam.draw = camDraw; scene.setStandMode('open');
+    cam.pos = [...CAM_POS]; scene.setStandMode('open');
+    // Camille n'est jamais immobile : geste du moment (chronologie), ou il regarde son téléphone (n° 111)
+    { const gs = gestureAt(gestures, minute), phone = performance.now() < phoneUntil;
+      cam.draw = phone ? (g) => drawCamille(g, 'phone', 0, minute) : gs ? (g) => drawCamille(g, gs.pose, gs.k, minute, gs.food) : (g) => drawCamille(g, 'ready', 0, minute); }
     // plans rapprochés : dès que la minute est atteinte, une seule fois
     for (const it of items) if (it.zoom && !it.zoomed && minute >= it.zoomAt) { it.zoomed = true; zoom('slate', it.text); }
     for (const it of items) {
@@ -522,6 +551,7 @@ export function createAnims(scene, rng) {
     // une seule bulle à la fois par personnage : la plus récente
     const byWho = new Map(); for (const b of bubbles) byWho.set(b.who, b); bubbles = [...byWho.values()];
     for (const s of extras) { scene.sprites.add(s); sprites.push(s); }
+    for (const m of meshes) scene.meshes.add(m);
     for (const b of bubbles) scene.bubbles.add(b.pos, b.text);
     return zoomState ? zoomState.promise : undefined; // tant que dure le plan rapproché
   }
@@ -546,5 +576,8 @@ export function createAnims(scene, rng) {
     return promise;
   }
 
-  return {plan, update, zoom, get items() { return items; }, get zooming() { return !!zoomState; }};
+  /** n° 111 : Camille sort son téléphone et le regarde pendant ms millisecondes (temps réel). */
+  function phone(ms) { phoneUntil = performance.now() + ms; }
+
+  return {plan, update, zoom, phone, get items() { return items; }, get zooming() { return !!zoomState; }, get gestures() { return gestures; }};
 }

@@ -1,6 +1,8 @@
 // Dessins des animations (sprites 2D placés dans la scène 3D, plan rapproché de l'ardoise).
-// Repris de cdc/maquettes/galerie.js et nouveautes.html. Les globaux des moteurs (P, disc, ell, rrect, poly, person,
+// Repris de cdc/maquettes/galerie.js et nouveautes.html (le camion de M. Ranvel est en 3D : truck.js). Les globaux des moteurs (P, disc, ell, rrect, poly, person,
 // camille, rndPerson, text, rng, CAB_COLS, GOLD, RW, RH, hud3) ne sont lus qu'à l'appel : le module se charge sous Node.
+
+import { drawPerson } from './people.js';
 
 const S = 0.04; // mètres par pixel des petits objets (comme PX)
 const spr = (pos, px, draw, h, bias) => ({pos, px, h:h || px * S, draw, bias});
@@ -35,7 +37,11 @@ function extra(g, o) {
 }
 export function personSprite(look, key) {
   const o = Object.assign(rndPerson(rng(hash(key)), {}), {walk:false, cup:false, umbrella:false, back:false}, look);
-  return {pos:[0, 0, 0], h:o.h * PX, px:o.h, o, draw:(g) => { person(g, -5, 0, o); if (!o.back) extra(g, o); }};
+  return {pos:[0, 0, 0], h:o.h * PX, px:o.h, o, draw:(g) => {
+    if (o.gear) drawPerson(g, o, o.gear); else person(g, -5, 0, o);
+    if (!o.back && !o.gear) extra(g, o);
+    if (o.crate) { const y = -o.h * 0.6; P(g, -6, y - 4, 12, 7, '#c79a52'); P(g, -6, y - 4, 12, 1, '#8a6a2a'); for (const dx of [-4, -0.5, 3]) lemon(g, dx - 1, y - 6.5); }
+  }};
 }
 // Camille debout sur son skate
 export function camilleSkate(g) {
@@ -44,19 +50,6 @@ export function camilleSkate(g) {
   ell(g, -6, -0.9, 0.9, 0.9, '#f0ead0'); ell(g, 6, -0.9, 0.9, 0.9, '#f0ead0');
 }
 
-// ---------- camion de M. Ranvel (tôle ondulée, sans logo de marque) ----------
-export function truck(pos) {
-  return spr(pos, 24, (g) => {
-    const x = -24.5, by = 0, c = '#9aa3aa';
-    P(g, x, by - 24, 40, 18, c); for (let i = x + 1; i < x + 40; i += 2) P(g, i, by - 24, 0.7, 18, '#7f878e');
-    P(g, x + 40, by - 21, 9, 15, c); for (let i = 0; i < 4; i++) P(g, x + 40 + i * 0.5, by - 24 + i, 9 - i, 1, c); P(g, x + 41, by - 20, 7, 5, '#bfe0f5');
-    P(g, x + 44, by - 12, 5, 4, '#7f878e'); for (let i = x + 44.5; i < x + 49; i += 1) P(g, i, by - 12, 0.4, 4, '#555555'); ell(g, x + 47, by - 14, 1.3, 1.3, '#fff6c8');
-    P(g, x, by - 6, 49, 2, '#5a6066'); [9, 40].forEach((k) => { ell(g, x + k, by - 4, 4, 4, '#1c1c22'); ell(g, x + k, by - 4, 2, 2, '#c8c8d0'); });
-    P(g, x + 2, by - 23, 36, 12, '#2e9d5a');
-    g.save(); g.translate(x + 4, by - 22); g.scale(0.62, 1); text(g, 'PRIMEUR RANVEL', 0, 0, '#ffffff'); g.restore();
-    g.save(); g.translate(x + 3, by - 16); g.scale(0.55, 0.55); text(g, 'VILLERS-SUR-MER', 0, 0, '#ffe9a0'); g.restore();
-  }, 2.3);
-}
 // cagettes de citrons (et pains de glace offerts le jour 1)
 export function crates(pos, ice) {
   return spr(pos, 12, (g) => {
