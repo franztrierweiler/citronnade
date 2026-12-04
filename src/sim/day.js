@@ -24,10 +24,14 @@ const lemonKg = (stock) => stock.lemons.reduce((s, l) => s + l.kg, 0);
 const clamp = (x) => Math.min(100, Math.max(0, Math.round(x * 1e6) / 1e6));
 
 // Réputation du soir : taux de service visé 90 %, tiède pénalisée ; les refus de prix ne comptent pas.
-function reputationAfter(rep, c, served) {
+// La variation est pondérée par le nombre de clients (servis ou perdus) : pleine à partir de REP_CLIENTS clients,
+// une petite journée (pluie) bouge peu la jauge.
+export const REP_CLIENTS = 30;
+export function reputationAfter(rep, c, served) {
   const lost = c.wait + c.stock;
   if (served + lost === 0) return rep; // personne n'a été servi ni perdu
-  return clamp(rep + 8 * (served / (served + lost) - 0.9) - (c.lukewarm > 0 ? 2 : 0));
+  const weight = Math.min(1, (served + lost) / REP_CLIENTS);
+  return clamp(rep + weight * (8 * (served / (served + lost) - 0.9) - (c.lukewarm > 0 ? 2 : 0)));
 }
 
 // Loi de Poisson (Knuth), adaptée aux petites intensités.
