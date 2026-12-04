@@ -1,2 +1,2 @@
 // Numéro de version affiché sur l'écran titre : la seule constante de version du jeu.
-export const VERSION = 'V2.0';
+export const VERSION = 'V2.1';
