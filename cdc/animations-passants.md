@@ -144,7 +144,7 @@ Effets : **ambiance** (aucun effet chiffré), **client** (achète ou peut achete
 | 96 | Vue drone de nuit le 14 juillet : feu d'artifice vu d'en haut, le triporteur éclairé. | 14 juillet | ambiance |
 | 97 | Gros plan sur les mains de Camille qui pressent un citron (jus qui gicle). | changement de presse-agrume | ambiance |
 | 98 | Le drone de livraison décolle de la table, survole les serviettes et dépose un verre. Animation à soigner (voir ci-dessous). | drone acheté | client premium |
-| 99 | Vue depuis la mer : le stand de Camille au milieu de la digue, l'auvent qui ressort. | stand niveau 4 et plus | ambiance |
+| 99 | Vue depuis la mer : le stand de Camille au milieu de la digue, l'auvent qui ressort. | stand niveau 4 et plus | ambiance ; V3, fait |
 | 100 | Fin de journée : la caméra recule, Camille plie le stand et rentre en skate (casque et sac au dos). Un jour où il est venu à pied (n° 273), il reprend son skate sous le bras et repart à pied par l'allée, parapluie ouvert s'il pleut encore. | chaque soir | ambiance |
 | 202 | Plan rapproché du drone : le drone quitte le survol, s'approche du stand et filme Camille au travail (cadre de caméra, voyant « REC »). | de temps en temps, pendant la vue drone | ambiance |
 
@@ -223,27 +223,27 @@ Les animations de plage se voient surtout pendant la vue drone, quand la caméra
 
 | N° | Animation | Quand | Effet |
 |---|---|---|---|
-| 142 | Le tracteur cribleur nettoie le sable tôt le matin. | 7 h – 9 h | ambiance |
-| 143 | Le maître-nageur hisse le drapeau vert sur le poste de secours. | mer belle | indice (mer) |
-| 144 | Le drapeau passe à l'orange, les baigneurs sortent de l'eau. | vent qui forcit | indice (météo) |
-| 145 | Drapeau rouge : baignade interdite, la plage se vide. | mer agitée | demande − |
-| 146 | Un concours de châteaux de sable, avec un jury en chapeaux. | août, week-end | demande + |
-| 147 | Un phoque montre la tête au large ; tout le monde le montre du doigt. | rare | ambiance |
-| 148 | Des méduses échouées ; un enfant les observe avec un bâton. | après un coup de vent | ambiance |
-| 149 | Un kitesurfeur fait un saut spectaculaire. | vent soutenu | indice (vent) |
+| 142 | Le tracteur cribleur nettoie le sable tôt le matin. | 7 h – 9 h | ambiance ; V3, fait |
+| 143 | Le maître-nageur hisse le drapeau vert sur le poste de secours. | mer belle | indice (mer) ; V3, fait (déjà animé : drapeaux, baigneurs) |
+| 144 | Le drapeau passe à l'orange, les baigneurs sortent de l'eau. | vent qui forcit | indice (météo) ; V3, fait (déjà animé : drapeaux, baigneurs) |
+| 145 | Drapeau rouge : baignade interdite, la plage se vide. | mer agitée | demande − ; V3, fait (déjà animé : drapeaux, baigneurs) |
+| 146 | Un concours de châteaux de sable, avec un jury en chapeaux. | août, week-end | demande + ; V3, fait (ambiance pure, sans effet sur la demande) |
+| 147 | Un phoque montre la tête au large ; tout le monde le montre du doigt. | rare | ambiance ; V3, fait |
+| 148 | Des méduses échouées ; un enfant les observe avec un bâton. | après un coup de vent | ambiance ; V3, fait |
+| 149 | Un kitesurfeur fait un saut spectaculaire. | vent soutenu | indice (vent) ; V3, fait |
 | 150 | Un char à voile file sur le sable à marée basse. | marée basse, vent | indice (marée) |
-| 151 | Un club de natation en bonnets rouges entre dans l'eau en courant. | matin | ambiance |
+| 151 | Un club de natation en bonnets rouges entre dans l'eau en courant. | matin | ambiance ; V3, fait |
 | 152 | Une famille creuse un trou géant ; la marée le remplit. | marée montante | indice (marée) |
-| 153 | Un ferry passe à l'horizon vers Le Havre. | aléatoire | ambiance |
-| 154 | Un bateau de pêche rentre, suivi par des goélands. | fin de matinée | ambiance |
-| 155 | Des enfants font voler un cerf-volant géant en forme de poisson. | vent modéré | ambiance |
-| 156 | Un photographe immortalise le coucher de soleil sur son trépied. | soir | ambiance |
-| 157 | Un nageur sort de l'eau en grelottant et court acheter un verre. | beau temps | client |
-| 158 | La plage se couvre de parasols en quelques minutes. | grosse chaleur | demande + |
-| 159 | Une bouée canard s'envole et roule sur le sable. | rafales | indice (vent) |
-| 160 | Un chien rapporte un bâton dans les vagues. | matin | ambiance |
-| 161 | Une famille ouvre sa cabine et sort chaises et glacière. | matin | ambiance |
-| 215 | Le plagiste installe une dizaine de parasols alignés sur une petite zone de location, les ouvre un à un et dispose les transats. | chaque matin, sauf pluie | ambiance ; visible en vue drone |
+| 153 | Un ferry passe à l'horizon vers Le Havre. | aléatoire | ambiance ; V3, fait |
+| 154 | Un bateau de pêche rentre, suivi par des goélands. | fin de matinée | ambiance ; V3, fait |
+| 155 | Des enfants font voler un cerf-volant géant en forme de poisson. | vent modéré | ambiance ; V3, fait |
+| 156 | Un photographe immortalise le coucher de soleil sur son trépied. | soir | ambiance ; V3, fait |
+| 157 | Un nageur sort de l'eau en grelottant et court acheter un verre. | beau temps | client ; V3, fait |
+| 158 | La plage se couvre de parasols en quelques minutes. | grosse chaleur | demande + ; V3, fait (ambiance pure, sans effet sur la demande) |
+| 159 | Une bouée canard s'envole et roule sur le sable. | rafales | indice (vent) ; V3, fait |
+| 160 | Un chien rapporte un bâton dans les vagues. | matin | ambiance ; V3, fait |
+| 161 | Une famille ouvre sa cabine et sort chaises et glacière. | matin | ambiance ; V3, fait |
+| 215 | Le plagiste installe une dizaine de parasols alignés sur une petite zone de location, les ouvre un à un et dispose les transats. | chaque matin, sauf pluie | ambiance ; visible en vue drone ; V3, fait |
 | 216 | Une personne passe le sable au détecteur de métaux, casque sur les oreilles ; parfois elle s'arrête, creuse et brandit une pièce ou une capsule. | matin tôt ou soir, marée basse | ambiance ; visible en vue drone |
 | 217 | À marée basse le matin, des pêcheurs marchent loin sur l'estran pour relever leurs filets fixes posés au sol, et reviennent avec des seaux de poissons et de crevettes. | matin, si la marée est basse | ambiance ; visible en vue drone |
 | 218 | À marée basse, de petites rivières serpentent sur le sable mouillé vers la mer, avec des flaques qui reflètent le ciel ; des enfants y pataugent. | marée basse | décor ; visible en vue drone |
@@ -258,24 +258,24 @@ Les animations de plage se voient surtout pendant la vue drone, quand la caméra
 | N° | Animation | Quand | Effet |
 |---|---|---|---|
 | 162 | Un chercheur de fossiles revient des Vaches Noires avec une ammonite. | marée basse | ambiance |
-| 163 | Une sortie géologique guidée part vers les falaises, en file. | matin | client ×3 possible |
-| 164 | Un enfant montre une dent de crocodile fossile trouvée au pied des falaises jurassiques. | rare | ambiance |
-| 165 | Jour de marché : des passants reviennent avec des paniers pleins. | jour de marché | demande + |
-| 166 | La fanfare municipale répète au kiosque. | fin d'après-midi | ambiance |
-| 167 | Un cinéma en plein air s'installe sur la plage. | août, soir, beau temps | vente du soir possible |
-| 168 | Les enfants du club de plage défilent avec leurs bracelets. | matin | ambiance |
-| 169 | Un cortège de mariage passe derrière la digue en klaxonnant. | samedi | ambiance |
+| 163 | Une sortie géologique guidée part vers les falaises, en file. | matin | client ×3 possible ; V3, fait |
+| 164 | Un enfant montre une dent de crocodile fossile trouvée au pied des falaises jurassiques. | rare | ambiance ; V3, fait |
+| 165 | Jour de marché : des passants reviennent avec des paniers pleins. | jour de marché | demande + ; V3, fait (ambiance pure, sans effet sur la demande) |
+| 166 | La fanfare municipale répète au kiosque. | fin d'après-midi | ambiance ; V3, fait |
+| 167 | Un cinéma en plein air s'installe sur la plage. | août, soir, beau temps | vente du soir possible ; V3, fait |
+| 168 | Les enfants du club de plage défilent avec leurs bracelets. | matin | ambiance ; V3, fait |
+| 169 | Un cortège de mariage passe derrière la digue en klaxonnant. | samedi | ambiance ; V3, fait |
 | 170 | Une course à pied sur la digue ; les coureurs arrivent assoiffés. | un dimanche matin | demande ++ |
 | 171 | Une braderie s'installe derrière la promenade. | un week-end d'août | demande + |
 | 172 | Le petit circuit de karts pour enfants vrombit à côté. | après-midi | ambiance |
 | 173 | Un concert au casino : la musique arrive jusqu'au stand. | soir | ambiance |
-| 174 | Les drapeaux du front de mer claquent, tous tendus dans le même sens. | vent fort | indice (vent) |
-| 175 | Un groupe de touristes pose devant le panneau « Villers-sur-Mer ». | aléatoire | ambiance |
-| 176 | Sur la ligne du méridien, un enfant saute d'un hémisphère à l'autre. | aléatoire | ambiance |
-| 177 | Un passant explique que Villers est sur le méridien 0° ; son ami ne le croit pas. | aléatoire | ambiance |
+| 174 | Les drapeaux du front de mer claquent, tous tendus dans le même sens. | vent fort | indice (vent) ; V3, fait (déjà animé : drapeaux, baigneurs) |
+| 175 | Un groupe de touristes pose devant le panneau « Villers-sur-Mer ». | aléatoire | ambiance ; V3, fait |
+| 176 | Sur la ligne du méridien, un enfant saute d'un hémisphère à l'autre. | aléatoire | ambiance ; V3, fait |
+| 177 | Un passant explique que Villers est sur le méridien 0° ; son ami ne le croit pas. | aléatoire | ambiance ; V3, fait |
 | 178 | Les villas Belle Époque s'éclairent fenêtre par fenêtre. | soir | ambiance |
-| 179 | Un jardinier municipal arrose les jardinières fleuries. | matin | ambiance |
-| 180 | La balayeuse de la ville passe ; Camille soulève ses sacs pour la laisser passer. | 8 h | ambiance |
+| 179 | Un jardinier municipal arrose les jardinières fleuries. | matin | ambiance ; V3, fait |
+| 180 | La balayeuse de la ville passe ; Camille soulève ses sacs pour la laisser passer. | 8 h | ambiance ; V3, fait |
 | 181 | Le 15 août, une procession dépose des fleurs sur la mer. | 15 août | demande + |
 | 214 | Le club de vacances pour enfants « Dickey » installe des trampolines sur la plage pendant plusieurs jours : enfants qui sautent, cris de joie, parents qui attendent sur la digue. | plusieurs jours consécutifs en juillet-août ; annoncé la veille par une affiche du club | demande + (familles) pendant ces jours ; bien visible en vue drone |
 
