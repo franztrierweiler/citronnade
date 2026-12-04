@@ -528,7 +528,7 @@ export function createScene(canvas) {
     }
     return flySelect(cands, v, flySel, lodHidden);
   }
-  const fr = createRenderer(RW, RH), FLY_RES = 0.5; // moteur rapide du vol ; résolution du vol (fraction du repère 960×540)
+  const fr = createRenderer(RW, RH), FLY_RES = 0.75; // moteur rapide du vol ; résolution du vol (fraction du repère 960×540)
   const players = new Map();
   const swimmer = (b) => ({pos:b.pos, h:0.55, px:12, draw:(gg) => { // tête, bras qui nagent, rides dans l'eau
     gg.strokeStyle = 'rgba(255,255,255,0.75)'; gg.lineWidth = 1; gg.beginPath(); gg.ellipse(0, 0, 7, 2, 0, 0, 7); gg.stroke();
