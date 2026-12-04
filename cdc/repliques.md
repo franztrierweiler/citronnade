@@ -173,6 +173,27 @@ Règle (décidé) : un promeneur s'arrête un instant devant le stand, ou un cli
 | Ah, tu ressembles à un acteur ! | question curieuse |
 | Faites-vous du café, jeune homme ? | question curieuse |
 
+### Marée, estran et incidents (V3)
+
+Liste complète : `src/render/tides.js` (`TIDE_TX`) et `src/render/incidents.js` (`INC_TX`).
+
+| Réplique | Quand |
+|---|---|
+| Regarde, j'ai attrapé un crabe ! — Il est magnifique ! Tu le relâches ? | enfant au seau, marée basse (n° 28), réponse de Camille |
+| Pardon ! Il sort de l'eau… — Pas grave, ça rafraîchit ! | grand chien mouillé, marée haute (n° 41) |
+| Une belle pêche, ce matin ! — Bravo ! Des crevettes ? | pêcheur à l'épuisette (n° 55) |
+| Une pièce ancienne ! · Encore une capsule… · Une bague ! Je la porte à la mairie. | détecteur de métaux (n° 216) |
+| Trois kilos de crevettes ! · Grande marée : tout le monde est là ! | pêcheurs aux filets (n° 217, 235) |
+| J'ai trouvé un coquillage ! · Regarde, un crabe ! | enfants dans les flaques (n° 218) |
+| Regarde le char à voile, il file ! | n° 150 |
+| La mer est au pied de la digue ! · Les cabines ont les pieds dans l'eau ! · Je n'avais jamais vu ça ! | marée exceptionnelle (n° 244) |
+| Il s'est échoué cette nuit, le pauvre. · La police a fermé la plage. · Le tracteur arrive, la mer monte ! · Bravo ! Il flotte ! | voilier échoué (n° 219) |
+| Regarde, l'hélicoptère de la gendarmerie ! · Un véliplanchiste en difficulté… · Ouf, il est sauvé ! Bravo ! | n° 204 |
+| Au feu ! La poubelle brûle ! · Reculez, il y a de la fumée ! · Merci les pompiers ! | n° 205 |
+| Oh, un parachutiste ! · Regarde sa voile bleu, blanc, rouge ! · Bravo ! Pile sur le sable ! | n° 248 |
+| Oh, les chevaux ! · Ils viennent du haras, à côté. | n° 249 |
+| Au secours ! · Les sauveteurs arrivent ! · Bravo les sauveteurs ! | n° 250 |
+
 ## 7. Personnages récurrents
 
 | Personnage | Réplique | Quand |

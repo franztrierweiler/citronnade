@@ -59,7 +59,8 @@ const reserveNone = (t) => t;
 export function planRegistered(day, state, ctx = {}) {
   const out = [];
   for (const m of registered()) {
-    const got = m.plan(day, state, {reserve:reserveNone, items:[], ...ctx, rng:moduleRng(state.seed, day, m.id)});
+    // ctx.items : items du cœur, plus ceux des modules déjà planifiés (un module voit les visites des précédents)
+    const got = m.plan(day, state, {reserve:reserveNone, ...ctx, items:[...(ctx.items || []), ...out], rng:moduleRng(state.seed, day, m.id)});
     for (const it of got == null ? [] : Array.isArray(got) ? got : [got]) {
       if (!it || !Number.isFinite(it.t) || !Number.isFinite(it.dur) || it.n === undefined) throw new Error(`module ${m.id} : item sans n, t ou dur`);
       it.module = m.id;

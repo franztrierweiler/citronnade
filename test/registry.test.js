@@ -31,7 +31,7 @@ test('registre : enregistrement, ordre par order puis id (l\'ordre des imports n
   assert.ok(registered().some((m) => m.id === 'bikers'), 'motards migrés');
   registerAnimations({id:'zz-test', plan:() => []});
   registerAnimations({id:'aa-test', plan:() => []});
-  registerAnimations({id:'tard-test', order:5, plan:() => []});
+  registerAnimations({id:'tard-test', order:99, plan:() => []});
   try {
     const ids = registered().map((m) => m.id);
     assert.ok(ids.indexOf('bikers') < ids.indexOf('aa-test') && ids.indexOf('aa-test') < ids.indexOf('zz-test'), 'motards (order -10) d\'abord');
