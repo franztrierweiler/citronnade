@@ -35,14 +35,22 @@ test('durées : survol de 10 à 12 s, plan Camille de 5 s', () => {
   assert.equal(c, 5);
 });
 
-test('survol : départ au-dessus des Vaches Noires, passage le long de la plage jusqu’au stand', () => {
-  const p = flightPath('survol', 3), a = p.at(0);
-  assert.ok(a.pos[0] < -1000 && a.pos[1] > 30, 'départ à l’ouest, en hauteur, au niveau des falaises');
-  let minX = Infinity, sawBeach = false;
-  for (let t = 0; t < p.duration; t += 0.25) { const q = p.at(t); minX = Math.min(minX, q.pos[0]); if (q.pos[0] > -600 && q.pos[0] < -150 && q.pos[2] > 10) sawBeach = true; }
-  assert.ok(sawBeach, 'longe la plage');
-  // à mi-parcours, la caméra avance vers l'est
-  assert.ok(p.at(6).pos[0] > p.at(3).pos[0]);
+test('survol : départ au large face au stand, regard vers l’ouest puis vers l’est, retour le long de la digue', () => {
+  for (const day of [1, 3, 40]) {
+    const p = flightPath('survol', day), a = p.at(0);
+    assert.ok(a.pos[2] > 150 && a.pos[1] > 30 && Math.abs(a.pos[0]) < 400, 'départ au-dessus de la mer, à quelques centaines de mètres du stand');
+    const look = (t) => { const q = p.at(t), dx = q.target[0] - q.pos[0]; return dx / Math.hypot(dx, q.target[2] - q.pos[2]); }; // -1 ouest, 1 est
+    assert.ok(look(0) < -0.9 && look(1.5) < -0.9, 'd’abord vers l’ouest (les Vaches Noires)');
+    let west = -1, east = -1, digue = false;
+    for (let t = 0; t < p.duration; t += 0.1) {
+      if (look(t) < -0.9 && east < 0) west = t;
+      if (look(t) > 0.9 && east < 0) east = t;
+      const q = p.at(t); if (t > east && east > 0 && q.pos[2] < 80 && q.pos[2] > 10) digue = true;
+    }
+    assert.ok(east > west && east > 2, `puis vers l’est (Deauville) à ${east.toFixed(1)} s`);
+    assert.ok(digue, 'retour le long de la digue');
+    assert.ok(Math.max(...[0, 3, 6, 9].map((t) => p.at(t).pos[0])) < 400, 'reste face à Villers');
+  }
 });
 
 test('plan Camille : le drone s’approche du stand et filme Camille', () => {
@@ -70,7 +78,7 @@ test('pas de vol interdit : jamais pendant un plan rapproché, un panneau, la pa
   assert.equal(autoFlightDue({minute:120}), true, 'premier vol à 11 h');
 });
 
-test('vols automatiques : survol de l’ouest, survol de l’est, puis plan rapproché sur Camille', () => {
+test('vols automatiques : survol depuis le large, survol de l’est, puis plan rapproché sur Camille', () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5].map(flightKind), ['survol', 'est', 'camille', 'survol', 'est', 'camille']);
 });
 
