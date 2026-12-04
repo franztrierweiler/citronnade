@@ -88,9 +88,10 @@ const PRESS_SHARE = 0.85; // part de la presse utile sur une tranche (affluence 
 const pBuy = (price, ref) => 1 - phi(Math.log(price / ref) / 0.25);
 
 // Prix affiché qui maximise la marge attendue de demain, presse comprise (pas de file d'attente qu'elle ne suit pas),
-// arrondi à 0,10 € ; un Jour spécial, la marge porte sur le prix bradé et les passants de la banderole comptent.
-function bestPrice(s, cat) {
-  const special = s.specialDays.includes(s.day + 1);
+// arrondi à 0,10 € ; un Jour spécial, la marge porte sur le prix bradé et les passants de la banderole comptent,
+// sauf promotion sincère (sincere) : prix d'un jour normal, bradé de 30 % le lendemain.
+function bestPrice(s, cat, sincere = false) {
+  const special = !sincere && s.specialDays.includes(s.day + 1);
   const c = unitCost(s, cat);
   const cap = PRESS_SHARE * PRESSES[s.equipment.press].perHour * 4;
   const slots = ESTIMATES[cat].map((slot, k) => ({
@@ -171,16 +172,19 @@ function expertOrder(s, cat) {
   };
 }
 
-function expert(s) {
+function expert(s, rng, sincere = false) {
   const cat = tomorrow(s);
   let out = expertSpecial(s, cat);
-  out = setPrice(out, bestPrice(out, cat));
+  out = setPrice(out, bestPrice(out, cat, sincere));
   out = order(out, expertOrder(out, cat));
   out = buyInOrder(out, EXPERT_PURCHASES, 80);
   out = expertAds(out, cat, 80);
-  out = setPrice(out, bestPrice(out, cat)); // prix et commande revus avec la publicité
+  out = setPrice(out, bestPrice(out, cat, sincere)); // prix et commande revus avec la publicité
   return order(out, expertOrder(out, cat));
 }
+
+// Expert à la promotion sincère : les Jours spéciaux, prix affiché d'un jour normal (pas relevé avant le −30 %).
+const sincere = (s, rng) => expert(s, rng, true);
 
 function applique(s, rng) {
   let cat = tomorrow(s);
@@ -248,14 +252,14 @@ export function decideEvening(s, result, profile, rng) {
 }
 
 /** Décisions du soir : (état après la vente, commande remise à zéro, rng) → état. */
-export const PROFILES = { expert, applique, negligent, depensier };
+export const PROFILES = { expert, applique, negligent, depensier, sincere };
 
 /**
- * Joue un été complet avec un profil.
+ * Joue un été complet avec un profil ; onDay(s, opts, result), facultatif, voit chaque journée avant le soir.
  * @returns {{state:import('./game.js').GameState, bankrupt:boolean, triporteurDay:number|null, minMoney:number,
  *   purchases:{day:number, item:string}[]}}
  */
-export function playSummer(seed, profile) {
+export function playSummer(seed, profile, onDay = null) {
   const rng = createRng(seed * 104729 + 17);
   let s = initialState(seed);
   let triporteurDay = null, minMoney = s.money;
@@ -263,7 +267,9 @@ export function playSummer(seed, profile) {
   for (;;) {
     s = startDay(s);
     if (triporteurDay === null && s.equipment.stand === 5) triporteurDay = s.day;
-    const result = simulateDay(s, { deliveryMinute: deliveryMinuteFor(s) });
+    const opts = { deliveryMinute: deliveryMinuteFor(s) };
+    const result = simulateDay(s, opts);
+    onDay?.(s, opts, result);
     s = { ...s, order: ZERO_ORDER };
     if (s.day < DAYS) {
       const before = s.pending.length;

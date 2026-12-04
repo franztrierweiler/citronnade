@@ -13,6 +13,16 @@ test('veille de pluie : pas de glace', () => {
   s.weather[1].bulletin = { pressure: 'baisse', wind: 4, clouds: 'stratus', sea: 'agitée' };
   assert.equal(adviseOrder(s).order.iceKg, 0);
 });
+test('Jour spécial choisi pour demain : le conseil prévoit plus de clients', async () => {
+  const { planSpecial } = await import('../src/sim/special.js');
+  const s = initialState(2); s.stock = { lemons: [], sugarKg: 0, iceKg: 0, cups: 0, luxe: 0 };
+  s.weather[1].bulletin = { pressure: 'hausse', wind: 1, clouds: 'cumulus', sea: 'calme' };
+  const normal = adviseOrder(s).order, special = adviseOrder(planSpecial(s, true)).order;
+  assert.ok(special.lemonsKg >= normal.lemonsKg && special.iceKg > normal.iceKg, JSON.stringify({ normal, special }));
+  // grosse journée : citrons aussi
+  s.reputation = 100; s.equipment.stand = 4; s.equipment.press = 'colonne';
+  assert.ok(adviseOrder(planSpecial(s, true)).order.lemonsKg > adviseOrder(s).order.lemonsKg);
+});
 test('messages courts', () => {
   const a = adviseOrder(initialState(2));
   assert.ok(a.text.length >= 2 && a.text.length <= 3 && a.text.every((l) => l.length <= 40));

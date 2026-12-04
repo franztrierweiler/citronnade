@@ -247,7 +247,7 @@ const AD_INFO = {
  */
 export function showEvening(root, state, ctx = {}) {
   const prices = tomorrowPrices(state);
-  const advice = adviseOrder(state);
+  let advice = adviseOrder(state);
   const help = ctx.help !== undefined ? ctx.help : helpLevel(state.day);
   const sel = {
     order: help === 'explications' ? { ...advice.order } : { ...state.order },
@@ -264,7 +264,7 @@ export function showEvening(root, state, ctx = {}) {
       <section class="left">
         <div class="card bulletin"><h3>Bulletin de 17 h · demain</h3><ul>${b ? bulletinHtml(b) : ''}</ul></div>
         ${helpHtml ? `<div class="card help">${helpHtml}</div>` : ''}
-        <div class="msg franz"><b>Oncle Franz</b>${franzLines(advice.text).map((l) => `<p>${esc(l)}</p>`).join('')}
+        <div class="msg franz"><b>Oncle Franz</b><div class="advice-text">${franzLines(advice.text).map((l) => `<p>${esc(l)}</p>`).join('')}</div>
           <button type="button" class="apply">Reprendre ces quantités</button><small class="advice-qty">${esc(quantityText(advice.order))}</small></div>
       </section>
       <section class="right">
@@ -343,6 +343,13 @@ export function showEvening(root, state, ctx = {}) {
       sel.purchases = sel.purchases.includes(id) ? prune(state, sel.purchases.filter((x) => x !== id)) : prune(state, [...sel.purchases, id]);
       return render();
     }
+  });
+
+  // Jour spécial coché ou décoché : le conseil de l'oncle Franz est refait (prix bradé, passants de la banderole)
+  o.querySelector('.special input')?.addEventListener('change', (e) => {
+    advice = adviseOrder(planSpecial(state, e.target.checked));
+    $('.advice-text').innerHTML = franzLines(advice.text).map((l) => `<p>${esc(l)}</p>`).join('');
+    $('.advice-qty').textContent = quantityText(advice.order);
   });
 
   render();

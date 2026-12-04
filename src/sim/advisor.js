@@ -2,6 +2,7 @@
 import { potentialPerHour, referencePrice } from './demand.js';
 import { PRESSES } from './catalog.js';
 import { glassesPerKg, icePerGlass } from './stock.js';
+import { isSpecial, hasBonus, specialPrice, SPECIAL_BONUS } from './special.js';
 
 const dry = (t) => ({ temp: t, rain: false });
 const wet = (t) => ({ temp: t, rain: true });
@@ -111,13 +112,17 @@ export function quantityText(order) {
 // jamais moins que la moitié d'un jour doux (le bulletin se trompe une fois sur dix, les citrons se gardent).
 const ADVICE_MARGIN = 1.4, ICE_MARGIN = 1.5, DOUX_FLOOR = 0.5;
 
-// Verres vendus attendus demain sous les tranches estimées d'une catégorie, plafonnés par la presse.
+// Verres vendus attendus demain sous les tranches estimées d'une catégorie, plafonnés par la presse ;
+// Jour spécial choisi pour demain : prix bradé, et passants de la banderole s'il a son bonus.
 function expectedGlasses(state, cat) {
   const press = PRESSES[state.equipment.press].perHour * 4;
+  const day = state.day + 1;
+  const paid = isSpecial(state, day) ? specialPrice(state.price) : state.price;
+  const bonus = hasBonus(state, day) ? SPECIAL_BONUS : 1;
   let e = 0;
   ESTIMATES[cat].forEach((slot, k) => {
-    const pBuy = 1 - phi(Math.log(state.price / referencePrice(slot, state)) / 0.25);
-    e += Math.min(press, 4 * potentialPerHour(slot, state.day + 1, k, state) * pBuy);
+    const pBuy = 1 - phi(Math.log(paid / referencePrice(slot, state)) / 0.25);
+    e += Math.min(press, 4 * potentialPerHour(slot, day, k, state) * bonus * pBuy);
   });
   return e;
 }

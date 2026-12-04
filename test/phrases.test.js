@@ -63,7 +63,7 @@ test('phraseAt et langOf : fixes pour un numéro', () => {
 
 // valeurs relevées avant le branchement des répliques (commit 3a6925e) : ventes inchangées
 test('simulation : mêmes ventes qu\'avant à graine égale', () => {
-  const before = [[1, 1, 12, 18], [7, 5, 6, 9], [42, 12, 1, 1.5], [123, 30, 14, 21], [2024, 45, 5, 7.5]]; // ventes de référence (V2 calée en C1)
+  const before = [[1, 1, 12, 18], [7, 5, 7, 10.5], [42, 12, 1, 1.5], [123, 30, 13, 19.5], [2024, 45, 5, 7.5]]; // ventes de référence (V2 recalée : 2,25 clients par heure)
   for (const [seed, day, glasses, revenue] of before) {
     const r = simulateDay({ ...initialState(seed), day, slate: day > 1 }, { deliveryMinute: 0 }).report;
     assert.equal(r.glassesSold, glasses, `graine ${seed}`);

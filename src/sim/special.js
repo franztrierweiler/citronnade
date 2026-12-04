@@ -2,7 +2,7 @@
 import { dateOfDay } from './calendar.js';
 
 export const SPECIAL_RATE = 0.7; // prix payé = prix affiché × 0,7
-export const SPECIAL_BONUS = 1.15; // passants en plus, grâce à la banderole
+export const SPECIAL_BONUS = 1.40; // passants en plus, grâce à la banderole (calé en V2 : promotion sincère un peu gagnante)
 export const SPECIAL_REPUTATION = 2; // réputation en plus le soir
 const TEMP_GAP = 3; // écart de température d'un jour comparable (tranche 1)
 
