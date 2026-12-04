@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sunsetHour, nightLevel, skyKind, lightAt, buildClients, clientPos, queueSlot, SPEED, placeBubbles, bubbleLines, avoidBox } from '../src/render/scene.js';
+import { PHRASES } from '../src/render/phrases.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≉ ${b}`);
 
@@ -53,18 +54,18 @@ test('clients tirés de la chronologie', () => {
 
 test('file : à droite du stand, x = 1,5 + 1,1 × rang, z = 3,4', () => { assert.deepEqual(queueSlot(0), [1.5, 3.4]); near(queueSlot(2)[0], 3.7); });
 
-test('client : arrive de ±40 m à 1,2 m/s, attend, avance dans la file, repart avec un gobelet', () => {
+test('client : arrive de ±40 m à 0,78 m/s, attend, avance dans la file, repart avec un gobelet', () => {
   const cs = buildClients(EV), [c1, c2, c3] = cs;
-  near(SPEED, 0.5); // 1,2 m/s, une heure de jeu = 25 s
+  near(SPEED, 0.325); // 0,78 m/s, une heure de jeu = 25 s
   const a = clientPos(cs, c1, 100); near(a.x, 1.5); near(a.z, 3.4); assert.equal(a.state, 'queue');
-  const start = clientPos(cs, c1, 100 - 79.9); assert.equal(start.state, 'walk'); assert.ok(start.x < 1.5 - 30); // client impair : vient de l'ouest
+  const start = clientPos(cs, c1, 100 - 120); assert.equal(start.state, 'walk'); assert.ok(start.x < 1.5 - 30); // client impair : vient de l'ouest
   near(start.z, c1.lane); assert.ok(c1.lane >= 5.2); // allée derrière le stand (z > 3,8)
-  assert.equal(clientPos(cs, c1, 100 - 95).state, 'hidden');
+  assert.equal(clientPos(cs, c1, 100 - 140).state, 'hidden');
   near(clientPos(cs, c2, 103).x, 2.6); // rang 1 derrière le client 1
   near(clientPos(cs, c2, 104 + 2.4).x, 1.5); // a avancé d'une place en 2,4 min
   const mid = clientPos(cs, c2, 104 + 1.2).x; assert.ok(mid > 1.5 && mid < 2.6);
-  const out = clientPos(cs, c1, 110); assert.equal(out.state, 'leave'); assert.equal(out.cup, true); near(Math.abs(out.x - 1.5) + Math.abs(out.z - 3.4), 3, 1e-6); // recule vers l'allée puis longe la promenade
-  assert.equal(clientPos(cs, c3, 108).cup, false); assert.equal(clientPos(cs, c3, 108).bubble, 'Trop cher !');
+  const out = clientPos(cs, c1, 104 + 3 / SPEED); assert.equal(out.state, 'leave'); assert.equal(out.cup, true); near(Math.abs(out.x - 1.5) + Math.abs(out.z - 3.4), 3, 1e-6); // recule vers l'allée puis longe la promenade
+  assert.equal(clientPos(cs, c3, 108).cup, false); assert.ok(PHRASES.price.includes(clientPos(cs, c3, 108).bubble)); // réplique du motif (phrases.js)
   assert.equal(clientPos(cs, c1, 104 + 200).state, 'hidden');
 });
 

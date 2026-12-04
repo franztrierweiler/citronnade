@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { initialState } from '../src/sim/game.js';
-import { adviseOrder, helpLevel, eveningChecklist, orderReminderDue } from '../src/sim/advisor.js';
+import { adviseOrder, ADVICE_INTROS, helpLevel, eveningChecklist, orderReminderDue } from '../src/sim/advisor.js';
 
 test('conseil fondé sur le bulletin, pas sur la météo réelle', () => {
   const s = initialState(2); const t = JSON.parse(JSON.stringify(s));
@@ -12,6 +12,16 @@ test('veille de pluie : pas de glace', () => {
   const s = initialState(2);
   s.weather[1].bulletin = { pressure: 'baisse', wind: 4, clouds: 'stratus', sea: 'agitée' };
   assert.equal(adviseOrder(s).order.iceKg, 0);
+});
+test('Jour spécial choisi pour demain : le conseil prévoit plus de clients', async () => {
+  const { planSpecial } = await import('../src/sim/special.js');
+  const s = initialState(2); s.stock = { lemons: [], sugarKg: 0, iceKg: 0, cups: 0, luxe: 0 };
+  s.weather[1].bulletin = { pressure: 'hausse', wind: 1, clouds: 'cumulus', sea: 'calme' };
+  const normal = adviseOrder(s).order, special = adviseOrder(planSpecial(s, true)).order;
+  assert.ok(special.lemonsKg >= normal.lemonsKg && special.iceKg > normal.iceKg, JSON.stringify({ normal, special }));
+  // grosse journée : citrons aussi
+  s.reputation = 100; s.equipment.stand = 4; s.equipment.press = 'colonne';
+  assert.ok(adviseOrder(planSpecial(s, true)).order.lemonsKg > adviseOrder(s).order.lemonsKg);
 });
 test('messages courts', () => {
   const a = adviseOrder(initialState(2));
@@ -53,6 +63,15 @@ test('liste du soir', () => {
 test('été généré : les bulletins réels donnent plusieurs catégories', () => {
   const s = initialState(1);
   const headlines = new Set();
-  for (let day = 1; day < 62; day++) headlines.add(adviseOrder({ ...s, day }).text[0]);
+  for (let day = 1; day < 62; day++) headlines.add(adviseOrder({ ...s, day }).text[1]);
   assert.ok(headlines.size >= 2, [...headlines].join(' / '));
+});
+
+test('conseil du soir : introduction qui change chaque jour', () => {
+  const s = initialState(2);
+  const intros = [];
+  for (let day = 1; day <= 30; day++) intros.push(adviseOrder({ ...s, day }).text[0]);
+  assert.equal(new Set(intros).size, 30);
+  assert.ok(intros.every((l, i) => ADVICE_INTROS.includes(l) && l.length <= 40 && l.endsWith(':') && (i === 0 || l !== intros[i - 1])));
+  assert.equal(adviseOrder(s).text.length, 3);
 });

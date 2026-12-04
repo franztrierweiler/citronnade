@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { truckPose, TRUCK, RAMP, rampHeight, truckBox, vanModel, vanMeshes, HY } from '../src/render/truck.js';
 import '../src/engine/poly3d.js';
-import { CAMERA, queueSlot } from '../src/render/scene.js';
+import { CAMERA, queueSlot, avoidBox } from '../src/render/scene.js';
+import { PLANTER } from '../src/render/planter.js';
 
 const {tIn, tOut} = TRUCK, stay = 20;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -35,30 +36,42 @@ test('camion : arrive de la rue, hors champ, puis se gare le long de la promenad
   assert.ok(TRUCK.park[1] - 1 > 4.5 && TRUCK.park[1] + 1.3 < 8.45, 'derrière Camille, avant les bancs');
 });
 
-test('camion : la rampe d\'accès est côté ville, dans le champ de la caméra', () => {
-  for (const x of [RAMP.up[0], RAMP.down[1]]) for (const z of [RAMP.z0, RAMP.z1]) {
-    const q = view([x, 0, z]); assert.ok(q && q[0] > 0 && q[0] < 960 && q[1] > 0 && q[1] < 540, `coin ${x}, ${z}`);
-  }
-  assert.ok(RAMP.z1 < queueSlot(0)[1] - 1, 'avant la file');
+// nombre de coins (au sol et au toit) du camion dans l'image
+const cornersIn = (p) => truckBox(p).corners.reduce((n, [x, z]) => n + [0, 2.45].filter((h) => { const q = view([x, p.y + h, z]); return q && q[0] >= 0 && q[0] <= 960 && q[1] >= 0 && q[1] <= 540; }).length, 0);
+const CURB = [-2.4, -2]; // bordure de la promenade côté ville (src/engine/monde3d.js)
+
+test('camion : la rampe d\'accès franchit la bordure côté ville, au bord de l\'image, en partie hors champ', () => {
+  assert.ok(RAMP.up[0] < CURB[0] && RAMP.up[1] <= CURB[0] && RAMP.down[0] >= CURB[1] && RAMP.down[1] < -1, 'de la rue à la promenade, sans avancer sur la promenade');
+  assert.ok(RAMP.top > 0.15, 'au-dessus de la bordure');
+  const pts = [RAMP.x0, RAMP.x1].flatMap((x) => [RAMP.up[0], RAMP.down[1]].map((z) => view([x, 0, z])));
+  const inImg = (q) => q && q[0] >= 0 && q[0] <= 960 && q[1] >= 0 && q[1] <= 540;
+  assert.ok(pts.some(inImg) && !pts.every(inImg), 'en partie dans l\'image');
+  for (const q of pts) assert.ok(!q || (q[0] > 960 * 0.8 && q[1] > 540 * 0.75), `au bord de l'image (en bas à droite), pas au milieu : ${q}`);
+  assert.ok(RAMP.x1 < queueSlot(0)[0] + 6 && RAMP.down[1] < queueSlot(0)[1] - 4, 'loin de la file');
 });
 
-test('camion : monte tout doucement la rampe d\'accès (capot levé), entièrement visible, puis va se garer', () => {
-  let climb = 0, slow = Infinity, hidden = 0, top = false;
+test('camion : monte tout doucement la rampe d\'accès (capot levé) en entrant dans le champ, puis va se garer', () => {
+  let climb = 0, slow = Infinity, partial = 0, top = false, first = null;
   for (let m = 0; m < tIn; m += 0.05) {
     const p = truckPose(m, stay), q = truckPose(m + 0.05, stay);
-    if (p.pitch > 0.02) { climb++; slow = Math.min(slow, dist(p, q) / 0.05); if (!seen(p)) hidden++; }
-    if (p.y > RAMP.top * 0.7 && seen(p)) top = true;
+    if (p.pitch > 0.02) {
+      climb++; slow = Math.min(slow, dist(p, q) / 0.05); const n = cornersIn(p); if (n > 0) partial++;
+      if (first === null) first = n;
+      assert.ok(p.x > RAMP.x0 && p.x < RAMP.x1, 'sur la rampe');
+    }
+    if (p.pitch > 0.04 && cornersIn(p) >= 4) top = true;
   }
-  assert.ok(climb > 20, 'montée visible pendant plus d\'une minute de jeu');
-  assert.equal(hidden, 0, 'tout le camion est dans l\'image pendant la montée');
-  assert.ok(top, 'en haut de la rampe, dans l\'image');
+  assert.ok(climb > 20, 'montée pendant plus d\'une minute de jeu');
+  assert.ok(first < 8, 'le camion entre dans le champ en montant');
+  assert.ok(partial > climb * 0.8, `camion en partie visible pendant la montée : ${partial} / ${climb}`);
+  assert.ok(top, 'en haut de la rampe, au moins à moitié dans l\'image');
   assert.ok(slow < 1.2, `vitesse sur la rampe ${slow} m/min`);
-  // du haut de la rampe au stationnement, le camion reste visible au moins à moitié du temps (demi-tour au bout de la file)
+  // une fois sur la promenade, le camion reste visible au moins à moitié du temps (demi-tour au bout de la file)
   let after = 0, vis = 0;
-  for (let m = 0; m < tIn; m += 0.1) { const p = truckPose(m, stay); if (p.x > RAMP.down[1] || p.z > 3) { after++; if (seen(p)) vis++; } }
+  for (let m = 0; m < tIn; m += 0.1) { const p = truckPose(m, stay); if (p.z > 0.5) { after++; if (seen(p)) vis++; } }
   assert.ok(vis > after / 2, `${vis} / ${after}`);
-  const mid = (RAMP.up[1] + RAMP.down[0]) / 2;
-  assert.ok(rampHeight(mid, (RAMP.z0 + RAMP.z1) / 2) > 0.15 && rampHeight(mid, RAMP.z1 + 1) === 0 && rampHeight(RAMP.up[0] - 1, RAMP.z0 + 0.5) === 0);
+  const mx = (RAMP.x0 + RAMP.x1) / 2, mz = (RAMP.up[1] + RAMP.down[0]) / 2;
+  assert.ok(rampHeight(mx, mz) > 0.15 && rampHeight(RAMP.x1 + 0.5, mz) === 0 && rampHeight(mx, RAMP.down[1] + 0.5) === 0 && rampHeight(mx, RAMP.up[0] - 0.5) === 0);
 });
 
 test('camion : trajectoire continue, cap sans à-coup, ralentit avant de se garer', () => {
@@ -74,10 +87,61 @@ test('camion : trajectoire continue, cap sans à-coup, ralentit avant de se gare
   assert.ok(late < mid);
 });
 
-test('camion : repart vers l\'ouest après la livraison et disparaît', () => {
-  const p = truckPose(tIn + stay + tOut / 2, stay);
-  assert.equal(p.phase, 'leave'); assert.ok(p.x < TRUCK.park[0]);
+// emprise du stand le plus grand (niveau 4, triporteur compris) et de Camille derrière l'étal, de 0 à 2,6 m de haut
+const STAND = {x0:-3.1, x1:1.45, z0:2.3, z1:4.55};
+const bbox = (pts) => { const q = pts.map(view).filter(Boolean), xs = q.map((v) => v[0]), ys = q.map((v) => v[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+const standImg = bbox([STAND.x0, STAND.x1].flatMap((x) => [STAND.z0, STAND.z1].flatMap((z) => [0, 2.6].map((y) => [x, y, z]))));
+const truckImg = (p) => bbox(truckBox(p).corners.flatMap(([x, z]) => [0, 2.45].map((h) => [x, p.y + h, z])));
+const overlap = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
+test('camion : repart en marche arrière, lentement, par le chemin de l\'arrivée, et disparaît dans la rue', () => {
+  const p = truckPose(tIn + stay + 2, stay), p0 = truckPose(tIn + stay, stay);
+  assert.equal(p.phase, 'leave'); assert.ok(p.reverse, 'feux de recul');
+  assert.ok(p.x > p0.x && Math.abs(p.yaw - Math.PI) < 1e-9, 'recule vers l\'est, avant vers l\'ouest');
+  let down = 0, fast = 0, rampFast = 0;
+  for (let m = tIn + stay; m < tIn + stay + tOut; m += 0.05) {
+    const q = truckPose(m, stay), r = truckPose(m + 0.05, stay);
+    if (!r.visible) break;
+    assert.ok(q.reverse, `marche arrière à ${m}`);
+    // le camion se déplace à l'opposé de son avant (yaw : avant vers (cos, -sin))
+    const mx = r.x - q.x, mz = r.z - q.z, v = Math.hypot(mx, mz) / 0.05;
+    if (v > 0.01) assert.ok(mx * Math.cos(q.yaw) - mz * Math.sin(q.yaw) < 0, `recule à ${m}`);
+    if (q.z > -2) fast = Math.max(fast, v);
+    if (Math.abs(q.pitch) > 0.02) { down++; rampFast = Math.max(rampFast, v); assert.ok(q.x > RAMP.x0 && q.x < RAMP.x1, 'sur la rampe'); }
+    // tant qu'il est derrière la file, l'avant reste vers l'ouest : pas de demi-tour devant la caméra
+    if (q.z > 6.9 && q.x < 14.2) assert.ok(Math.abs(q.yaw - Math.PI) < 1e-9, `avant vers l'ouest à ${m}`);
+  }
+  assert.ok(down > 20, 'redescend la rampe en arrière');
+  assert.ok(fast < 2, `vitesse sur la promenade ${fast} m/min`); assert.ok(rampFast < 1.2, `vitesse sur la rampe ${rampFast} m/min`);
+  assert.ok(tOut > 25 && tOut < 40, `durée du départ ${tOut} min`);
+  const last = truckPose(tIn + stay + tOut - 0.01, stay);
+  assert.ok(last.z < -6 && cornersIn(last) === 0, 'dans la rue, hors champ');
   assert.equal(truckPose(tIn + stay + tOut, stay).visible, false);
+  assert.equal(truckPose(tIn + 1, stay).reverse, false); assert.equal(truckPose(5, stay).reverse, false);
+});
+
+test('camion : au départ, ne touche ni le stand ni la jardinière et ne cache ni le stand ni Camille', () => {
+  for (let m = tIn + stay; m < tIn + stay + tOut; m += 0.05) {
+    const q = truckPose(m, stay), b = truckBox(q), c = Math.cos(q.yaw), sn = Math.sin(q.yaw);
+    const over = ([x, z], mg) => { const dx = x - b.cx, dz = z - b.cz; return Math.abs(dx * c - dz * sn) < b.halfLen + mg && Math.abs(dx * sn + dz * c) < b.halfWid + mg; };
+    for (let x = STAND.x0; x <= STAND.x1; x += 0.25) for (let z = STAND.z0; z <= STAND.z1; z += 0.25) assert.ok(!over([x, z], 0.1), `stand (${x}, ${z}) à ${m}`);
+    for (let x = PLANTER.x0; x <= PLANTER.x1; x += 0.2) for (let z = PLANTER.z0; z <= PLANTER.z1; z += 0.1) assert.ok(!over([x, z], 0.1), `jardinière (${x}, ${z}) à ${m}`);
+    // vu de la caméra de jeu, le camion ne recouvre le stand que s'il est tout entier derrière (au-delà de Camille)
+    if (overlap(truckImg(q), standImg)) assert.ok(b.z0 > STAND.z1 + 0.3, `devant le stand à l'image à ${m}`);
+  }
+});
+
+test('camion : les passants le contournent sans descendre dans la rue, même sur la rampe', () => {
+  for (let m = 0; m < tIn + stay + tOut; m += 0.25) {
+    const p = truckPose(m, stay); if (!p.visible) continue;
+    const b = truckBox(p);
+    for (let x = b.x0 - 3; x <= b.x1 + 3; x += 0.25) for (const z of [-1.8, 0, 1.5, 4.9, 6, 8.2]) for (const side of [-1, 1]) {
+      const z2 = avoidBox(x, z, b, side);
+      assert.ok(z2 >= CURB[1] - 1e-9, `dans la rue : ${z} → ${z2} à ${m}`);
+      if (x > b.x0 && x < b.x1 && z2 !== z) assert.ok(z2 < b.z0 || z2 > b.z1, `contourné : ${z2} à ${m}`);
+    }
+  }
 });
 
 test('camion : ne roule jamais sur la file, même longue (12 places)', () => {

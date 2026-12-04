@@ -6,7 +6,7 @@ const ICE_PER_GLASS_FRIGO = 0.02;
 const EPS = 1e-9;
 const r6 = (x) => Math.round(x * 1e6) / 1e6;
 
-export const START_STOCK = { lemons: [{ kg: 2, day: 1 }], sugarKg: 1, iceKg: 3, cups: 50, luxe: 0 };
+export const START_STOCK = { lemons: [{ kg: 2, day: 1 }], sugarKg: 1, iceKg: 0, cups: 50, luxe: 0 };
 
 export const glassesPerKg = (press) => GLASSES_PER_KG[press];
 export const icePerGlass = (frigo) => (frigo ? ICE_PER_GLASS_FRIGO : ICE_PER_GLASS);

@@ -2,6 +2,7 @@
 import { potentialPerHour, referencePrice } from './demand.js';
 import { PRESSES } from './catalog.js';
 import { glassesPerKg, icePerGlass } from './stock.js';
+import { isSpecial, hasBonus, specialPrice, SPECIAL_BONUS } from './special.js';
 
 const dry = (t) => ({ temp: t, rain: false });
 const wet = (t) => ({ temp: t, rain: true });
@@ -38,7 +39,43 @@ export function phi(x) {
   return 0.5 * (1 + (x < 0 ? -erf : erf));
 }
 
-// Lignes de quantités (40 caractères au plus) ; coupe entre articles.
+// Introductions du conseil du soir : une par jour, sans répétition d'un jour sur l'autre (pas de 11, premier avec 30).
+export const ADVICE_INTROS = [
+  'Salut Camille ! J’ai lu le bulletin :',
+  'Coucou ! J’ai regardé la météo marine :',
+  'Bonsoir Camille ! Le bulletin dit :',
+  'Hello champion ! J’ai écouté la météo :',
+  'Coucou Camille ! Bulletin regardé :',
+  'Salut ! J’ai regardé le bulletin météo :',
+  'Bonsoir ! La radio annonce pour demain :',
+  'Coucou mon grand ! J’ai lu la météo :',
+  'Salut l’artiste ! Le bulletin est là :',
+  'Hello Camille ! Bulletin décodé :',
+  'Bonsoir patron ! Côté météo :',
+  'Coucou de Paris ! J’ai vu la météo :',
+  'Salut Camille ! Petit point météo :',
+  'Bonsoir ! J’ai écouté la radio :',
+  'Coucou ! Voici ce que dit le bulletin :',
+  'Salut capitaine ! Météo marine lue :',
+  'Hello ! J’ai jeté un œil au bulletin :',
+  'Bonsoir Camille ! J’ai noté la météo :',
+  'Coucou ! Le baromètre de Paris m’a dit :',
+  'Salut ! Bulletin de 17 h bien reçu :',
+  'Bonsoir mon neveu ! Côté ciel :',
+  'Coucou Camille ! J’ai suivi la météo :',
+  'Salut le roi du citron ! La météo :',
+  'Hello ! Les nouvelles du ciel :',
+  'Bonsoir ! J’ai étudié le bulletin :',
+  'Coucou ! J’ai regardé le ciel :',
+  'Salut Camille ! Météo de demain lue :',
+  'Bonsoir ! Petit bulletin pour toi :',
+  'Coucou champion ! Bulletin décodé :',
+  'Salut ! J’ai lu la météo de Villers :',
+];
+export const adviceIntro = (seed, day) => ADVICE_INTROS[(seed * 7 + day * 11) % ADVICE_INTROS.length];
+
+// Ligne de quantités (40 caractères au plus) : le message de l'oncle Franz tient en 3 lignes,
+// après l'introduction et le titre ; trop longue, elle renvoie aux quantités du bouton.
 function itemLines(order) {
   for (const de of [' de', '']) {
     const items = [];
@@ -56,9 +93,41 @@ function itemLines(order) {
       if (cur !== undefined && (cur + ' ' + p).length <= 40) lines[lines.length - 1] = cur + ' ' + p;
       else lines.push(p);
     }
-    if (lines.length <= 2) return lines;
+    if (lines.length <= 1) return lines;
   }
-  return ['Je te laisse composer la commande.'];
+  return ['Voici ma commande, juste en dessous.'];
+}
+
+/** Commande non nulle : sinon (« Rien à commander »), pas de bouton « Reprendre ces quantités ». */
+export const hasOrder = (order) => !!order && ['lemonsKg', 'sugarKg', 'iceKg', 'cups100'].some((k) => order[k] > 0);
+
+/** Quantités d'une commande sur une ligne, à côté du bouton « Reprendre ces quantités ». */
+export function quantityText(order) {
+  const items = [];
+  if (order.lemonsKg) items.push(`${order.lemonsKg} kg citrons`);
+  if (order.sugarKg) items.push(`${order.sugarKg} kg sucre`);
+  if (order.iceKg) items.push(`${order.iceKg} kg glace`);
+  if (order.cups100) items.push(`${order.cups100 * 100} gobelets`);
+  return items.length ? items.join(' · ') : 'rien à commander';
+}
+
+// Marges du conseil (C1, V2) : ruptures et verres tièdes coûtent de la réputation, la glace fond par temps chaud ;
+// jamais moins que la moitié d'un jour doux (le bulletin se trompe une fois sur dix, les citrons se gardent).
+const ADVICE_MARGIN = 1.4, ICE_MARGIN = 1.5, DOUX_FLOOR = 0.5;
+
+// Verres vendus attendus demain sous les tranches estimées d'une catégorie, plafonnés par la presse ;
+// Jour spécial choisi pour demain : prix bradé, et passants de la banderole s'il a son bonus.
+function expectedGlasses(state, cat) {
+  const press = PRESSES[state.equipment.press].perHour * 4;
+  const day = state.day + 1;
+  const paid = isSpecial(state, day) ? specialPrice(state.price) : state.price;
+  const bonus = hasBonus(state, day) ? SPECIAL_BONUS : 1;
+  let e = 0;
+  ESTIMATES[cat].forEach((slot, k) => {
+    const pBuy = 1 - phi(Math.log(paid / referencePrice(slot, state)) / 0.25);
+    e += Math.min(press, 4 * potentialPerHour(slot, day, k, state) * bonus * pBuy);
+  });
+  return e;
 }
 
 /** Conseil de commande pour demain, tiré du bulletin. @returns {{order:import('./game.js').Order, text:string[]}} */
@@ -68,22 +137,16 @@ export function adviseOrder(state) {
   const cat = categoryOf(bulletin);
   const slots = ESTIMATES[cat];
   const press = state.equipment.press;
-  let e = 0;
-  slots.forEach((slot, k) => {
-    const ref = referencePrice(slot, state);
-    const pBuy = 1 - phi(Math.log(state.price / ref) / 0.25);
-    e += Math.min(PRESSES[press].perHour * 4, 4 * potentialPerHour(slot, d + 1, k, state) * pBuy);
-  });
-  e *= 1.1;
+  const e = ADVICE_MARGIN * Math.max(expectedGlasses(state, cat), DOUX_FLOOR * expectedGlasses(state, 'doux'));
   const usable = state.stock.lemons.filter((l) => l.day >= d - 1).reduce((s, l) => s + l.kg, 0);
   const iced = slots.some((s) => !s.rain && s.temp >= 18);
   const order = {
     lemonsKg: Math.max(0, Math.ceil(e / glassesPerKg(press) - usable)),
     sugarKg: Math.max(0, Math.ceil(e * 0.01 - state.stock.sugarKg)),
-    iceKg: iced ? Math.ceil(e * icePerGlass(state.equipment.stand === 5) * 1.1) : 0,
+    iceKg: iced ? Math.ceil(e * icePerGlass(state.equipment.stand === 5) * ICE_MARGIN) : 0,
     cups100: state.stock.luxe >= 1 ? 0 : Math.max(0, Math.ceil((e - state.stock.cups) / 100)),
   };
-  return { order, text: [HEADLINES[cat], ...itemLines(order)] };
+  return { order, text: [adviceIntro(state.seed, d), HEADLINES[cat], ...itemLines(order)] };
 }
 
 /** Niveau d'aide selon le jour : jours 1-2, 3-4, 5, puis rien. */

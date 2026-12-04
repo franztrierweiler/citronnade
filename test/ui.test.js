@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { euros, kgText, lowStock, priceControls, breakEven, stockAt, liveDay, slotAt } from '../src/ui/hud.js';
-import { tomorrowPrices, stepQty, eveningCost, applyEvening, catalog, coverText, helpLines, prepareMax } from '../src/ui/panels.js';
+import { tomorrowPrices, stepQty, eveningCost, applyEvening, catalog, coverText, helpLines, prepareMax, specialChoice, specialLine } from '../src/ui/panels.js';
+import { quantityText } from '../src/sim/advisor.js';
 import { franzLines } from '../src/ui/phone.js';
 import { initialState, placeOrder, buy, buyAd } from '../src/sim/game.js';
 import { simulateDay } from '../src/sim/day.js';
@@ -37,12 +38,12 @@ test('lowStock : moins de 10 verres, glace < 1 kg au-dessus de 26 °C', () => {
 });
 
 test('priceControls : + coupé à 6,00 €, − coupé à 0,50 €, centimes flottants', () => {
-  assert.deepEqual(priceControls(6), { plus: false, minus: true, text: `6,00${NB}€` });
-  assert.deepEqual(priceControls(0.5), { plus: true, minus: false, text: `0,50${NB}€` });
-  assert.deepEqual(priceControls(0.1 * 3 + 0.2 + 5.5), { plus: false, minus: true, text: `6,00${NB}€` }); // 6,0000000001
-  assert.deepEqual(priceControls(0.49999999), { plus: true, minus: false, text: `0,50${NB}€` });
-  assert.deepEqual(priceControls(1.5), { plus: true, minus: true, text: `1,50${NB}€` });
-  assert.deepEqual(priceControls(NaN), { plus: true, minus: true, text: `1,50${NB}€` });
+  assert.deepEqual(priceControls(6), { plus: false, minus: true, text: `6,00${NB}€`, was: null });
+  assert.deepEqual(priceControls(0.5), { plus: true, minus: false, text: `0,50${NB}€`, was: null });
+  assert.deepEqual(priceControls(0.1 * 3 + 0.2 + 5.5), { plus: false, minus: true, text: `6,00${NB}€`, was: null }); // 6,0000000001
+  assert.deepEqual(priceControls(0.49999999), { plus: true, minus: false, text: `0,50${NB}€`, was: null });
+  assert.deepEqual(priceControls(1.5), { plus: true, minus: true, text: `1,50${NB}€`, was: null });
+  assert.deepEqual(priceControls(NaN), { plus: true, minus: true, text: `1,50${NB}€`, was: null });
 });
 
 test('breakEven : part remplie, franchi', () => {
@@ -233,4 +234,123 @@ test('liveDay : recette au prix de chaque vente (prix changé en cours de journ�
   const end = liveDay({ ...s, price: 2.5 }, report, timeline, 720);
   assert.equal(end.report.revenue, report.revenue);
   assert.equal(end.report.fees, report.fees);
+});
+
+// ---------- B2 : messages du soir de l'oncle Franz (défis, commentaire de la Business Intelligence) ----------
+import { franzEveningNotes, CHART_EVERY } from '../src/ui/franz.js';
+import { tierGauge } from '../src/sim/challenges.js';
+import { dashTools, tierMiniHtml } from '../src/ui/hud.js';
+
+const rap = (day, o = {}) => ({ day, revenue: 40, tips: 0, glassesSold: 30, reputationEnd: 50, ...o });
+const avecH = (history, o = {}) => ({ ...initialState(1), history, ...o });
+
+test('message de défi réussi : le défi passé à fait, une seule fois, 3 lignes de 42 caractères au plus', () => {
+  const before = avecH([rap(1)]), after = avecH([rap(1), rap(2, { glassesSold: 104 })], { day: 3 });
+  const notes = franzEveningNotes(before, after, { chart: () => null });
+  assert.equal(notes.length, 1);
+  assert.equal(notes[0].from, 'Oncle Franz');
+  assert.equal(notes[0].kind, 'defi');
+  assert.equal(notes[0].id, 'cent');
+  assert.equal(notes[0].day, 2);
+  assert.ok(notes[0].text.includes('80 verres dans la journée'));
+  const lines = notes[0].text.split('\n');
+  assert.ok(lines.length <= 3 && lines.every((l) => l.length <= 42));
+  // déjà annoncé (palier qui redescend puis remonte, par exemple) : pas de second message
+  const again = franzEveningNotes(before, { ...after, messages: [notes[0]] }, { chart: () => null });
+  assert.deepEqual(again, []);
+  // rien de neuf : aucun message
+  assert.deepEqual(franzEveningNotes(after, after, { chart: () => null }), []);
+});
+
+test('commentaire BI au plus une fois par semaine', () => {
+  const chart = () => 'Regarde : tes meilleurs jours sont les jours de grand soleil.';
+  const at = (day, messages = []) => avecH(Array.from({ length: day }, (_, i) => rap(i + 1)), { day: day + 1, messages });
+  const first = franzEveningNotes(at(3), at(4), { chart });
+  assert.equal(first.length, 1);
+  assert.equal(first[0].kind, 'bi');
+  assert.equal(first[0].day, 4);
+  const sent = [{ ...first[0] }];
+  for (let d = 5; d < 4 + CHART_EVERY; d++) assert.deepEqual(franzEveningNotes(at(d - 1, sent), at(d, sent), { chart }), [], `jour ${d}`);
+  assert.equal(franzEveningNotes(at(10, sent), at(4 + CHART_EVERY, sent), { chart }).length, 1);
+  assert.equal(CHART_EVERY, 7);
+  // pas de commentaire possible (pas assez de jours) : rien
+  assert.deepEqual(franzEveningNotes(at(3), at(4), { chart: () => null }), []);
+});
+
+test('commentaire BI par défaut : calculé sur la série de l\'été, sans exception sur un été court', () => {
+  assert.deepEqual(franzEveningNotes(avecH([]), avecH([rap(1, { costs: { total: 12 }, clientsLost: 0 })], { day: 2 })), []);
+});
+
+test('barre dépliée : boutons Carnet et Business Intelligence', () => {
+  const h = dashTools();
+  assert.ok(h.includes('data-tool="carnet"') && h.includes('>Carnet<'));
+  assert.ok(h.includes('data-tool="bi"') && h.includes('>Business Intelligence<'));
+});
+
+test('jauge du palier sous la barre repliée : titre, part remplie', () => {
+  const s = avecH([rap(1)], { money: 2850 });
+  const g = tierGauge(s);
+  const h = tierMiniHtml(g);
+  assert.ok(h.includes(g.title));
+  assert.ok(h.includes(`width:${Math.round(100 * g.ratio)}%`));
+});
+
+// ---------- B1 : Jour spécial, quantités du conseil, bilan comparé ----------
+
+test('applyEvening : Jour spécial choisi seulement si toute la soirée passe', () => {
+  const s = evening();
+  const ok = applyEvening(s, { order: { lemonsKg: 2, sugarKg: 0, iceKg: 0, cups100: 0 }, purchases: [], ads: [], special: true });
+  assert.deepEqual(ok.state.specialDays, [7]);
+  const off = applyEvening(ok.state, { order: { lemonsKg: 2, sugarKg: 0, iceKg: 0, cups100: 0 }, purchases: [], ads: [], special: false });
+  assert.deepEqual(off.state.specialDays, []);
+  const refused = applyEvening(s, { order: { lemonsKg: 50, sugarKg: 0, iceKg: 0, cups100: 0 }, purchases: [], ads: [], special: true });
+  assert.equal(refused.ok, false);
+  assert.deepEqual(refused.state.specialDays, [], 'jamais à moitié');
+  assert.deepEqual(applyEvening(s, { order: { lemonsKg: 0, sugarKg: 0, iceKg: 0, cups100: 0 }, purchases: [], ads: [] }).state.specialDays, []);
+});
+
+test('specialChoice : case du Jour spécial et avertissement si le bonus de la semaine est pris', () => {
+  const s = evening(); // jour 6 (mardi 6 juillet) : demain mercredi 7
+  assert.deepEqual(specialChoice(s), { checked: false, warning: '' });
+  const taken = { ...s, specialDays: [5] }; // lundi 5 juillet, même semaine
+  assert.match(specialChoice(taken).warning, /déjà/i);
+  assert.equal(specialChoice({ ...s, specialDays: [7] }).checked, true);
+  assert.equal(specialChoice({ ...s, specialDays: [7] }).warning, '');
+});
+
+test('quantités du conseil sur une ligne, à côté du bouton', () => {
+  assert.equal(quantityText({ lemonsKg: 4, sugarKg: 1, iceKg: 5, cups100: 2 }), '4 kg citrons · 1 kg sucre · 5 kg glace · 200 gobelets');
+  assert.equal(quantityText({ lemonsKg: 0, sugarKg: 0, iceKg: 3, cups100: 0 }), '3 kg glace');
+  assert.equal(quantityText({ lemonsKg: 0, sugarKg: 0, iceKg: 0, cups100: 0 }), 'rien à commander');
+});
+
+test('bilan du Jour spécial : bénéfice comparé à un jour comparable', () => {
+  assert.equal(specialLine({ special: false }, null), '');
+  assert.match(specialLine({ special: true }, null), /pas encore de jour comparable/);
+  const l = specialLine({ special: true }, { special: 42, reference: 35.5, delta: 6.5, referenceDay: 12 });
+  assert.match(l, /42,00/); assert.match(l, /35,50/); assert.match(l, /12 juillet/); assert.match(l, /\+6,50/);
+  assert.match(specialLine({ special: true }, { special: 20, reference: 30, delta: -10, referenceDay: 40 }), /−10,00|-10,00/);
+});
+
+test('citrons comptés : nombre dans la barre, nombre et masse ailleurs', async () => {
+  const { lemonCount, lemonText } = await import('../src/ui/hud.js');
+  assert.equal(lemonCount(2), 16);
+  assert.equal(lemonCount(2.5), 20);
+  assert.match(lemonText(2.5), /^20\scitrons · 2,5\skg$/u);
+  assert.match(lemonText(0.1), /^1\scitron · /u);
+});
+
+test('petite ardoise un Jour spécial : prix barré et prix bradé', () => {
+  const pc = priceControls(1.5, true);
+  assert.equal(pc.was, euros(1.5));
+  assert.equal(pc.text, euros(1.05));
+  assert.equal(priceControls(1.5).was, null);
+  assert.equal(priceControls(1.5).text, euros(1.5));
+});
+
+test('« Reprendre ces quantités » seulement si la commande conseillée n\'est pas nulle', async () => {
+  const { hasOrder } = await import('../src/sim/advisor.js');
+  assert.equal(hasOrder({ lemonsKg: 0, sugarKg: 0, iceKg: 0, cups100: 0 }), false);
+  assert.equal(hasOrder({ lemonsKg: 0, sugarKg: 1, iceKg: 0, cups100: 0 }), true);
+  assert.equal(hasOrder(null), false);
 });

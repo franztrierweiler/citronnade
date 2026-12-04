@@ -2,12 +2,13 @@
 import { placeOrder, buy, buyAd, startDay, itemCost } from '../sim/game.js';
 import { supplierPrices, orderCost } from '../sim/economy.js';
 import { STANDS, PRESSES, ITEMS, ADS, canBuy } from '../sim/catalog.js';
-import { adviseOrder, helpLevel, categoryOf } from '../sim/advisor.js';
+import { adviseOrder, helpLevel, categoryOf, quantityText, hasOrder } from '../sim/advisor.js';
+import { canPlanSpecial, planSpecial, isSpecial } from '../sim/special.js';
 import { VERSION } from '../version.js';
 import { bulletinText } from '../sim/weather.js';
 import { dateOfDay, longDate } from '../sim/calendar.js';
 import { glassesPerKg } from '../sim/stock.js';
-import { euros, kgText, lowStock, icon, windIcon, seaIcon } from './hud.js';
+import { euros, kgText, lemonText, lowStock, icon, windIcon, seaIcon } from './hud.js';
 import { franzLines } from './phone.js';
 
 const round2 = (x) => Math.round(x * 100) / 100;
@@ -38,7 +39,10 @@ export function eveningCost(state, sel) {
   return { order, items, ads, total, available, remaining: round2(available - total) };
 }
 
-/** Applique la soirée sur une copie : commande, achats, publicité ; l'état d'origine si un appel échoue. */
+/**
+ * Applique la soirée sur une copie : commande, achats, publicité, puis Jour spécial de demain (sel.special, s'il est donné) ;
+ * l'état d'origine si un appel échoue (le Jour spécial n'est jamais choisi à moitié).
+ */
 export function applyEvening(state, sel) {
   let s = state;
   const steps = [() => placeOrder(s, sel.order), ...sel.purchases.map((id) => () => buy(s, id)), ...sel.ads.map((t) => () => buyAd(s, t))];
@@ -47,7 +51,23 @@ export function applyEvening(state, sel) {
     if (!r.ok) return { ok: false, state, reason: r.reason };
     s = r.state;
   }
+  if (sel.special !== undefined) s = planSpecial(s, sel.special);
   return { ok: true, state: s };
+}
+
+/** Case « Jour spécial demain (−30 %) » : cochée si déjà choisi ; avertissement si la semaine de demain en a déjà un. */
+export function specialChoice(state) {
+  return { checked: isSpecial(state, state.day + 1),
+    warning: canPlanSpecial(state).bonus ? '' : 'Déjà un Jour spécial cette semaine : pas de passants en plus.' };
+}
+
+/** Ligne du bilan d'un Jour spécial : comparison = specialComparison(history, day) ; vide un jour ordinaire. */
+export function specialLine(report, comparison) {
+  if (!report.special) return '';
+  if (!comparison) return 'Jour spécial : pas encore de jour comparable.';
+  const d = comparison.delta, sign = d >= 0 ? '+' : '';
+  return `Jour spécial : ${euros(comparison.special)} de bénéfice, contre ${euros(comparison.reference)} `
+    + `le ${longDate(comparison.referenceDay).toLowerCase()} (${sign}${euros(d)}).`;
 }
 
 const PRESS_ORDER = ['main', 'manivelle', 'colonne', 'electrique'];
@@ -107,7 +127,8 @@ export function helpLines(state, level = helpLevel(state.day)) {
   const b = state.weather[state.day]?.bulletin;
   if (level === 'explications') {
     const first = state.day === 1 && b ? [PAPI[categoryOf(b)]] : ['La glace fond : juste pour demain.'];
-    return [...first, 'Franz a rempli la commande pour toi.', '1 kg de citrons fait 40 verres.'];
+    const nothing = !hasOrder(adviseOrder(state).order);
+    return [...first, nothing ? 'Ce soir, pas besoin de commander.' : 'Franz a rempli la commande pour toi.', '1 kg de citrons fait 40 verres.'];
   }
   if (level === 'conseils') return ['Lis le bulletin : la pression compte.', 'Compare avec le conseil de Franz.', 'Les citrons se gardent 3 jours.'];
   if (level === 'alertes') {
@@ -220,21 +241,23 @@ const AD_INFO = {
 
 /**
  * Soirée : bulletin du lendemain, commande, matériel, publicité.
- * ctx : {help?: niveau d'aide (défaut helpLevel(state.day)), onReady?: ({setOrder}) => void} ;
+ * ctx : {help?: niveau d'aide (défaut helpLevel(state.day)), onReady?: ({setOrder}) => void,
+ *   news?: rappel des annonces de demain (une ligne), special?: false pour cacher la case du Jour spécial} ;
  * résout {order, purchases, ads, prepareTarget, state} une fois les appels de la simulation réussis sur une copie ;
  * state fait foi : commande, achats, publicité et prepareTarget déjà appliqués.
  */
 export function showEvening(root, state, ctx = {}) {
   const prices = tomorrowPrices(state);
-  const advice = adviseOrder(state);
+  let advice = adviseOrder(state);
   const help = ctx.help !== undefined ? ctx.help : helpLevel(state.day);
   const sel = {
     order: help === 'explications' ? { ...advice.order } : { ...state.order },
     purchases: [], ads: [], prepareTarget: state.prepareTarget,
   };
+  const special = specialChoice(state);
   const b = state.weather[state.day]?.bulletin;
   const helpHtml = helpLines(state, help).map((l) => `<p>${esc(l)}</p>`).join('');
-  const stockOf = { lemonsKg: kgText(state.stock.lemons.reduce((s, l) => s + l.kg, 0)), sugarKg: kgText(state.stock.sugarKg),
+  const stockOf = { lemonsKg: lemonText(state.stock.lemons.reduce((s, l) => s + l.kg, 0)), sugarKg: kgText(state.stock.sugarKg),
     iceKg: 'fond la nuit', cups100: String(state.stock.cups) };
   const o = overlay(root, 'evening', `<div class="sheet">
     <header><h2>Soirée du ${esc(longDate(state.day).toLowerCase())}</h2><span class="hint">Commande avant 18 h, livrée demain vers 9 h</span></header>
@@ -242,16 +265,19 @@ export function showEvening(root, state, ctx = {}) {
       <section class="left">
         <div class="card bulletin"><h3>Bulletin de 17 h · demain</h3><ul>${b ? bulletinHtml(b) : ''}</ul></div>
         ${helpHtml ? `<div class="card help">${helpHtml}</div>` : ''}
-        <div class="msg franz"><b>Oncle Franz</b>${franzLines(advice.text).map((l) => `<p>${esc(l)}</p>`).join('')}
-          <button type="button" class="apply">Reprendre ces quantités</button></div>
+        <div class="msg franz"><b>Oncle Franz</b><div class="advice-text">${franzLines(advice.text).map((l) => `<p>${esc(l)}</p>`).join('')}</div>
+          <button type="button" class="apply"${hasOrder(advice.order) ? '' : ' hidden'}>Reprendre ces quantités</button><small class="advice-qty">${esc(quantityText(advice.order))}</small></div>
       </section>
       <section class="right">
         <nav class="tabs"><button type="button" data-tab="order" class="on">Commande</button><button type="button" data-tab="shop">Matériel</button><button type="button" data-tab="ads">Publicité</button></nav>
+        ${ctx.news ? `<p class="news">${esc(ctx.news)}</p>` : ''}
         <div class="tab" data-tab="order"><table class="order">${ORDER_KEYS.map((k) => `<tr data-k="${k}">
           <td>${icon(ROW[k][0])}</td><td>${ROW[k][1]}<small>stock : ${stockOf[k]}</small></td><td class="unit">${euros(prices[k])}<small>${UNIT[k].replace('€', '').trim()}</small></td>
           <td class="qty"><button type="button" class="step" data-d="-1">−</button><b></b><button type="button" class="step" data-d="1">+</button></td><td class="line"></td></tr>`).join('')}
           <tr class="prep"><td>${icon('glass')}</td><td colspan="2">Verres pressés d’avance<small>au plus ${prepareMax(state)}</small></td>
-          <td class="qty"><button type="button" class="step" data-d="-1">−</button><b></b><button type="button" class="step" data-d="1">+</button></td><td></td></tr></table></div>
+          <td class="qty"><button type="button" class="step" data-d="-1">−</button><b></b><button type="button" class="step" data-d="1">+</button></td><td></td></tr></table>
+          ${ctx.special === false ? '' : `<label class="special"><input type="checkbox" ${special.checked ? 'checked' : ''}> Jour spécial demain (−30 %)</label>
+          ${special.warning ? `<p class="small special-warn">${esc(special.warning)}</p>` : ''}`}</div>
         <div class="tab" data-tab="shop" hidden><ul class="shop"></ul><p class="small">Livré demain matin. Le matériel ne se revend pas.</p></div>
         <div class="tab" data-tab="ads" hidden><ul class="ads">${Object.keys(ADS).map((t) => `<li data-t="${t}"><span>${AD_INFO[t][0]}<small>${AD_INFO[t][1]}</small></span>
           <span class="cost">${euros(ADS[t].cost, 0)}</span><span class="qty"><button type="button" class="step" data-d="-1">−</button><b></b><button type="button" class="step" data-d="1">+</button></span></li>`).join('')}</ul>
@@ -320,20 +346,31 @@ export function showEvening(root, state, ctx = {}) {
     }
   });
 
+  // Jour spécial coché ou décoché : le conseil de l'oncle Franz est refait (prix bradé, passants de la banderole)
+  o.querySelector('.special input')?.addEventListener('change', (e) => {
+    advice = adviseOrder(planSpecial(state, e.target.checked));
+    $('.advice-text').innerHTML = franzLines(advice.text).map((l) => `<p>${esc(l)}</p>`).join('');
+    $('.advice-qty').textContent = quantityText(advice.order);
+    $('.franz .apply').hidden = !hasOrder(advice.order); // rien à commander : pas de bouton
+  });
+
   render();
   ctx.onReady?.({ setOrder });
   return new Promise((resolve) => {
     $('.validate').addEventListener('click', () => {
-      const r = applyEvening(state, sel);
+      const box = o.querySelector('.special input');
+      const r = applyEvening(state, box ? { ...sel, special: box.checked } : sel);
       if (!r.ok) { const why = $('.why'); why.hidden = false; why.textContent = r.reason === 'argent' ? 'Pas assez d’argent.' : 'Commande impossible.'; return; }
       o.remove();
-      resolve({ order: { ...sel.order }, purchases: [...sel.purchases], ads: [...sel.ads], prepareTarget: sel.prepareTarget, state: { ...r.state, prepareTarget: sel.prepareTarget } });
+      resolve({ order: { ...sel.order }, purchases: [...sel.purchases], ads: [...sel.ads], prepareTarget: sel.prepareTarget,
+        special: isSpecial(r.state, state.day + 1), state: { ...r.state, prepareTarget: sel.prepareTarget } });
     });
   });
 }
 
-/** Bilan du soir ; résout au toucher de « Continuer ». */
-export function showReport(root, report) {
+/** Bilan du soir ; résout au toucher de « Continuer ». ctx.comparison : specialComparison du jour (Jour spécial). */
+export function showReport(root, report, ctx = {}) {
+  const special = specialLine(report, ctx.comparison ?? null);
   const lr = report.lostReasons;
   const causes = [[lr.stock, 'rupture'], [lr.price, 'trop cher'], [lr.wait, 'attente']].filter(([n]) => n > 0).map(([n, l]) => `${n} ${l}`).join(', ');
   const profit = round2(report.revenue + report.tips - report.costs.total);
@@ -345,6 +382,7 @@ export function showReport(root, report) {
     ['Recette', euros(report.revenue)], ['Pourboires', euros(report.tips)],
     ['Marchandises', minus(report.costs.goods)], ['Publicité', minus(report.costs.ads)], ['Frais de carte et de téléphone', minus(report.costs.fees)],
   ];
+  if (report.costs.express > 0) rows.push(['Livraison express', minus(report.costs.express)]);
   const be = report.glassesSold >= report.breakEvenGlasses;
   const o = overlay(root, 'report', `<div class="sheet small-sheet"><h2>Bilan du ${esc(longDate(report.day).toLowerCase())}</h2>
     <div class="cols"><section><dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}
@@ -352,6 +390,7 @@ export function showReport(root, report) {
     <section><dl><dt>Verres vendus</dt><dd>${report.glassesSold}</dd><dt>Point mort</dt><dd class="${be ? 'pos' : 'neg'}">${report.breakEvenGlasses} verres ${be ? '✓' : '✗'}</dd>
       <dt>Clients perdus</dt><dd>${report.clientsLost}${causes ? ` (${causes})` : ''}</dd><dt>Réputation</dt><dd>${Math.round(report.reputationEnd)} / 100</dd></dl>
       ${losses.length ? `<p class="losses">Pertes : ${losses.join(', ')}</p>` : ''}
+      ${special ? `<p class="special-cmp">${esc(special)}</p>` : ''}
       ${report.remarks.length ? `<div class="remarks">${report.remarks.map((r) => `<span class="${r.kind}">« ${esc(r.text)} »</span>`).join('')}</div>` : ''}</section></div>
     <button type="button" class="btn ok">Continuer</button></div>`);
   return new Promise((resolve) => o.querySelector('.ok').addEventListener('click', () => { o.remove(); resolve(); }));

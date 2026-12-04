@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { initialState } from '../src/sim/game.js';
-import { simulateDay, iceForSale } from '../src/sim/day.js';
+import { simulateDay, iceForSale, reputationAfter, REP_CLIENTS } from '../src/sim/day.js';
 import { STANDS } from '../src/sim/catalog.js';
 
 const hot = { slots: [{ temp: 28, rain: false }, { temp: 31, rain: false }, { temp: 27, rain: false }], bulletin: null };
@@ -97,6 +97,21 @@ test('TPE et téléphone : les paiements par téléphone existent', () => {
 test('pluie : réputation inchangée', () => {
   const s = base({ weather: Array(62).fill(rainy) });
   assert.equal(simulateDay(s, { deliveryMinute: 0 }).report.reputationEnd, s.reputation);
+});
+test('réputation pondérée par le nombre de clients : petite journée, petite variation', () => {
+  const lost = (n) => ({ wait: 0, stock: n, lukewarm: 0 });
+  // 4 clients perdus sur 4 : −7,2 points sans pondération, moins d'un point avec
+  const small = 50 - reputationAfter(50, lost(4), 0);
+  assert.ok(small > 0 && small < 1, `${small}`);
+  assert.ok(Math.abs(small - 7.2 * 4 / REP_CLIENTS) < 1e-6);
+  // grosse journée ratée (60 perdus sur 100) : variation pleine, comme avant
+  assert.ok(Math.abs(reputationAfter(50, lost(60), 40) - (50 + 8 * (0.4 - 0.9))) < 1e-6);
+  // tiède : pénalité pondérée elle aussi (15 clients, moitié du poids)
+  assert.ok(Math.abs(reputationAfter(50, { wait: 0, stock: 0, lukewarm: 1 }, 15) - (50 + 0.5 * (0.8 - 2))) < 1e-6);
+  // bornes 0 et 100 ; personne servi ni perdu : inchangée
+  assert.equal(reputationAfter(1, lost(100), 0), 0);
+  assert.equal(reputationAfter(100, lost(0), 100), 100);
+  assert.equal(reputationAfter(50, lost(0), 0), 50);
 });
 test('chaque client arrivé est servi ou perdu', () => {
   for (const price of [0.5, 1.5, 3]) {

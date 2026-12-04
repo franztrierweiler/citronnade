@@ -5,6 +5,7 @@ import { createRng, randInt } from './rng.js';
 import { supplierPrices, orderCost, SUPPLY_MEAN } from './economy.js';
 import { STANDS, PRESSES, ITEMS, ADS, canBuy } from './catalog.js';
 import { DAYS } from './calendar.js';
+import { deliveryMinute, reputationDelta } from './events.js';
 
 /** @typedef {{temp:number, rain:boolean}} Slot */
 /** @typedef {{pressure:'hausse'|'stable'|'baisse', wind:0|1|2|3|4, clouds:'cumulus'|'cirrus'|'stratus'|'cumulonimbus', sea:'calme'|'peu agitée'|'agitée'}} Bulletin */
@@ -16,12 +17,15 @@ import { DAYS } from './calendar.js';
 /** @typedef {{day:number, revenue:number, glassesSold:number, clientsLost:number, lostReasons:{price:number, stock:number, wait:number},
  *   tips:number, fees:number, costs:{goods:number, ads:number, fees:number, total:number}, breakEvenGlasses:number,
  *   wasted:{glasses:number, lemonsKg:number, iceKg:number, luxe:number}, reputationEnd:number,
- *   remarks:{kind:'compliment'|'reproche', text:string}[], deliveryMinute:number, perHour:number[]}} DayReport */
+ *   remarks:{kind:'compliment'|'reproche', text:string}[], deliveryMinute:number, perHour:number[], away:number, special:boolean,
+ *   stockEnd:{lemonsKg:number, sugarKg:number, cups:number, iceKg:number}, middle:{temp:number, demandClass:number}}} DayReport
+ *   // away : passants venus stand fermé ; stockEnd : stock du soir avant la nuit ; middle : météo de la tranche 1 */
 /** @typedef {{t:number, type:'arrive'|'buy'|'leave'|'press'|'waste'|'delivery'|'tip'|'ask', clientId?:number, foreign?:boolean,
- *   qty?:number, pay?:'cash'|'card'|'phone', price?:number, reason?:'price'|'stock'|'wait'}} TimelineEvent   // t = minutes depuis 9 h (0..720) ; price : prix de la vente */
+ *   qty?:number, pay?:'cash'|'card'|'phone', price?:number, reason?:'price'|'stock'|'wait'|'away', who?:string}} TimelineEvent   // t = minutes depuis 9 h (0..720) ; price : prix payé ; who : visite */
 /** @typedef {{version:2, seed:number, day:number, money:number, reputation:number, price:number, prepareTarget:number, slate:boolean,
  *   stock:Stock, order:Order, equipment:Equipment, pending:string[], ads:Ad[], equipmentValue:number, gifts:number,
- *   weather:DayWeather[], history:DayReport[], messages:{day:number, from:string, text:string}[], over:null|'bankrupt'|'finished'}} GameState */
+ *   weather:DayWeather[], history:DayReport[], messages:{day:number, from:string, text:string}[], over:null|'bankrupt'|'finished',
+ *   specialDays:number[], loyal:{who:'scrooble'|'familles'|'morpion', used:boolean}[], invites:{day:number, game:string, accepted:boolean}[]}} GameState */
 
 /** @returns {GameState} */
 export function initialState(seed) {
@@ -33,6 +37,7 @@ export function initialState(seed) {
     pending: [], ads: [], equipmentValue: 0, gifts: 0,
     weather: generateSummer(seed),
     history: [], messages: [], over: null,
+    specialDays: [], loyal: [], invites: [],
   };
 }
 
@@ -89,10 +94,9 @@ export function stepPrice(state, delta) {
   return { ...state, price: cents / 100 };
 }
 
-// Retard du camion : 5 % des jours, entre 10 h et 12 h.
+// Retard du camion : 5 % des jours, entre 10 h et 12 h ; jour de dépannage (n° 209) : 9 h 30 à 10 h 30, plus le retard.
 export function deliveryMinuteFor(state) {
-  const rng = createRng(state.seed * 1000 + state.day + 500);
-  return rng() < 0.05 ? randInt(rng, 60, 180) : 0;
+  return deliveryMinute(state.seed, state.day);
 }
 
 /**
@@ -128,7 +132,8 @@ function giftPlan(seed) {
  * (dépenses de la soirée déjà débitées) ; state.order (commande du lendemain) est conservée.
  */
 export function endDay(state, result) {
-  const report = { ...result.report, wasted: { ...result.report.wasted } };
+  // bought : achats d'équipement du soir (installés le lendemain), repère de la Business Intelligence
+  const report = { ...result.report, wasted: { ...result.report.wasted }, bought: [...state.pending] };
   const spoiled = spoilLemons(result.stock, state.day + 1);
   const broken = breakLuxe(spoiled.stock);
   report.wasted.lemonsKg = round6(report.wasted.lemonsKg + spoiled.lostKg);
@@ -144,11 +149,14 @@ export function endDay(state, result) {
     messages.push({ day: state.day, from: gift.from, text: `Voilà ${gift.amount} € pour ta cagnotte !` });
   }
   const last = state.day >= DAYS;
+  // événements : visite du maire le jour même, article du reportage le lendemain
+  const reputation = Math.min(100, Math.max(0, result.reputation + reputationDelta(state.seed, state.day)));
+  report.reputationEnd = reputation;
   return {
     ...state,
     stock: { ...broken.stock, iceKg: 0 },
     money, gifts, messages,
-    reputation: result.reputation,
+    reputation,
     slate: true,
     history: [...state.history, report],
     day: last ? state.day : state.day + 1,

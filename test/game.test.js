@@ -7,10 +7,11 @@ import {
 import { glassesPossible } from '../src/sim/stock.js';
 import { simulateDay } from '../src/sim/day.js';
 import { supplierPrices, orderCost } from '../src/sim/economy.js';
+import { deliveryByFor } from '../src/sim/events.js';
 
 const empty = { lemons: [], sugarKg: 0, iceKg: 0, cups: 0, luxe: 0 };
 
-test('état initial', () => { const s=initialState(1); assert.equal(s.money,50); assert.equal(s.stock.iceKg,3); assert.equal(s.slate,false); assert.equal(glassesPossible(s.stock,'main'),50); });
+test('état initial', () => { const s=initialState(1); assert.equal(s.money,50); assert.equal(s.stock.iceKg,0); assert.equal(s.slate,false); assert.equal(glassesPossible(s.stock,'main'),50); });
 test('argent jamais négatif en cumulant commande, achat et publicité', () => { let s=initialState(1);
   s=placeOrder(s,{lemonsKg:5,sugarKg:1,iceKg:5,cups100:1}).state; const b=buy(s,'stand1'); const a=buyAd(b.state,'sandwich');
   assert.equal(a.ok,false); assert.ok(a.state.money>=0); });
@@ -68,9 +69,10 @@ test('publicité : rang dégressif, pour le lendemain', () => {
   assert.equal(s.money, 80);
 });
 
-test('livraison tardive : 0 ou 60–180, déterministe', () => {
+test('livraison tardive : 0 ou 60–180, déterministe (hors jour de dépannage, voir events.test.js)', () => {
   let late = 0;
   for (let seed = 1; seed <= 200; seed++) for (let day = 1; day <= 62; day++) {
+    if (deliveryByFor({ seed, day }) === 'grossiste') continue;
     const m = deliveryMinuteFor({ seed, day });
     assert.ok(m === 0 || (m >= 60 && m <= 180));
     if (m > 0) late++;
@@ -169,4 +171,13 @@ test('commande : +5 % chez le primeur si le bulletin généré de demain annonce
   const a = placeOrder(s, o);
   assert.ok(Math.abs(a.state.money - (500 - orderCost(o, supplierPrices(1, day + 1, true)))) < 1e-9);
   assert.notEqual(orderCost(o, supplierPrices(1, day + 1, true)), orderCost(o, supplierPrices(1, day + 1, false)));
+});
+
+test('report.bought : achats d’équipement du soir gardés dans le bilan du jour (repère de la BI)', () => {
+  const s0 = { ...initialState(1), money: 500 };
+  const s = buy(s0, 'tpe').state;
+  const e = endDay(s, simulateDay(s, { deliveryMinute: 0 }));
+  assert.deepEqual(e.history.at(-1).bought, ['tpe']);
+  const e2 = endDay(s0, simulateDay(s0, { deliveryMinute: 0 }));
+  assert.deepEqual(e2.history.at(-1).bought, []);
 });

@@ -54,19 +54,21 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 - Période : du jeudi 1er juillet au mardi 31 août, soit 62 journées. Année calendaire : 2027.
 - Journée de vente : 9 h – 21 h. Avec 5 minutes par journée, une heure de jeu dure 25 secondes.
 - Pause automatique pendant le bulletin météo et l'écran de commande du soir : le temps s'arrête, l'enfant n'est pas pressé et ne rate pas de ventes.
+- Le bouton pause ouvre un menu : « Reprendre » et « Recommencer l'été ». Recommencer demande une confirmation, efface la partie (le record est gardé) et ramène à l'écran titre, qui propose aussi « Recommencer l'été ». Messages et panneaux attendent la fin de la pause.
 - Bouton d'avance rapide, utile les jours de pluie.
 
 ### Déroulement d'une journée
 
 | Heure | Événement |
 |---|---|
-| 9 h | Le primeur livre la commande de la veille avec son camion à tôle ondulée (on le voit monter tout doucement sur la digue par la rampe d'accès, se garer le long de la promenade, puis repartir après la livraison), qui doit bien ressembler à un Citroën Type H (silhouette fidèle, sans logo de marque), portant l'inscription « Primeur Ranvel – Villers-sur-Mer ». Le matériel spécial arrive par une camionnette de livraison (logo inventé). Camille ouvre le stand. |
+| 9 h | Camille arrive (animation n° 273) : en skate, casque sur la tête et sac au dos, ou à pied les jours de pluie (ciré, parapluie, skate sous le bras). Il pose son skate (et son casque), puis déplie le stand : table, chaise, ardoise, verres. Le stand ouvre vers 9 h 25 ; les passants arrivés avant attendent l'ouverture, sans perte de réputation. |
+| 9 h – 9 h 30 | Le primeur livre la commande de la veille avec son camion à tôle ondulée (on le voit monter tout doucement sur la digue par la rampe d'accès, se garer le long de la promenade, puis repartir après la livraison), qui doit bien ressembler à un Citroën Type H (silhouette fidèle, sans logo de marque), portant l'inscription « Primeur Ranvel – Villers-sur-Mer » ; il parle à Camille une fois le stand déplié. Le matériel spécial arrive par une camionnette de livraison (logo inventé). |
 | 9 h – 21 h | Vente en temps accéléré, en 3 tranches météo de 4 heures. |
 | en journée | Le joueur peut préparer la commande du lendemain. il peut aussi changer le prix, presser des verres d'avance, lancer une publicité du jour, consulter le carnet météo, fermer plus tôt. |
 | 17 h | Bulletin météo marine pour le lendemain, sur la petite radio posée sur le stand ; le temps est en pause pendant le bulletin. La maquette 4 (radio chez les grands-parents) est à reprendre dans ce sens. |
 | fin d'après-midi | Rappel des tâches du soir, tout l'été. Vers 16 h 30, une petite liste à cocher s'affiche sur le téléphone de Camille : écouter la météo de 17 h, vérifier les stocks, passer la commande avant 18 h, choisir la publicité du lendemain. Chaque tâche se coche d'elle-même quand elle est faite ; à 17 h 45, si la commande n'est pas passée, le téléphone vibre et le voyant d'alerte clignote. |
 | avant 18 h | Commande au primeur pour le lendemain (citrons, sucre, gobelets, glace). les achats d'équipement se font aussi le soir et arrivent le lendemain. |
-| soir | Bilan de la journée, remarques des clients, Camille plie le stand et rentre en skate. La nuit tombe à l'écran : le ciel passe à l'orange puis au bleu nuit, les réverbères de la digue et les fenêtres des villas s'allument, le casino s'illumine. Le coucher du soleil suit le vrai calendrier de Villers (vers 22 h début juillet, vers 20 h 45 fin août) : en août, Camille plie le stand à la tombée du jour. Puis la date bascule à l'écran : une page de calendrier se tourne (« Jeudi 1er juillet » → « Vendredi 2 juillet ») avec un petit bruit de page, avant le lever du jour sur la digue à 9 h. Le 14 juillet, la vente se prolonge jusqu'à 23 h pour le feu d'artifice ; la météo de la tranche 17 h – 21 h continue jusqu'à 23 h. |
+| soir | Bilan de la journée, remarques des clients, Camille plie le stand et rentre en skate (à pied, skate sous le bras, s'il est venu à pied sous la pluie). La nuit tombe à l'écran : le ciel passe à l'orange puis au bleu nuit, les réverbères de la digue et les fenêtres des villas s'allument, le casino s'illumine. Le coucher du soleil suit le vrai calendrier de Villers (vers 22 h début juillet, vers 20 h 45 fin août) : en août, Camille plie le stand à la tombée du jour. Puis la date bascule à l'écran : une page de calendrier se tourne (« Jeudi 1er juillet » → « Vendredi 2 juillet ») avec un petit bruit de page, avant le lever du jour sur la digue à 9 h. Le 14 juillet, la vente se prolonge jusqu'à 23 h pour le feu d'artifice ; la météo de la tranche 17 h – 21 h continue jusqu'à 23 h. |
 
 ### Calendrier
 
@@ -84,9 +86,11 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 - Décor en 3D à facettes, personnages en sprites 2D placés dans la scène et mis à l'échelle selon la distance. La caméra peut bouger : vue de jeu de trois quarts, vue drone en survol, vue au ras de la promenade.
 - Décor d'après la digue réelle (photos) : large promenade pavée de briques rouges, muret blanc arrondi côté plage, digue surélevée d'environ 2,5 m au-dessus de la plage, cabines blanches alignées en contrebas (dos à la promenade, toits au niveau du muret), grands lampadaires blancs à deux bras, mâts à drapeaux, jardinières, bancs, villas normandes à colombages côté ville, plage, mer avec bateaux. Falaises des Vaches Noires au loin à l'ouest ; côte du Havre au nord-est.
 - Le stand de Camille est sur la digue côté casino, à environ 1 km à l'est des Vaches Noires. La vue drone peut partir des falaises et longer la plage jusqu'au stand.
+- Bout est de la digue, à une cinquantaine de mètres à l'est du stand (au loin à droite de la vue de jeu) : la promenade et le muret se prolongent jusqu'à une cale de mise à l'eau, rampe en béton de 4 m de large qui descend de la promenade à la plage en pente douce (environ 14 %), avec murets latéraux, bordures, dalles striées et algues en bas, un panneau « Mise à l'eau » et un tracteur garé à côté (sans marque). Encore un peu plus à l'est, sur un terre-plein au niveau de la promenade, un petit terrain de pétanque en sable clair (12 × 4 m) bordé de bois, avec un banc, une poubelle et un tamaris. Au-delà : parking, prairie, rue et colline. Animations n° 270 (voiture et bateau sur la cale), n° 271 (tracteur) et n° 272 (pétanque). Le survol du drone alterne entre le trajet depuis les Vaches Noires et un trajet depuis le large à l'est, au-dessus de la cale et du terrain.
 - À Villers, une rangée de mâts porte les drapeaux des 27 pays membres de l'Union européenne ; on ne les montre qu'en vue drone, pas dans la vue de jeu. Mâts alignés le long de la digue côté casino, avec le drapeau européen et le drapeau français au centre, flottant selon le vent du jour.
 - Rendu 3D en 960×540 ; personnages dessinés en formes arrondies (moins pixelisés).
 - Le ciel, la lumière et la mer suivent la météo et l'heure (matin, grosse chaleur, pluie, coucher de soleil, nuit du 14 juillet).
+- L'état de la mer correspond à la météo du jour et au bulletin lu la veille : calme (mer lisse, bleu soutenu, scintillement), peu agitée (petites vagues), agitée (vagues plus hautes, moutons blancs, couleur plus sombre, ressac sur la plage) ; sous la pluie, mer grise. La mer bouge en continu, même en pause : crêtes et moutons qui avancent vers le rivage, ressac qui monte sur le sable et se retire, reflets qui scintillent ; mouvement presque nul par mer calme, plus fort par mer agitée, atténué la nuit.
 - Le matin, la plage est très belle et la lumière magnifique (rendu validé sur `maquettes/matin.html`). Soleil bas à l'est (à droite de la vue de jeu), lumière dorée et douce, longues ombres des passants et des cabines vers l'ouest, mer calme qui scintille, sable mouillé qui reflète le ciel, plage presque vide. À midi, lumière blanche et ombres courtes ; le soir, soleil couchant au nord-ouest, côté Vaches Noires.
 - Camille : sprite de cam-anim (environ 18×34 px), tenue d'été.
 - Les personnages sont des sprites 2D dessinés en formes arrondies, peu pixelisés (maquettes `personnages.js`), avec les mêmes encombrements que les sprites de cam-anim.
@@ -112,7 +116,8 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 - Matériel : table pliante, chaise, presse-agrume manuel, 50 gobelets en carton.
 - Stock : 2 kg de citrons (80 verres), 1 kg de sucre (100 verres). Les 50 gobelets limitent volontairement le premier jour à 50 verres : les clients disent « Plus de verres ? » et le joueur apprend à équilibrer sa commande.
 - Affichage des prix : Camille n'a pas d'ardoise au départ. Le premier jour, le policier municipal lui rappelle qu'il faut afficher ses prix, puis le maire lui offre une ardoise (n° 256). L'ardoise affiche ensuite le prix du jour.
-- Glace : aucune commande n'a pu être passée la veille ; le premier matin, M. Ranvel passe sur la digue et offre 3 kg de glace (30 verres) pour souhaiter bonne chance à Camille.
+- Glace : aucune commande n'a pu être passée la veille ; Camille n'a pas de glace le premier jour.
+- Premier matin : M. Ranvel vient à pied, sans son camion et sans rien apporter, car il n'y a rien à livrer (les citrons et le sucre du départ viennent des grands-parents). Il vient juste se présenter et raconter son métier de primeur (le marché, les citrons qu'il choisit, ses tournées du matin, commande la veille avant 18 h et livraison vers 9 h).
 - Le 1er juillet, Camille arrive sur la digue en skateboard avec son matériel.
 
 ## 7. Production
@@ -128,7 +133,7 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 ## 8. Météo et bulletin
 
 - La météo évolue par tranches de 4 heures.
-- Été équilibré : la météo des 62 jours est tirée au hasard selon la graine de la partie, mais bornée pour que la chance ne pèse pas plus que le talent. Le nombre de tranches à demande importante ou exceptionnelle reste dans une fourchette fixée par simulation ; jamais plus de 4 jours de pluie d'affilée ; au moins 2 beaux jours par semaine. La simulation a montré qu'un été entièrement au hasard pouvait diviser le bénéfice d'un bon joueur par deux (été pourri) ou le multiplier par 2,5 (canicule).
+- Été équilibré : la météo des 62 jours est tirée au hasard selon la graine de la partie, mais bornée pour que la chance ne pèse pas plus que le talent. Été un peu plus chaud que la côte réelle (V2) : maximale médiane vers 25 °C. Le nombre de tranches à demande importante ou exceptionnelle reste dans une fourchette fixée par simulation, 35 à 60 sur les 186 de l'été ; jamais plus de 4 jours de pluie d'affilée ; au moins 2 beaux jours par semaine. La simulation a montré qu'un été entièrement au hasard pouvait diviser le bénéfice d'un bon joueur par deux (été pourri) ou le multiplier par 2,5 (canicule).
 - Demande selon la tranche :
 
 | Conditions | Demande |
@@ -147,7 +152,9 @@ Le héros est Camille, déjà héros de l'animation `../cam-anim`. Camille habit
 
 ### Nombre de clients potentiels
 
-Population de base × facteur météo de la tranche × calendrier (week-end, fériés) × (1 + somme des bonus d'équipement) × publicité × réputation × hasard. Les bonus sont détaillés aux § 11 à 13.
+Population de base × facteur météo de la tranche × affluence selon l'heure × calendrier (week-end, fériés) × (1 + somme des bonus d'équipement) × publicité × réputation × événements × hasard. Les bonus sont détaillés aux § 11 à 13.
+
+Affluence selon l'heure (moyenne 1 sur la journée) : peu de monde le matin (× 0,3 à 9 h), de plus en plus vers midi, digue chargée l'après-midi, et la plus grosse affluence vers 17 h (× 1,65), quand tout le monde quitte la plage ; puis × 1,2 à 18 h et × 0,85 à 20 h.
 
 Combinaison des bonus : les bonus d'équipement (stand, TPE, paiement par téléphone) s'additionnent entre eux ; par exemple stand +40 %, TPE +30 % et téléphone +15 % donnent +85 %. Ce total est ensuite multiplié par la météo, le calendrier, la publicité et la réputation.
 
@@ -162,7 +169,7 @@ Règles :
 - Environ un grand événement tous les deux jours sur les 62 journées, en plus de l'ambiance quotidienne.
 - Tout événement qui modifie la demande est annoncé la veille (radio, journal, affiche, message), avant la commande de 18 h ; seuls les incidents imprévisibles (voilier échoué, feu de poubelle, hélicoptère de secours) arrivent sans annonce.
 - Jamais deux grands événements le même jour, au moins un par semaine.
-- Les événements à date fixe restent à leur date ; les autres sont mélangés à l'intérieur de leur semaine selon la graine de la partie, pour qu'une deuxième partie ne soit pas identique.
+- Les événements à date fixe restent à leur date ; les autres sont mélangés à l'intérieur de leur semaine selon la graine de la partie, pour qu'une deuxième partie ne soit pas identique. Le festival de cerfs-volants, la course à pied et la course cycliste tombent toujours un samedi ou un dimanche.
 - Une même animation d'ambiance ne revient pas avant 3 jours.
 
 Calendrier de référence (numéros du catalogue `animations-passants.md`) :
@@ -221,6 +228,7 @@ Calendrier de référence (numéros du catalogue `animations-passants.md`) :
 - Les clients félicitent ou font des reproches, en bulles. Chaque remarque est un indice lié à une cause : « Trop cher ! » (prix), « Elle est tiède… » (glace), « J'ai attendu longtemps ! » (pressage), « Plus de verres ? » (rupture) ; « Super stand ! », « Bien fraîche ! » (compliments).
 - Jauge de réputation de 0 à 100, départ à 50 ; elle module la demande des jours suivants de −20 % (réputation 0) à +20 % (réputation 100).
 - File d'attente : un client attend au plus 3 minutes de jeu ; au-delà, il repart (« J'ai attendu longtemps ! ») et la réputation baisse.
+- La variation du soir dépend du taux de service (visé : 9 clients sur 10, verres tièdes pénalisés) et du nombre de clients de la journée, servis ou perdus : pleine à partir de 30 clients, proportionnelle en dessous. Une petite journée (pluie, peu de clients) bouge peu la jauge, une grosse journée beaucoup ; 4 clients perdus sur 4 coûtent moins d'un point.
 
 ## 10. Glace et froid
 
@@ -280,7 +288,9 @@ Un même support acheté plusieurs fois le même jour rapporte 30 % de moins à 
 Camille peut décider d'un « Jour spécial » : toutes ses citronnades sont bradées à −30 % pendant la journée.
 - Le joueur le décide la veille, au moment de la commande, pour pouvoir commander plus de citrons, de gobelets et de glace.
 - Le Jour spécial est annoncé sur l'ardoise : dès la veille au soir, Camille y écrit « Demain : Jour spécial, −30 % ! », que les passants lisent en rentrant de la plage ; le jour même, l'ardoise affiche le prix barré et le prix bradé, avec une petite banderole sur le stand.
-- Plus de clients achètent, car le prix bradé passe sous leur prix maximal ; la banderole attire en plus +15 % de passants ce jour-là ; la réputation monte un peu.
+- Plus de clients achètent, car le prix bradé passe sous leur prix maximal ; la banderole attire en plus +40 % de passants ce jour-là ; la réputation monte un peu.
+- Objectif d'équilibre **[Hypothèse]** : une promotion sincère (−30 % sur le prix habituel, sans relever le prix affiché avant) rapporte un peu plus qu'un jour comparable, surtout un jour chaud ; relever le prix avant la promotion rapporte davantage, au joueur qui sait calculer.
+- Le conseil de l'oncle Franz tient compte d'un Jour spécial choisi pour le lendemain : prix bradé et passants de la banderole, donc des quantités plus grandes.
 - Au plus un Jour spécial par semaine : au-delà, les clients attendent la promotion et le bonus de passants disparaît.
 - Le bilan du soir compare le bénéfice du Jour spécial à celui d'un jour comparable, pour que Camille voie si la promotion a payé.
 
@@ -304,6 +314,11 @@ Le prix d'une campagne suit son impact. Chaque achat supplémentaire du même su
 - Les prix varient d'un jour à l'autre. ±20 % autour de prix moyens : citrons 3 €/kg, sucre 1,50 €/kg, glace 1 €/kg, gobelets 5 € les 100 ; légère hausse en août et par forte chaleur.
 - Certains jours, le camion est en retard. Il arrive entre 10 h et 12 h ; Camille vend jusque-là le stock de la veille.
 - Certains jours, le primeur ne peut pas livrer du tout : un autre livreur dépanne Camille et apporte la commande en camionnette. Livraison entre 9 h 30 et 10 h 30, sans surcoût ; la camionnette est blanche, avec un logo inventé de grossiste.
+- Livraison express : si Camille manque de fournitures dans la journée, M. Ranvel peut repasser, contre 10 € de plus.
+  - Commande dans le téléphone (bouton « Livraison express ») : mêmes unités et mêmes boutons + et − que la commande du soir, prix du jour, supplément de 10 € et total affichés. Les suggestions « Plus que 10 gobelets ! » et « Presque plus de citrons ! » ouvrent ce formulaire pendant ses heures.
+  - Une seule par jour, de 9 h 30 à 18 h, une fois passée la livraison du matin. L'argent (caisse du moment, recette du jour comprise) est débité à la validation ; s'il ne suffit pas, la commande est refusée avec un message clair.
+  - Le camion arrive environ une heure plus tard (au plus tôt deux heures après la livraison du matin, pour ne pas croiser le premier camion), par le même trajet que le matin, avec sa réplique (« Livraison express ! Ça fait 10 € de plus. ») ; les marchandises entrent dans le stock à son arrivée.
+  - Le joueur paie à la commande les marchandises au prix du jour et le supplément de 10 €. Seul le supplément compte dans les coûts du jour et le point mort ; le bilan du soir l'affiche sur une ligne « Livraison express ». Les marchandises livrées entrent dans les coûts comme les autres, quand elles sont consommées ou perdues. Le parcours rapide ne s'en sert pas.
 - Le primeur prévient par message sur le téléphone de Camille (prix, retards).
 - Les cinq premiers jours, la commande est guidée (§ 18) ; ensuite, l'oncle Franz suggère des quantités chaque soir, que le joueur reprend ou non.
 
@@ -320,6 +335,7 @@ Le prix d'une campagne suit son impact. Chaque achat supplémentaire du même su
 - **Bouton vue drone** : la caméra survole la digue et montre Camille au travail ; la vue se déclenche aussi seule, assez souvent. Les animations de plage (baignade, jeux, drapeaux du poste de secours, marée) se voient surtout pendant cette vue. De temps en temps, le drone s'approche du stand et filme Camille au travail en plan rapproché.
 - **Plan rapproché sur les actions de Camille** : quand Camille fait une action visible, on le voit la faire, et la caméra zoome sur lui quelques secondes avant de revenir à la vue du jeu. Actions concernées : écrire sur l'ardoise (nouveau prix, annonce du Jour spécial, premier prix le jour 1), recevoir la livraison, installer un nouvel équipement, accrocher une affiche, compter la caisse le soir. Le temps de jeu est suspendu pendant le zoom, qui dure 2 à 3 secondes et peut être passé d'un toucher.
 - **Camille travaille sans arrêt** : il n'est jamais statique. Ses gestes suivent ce qui se passe au stand : il presse un citron à chaque verre préparé, tend le gobelet et encaisse la pièce à chaque vente, essuie la table, aligne les verres ou compte la caisse entre deux clients (n° 103, 104, 106) ; quand personne ne vient, il regarde la mer ou s'étire.
+- **Repas de midi** : entre 12 h et 13 h 30, à un moment calme, Camille mange un petit sandwich ou une petite salade de pâtes (selon le jour), derrière la table, pendant quelques minutes de jeu. Il pose son repas sur la table dès qu'un client arrive, le sert, puis reprend. Certains jours, c'est la grand-mère qui le lui apporte (n° 62).
 - **Changer le prix** : un toucher sur l'ardoise ouvre deux boutons + et − ; pas de 0,10 €, de 0,50 € à 6,00 € ; Camille réécrit le prix en plan rapproché.
 - **Textes courts** : pas de lecture à voix haute ; toutes les bulles tiennent en 2 lignes au plus et les messages de l'oncle Franz en 3 lignes, pour un lecteur de 8 ans.
 - **Bandeau d'état** (haut gauche) : jour, date, température, argent.
@@ -351,14 +367,15 @@ Rendu du décor :
 
 ## 18. Début de partie et aide
 
-1. Écran titre avec la digue en fond ; « Touche pour commencer » active le son. En petit : « D'après Citronnade, Hebdogiciel 1985 (Exelvision EXL100) » ; une page de crédits (l'oncle Franz, Camille).
+1. Écran titre avec la digue en fond ; « Touche pour commencer » active le son. En petit : « D'après Citronnade, Hebdogiciel 1985 (Exelvision EXL100) », et le numéro de version (« V2.0 ») ; un citron sert d'icône dans l'onglet du navigateur ; une page de crédits (l'oncle Franz, Camille).
 2. Introduction : Camille arrive en skate le 1er juillet ; les grands-parents lui remettent 50 €.
 3. Les cinq premiers jours sont guidés. Assistance dégressive : jours 1-2 explications et quantités proposées ; jours 3-4 conseils ; jour 5 alertes seulement.
+   - Explications du jour 1 : une bulle pointe tour à tour chaque élément du bandeau d'état (jour et date, heure, météo de la tranche, température, argent en caisse en jaune) puis de la barre de suivi repliée (pièce = recette du jour, verre = verres vendus aujourd'hui et dans l'heure, citron, sucre, gobelets, glace ; rouge = stock bas ; ▾ = déplier le tableau de bord). Textes courts ; un toucher passe au suivant ; l'horloge est arrêtée pendant les explications. Un bouton « ? » près de la barre les rouvre à tout moment.
 4. Premier bulletin commenté (par le grand-père), puis le joueur décode seul.
 5. Le conseiller, l'oncle Franz depuis Paris, envoie des messages tout l'été.
 6. Conseil du soir : chaque soir, après le bulletin, l'oncle Franz envoie un message de conseil pour la commande du lendemain, tout l'été. Il commente la météo annoncée (« Demain, la pression monte : il devrait faire chaud ») et suggère des quantités (« Je prendrais 4 kg de citrons et 8 kg de glace ») ; un bouton du message reporte ces quantités dans la commande, que le joueur ajuste ou non. Ses conseils sont bons mais pas parfaits : un joueur qui décode bien le bulletin fait mieux que lui.
 7. Action suggérée en journée : quand une action serait utile, le jeu la suggère par une bulle de Camille ou un message. Exemples : « Il fait plus chaud que prévu : je pourrais monter mon prix ! », « Un car de touristes arrive : je presse des verres d'avance ? », « Plus que 10 gobelets ! ». Au plus une suggestion par heure de jeu ; un toucher sur la suggestion fait l'action.
-8. Objectifs de fin d'été : pour que les dernières semaines gardent un but après le triporteur. Défis affichés dans le carnet : record de recette d'une journée, 100 verres dans la journée, drone remboursé, réputation maximale, palier de la couverture du magazine ; la jauge du palier est visible en cours de partie et le conseiller annonce chaque défi réussi.
+8. Objectifs de fin d'été : pour que les dernières semaines gardent un but après le triporteur. Défis affichés dans le carnet : plus de 200 € de recette en un jour, 80 verres dans la journée, réputation à 90, couverture « Commerçant prometteur » (2 000 € de bénéfice), drone remboursé (V3) ; seuils **[Hypothèse]** calés par simulation : le profil expert les atteint presque toujours, un joueur appliqué au moins deux ; la jauge du palier est visible en cours de partie et le conseiller annonce chaque défi réussi.
 
 Un seul niveau de difficulté.
 
@@ -403,7 +420,8 @@ Pendant une partie (Scrooble ou 7 familles) : une partie fait avancer l'horloge 
 
 ## 20. Laissé au constructeur
 
-- Population de base : environ 16 clients potentiels par tranche de 4 heures, par temps modéré, avant les bonus **[Hypothèse]** (calée par simulation sur l'objectif ci-dessous) ; été équilibré : entre 10 et 18 tranches à demande importante ou exceptionnelle sur les 186 de l'été **[Hypothèse]** ; rendement du presse manuel, formules exactes de la demande et des bonus, dans le respect des ordres de grandeur ci-dessus ; une simulation d'un été complet doit vérifier que le triporteur est atteignable vers la mi-août par un joueur qui gère bien.
+- Population de base : environ 9 clients potentiels par tranche de 4 heures (2,25 par heure, répartis selon l'affluence de l'heure), par temps modéré, au plus fort de la saison, avant les bonus **[Hypothèse]** (calée en V2 par simulation sur les objectifs ci-dessous) ; été équilibré : entre 35 et 60 tranches à demande importante ou exceptionnelle sur les 186 de l'été **[Hypothèse]** ; rendement du presse manuel, formules exactes de la demande et des bonus, dans le respect des ordres de grandeur ci-dessus ; une simulation d'un été complet doit vérifier que le triporteur est atteignable vers la mi-août par un joueur qui gère bien.
+- Calage de la V2 (`node tools/simulate-summer.js`, 200 étés par profil) **[Hypothèse]** : population de base ci-dessus, prix du catalogue inchangés, seuils du magazine inchangés. Profil expert : triporteur au jour médian 47 (mi-août), aucune faillite, bénéfice médian environ 5 200 €, « Le roi de la citronnade normande » un été sur deux environ, tous les défis dans presque tous les étés ; joueur appliqué (suit le conseil de l'oncle Franz) : bénéfice médian environ 2 600 €, « Commerçant prometteur » ou mieux dans près de 9 étés sur 10 ; négligent environ 1 400 € ; dépensier environ 300 €, faillite dans environ 6 % des étés. Jour spécial (banderole +40 %) : en promotion sincère (prix habituel bradé de 30 %), une dizaine d'euros de plus qu'un jour comparable, une quinzaine un jour chaud ; l'expert, qui relève son prix avant la promotion, environ 80 € de plus. Le conseil de l'oncle Franz commande avec une marge de 40 % (glace 50 %), jamais moins que la moitié d'un jour doux.
 - Table de correspondance bulletin → météo réelle, et générateur de météo des 62 jours, borné (été équilibré, § 8).
 - Découpage du code, format de sauvegarde, dessin des sprites et décors, bruitages.
 - Dictionnaire du Scrooble : liste de mots français courants, sous licence libre compatible avec un dépôt public.

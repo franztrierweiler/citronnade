@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createToastQueue, toastText, adviceIntro, primeurAck, ADVICE_LEAD_MS } from '../src/ui/toasts.js';
+import { createToastQueue, toastText, toastLines, notifHtml, adviceIntro, primeurAck, PRIMEUR_ACKS, ADVICE_LEAD_MS,
+  READY_TEXT, READY_FROM, READY_MS, MSG_APP } from '../src/ui/toasts.js';
 
 test('messages : affichés un par un, quelques secondes chacun', () => {
   const q = createToastQueue(4000);
@@ -48,7 +49,8 @@ test('messages : durée propre à un message, has() jusqu\'à la fin de son affi
 
 const fakePhone = () => {
   const log = [];
-  return { log, close() { log.push('close'); }, advice(a, cb, o) { log.push(['advice', a.text[0], o]); } };
+  return { log, close() { log.push('close'); }, advice(a, cb, o) { log.push(['advice', a.text[0], o]); },
+    post(from, lines) { log.push(['post', from, lines[0]]); } };
 };
 
 test('17 h : conseil de Franz en bandeau (téléphone fermé), environ 3 s, puis la soirée', async () => {
@@ -63,12 +65,44 @@ test('17 h : conseil de Franz en bandeau (téléphone fermé), environ 3 s, puis
     }
   };
   await adviceIntro(advice, {phone, toasts:q, until, onApply:() => true});
-  assert.deepEqual(phone.log, ['close', ['advice', 'Demain il fera chaud.', {open:false}], ['toast', 'Oncle Franz', 'Demain il fera chaud.']]);
-  assert.equal(now, ADVICE_LEAD_MS); // la soirée s'ouvre à la fin du bandeau
+  assert.deepEqual(phone.log, ['close', ['post', READY_FROM, READY_TEXT], ['advice', 'Demain il fera chaud.', {open:false}],
+    ['toast', READY_FROM, READY_TEXT], ['toast', 'Oncle Franz', 'Demain il fera chaud.']]);
+  assert.equal(now, READY_MS + ADVICE_LEAD_MS); // la soirée s'ouvre à la fin du bandeau du conseil
   assert.ok(ADVICE_LEAD_MS >= 2500 && ADVICE_LEAD_MS <= 3500);
 });
 
 test('primeur : accusé de réception après une commande validée, rien sans commande', () => {
-  assert.deepEqual(primeurAck(true), {from:'M. Ranvel', lines:['Commande bien reçue, à demain 9 h !']});
+  assert.equal(primeurAck(true).from, 'M. Ranvel');
+  const days = Array.from({length:15}, (_, i) => primeurAck(true, i + 1).lines[0]);
+  assert.equal(new Set(days).size, 15);
+  assert.ok(days.every((l, i) => PRIMEUR_ACKS.includes(l) && l.length <= 40 && (i === 0 || l !== days[i - 1])));
   assert.equal(primeurAck(false), null);
+});
+
+test('message de 17 h : texte exact, en premier dans la file à 17 h', async () => {
+  assert.equal(READY_TEXT, "17h, c'est l'heure de préparer la journée de demain");
+  const q = createToastQueue(4000), phone = fakePhone();
+  const started = [];
+  let now = 0;
+  const until = async (cond) => { for (;;) { const s = q.step(now, false); if (s.started) started.push(s.started); if (cond()) return; now += 100; } };
+  await adviceIntro({text:['Demain, pression en hausse.', 'Il fera chaud.', '4 kg de citrons, 8 kg de glace.'], order:{}},
+    {phone, toasts:q, until, onApply:() => true});
+  assert.equal(started[0].text, READY_TEXT);
+  assert.deepEqual(started[0].lines, [READY_TEXT]);
+  assert.equal(started[1].from, 'Oncle Franz');
+  assert.ok(READY_MS >= 2000 && READY_MS <= 4000);
+});
+
+test('notification : plusieurs lignes, chacune coupée à 48 caractères', () => {
+  assert.deepEqual(toastLines(['Bonjour Camille !', 'Il fera beau.', 'Prends 4 kg.', 'Bises']), ['Bonjour Camille !', 'Il fera beau.', 'Prends 4 kg.']);
+  assert.deepEqual(toastLines('Ligne 1\nLigne 2'), ['Ligne 1', 'Ligne 2']);
+  assert.ok(toastLines(['x'.repeat(80)])[0].length <= 48);
+});
+
+test('notification : messagerie inventée, expéditeur, « maintenant », texte en bulle, échappé', () => {
+  const h = notifHtml({from:'Oncle Franz', lines:['Demain <chaud>', 'Prends 4 kg.']});
+  assert.ok(MSG_APP && !/whatsapp/i.test(MSG_APP));
+  for (const part of [MSG_APP, 'Oncle Franz', 'maintenant', 'Demain &lt;chaud&gt;', 'Prends 4 kg.', 'nt-bubble']) assert.ok(h.includes(part), part);
+  assert.equal((h.match(/class="nt-line"/g) ?? []).length, 2); // deux lignes au moins pour un message de deux lignes
+  assert.ok(notifHtml({from:'Mamie', text:'Voilà 20 € !'}).includes('Voilà 20 € !')); // ancien format {from, text}
 });

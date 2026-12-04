@@ -2,9 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { initialState, ZERO_ORDER, placeOrder, endDay } from '../src/sim/game.js';
 import { simulateDay } from '../src/sim/day.js';
-import { PROFILES, playSummer } from '../src/sim/strategies.js';
+import { decideEvening, playSummer } from '../src/sim/strategies.js';
 import { openDay, repriceDay, closeDay, liveView, planState, slateZoomer, priceStep, slateOpen, adviceRefusal, afterBankruptcy } from '../src/flow.js';
 import { saveGame, loadDay } from '../src/save.js';
+import { resimulate, eveningNews, suggestionContext, suggestionSteps } from '../src/flow.js';
+import { summerEvents } from '../src/sim/events.js';
+import { nextSuggestion } from '../src/sim/suggest.js';
 
 const hot = { slots: [{ temp: 28, rain: false }, { temp: 31, rain: false }, { temp: 27, rain: false }], bulletin: null };
 const day6 = () => ({ ...initialState(5), day: 6, slate: true, weather: Array(62).fill(hot),
@@ -81,7 +84,7 @@ test('parcours rapide : même été que le profil expert de l’outil', () => {
     for (;;) {
       const o = openDay(s);
       s = o.state;
-      if (s.day < 62) s = PROFILES.expert(s);
+      if (s.day < 62) s = decideEvening(s, o.day.result, 'expert').state;
       const c = closeDay(s, o.day.result);
       s = c.state;
       if (s.over) break;
@@ -151,4 +154,95 @@ test('faillite : jour précédent repris, sinon nouvel été annoncé', () => {
   const restart = afterBankruptcy('restart', broke, st);
   assert.equal(restart.state.seed, 5); assert.equal(restart.notice, null);
   assert.equal(loadDay(st, 6), null, 'instantanés effacés pour le nouvel été');
+});
+
+// ---------- B1 : re-simulation cumulée, annonces du soir, suggestions ----------
+
+test('resimulate cumule prix et visites', () => {
+  const { day, state } = openDay(day6());
+  const head = (d, t) => d.result.timeline.filter((e) => e.t < t);
+  const a = resimulate(day, state, 100.5, { price: 1.8 });
+  assert.equal(a.state.price, 1.8);
+  assert.deepEqual(a.day.schedule, [{ t: 101, price: 1.8 }]);
+  assert.deepEqual(head(a.day, 101), head(day, 101));
+  const b = resimulate(a.day, a.state, 200, { visits: [{ t: 230, qty: 3, who: 'morpion' }] });
+  assert.deepEqual(b.day.schedule, a.day.schedule, 'le prix reste');
+  assert.deepEqual(b.day.visits, [{ t: 230, qty: 3, who: 'morpion' }]);
+  assert.deepEqual(head(b.day, 230), head(a.day, 230));
+  const v = b.day.result.timeline.filter((e) => e.type === 'buy' && e.who === 'morpion');
+  assert.equal(v.reduce((s, e) => s + e.qty, 0), 3);
+  assert.ok(v.every((e) => e.price === 1.8), 'la visite paie le prix du moment');
+  // un prix ensuite : les visites restent
+  const c = resimulate(b.day, b.state, 300, { price: 1.5 });
+  assert.deepEqual(c.day.visits, b.day.visits);
+  assert.deepEqual(c.day.schedule, [{ t: 101, price: 1.8 }, { t: 301, price: 1.5 }]);
+  assert.ok(c.day.result.timeline.some((e) => e.who === 'morpion'));
+  // repriceDay garde aussi les visites
+  const d = repriceDay(c.day, c.state, +1, 400);
+  assert.deepEqual(d.day.visits, b.day.visits);
+  assert.equal(d.state.price, 1.6);
+});
+
+test('resimulate : stand fermé cumulé, jamais dans le passé', () => {
+  const { day, state } = openDay(day6());
+  const a = resimulate(day, state, 150, { closed: [{ from: 120, to: 200 }] });
+  const [arrive] = day.closed; // arrivée de Camille, gardée
+  assert.deepEqual(a.day.closed, [arrive, { from: 151, to: 200 }], 'la fermeture commence après la minute');
+  const b = resimulate(a.day, a.state, 300, { closed: [{ from: 310, to: 330 }] });
+  assert.deepEqual(b.day.closed, [arrive, { from: 151, to: 200 }, { from: 310, to: 330 }]);
+  const shut = (e) => (e.t >= 151 && e.t < 200) || (e.t >= 310 && e.t < 330);
+  assert.equal(b.day.result.timeline.filter((e) => e.type === 'buy' && shut(e)).length, 0);
+  assert.deepEqual(b.day.result.timeline.filter((e) => e.t < 151), day.result.timeline.filter((e) => e.t < 151));
+  assert.equal(resimulate(b.day, b.state, 400, { price: b.state.price }).day, b.day, 'prix inchangé : rien');
+});
+
+test('annonce de la veille dans les messages du soir', () => {
+  for (const seed of [1, 2, 3]) {
+    const greve = summerEvents(seed).find((e) => e.id === 'greve').day;
+    const news = eveningNews(seed, greve - 1);
+    assert.ok(news.messages.some((m) => m.from === 'Radio' && /grève/i.test(m.lines.join(' '))));
+    assert.match(news.line, /Grève du train/);
+    assert.ok(news.line.length <= 80);
+    // incident sans annonce : rien la veille
+    const voilier = summerEvents(seed).find((e) => e.id === 'voilier').day;
+    assert.ok(!eveningNews(seed, voilier - 1).line.includes('Voilier'));
+  }
+  assert.deepEqual(eveningNews(1, 62), { messages: [], line: '' });
+});
+
+test('suggestions : contexte du moment, prévision du bulletin du jour', () => {
+  const doux = { pressure: 'stable', wind: 2, clouds: 'cumulus', sea: 'peu agitée' };
+  const { day, state } = openDay({ ...day6(), weather: Array(62).fill({ ...hot, bulletin: doux }) });
+  const ctx = suggestionContext(day, state, 300, null);
+  assert.equal(ctx.minute, 840);     // 14 h, en minutes depuis minuit (comme nextSuggestion)
+  assert.equal(ctx.forecastTemp, 22); // bulletin « doux »
+  assert.equal(ctx.temp, 31);         // tranche de 13 h à 17 h
+  assert.ok(ctx.view.report && ctx.hourAgo.report);
+  assert.ok(Array.isArray(ctx.events));
+  // prix trop haut : la suggestion « trop cher » vient bien en cours de journée (et jamais avant 9 h 30)
+  const dear = openDay({ ...day6(), price: 5 });
+  assert.equal(nextSuggestion(suggestionContext(dear.day, dear.state, 360, null))?.id, 'trop-cher'); // 15 h : assez de clients (peu le matin)
+  assert.equal(nextSuggestion(suggestionContext(dear.day, dear.state, 20, null)), null);
+  assert.equal(nextSuggestion(suggestionContext(dear.day, dear.state, 390, 360)), null, 'une par heure');
+  // changement de prix suggéré : touchers de 10 centimes
+  assert.deepEqual(suggestionSteps(0.3), [1, 1, 1]);
+  assert.deepEqual(suggestionSteps(-0.2), [-1, -1]);
+});
+
+test('ardoise après un morpion un Jour spécial : prix barré et prix bradé', async () => {
+  const { slateNow } = await import('../src/flow.js');
+  const s = { ...initialState(2), price: 1.5 };
+  assert.equal(slateNow(s), '1,50 €');
+  const sp = { ...s, specialDays: [s.day] };
+  assert.equal(slateNow(sp), '~1,50 €~ Jour spécial\n1,05 €');
+});
+
+test('invitation différée tant que le camion express n\'est pas reparti', async () => {
+  const { expressOnRoad } = await import('../src/flow.js');
+  const day = { deliveries: [{ t: 300, order: {} }] };
+  assert.equal(expressOnRoad(day, 250, 20), true, 'en route');
+  assert.equal(expressOnRoad(day, 315, 20), true, 'à quai ou en partance');
+  assert.equal(expressOnRoad(day, 320, 20), false, 'reparti');
+  assert.equal(expressOnRoad({ deliveries: [] }, 250, 20), false);
+  assert.equal(expressOnRoad({}, 250, 20), false);
 });

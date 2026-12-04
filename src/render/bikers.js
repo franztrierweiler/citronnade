@@ -1,0 +1,102 @@
+// N° 268 : les motards. Un groupe de 4 à 6 motards arrive en motos, se gare en rang sur la promenade, demande
+// des bières au stand ; Camille ne vend que de la citronnade ; ils repartent en râlant gentiment.
+// Pur et testé sous Node : générateur propre (ventes et autres animations inchangées) ; anims.js dessine.
+import { createRng } from '../sim/rng.js';
+import { isGreyDay } from '../sim/grey.js';
+
+export const BIKERS_N = 268;
+export const BIKER_BUB = 6;
+// phases (minutes de jeu) : arrivée en moto, on descend, marche jusqu'au stand, dialogue, retour, on remonte, départ
+export const RIDE = 5, MOUNT = 2, WALK = 10, STAGGER = 0.6;
+const FROM_X = 46, TO_X = -48, ROAD_Z = 6.9, PARK_Z = 7.8, PARK_X0 = 3.2, PARK_DX = 2.3;
+const AT_FROM = 270, AT_TO = 420;       // arrivée entre 13 h 30 et 16 h
+const FIRST_DAY = 3;                    // pas pendant les premiers jours
+
+const COUNT = ['', '', '', '', 'Quatre', 'Cinq', 'Six'];
+export const BIKER_TX = {
+  ask:(n) => `Salut ! ${COUNT[n]} bières bien fraîches, s'il te plaît !`,
+  no:'Désolé, je ne vends que de la citronnade !',
+  away:'Pas de bière ? Bon, on va ailleurs…',
+  grumble:['De la citronnade… Et pourquoi pas du lait ?', 'Une digue sans bière, quelle misère !', 'Bon, tant pis… La route nous attend.',
+    'Ah, la jeunesse ! Bonne vente quand même.', 'Même pas une petite bière ? Dommage !'],
+  buy:'Moi, je veux bien une citronnade, tiens !', thanks:'Merci, et bonne route !',
+};
+export const bikerTexts = () => [BIKER_TX.ask(4), BIKER_TX.ask(5), BIKER_TX.ask(6), BIKER_TX.no, BIKER_TX.away, ...BIKER_TX.grumble, BIKER_TX.buy, BIKER_TX.thanks];
+
+// beau jour : sans pluie, pas gris, au moins 24 °C l'après-midi
+export const fineDay = (w) => !!w && !isGreyDay(w) && w.slots.every((s) => !s.rain) && w.slots[1].temp >= 24;
+
+/** Jours des motards : une ou deux fois dans l'été, de beaux jours, à 7 jours d'écart au moins et pas la même semaine. */
+export function bikerDays(seed, weather) {
+  const r = createRng(((seed | 0) * 2654435 + 268) >>> 0);
+  const fine = [];
+  for (let d = FIRST_DAY; d <= weather.length; d++) if (fineDay(weather[d - 1])) fine.push(d);
+  if (!fine.length) return [];
+  const first = fine[Math.floor(r() * fine.length)], week = (d) => Math.floor((d - 1) / 7);
+  const days = [first];
+  if (r() < 0.6) {
+    const far = fine.filter((d) => Math.abs(d - first) >= 7 && week(d) !== week(first));
+    if (far.length) days.push(far[Math.floor(r() * far.length)]);
+  }
+  return days.sort((a, b) => a - b);
+}
+
+/** Animation du jour, ou null : {n, kind:'bikers', t, dur, count, buyer, steps, look:[{jacket, helmet, moto}]}. */
+export function planBikers(day, state) {
+  if (!bikerDays(state.seed, state.weather).includes(day)) return null;
+  const r = createRng(((state.seed | 0) * 4241 + day * 61 + 17) >>> 0);
+  const count = 4 + Math.floor(r() * 3), buyer = r() < 0.5;
+  const steps = [{who:0, text:BIKER_TX.ask(count)}, {who:'c', text:BIKER_TX.no}, {who:1, text:BIKER_TX.away},
+    {who:2, text:BIKER_TX.grumble[Math.floor(r() * BIKER_TX.grumble.length)]}];
+  if (buyer) steps.push({who:count - 1, text:BIKER_TX.buy}, {who:'c', text:BIKER_TX.thanks});
+  const JACKETS = ['#2a2a2a', '#5a3a24', '#1f2a44', '#3d3d3d', '#6b2a20', '#2b3b2b'];
+  const HELMETS = ['#c0392b', '#f2f2f2', '#1a1a1a', '#e2a72e', '#2a6fb5', '#2e9d5a'];
+  const MOTOS = ['#c0392b', '#1a1a1a', '#2a6fb5', '#e2a72e', '#7a7f86', '#2e7d4f'];
+  const pickC = (a) => a[Math.floor(r() * a.length)];
+  const look = Array.from({length:count}, () => ({jacket:pickC(JACKETS), helmet:pickC(HELMETS), moto:pickC(MOTOS)}));
+  const t = AT_FROM + Math.floor(r() * (AT_TO - AT_FROM));
+  const talk = steps.length * BIKER_BUB;
+  return {n:BIKERS_N, kind:'bikers', t, dur:2 * (RIDE + STAGGER * (count - 1) + MOUNT + WALK) + talk, count, buyer, steps, look};
+}
+
+const lerp = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k));
+const parkOf = (i) => [PARK_X0 + i * PARK_DX, PARK_Z];
+// place de chacun devant le stand : le meneur au bout de la table, les autres en petit groupe derrière la file
+const standOf = (i) => (i === 0 ? [0.7, 4.3] : [0.2 + ((i - 1) % 3) * 1.25, 5.1 + Math.floor((i - 1) / 3) * 0.75]);
+
+/**
+ * Pose à la minute m depuis le début : {motos:[{x, z, ridden, flip, roll}], riders:[{x, z, walk, cup}], say:{who, text}|null, sound:'in'|'out'|null}.
+ * Un motard est à cheval sur sa moto (ridden) ou à pied (riders).
+ */
+export function bikerPose(it, m) {
+  const n = it.count, rideIn = RIDE + STAGGER * (n - 1), talk = it.steps.length * BIKER_BUB;
+  const tWalk = rideIn + MOUNT, tTalk = tWalk + WALK, tBack = tTalk + talk, tMount = tBack + WALK, tOut = tMount + MOUNT;
+  const motos = [], riders = [];
+  let say = null;
+  for (let i = 0; i < n; i++) {
+    const [px, pz] = parkOf(i), [sx, sz] = standOf(i);
+    if (m < rideIn) { // arrivée en file, de la droite, puis on se range
+      const k = (m - STAGGER * i) / RIDE;
+      if (k < 0) continue;
+      const x = lerp(FROM_X, px, k), z = k < 0.8 ? ROAD_Z : lerp(ROAD_Z, pz, (k - 0.8) / 0.2);
+      motos.push({i, x, z, ridden:k < 1, flip:true, roll:m * 7});
+    } else if (m >= tOut) { // départ vers la gauche, l'un après l'autre
+      const k = (m - tOut - STAGGER * i) / RIDE;
+      const x = k <= 0 ? px : lerp(px, TO_X, k), z = k < 0.2 ? lerp(pz, ROAD_Z, k / 0.2) : ROAD_Z;
+      motos.push({i, x, z, ridden:true, flip:true, roll:m * 7});
+    } else {
+      const ridden = m < tWalk || m >= tMount;
+      motos.push({i, x:px, z:pz, ridden, flip:true, roll:0});
+      if (ridden) continue;
+      let q, walk = true;
+      if (m < tTalk) q = [lerp(px, sx, (m - tWalk) / WALK), lerp(pz - 0.6, sz, (m - tWalk) / WALK)];
+      else if (m < tBack) { q = [sx, sz]; walk = false; }
+      else q = [lerp(sx, px, (m - tBack) / WALK), lerp(sz, pz - 0.6, (m - tBack) / WALK)];
+      const bought = it.buyer && i === n - 1 && m >= tTalk + (it.steps.length - 1) * BIKER_BUB;
+      riders.push({i, x:q[0], z:q[1], walk, cup:bought});
+    }
+  }
+  if (m >= tTalk && m < tBack) { const st = it.steps[Math.floor((m - tTalk) / BIKER_BUB)]; if (st) say = st; }
+  const sound = m < 1.5 ? 'in' : m >= tOut && m < tOut + 1.5 ? 'out' : null;
+  return {motos, riders, say, sound};
+}

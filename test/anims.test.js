@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ANIM_NUMBERS, AMBIENT, allTexts, bubbleLines, BUBBLE_MAX, ranvelLines, RANVEL_PLAIN, orderKind, planDay, priceText } from '../src/render/anims.js';
+import { ANIM_NUMBERS, AMBIENT, allTexts, bubbleLines, BUBBLE_MAX, ranvelLines, RANVEL_PLAIN, orderKind, planDay, priceText, slateText } from '../src/render/anims.js';
+import { summerEvents, eventsOn } from '../src/sim/events.js';
 import { initialState } from '../src/sim/game.js';
 import { simulateDay } from '../src/sim/day.js';
 import { createRng } from '../src/sim/rng.js';
@@ -35,8 +36,11 @@ test('M. Ranvel : jour 1, puis une réplique différente chaque jour pendant 62 
   infos[6].rain = true; infos[7].rain = true; infos[9].hot = true; infos[11].hot = true;
   const lines = ranvelLines(42, infos);
   assert.equal(lines.length, 62);
-  assert.equal(lines[0].say[0], 'Ah, c\'est toi Camille qui as lancé ton commerce !');
-  assert.equal(lines[0].say[1], 'Commande avant 18 h, je livre à 9 h !');
+  assert.ok(lines[0].say.includes('Ah, c\'est toi Camille qui as lancé ton commerce !'));
+  assert.ok(lines[0].say.includes('Commande avant 18 h, je livre à 9 h !'));
+  // jour 1 : dialogue de 5 à 7 bulles, dont 1 ou 2 réponses de Camille
+  const st = lines[0].steps, cam = st.filter((x) => x.who === 'c').length;
+  assert.ok(st.length >= 5 && st.length <= 7 && cam >= 1 && cam <= 2);
   assert.equal(lines[4].say[0], 'Désolé pour le retard, mon camion a fait des siennes !');
   assert.match(lines[20].say[0], /^Encore en retard/);
   assert.match(lines[6].say[0], /^Avec cette pluie/);
@@ -100,6 +104,7 @@ function runSummer(days, seed = 3) {
     const stock = day === 6 ? {lemons:[{kg:0.3, day:6}], sugarKg:1, iceKg:2, cups:60, luxe:0} : {...bigStock, lemons:[{kg:40, day}]}; // jour 6 : rupture
     const state = {...base, day, price, stock, history, reputation:80, slate:day > 1,
       prepareTarget:day === 2 ? 0 : 10,                                // jour 2 : pressage à la demande, la file s'allonge
+      ads:day === 2 ? [{type:'avion', day:2, eff:1}, {type:'voiture', day:2, eff:1}] : [], // jour 2 : foule de l'après-midi
       order:{lemonsKg:day === 6 ? 0 : 2, sugarKg:1, iceKg:day % 2 ? 5 : 0, cups100:1}};
     const {timeline, report} = simulateDay(state, {deliveryMinute:day === 5 ? 90 : 0});
     const r = planDay(day, state, prev, timeline, ctx);
@@ -116,16 +121,23 @@ test('10 jours simulés : chaque animation apparaît au moins une fois', () => {
   assert.deepEqual(missing, []);
 });
 
-test('jour 1 : arrivée en skate, M. Ranvel, policier vers 10 h, maire vers 14 h avec l\'ardoise', () => {
+test('jour 1 : arrivée en skate, M. Ranvel à pied, policier vers 10 h, maire vers 14 h avec l\'ardoise', () => {
   const [d1] = runSummer(1);
   const j1 = d1.items.filter((i) => i.n === 256);
-  assert.ok(j1.some((i) => i.kind === 'skate' && i.t === 0));
-  assert.ok(j1.some((i) => i.kind === 'police' && i.t === 60));
+  const arrive = d1.items.find((i) => i.n === 273); // arrivée du matin (skate.js)
+  assert.ok(arrive.kind === 'skate' && arrive.t === 0);
+  const police = j1.find((i) => i.kind === 'police');
+  assert.ok(police.t >= 60 && police.t <= 90, `${police.t}`); // après M. Ranvel, venu à l'ouverture
   assert.ok(j1.some((i) => i.kind === 'maire' && i.t === 300 && i.zoom));
-  const ranvel = d1.items.find((i) => i.n === 72);
-  assert.equal(ranvel.say[1], 'Commande avant 18 h, je livre à 9 h !');
-  assert.ok(ranvel.ice, 'M. Ranvel offre 3 kg de glace');
-  assert.ok(ranvel.t >= j1.find((i) => i.kind === 'skate').t + 8);
+  // M. Ranvel vient à pied se présenter : pas de camion, pas de cagettes, pas de glace (n° 109)
+  const ranvel = d1.items.filter((i) => i.n === 72);
+  assert.equal(ranvel.length, 1);
+  assert.equal(ranvel[0].kind, 'ranvel');
+  assert.ok(ranvel[0].steps.some((st) => st.text === 'Commande avant 18 h, je livre à 9 h !'));
+  assert.ok(!ranvel[0].crates && !ranvel[0].stay, 'sans camion ni cagettes');
+  assert.ok(!d1.items.some((i) => i.n === 109));
+  assert.ok(ranvel[0].t >= arrive.t + 10);
+  assert.ok(ranvel[0].t + ranvel[0].dur <= police.t, 'un visiteur à la fois');
   // les clients du jour 1 demandent le prix avant l'ardoise
   assert.ok(j1.some((i) => i.kind === 'ask' && i.t < 300));
   assert.ok(j1.filter((i) => i.kind === 'ask').every((i) => i.t < 300));
@@ -216,4 +228,131 @@ test('plans rapprochés : minute de déclenchement connue (maire, n° 110)', () 
   const maire = d1.items.find((i) => i.kind === 'maire');
   assert.ok(maire.zoomAt > maire.t && maire.zoomAt < maire.t + maire.dur);
   for (const d of runSummer(6)) for (const i of d.items.filter((x) => x.n === 110)) assert.equal(i.zoomAt, i.t);
+});
+
+// ---------- B1 : Jour spécial, affiche de l'événement, livraison de dépannage, coupure ----------
+
+test('ardoise du Jour spécial : textes de la veille et du jour, 2 lignes au plus', () => {
+  const plainText = (s) => s.replace(/~/g, '');
+  const eve = slateText(1.5, 'eve'), day = slateText(1.5, 'special'), normal = slateText(1.5);
+  assert.equal(normal, '1,50 €');
+  assert.equal(plainText(eve).replace('\n', ' '), 'Demain : Jour spécial, −30 % !');
+  assert.match(day, /~1,50 €~/);          // prix barré
+  assert.match(day, /1,05 €$/);           // prix bradé, en gros
+  for (const s of [eve, day]) {
+    const lines = s.split('\n');
+    assert.ok(lines.length <= 2, s);
+    for (const l of lines) assert.ok(plainText(l).length <= BUBBLE_MAX, l);
+  }
+});
+
+const daySetup = (seed, day, extra = {}) => {
+  const {base} = summer10();
+  return {...base, seed, day, price:2, history:[], slate:true, reputation:60,
+    stock:{lemons:[{kg:20, day}], sugarKg:5, iceKg:5, cups:300, luxe:0}, order:{lemonsKg:3, sugarKg:1, iceKg:4, cups100:1}, ...extra};
+};
+
+test('Jour spécial : ardoise réécrite le matin, banderole sur le stand', () => {
+  const ctx = {rand:createRng(1), last:new Map(), slateText:null};
+  planDay(9, daySetup(7, 9), null, [], ctx);
+  const st = daySetup(7, 10, {specialDays:[10]});
+  const items = planDay(10, st, null, simulateDay(st, {deliveryMinute:0}).timeline, ctx).items;
+  const z = items.find((i) => i.n === 110);
+  assert.equal(z.text, slateText(2, 'special'));
+  assert.ok(items.some((i) => i.kind === 'banner' && i.t === 0 && i.dur >= 720));
+  // jour ordinaire : pas de banderole
+  assert.ok(!planDay(11, daySetup(7, 11), null, [], ctx).items.some((i) => i.kind === 'banner'));
+});
+
+test('affiche de l\'événement du jour sur un réverbère', () => {
+  for (const seed of [1, 2, 3]) {
+    const ev = summerEvents(seed);
+    const greve = ev.find((e) => e.id === 'greve').day;
+    const ctx = {rand:createRng(1), last:new Map(), slateText:null};
+    const poster = planDay(greve, daySetup(seed, greve), null, [], ctx).items.find((i) => i.kind === 'poster');
+    assert.equal(poster.text, 'Grève du train');
+    assert.ok(poster.t === 0 && poster.dur >= 720);
+    // incident sans annonce, hausse des citrons (affaire du primeur) : pas d'affiche
+    for (const id of ['voilier', 'hausse']) {
+      const d = ev.find((e) => e.id === id).day;
+      const items = planDay(d, daySetup(seed, d), null, [], {rand:createRng(1), last:new Map(), slateText:null}).items;
+      assert.ok(!items.some((i) => i.kind === 'poster' && eventsOn(seed, d).every((e) => e.label !== i.text)), id);
+      assert.ok(!items.some((i) => i.kind === 'poster' && i.text === ev.find((e) => e.id === id).label), id);
+    }
+  }
+});
+
+test('livraison de dépannage : la camionnette du grossiste et son livreur', () => {
+  for (const seed of [1, 2, 3]) {
+    const d = summerEvents(seed).find((e) => e.id === 'primeur').day;
+    const ctx = {rand:createRng(1), last:new Map(), slateText:null};
+    const st = daySetup(seed, d);
+    const r72 = planDay(d, st, null, simulateDay(st, {deliveryMinute:45}).timeline, ctx).items.find((i) => i.n === 72);
+    assert.equal(r72.by, 'grossiste');
+    assert.deepEqual(r72.say, ['Je remplace le primeur aujourd\'hui !']);
+    assert.equal(r72.t, 45);
+    // le lendemain, M. Ranvel revient, sans réplique de retard
+    const st2 = daySetup(seed, d + 1, {history:Array.from({length:d}, (_, i) => ({day:i + 1, deliveryMinute:i + 1 === d ? 45 : 0}))});
+    const next = planDay(d + 1, st2, null, simulateDay(st2, {deliveryMinute:0}).timeline, ctx).items.find((i) => i.n === 72);
+    assert.notEqual(next.by, 'grossiste');
+    assert.doesNotMatch(next.say[0], /retard/);
+  }
+});
+
+test('coupure d\'électricité : Camille prévient, espèces seulement (avec le TPE)', () => {
+  const seed = 2, e = summerEvents(seed).find((x) => x.id === 'coupure');
+  const ctx = {rand:createRng(1), last:new Map(), slateText:null};
+  const withTpe = daySetup(seed, e.day, {equipment:{stand:1, press:'main', caisse:false, tpe:true, phone:false}});
+  const it = planDay(e.day, withTpe, null, [], ctx).items.find((i) => i.n === 243);
+  assert.equal(it.t, e.cut.from);
+  assert.ok(allTexts().includes(it.text));
+  assert.ok(!planDay(e.day, daySetup(seed, e.day), null, [], ctx).items.some((i) => i.n === 243), 'sans TPE, rien à dire');
+});
+
+// ---------- jours gris (n° 258 à 266) ----------
+const greyCtx = () => ({rand:createRng(5), last:new Map(), slateText:null});
+function greyDay(slots, extra = {}) {
+  const {base, bigStock} = summer10();
+  const state = {...base, day:12, price:1.5, history:[], slate:true, stock:{...bigStock, lemons:[{kg:40, day:12}]}, order:{lemonsKg:2, sugarKg:1, iceKg:0, cups100:1}};
+  state.weather = state.weather.map((w, i) => (i === 11 ? {...w, slots} : w));
+  const {timeline} = simulateDay(state, {deliveryMinute:0, ...extra});
+  return {state, timeline};
+}
+
+test('jour de pluie : flaques et enfant (258), comptes de Camille (263), voisins derrière leurs fenêtres (259 à 262)', () => {
+  const {state, timeline} = greyDay([rainy, rainy, rainy]);
+  const items = planDay(12, state, null, timeline, greyCtx()).items;
+  assert.ok(items.some((i) => i.n === 258));
+  assert.ok(items.some((i) => i.n === 263));
+  const v = items.filter((i) => i.kind === 'vignette');
+  assert.ok(v.length >= 1 && v.every((i) => [260, 261, 262].includes(i.n)));
+  for (let k = 1; k < v.length; k++) assert.ok(v[k].t >= v[k - 1].t + v[k - 1].dur, 'une fenêtre à la fois');
+});
+
+test('jour froid sans pluie : voisins aux fenêtres, ni flaques ni comptes sous la pluie', () => {
+  const {state, timeline} = greyDay([sunny(15), sunny(16), sunny(15)]);
+  const items = planDay(12, state, null, timeline, greyCtx()).items;
+  assert.ok(items.some((i) => i.kind === 'vignette'));
+  assert.ok(!items.some((i) => i.n === 258 || i.n === 263));
+});
+
+test('beau jour : aucune animation de jour gris', () => {
+  const {state, timeline} = greyDay([sunny(24), sunny(27), sunny(25)]);
+  const items = planDay(12, state, null, timeline, greyCtx()).items;
+  assert.ok(!items.some((i) => i.n >= 258 && i.n <= 266));
+});
+
+test('stand fermé : les passants repartent avec une bulle', () => {
+  const {state, timeline} = greyDay([sunny(24), sunny(27), sunny(25)], {closed:[{from:60, to:400}]});
+  const r = planDay(12, state, null, timeline, greyCtx());
+  const away = r.timeline.filter((e) => e.type === 'leave' && e.reason === 'away');
+  assert.ok(away.length > 0);
+  assert.ok(away.every((e) => typeof e.say === 'string' && e.say.length > 0));
+});
+
+test('visites des voisins (clients fidèles, famille du morpion) : bulle de la famille', () => {
+  const {state, timeline} = greyDay([sunny(24), sunny(27), sunny(25)], {visits:[{t:300, qty:4, who:'scrooble'}, {t:200, qty:3, who:'morpion'}]});
+  const items = planDay(12, state, null, timeline, greyCtx()).items.filter((i) => i.kind === 'who');
+  assert.deepEqual(items.map((i) => i.who).sort(), ['morpion', 'scrooble']);
+  for (const i of items) for (const l of bubbleLines(i.text)) assert.ok(l.length <= BUBBLE_MAX, i.text);
 });

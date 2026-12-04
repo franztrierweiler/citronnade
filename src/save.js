@@ -1,6 +1,7 @@
 // Sauvegarde localStorage, instantanés par jour, records, export et import de partie.
 import { DAYS } from './sim/calendar.js';
 import { initialState } from './sim/game.js';
+import { demandClass } from './sim/weather.js';
 
 export const SAVE_KEY = 'citronnade.v2';
 const RECORD_KEY = 'citronnade.v2.record';
@@ -57,15 +58,39 @@ export function validGame(s) {
     && nums(s.stock, ['sugarKg', 'iceKg', 'cups', 'luxe']) && list(s.stock.lemons, l => nums(l, ['kg', 'day']))
     && obj(s.equipment) && num(s.equipment.stand) && typeof s.equipment.press === 'string'
     && ['caisse', 'tpe', 'phone'].every(k => typeof s.equipment[k] === 'boolean')
-    && (s.over === null || typeof s.over === 'string');
+    && (s.over === null || typeof s.over === 'string')
+    && list(s.specialDays, Number.isInteger) && list(s.loyal, obj) && list(s.invites, obj);
 }
 
-/** Partie sauvegardée, ou null si absente, illisible ou de forme invalide. */
+/**
+ * Reprise d'une partie V1.2 : ajoute les champs de la V2 qui manquent (Jour spécial, clients fidèles, invitations),
+ * et, dans l'historique, le drapeau du Jour spécial et la météo de la tranche 1 (lue dans s.weather).
+ * Ne modifie pas s ; rend s tel quel s'il n'a pas la forme d'une partie.
+ */
+export function migrate(s) {
+  if (!obj(s)) return s;
+  const out = { ...s };
+  for (const k of ['specialDays', 'loyal', 'invites']) if (out[k] === undefined) out[k] = [];
+  if (Array.isArray(s.history) && Array.isArray(s.weather)) {
+    out.history = s.history.map((r) => {
+      if (!obj(r) || (r.special !== undefined && r.middle !== undefined)) return r;
+      const slot = s.weather[r.day - 1]?.slots?.[1];
+      return {
+        ...r,
+        special: r.special ?? false,
+        ...(r.middle === undefined && obj(slot) && num(slot.temp) ? { middle: { temp: slot.temp, demandClass: demandClass(slot) } } : {}),
+      };
+    });
+  }
+  return out;
+}
+
+/** Partie sauvegardée (reprise si elle date de la V1.2), ou null si absente, illisible ou de forme invalide. */
 export function loadGame(storage) {
-  const s = read(storage, SAVE_KEY);
+  const s = migrate(read(storage, SAVE_KEY));
   return validGame(s) ? s : null;
 }
-export const loadDay = (storage, day) => read(storage, dayKey(day));
+export const loadDay = (storage, day) => migrate(read(storage, dayKey(day)));
 export const loadRecord = storage => read(storage, RECORD_KEY);
 
 /** Jour de repli après une faillite : instantané valide de la même partie, au moins 3 jours plus tôt ; null sinon. */
@@ -91,7 +116,7 @@ export const exportGame = state => JSON.stringify(state);
 
 export function importGame(text) {
   let s;
-  try { s = JSON.parse(text); } catch { s = null; }
+  try { s = migrate(JSON.parse(text)); } catch { s = null; }
   if (!validGame(s)) throw new Error('Fichier de partie invalide');
   return s;
 }
