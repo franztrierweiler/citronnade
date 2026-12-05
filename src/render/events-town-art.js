@@ -2,6 +2,7 @@
 // Les globaux des moteurs (P, ell, rrect, poly, PX) ne sont lus qu'à l'appel : le module se charge sous Node.
 // Aucune vraie marque : voitures anciennes sans logo, camionnette du cirque inventé, magazine inventé.
 import { drawCamille, drawCamilleRide } from './camille.js';
+import { dropShadow, vgrad, roundRect, label as labelText } from './sign-art.js';
 
 const S = 0.04; // mètres par pixel (comme anims-art.js)
 const spr = (pos, px, draw, h, bias) => ({pos, px, h:h || px * S, draw, bias});
@@ -143,7 +144,9 @@ const clubFlag = (pos) => spr(pos, 84, (g) => {
 const barrier = (pos) => spr(pos, 26, (g) => {
   for (const x of [-22, 20]) { P(g, x, -22, 2, 22, '#d8dce0'); P(g, x - 3, -1.5, 8, 1.5, '#5a5f66'); }
   for (let k = 0; k < 6; k++) P(g, -22 + k * 7.3, -22, 7.3, 6, k % 2 ? '#ffffff' : '#d8312f');
-  rrect(g, -9, -15, 18, 7, 1, '#f2c230'); g.save(); g.fillStyle = '#1a1a1a'; g.font = '800 4px "Segoe UI", Arial, sans-serif'; g.textAlign = 'center'; g.fillText('TOURNAGE', 0, -10.4); g.restore();
+  g.save(); dropShadow(g, -10, -15.5, 20, 7.6, 1, 0.4, 0.2); g.fillStyle = '#1a1a1a'; roundRect(g, -10, -15.5, 20, 7.6, 1); g.fill();
+  g.fillStyle = '#f2c230'; roundRect(g, -9.4, -14.9, 18.8, 6.4, 0.7); g.fill();
+  labelText(g, 'TOURNAGE', 0, -10.1, {size:4.2, weight:800, color:'#1a1a1a', maxW:16.4}); g.restore();
 }, 1.05, 0.2);
 const filmCamera = (pos) => spr(pos, 46, (g) => {
   P(g, -0.5, -30, 1, 30, '#2a2a2a'); poly(g, [[0, -28], [-9, 0], [-7.5, 0], [0, -24]], '#2a2a2a'); poly(g, [[0, -28], [9, 0], [7.5, 0], [0, -24]], '#2a2a2a');
@@ -173,7 +176,9 @@ function stall(pos, i) {
       else if (goods === 2) { ell(g, x + 2.5, -22.5, 2.6, 2.6, c); ell(g, x + 2.5, -26.5, 1.8, 1.8, c); } // peluches
       else { P(g, x, -23, 6, 3, c); P(g, x + 1, -25, 4, 2, '#e8e8e8'); }                       // disques, vaisselle
     }
-    rrect(g, 8, -33, 14, 6, 1, '#ffffff'); g.save(); g.fillStyle = '#1a1a1a'; g.font = '800 4px "Segoe UI", Arial, sans-serif'; g.textAlign = 'center'; g.fillText('1 €', 15, -28.8); g.restore();
+    g.save(); g.strokeStyle = '#6b5a3a'; g.lineWidth = 0.3; g.beginPath(); g.moveTo(11, -33); g.lineTo(15, -36); g.lineTo(19, -33); g.stroke(); // ficelle
+    dropShadow(g, 8, -33, 14, 6.4, 0.8, 0.4, 0.2); g.fillStyle = vgrad(g, -33, -26.6, '#ffffff', '#efe8d8'); roundRect(g, 8, -33, 14, 6.4, 0.8); g.fill();
+    labelText(g, '1 €', 15, -28.4, {size:4.4, weight:800, color:'#c0262a', maxW:12}); g.restore();
   }, 1.36, 0.2);
 }
 // scène du concert : charpente montée peu à peu (k de 0 à 1), puis lumières le soir

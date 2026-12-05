@@ -13,6 +13,7 @@ import { summerEvents } from '../sim/events.js';
 import { truthOf } from '../sim/weather.js';
 import { createRng } from '../sim/rng.js';
 import { frameFlight } from './drone-view.js';
+import { dropShadow, vgrad, roundRect, waves, label as labelText } from './sign-art.js';
 
 // ---------- modèle de la marée ----------
 export const TIDE_PERIOD = 745;      // minutes : 12 h 25
@@ -306,22 +307,31 @@ const vspr = (pos, h, px, draw, bias) => ({pos, h, px, draw, bias});
 const circ = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
 const ellipse = (g, x, y, rx, ry, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); };
 const rect = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-const hhmm = (m) => { const h = Math.floor(9 + m / 60 + 24) % 24, mm = Math.round(((m % 60) + 60) % 60); return `${h} h ${String(mm).padStart(2, '0')}`; };
+const hhmm = (m) => { const t = Math.round(m), h = (9 + Math.floor(t / 60) + 48) % 24, mm = ((t % 60) + 60) % 60; return `${h}h${String(mm).padStart(2, '0')}`; };
 
-/** Panneau des horaires de marée (n° 235) : basse et pleine mer du jour, coefficient ; GRANDE MARÉE le grand jour. */
+/** Panneau des horaires de marée (n° 235) : basse et pleine mer du jour, coefficient ; GRANDE MARÉE le grand jour.
+ *  Plaque émaillée blanche à bord bleu sur un poteau (0,9 × 1 m, haut à 1,55 m) ; 1 unité = 2,5 cm. */
 function boardSprite(it) {
   const lo = it.low.filter((m) => m >= -180 && m < 900).slice(0, 2), hi = it.high.filter((m) => m >= -180 && m < 900).slice(0, 2);
   return vspr(BOARD_POS, 1.55, 62, (g) => {
-    rect(g, -1, -26, 2, 26, '#7a7f86');
-    g.fillStyle = '#1f3a6e'; g.beginPath(); g.roundRect(-17, -62, 34, 38, 2); g.fill();
-    rect(g, -15.5, -60.5, 31, 35, '#f4f2ec');
-    g.fillStyle = '#1f3a6e'; g.font = '700 5px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('MARÉES', 0, -56.5);
-    g.font = '4px sans-serif'; g.fillStyle = '#26303a';
-    g.fillText('Basse mer ' + lo.map(hhmm).join(' · '), 0, -50);
-    g.fillText('Pleine mer ' + hi.map(hhmm).join(' · '), 0, -44);
-    g.font = '700 4.4px sans-serif'; g.fillText('Coefficient ' + it.coef, 0, -37.5);
-    if (it.big) { rect(g, -15.5, -33, 31, 7, '#d8312f'); g.fillStyle = '#ffffff'; g.font = '700 4.2px sans-serif'; g.fillText('GRANDE MARÉE', 0, -29.4); }
+    g.save();
+    g.fillStyle = vgrad(g, -26, 0, '#8a9098', '#6a7078'); g.fillRect(-1.1, -26, 2.2, 26);  // poteau
+    dropShadow(g, -18, -62, 36, 40, 2.2, 0.9, 0.2);
+    g.fillStyle = '#1f4f8f'; roundRect(g, -18, -62, 36, 40, 2.2); g.fill();          // bord bleu
+    g.fillStyle = vgrad(g, -53, -23, '#ffffff', '#eceae2'); roundRect(g, -16.6, -53, 33.2, 29.6, 1); g.fill();
+    labelText(g, 'MARÉES', 0, -55.6, {size:6, weight:800, color:'#ffffff', maxW:30});
+    waves(g, -16.6, -27.6, 33.2, 4.2, '#2f7fc1', '#9ccfee');
+    const row = (y, up, name, times) => {                                            // flèche, nom, heures
+      g.fillStyle = up ? '#2f7fc1' : '#7a8a98'; g.beginPath();
+      if (up) { g.moveTo(-13.6, y - 1.6); g.lineTo(-11.2, y - 5.4); g.lineTo(-8.8, y - 1.6); } else { g.moveTo(-13.6, y - 5.4); g.lineTo(-11.2, y - 1.6); g.lineTo(-8.8, y - 5.4); }
+      g.closePath(); g.fill();
+      labelText(g, name, -7.4, y - 4.6, {size:3.2, weight:600, color:'#5a6672', maxW:22, align:'left'});
+      labelText(g, times.map(hhmm).join(' · ') || '–', -7.4, y, {size:4.6, weight:800, color:'#1f2a44', maxW:22.6, align:'left'});
+    };
+    row(-43.4, false, 'Basse mer', lo); row(-35.2, true, 'Pleine mer', hi);
+    if (it.big) { g.fillStyle = '#d8312f'; g.fillRect(-16.6, -32.2, 33.2, 5.6); labelText(g, 'GRANDE MARÉE', 0, -28.1, {size:4.2, weight:800, color:'#ffffff', maxW:30}); }
+    else labelText(g, 'Coefficient ' + it.coef, 0, -28.6, {size:3.6, weight:700, color:'#1f4f8f', maxW:30});
+    g.restore();
   }, 0.3);
 }
 // filets fixes : rangée de piquets et filet tendu (8 m)

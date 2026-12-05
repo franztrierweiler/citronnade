@@ -544,13 +544,10 @@ export function drawCatalog(it, m, api) {
 
 // ---------- repères de Villers : décor fixe ----------
 const col = {white:'#f4f2ec', brass:'#c9a227', blue:'#2a4a7a', red:'#c0392b', stone:'#d8cfb8', slate:'#3a4250', wood:'#8a6a4a', glass:'#4a6a88'};
-/** Maillages fixes : panneau d'entrée de ville, ligne du méridien de Greenwich, kiosque à musique, Paléospace. */
+/** Maillages fixes : ligne du méridien de Greenwich, kiosque à musique, Paléospace (panneau d'entrée de ville : town-sign.js). */
 export function catalogDecor(T) {
-  const out = [], [sx, sz] = SIGN_AT;
-  // panneau « Villers-sur-Mer » : deux poteaux, plaque blanche bordée de rouge
-  out.push(T.box([sx - 0.7, 0, sz], [sx - 0.62, 1.7, sz + 0.08], '#666a70'), T.box([sx + 0.62, 0, sz], [sx + 0.7, 1.7, sz + 0.08], '#666a70'));
-  out.push(T.box([sx - 0.9, 1.0, sz - 0.02], [sx + 0.9, 1.75, sz + 0.06], col.red), T.box([sx - 0.82, 1.07, sz - 0.05], [sx + 0.82, 1.68, sz + 0.04], col.white));
-  out.push(T.box([sx - 0.6, 1.3, sz - 0.07], [sx + 0.6, 1.4, sz - 0.05], col.blue), T.box([sx - 0.4, 1.45, sz - 0.07], [sx + 0.4, 1.52, sz - 0.05], col.blue));
+  const out = [];
+  // panneau « Villers-sur-Mer » en SIGN_AT : sprite de town-sign.js (vrai texte)
   // méridien de Greenwich : bande en laiton en travers de la promenade, stèle, bornes
   out.push(T.box([MERIDIAN_X - 0.1, 0, -2], [MERIDIAN_X + 0.1, 0.035, 10], col.brass));
   out.push(T.box([MERIDIAN_X - 0.45, 0, 9.0], [MERIDIAN_X + 0.45, 1.1, 9.5], col.stone), T.box([MERIDIAN_X - 0.4, 1.1, 9.05], [MERIDIAN_X + 0.4, 1.2, 9.45], '#b8ad94'), T.box([MERIDIAN_X - 0.05, 1.2, 9.05], [MERIDIAN_X + 0.05, 1.6, 9.45], col.brass));
