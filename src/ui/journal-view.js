@@ -7,7 +7,7 @@ import { readTime } from '../lecture.js';
 import { journalOf, FIRST_DAY } from './journal.js';
 import { giveMinute } from '../render/newspaper.js';
 
-export const UNE_MS = readTime(10000);
+export const UNE_MS = 10000; // la une reste 10 s (demande de l’oncle), sans facteur de lecture
 const FALLBACK = 45; // pas de visite ce matin (partie d'un jour gris) : journal déposé vers 9 h 45
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
