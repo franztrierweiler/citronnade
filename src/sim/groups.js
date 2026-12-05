@@ -23,6 +23,7 @@ export const GROUP_CROWD = 1; // passants en moins par verre de groupe dans l'he
 export const GROUP_GAP = 80;   // minutes au moins entre deux commandes de groupe (une visite au stand à la fois)
 export const CAT_MAX = 1;      // visites vendeuses du catalogue des clients par jour, au plus (2 : expert « roi » 73 % au lieu de 60 %)
 export const LIFE_MAX = 1;     // clients du catalogue des passants (familles, enfants) par jour, au plus
+export const NEWS_CLEAR = 135;  // à partir du jour 5 : visites libres (catalogues) pas avant 11 h 15 : camion du matin puis marchand de journaux d'abord
 export const EXPRESS_CLEAR = 75; // minutes autour de l'arrivée d'un camion express sans visite de groupe (devant du stand)
 export const FIRST_DAY = 2;    // jamais le jour 1 (le maire, le policier, M. Ranvel à pied)
 
@@ -173,14 +174,14 @@ function computePlan(state, deliveryMinute) {
   const blocked = [[deliveryMinute - 30, deliveryMinute + 60]]; // camion de M. Ranvel au stand
   if (inv) blocked.push([inv.at - 30, inv.at + 2 * 6 + (MINI_MINUTES[inv.game] ?? 120) + 30]);
   const out = [];
-  const free = (t, wet = false) => (wet || !slots[slotOf(t)]?.rain) && t + 30 < close && !blocked.some(([a, b]) => t > a - 20 && t < b + 20)
+  const free = (t, wet = false, fixed = false) => (fixed || day < 5 || t >= NEWS_CLEAR) && (wet || !slots[slotOf(t)]?.rain) && t + 30 < close && !blocked.some(([a, b]) => t > a - 20 && t < b + 20)
     && out.every((v) => Math.abs(v.t - t) >= GROUP_GAP);
   const qtyOf = (g) => (Array.isArray(g.qty) ? g.qty[0] + Math.floor(r() * (g.qty[1] - g.qty[0] + 1)) : g.qty);
   const place = (g, t0 = null) => {
     const qty = qtyOf(g);
     for (let k = 0; k < 12; k++) {
       const t = t0 ?? g.win[0] + Math.floor(r() * (g.win[1] - g.win[0] + 1));
-      if (free(t, g.kind === 'town')) { out.push({id:g.id, n:g.n, module:g.module, t, qty}); return true; }
+      if (free(t, g.kind === 'town', g.kind === 'town' || g.kind === 'event')) { out.push({id:g.id, n:g.n, module:g.module, t, qty}); return true; }
       if (t0 !== null) return false;
     }
     return false;

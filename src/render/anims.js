@@ -308,7 +308,8 @@ export function planDay(day, state, report, timeline, ctx) {
   if (ambient(78)) add({n:78, t:open, dur:24});
   if (ambient(106)) add({n:106, t:open + 14, dur:20});
   // matin : boulanger (65), joggeur (48)
-  if (!rainAt(30) && ambient(65)) visit(65, 'baker', pick(30, 150), [{who:'v', text:TX.baker[pick(0, 1)]}]);
+  // à partir du jour 5, le marchand de journaux (newspaper.js) passe le premier après le camion : le boulanger vient ensuite
+  if (!rainAt(30) && ambient(65)) visit(65, 'baker', day >= 5 ? pick(170, 260) : pick(30, 150), [{who:'v', text:TX.baker[pick(0, 1)]}]);
   if (!rainAt(20) && ambient(48)) add({n:48, t:pick(20, 140), dur:22});
   // grand-père : le 1er juillet, puis de temps en temps
   const papi = [{who:'v', text:TX.papi}, {who:'c', text:TX.thxPapi}];
