@@ -319,20 +319,20 @@ function greyDay(slots, extra = {}) {
   return {state, timeline};
 }
 
-test('jour de pluie : flaques et enfant (258), comptes de Camille (263), voisins derrière leurs fenêtres (259 à 262)', () => {
+test('jour de pluie : flaques et enfant (258), comptes de Camille (263), plus de vue chez les voisins (fenêtres d’en face retirées)', () => {
   const {state, timeline} = greyDay([rainy, rainy, rainy]);
   const items = planDay(12, state, null, timeline, greyCtx()).items;
   assert.ok(items.some((i) => i.n === 258));
   assert.ok(items.some((i) => i.n === 263));
   const v = items.filter((i) => i.kind === 'vignette');
-  assert.ok(v.length >= 1 && v.every((i) => [260, 261, 262].includes(i.n)));
+  assert.equal(v.length, 0, 'pas de vue chez les voisins');
   for (let k = 1; k < v.length; k++) assert.ok(v[k].t >= v[k - 1].t + v[k - 1].dur, 'une fenêtre à la fois');
 });
 
-test('jour froid sans pluie : voisins aux fenêtres, ni flaques ni comptes sous la pluie', () => {
+test('jour froid sans pluie : pas de vue chez les voisins, ni flaques ni comptes sous la pluie', () => {
   const {state, timeline} = greyDay([sunny(15), sunny(16), sunny(15)]);
   const items = planDay(12, state, null, timeline, greyCtx()).items;
-  assert.ok(items.some((i) => i.kind === 'vignette'));
+  assert.ok(!items.some((i) => i.kind === 'vignette'));
   assert.ok(!items.some((i) => i.n === 258 || i.n === 263));
 });
 
