@@ -1,5 +1,5 @@
 // Répétition de la Patrouille de France (n° 281), le 13 juillet (jour 13), veille du 14 juillet au programme (bastille.js) :
-// vers midi, les 8 Alpha Jet passent bas, de gauche à droite, au-dessus de la plage devant le stand, fumées bleu-blanc-rouge
+// vers midi, les 8 Alpha Jet passent bas, de gauche à droite, au-dessus de la plage devant le stand, sans fumées (réservées au 14 juillet)
 // (modèles et fumées de bastille.js). Quand le leader passe devant le stand, séquence « cockpit » en 2D plein cadre
 // (paf13-art.js), horloge du jeu arrêtée (hooks.hold) : le leader « On voit Camille, le vendeur de citronnade. », puis un
 // équipier qui fait le salut militaire « Respect à ce petit. » et « C’est un exemple pour tous. » ; un toucher passe au plan
@@ -46,7 +46,7 @@ export function rehearsalMinute(timeline, invite = null) {
 export function rehearsalJets() {
   return FORM.map(([l, dy, back], i) => {
     const end = (720 + back) / V;
-    return {i, role:'paf13', color:colorOf(l), fly:[0, end], smoke:[0.4, end - 0.6], pos:(m) => [X0 - back + V * m, Y0 + dy * 0.5, Z0 + l * 0.8]};
+    return {i, role:'paf13', color:colorOf(l), fly:[0, end], smoke:[0, 0], pos:(m) => [X0 - back + V * m, Y0 + dy * 0.5, Z0 + l * 0.8]};
   });
 }
 const JETS = rehearsalJets();

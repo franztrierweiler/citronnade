@@ -275,15 +275,15 @@ function radioBubble(g, text, call, tip, pop) {
 // Chaque plan : avion principal (position, échelle), pose du pilote, équipiers au loin.
 function shotLayout(i, k, local, t) {
   const bob = Math.sin(t * 2.3) * 4, drift = (k - 0.5) * -24;
-  if (i === 0) return {main:{x:566 + drift, y:486 + bob, s:2.0, num:'1', smoke:'white', smokeLen:900,
+  if (i === 0) return {main:{x:566 + drift, y:486 + bob, s:2.0, num:'1',
     pilot:{turn:0.72, tilt:0.7, visor:'down', arm:'point', armK:seg(k, 0.12, 0.3) * (1 - seg(k, 0.86, 1)), talk:local > 0.3}},
-  far:[{x:330 + drift * 0.4, y:182, s:0.17, smoke:'blue'}, {x:150 + drift * 0.4, y:205, s:0.13, smoke:'red'}]};
+  far:[{x:330 + drift * 0.4, y:182, s:0.17}, {x:150 + drift * 0.4, y:205, s:0.13}]};
   const salute = i === 1 ? seg(k, 0.06, 0.24) : 1 - seg(k, 0.72, 0.88);
   const s = i === 1 ? 2.0 : 2.3;
-  return {main:{x:600 - 28 * s + drift, y:(i === 1 ? 300 : 306) + 92 * s + bob, s, num:'2', smoke:'blue', smokeLen:900,
+  return {main:{x:600 - 28 * s + drift, y:(i === 1 ? 300 : 306) + 92 * s + bob, s, num:'2',
     rot:i === 2 ? Math.sin(t * 3.1) * 0.012 : 0,
     pilot:{turn:0.85, tilt:0.2, visor:'up', eyes:i === 2 && k > 0.6 ? 'smile' : 'open', arm:'salute', armK:salute, talk:local > 0.3}},
-  far:[{x:890 + drift * 0.4, y:150, s:0.2, smoke:'white', num:'1'}, {x:250 + drift * 0.4, y:196, s:0.15, smoke:'red'}]};
+  far:[{x:890 + drift * 0.4, y:150, s:0.2, num:'1'}, {x:250 + drift * 0.4, y:196, s:0.15}]};
 }
 /** Bord du casque du pilote principal, en haut à gauche, à l'écran (pointe de la bulle). */
 export function headPoint(main) {

@@ -41,10 +41,11 @@ test('répétition : minute hors des visites de groupe du jour', () => {
   assert.equal(rehearsalMinute([]), CANDIDATES[0]);
 });
 
-test('répétition : 8 Alpha Jet, fumées tricolores, passage bas et proche devant le stand', () => {
+test('répétition : 8 Alpha Jet sans fumées (réservées au 14 juillet), passage bas et proche devant le stand', async () => {
+  const { trailOf } = await import('../src/render/bastille.js');
   const jets = rehearsalJets();
   assert.equal(jets.length, 8);
-  for (const c of ['blue', 'white', 'red']) assert.ok(jets.some((j) => j.color === c), c);
+  for (const j of jets) for (const m of [2, 8, 14, 20]) assert.deepEqual(trailOf(j, m), [], 'pas de fumée');
   const lead = jetAt(jets[0], COCKPIT_AT).pos;
   assert.ok(Math.abs(lead[0] - 40) < 1, 'le leader passe devant le stand quand la séquence part');
   for (const j of jets) { const p = jetAt(j, COCKPIT_AT).pos; assert.ok(p[1] < 15 && p[2] < 100, 'bas et près de la digue'); }
