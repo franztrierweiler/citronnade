@@ -303,6 +303,11 @@ body { hyphens: manual; -webkit-hyphens: manual; word-break: normal; overflow-wr
   border-top: 0; border-bottom-color: var(--gold); }
 .tour p { margin: 0 0 0.3em; font-weight: 600; }
 .tour small { color: #777; font-size: 0.75em; }
+/* but du jeu (jour 1) : carte au milieu de la scène, sans flèche */
+.tour.goal { max-width: 22em; padding: 0.9em 1.2em; text-align: center; }
+.tour.goal::before { display: none; }
+.tour.goal h3 { margin: 0 0 0.4em; color: #b8860b; font-size: 1.25em; }
+.tour.goal p { margin: 0 0 0.5em; }
 .it.demo b { color: var(--red); }
 .title .version { color: #bbb; }
 

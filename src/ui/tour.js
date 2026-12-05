@@ -2,14 +2,22 @@
 // Trois séries : le matin du jour 1 (« day »), l'ardoise du jour 1 une fois ouverte après le maire (« slate »)
 // et le premier soir (« evening ») ; le « ? » rejoue la série du moment.
 // SERIES, TOUR, tourDue, nextStep et tempText sont purs ; createTour pose la bulle dans le DOM.
-// Étape : {target, text, low?, open?, demo?, below?} ; open = conteneur à ouvrir pendant l'étape ('dash', 'slate', 'phone', 'suggest'),
+// Étape : {target, text, low?, open?, demo?, below?} ou {center:true, title, text:[phrases]} (carte au milieu de l'écran, sans cible) ; open = conteneur à ouvrir pendant l'étape ('dash', 'slate', 'phone', 'suggest'),
 // remis dans son état d'avant ensuite ; below = la bulle se place sous cet élément (pour ne pas cacher les voisins) ; demo = cible normalement cachée à cette heure, montrée le temps de l'étape.
 import { helpLevel } from '../sim/advisor.js';
 
 const EV = '.ov.evening ';
 
+// But du jeu, en tout premier le jour 1 (avant le bandeau d'état) : phrases courtes pour un enfant de 8 ans.
+export const GOAL = {center:true, title:'Ton but', text:[
+  'Devenir le jeune entrepreneur qui réussit le mieux sur toute la Côte Fleurie !',
+  'Avec l’argent gagné, tu pourras investir : un plus beau stand, du matériel, de la publicité…',
+  'Mais il faudra travailler dur et être rusé !',
+]};
+
 export const SERIES = {
   day: [
+    GOAL,
     {target:'.status .day', text:'Le jour de l\'été et la date.'},
     {target:'.status .time', text:'L\'heure : le stand ouvre de 9 h à 21 h.'},
     {target:'.status .wx', text:'Le temps qu\'il fait en ce moment.'},
@@ -112,6 +120,7 @@ export function createTour(root, opens = {}) {
   };
   /** Prépare l'étape s (ouvertures, démonstration) et renvoie son élément, ou null si la cible reste absente. */
   const prepare = (s) => {
+    if (s.center) return root; // carte du but : pas de cible
     if (s.open && !(s.open in restoreOpen)) restoreOpen[s.open] = all[s.open]?.() ?? (() => {});
     const el = root.querySelector(s.target);
     if (el && s.demo && !visible(el)) {
@@ -127,9 +136,19 @@ export function createTour(root, opens = {}) {
   };
   const place = (s, el) => {
     shown++;
-    hl = el; el.classList.add('tour-hl');
-    tip.innerHTML = `<p>${s.text}</p><small>${shown} / ${steps.length - skipped} · touche pour continuer</small>`;
+    const count = `<small>${shown} / ${steps.length - skipped} · touche pour continuer</small>`;
+    tip.classList.toggle('goal', !!s.center);
     tip.hidden = false; veil.hidden = false;
+    if (s.center) { // au milieu de la scène, sans flèche
+      tip.classList.remove('up');
+      tip.innerHTML = `<h3>${s.title}</h3>${s.text.map((t) => `<p>${t}</p>`).join('')}${count}`;
+      const base = root.getBoundingClientRect();
+      tip.style.left = Math.max(8, (base.width - tip.offsetWidth) / 2) + 'px';
+      tip.style.top = Math.max(8, (base.height - tip.offsetHeight) / 2) + 'px';
+      return;
+    }
+    hl = el; el.classList.add('tour-hl');
+    tip.innerHTML = `<p>${s.text}</p>${count}`;
     const r = el.getBoundingClientRect(), under = (s.below && root.querySelector(s.below)?.getBoundingClientRect()) || r, base = root.getBoundingClientRect();
     const cx = r.left + r.width / 2 - base.left, w = tip.offsetWidth, h = tip.offsetHeight;
     const left = Math.max(8, Math.min(base.width - w - 8, cx - w / 2));
@@ -157,7 +176,7 @@ export function createTour(root, opens = {}) {
     start(series = 'day') {
       if (i >= 0) return new Promise((r) => { const d = done; done = () => { d?.(); r(); }; });
       steps = SERIES[series]; i = 0; shown = 0;
-      skipped = steps.filter((s) => !s.open && !s.demo && !visible(root.querySelector(s.target))).length; // absentes d'avance : hors du total
+      skipped = steps.filter((s) => !s.center && !s.open && !s.demo && !visible(root.querySelector(s.target))).length; // absentes d'avance : hors du total
       return new Promise((r) => { done = r; show(); });
     },
     get active() { return i >= 0; },
