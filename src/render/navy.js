@@ -406,8 +406,8 @@ function drawNh90(it, m, api) {
     solid(api, L, [T.transform(body, opt), T.transform(nh90Rotor(T, ang), opt)]);
     const hub = heliPoint(p.heli, NH_HUB);
     api.overlay((g, project) => rotorBlur(g, project, hub, NH_RADIUS, 0.16));
-    if (p.sand > 0.05) for (let k = 0; k < 18; k++) { // sable soulevé par le souffle du rotor
-      const a = k / 18 * Math.PI * 2 + performance.now() / 1400, r = 5 + ((performance.now() / 90 + k * 37) % 70) / 10;
+    if (p.sand > 0.05) for (let k = 0, nk = Math.round(18 * (api.particles?.() ?? 1)); k < nk; k++) { // sable soulevé par le souffle du rotor (moins sur un appareil lent)
+      const a = k / nk * Math.PI * 2 + performance.now() / 1400, r = 5 + ((performance.now() / 90 + k * 37) % 70) / 10;
       api.sprite({pos:[hub[0] + Math.cos(a) * r, SAND, hub[2] + Math.sin(a) * r], h:(0.35 + (k % 4) * 0.2) * p.sand, px:10, draw:sandPuff}, true);
     }
     const near = distTo(api, p.heli.pos) < 200;
