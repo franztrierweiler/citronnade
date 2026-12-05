@@ -222,6 +222,16 @@ Calendrier de référence (numéros du catalogue `animations-passants.md`) :
 - Clients étrangers (bulles en anglais, allemand, néerlandais) : ils achètent plus. prix maximal +20 %, parfois deux verres ; 15 % des clients en juillet, 25 % en août.
 - Citronnade tiède (plus de glace) : prix maximal −30 %.
 
+### Visites de groupe des animations
+
+- Ce qu'on voit au stand se vend vraiment : quand une animation montre quelqu'un qui commande (cinq cyclistes, la serveuse du casino et son plateau de six, la famille de six, les scouts et leur pichet, la colonie et ses dix verres, les bénévoles, Dickey et ses copains, le client célèbre et sa file de curieux, un enfant, un nageur, un motard…), la vente compte dans la recette, les verres vendus et le stock (citrons, sucre, gobelets ou verres de luxe, glace). Liste et quantités : `src/sim/groups.js` et la colonne Effet de `animations-passants.md`.
+- Le nombre dit dans la bulle est le nombre vendu. Un pichet vaut 8 à 10 verres : « On s'est cotisés pour en boire plein ! », et Camille annonce le nombre de verres.
+- La simulation fixe le jour, la minute de la commande et la quantité, d'après la graine, le jour et l'état du matin ; l'animation se place autour : la réponse de Camille tombe à la minute de la vente.
+- Service : Camille sert au plus 2 verres par minute, dès qu'ils sont pressés, au prix payé du moment (ardoise, Jour spécial −30 %), en espèces. La barre de suivi monte pendant la visite et les gestes de service s'enchaînent.
+- Le groupe attend au plus 20 minutes. Si le stock s'épuise ou que l'attente est dépassée, il repart avec les verres déjà servis : Camille s'excuse (« Désolé, je n'en ai plus que trois ! ») et seuls les verres servis se voient.
+- Un groupe ne compte ni dans les clients perdus, ni dans la réputation, ni dans les remarques.
+- Pas de visite pendant une fermeture du stand (arrivée de Camille, tour en skate, mini-jeu), ni autour du camion de M. Ranvel (matin ou express), ni le jour 1. Deux commandes de groupe sont espacées d'au moins 65 minutes. Il y a au plus deux visites vendeuses du catalogue des clients et un client du catalogue des passants par jour.
+
 ### Réputation
 
 - Un client non servi (rupture, file trop lente, pas le moyen de paiement voulu) repart et nuit à la réputation.
