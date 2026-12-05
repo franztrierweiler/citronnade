@@ -8,6 +8,7 @@
 // - faces marquées seam (mer, sable : sol plat sous tout le reste) dessinées d'abord, triées entre elles, et agrandies de
 //   seam unités autour de leur centre : pas de joint clair entre deux dalles, dalles aussi grandes qu'on veut ;
 //   faces marquées grow (falaises) agrandies de même, sans changer d'ordre.
+// - sprites hors champ écartés (spriteOff) ; option lod (vue drone) : personnes lointaines en silhouette, rien sous 1,5 pixel.
 // Pur (aucun global) : testable sous Node.
 
 const COLORS = new Map();
