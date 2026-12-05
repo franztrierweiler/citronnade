@@ -470,6 +470,7 @@ export function rideAdjust(items, rides) {
   const holdAt = (t) => { const ts = t + VISIT, r = rides.find((x) => ts >= x.out && ts < x.back); return r ? Math.ceil(r.back - ts) + 1 : 0; };
   // camion, repas, passages devant le stand (front : marée basse, tides.js) : ne bougent pas
   const fixed = items.filter((it) => (it.steps || it.n === 72 || it.front) && !waits(it)).map(frontSpan);
+  const groups = items.filter((it) => it.g && it.steps).map(frontSpan);
   const placed = [], moved = []; // créneaux des visiteurs déjà vus ; créneaux allongés ou décalés
   const hit = (a, b, list) => list.find(([x, y]) => a < y && b > x);
   const out = [];
@@ -492,6 +493,7 @@ export function rideAdjust(items, rides) {
       }
       const hold = holdAt(v.t);
       if (hold) { v = {...v, hold, dur:v.dur + hold}; b += hold; }
+      if (hold && hit(a, b, groups)) continue; // l'attente déborderait sur une visite de groupe (minute fixée par la simulation) : il ne vient pas
       if (v !== it) moved.push([a, b]);
       placed.push([a, b]);
       out.push(v);

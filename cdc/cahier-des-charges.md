@@ -230,6 +230,7 @@ Calendrier de référence (numéros du catalogue `animations-passants.md`) :
 - Service : Camille sert au plus 2 verres par minute, dès qu'ils sont pressés, au prix payé du moment (ardoise, Jour spécial −30 %), en espèces. La barre de suivi monte pendant la visite et les gestes de service s'enchaînent.
 - Le groupe attend au plus 20 minutes. Si le stock s'épuise ou que l'attente est dépassée, il repart avec les verres déjà servis : Camille s'excuse (« Désolé, je n'en ai plus que trois ! ») et seuls les verres servis se voient.
 - Un groupe ne compte ni dans les clients perdus, ni dans la réputation, ni dans les remarques.
+- Le groupe fait partie de la foule du jour : dans l'heure qui suit sa commande, il passe 0,75 passant de moins par verre commandé. La recette monte pendant la visite, et l'équilibre reste proche (`node tools/simulate-summer.js` : bénéfice médian de l'expert environ +6 %, triporteur toujours vers le jour 48).
 - Pas de visite pendant une fermeture du stand (arrivée de Camille, tour en skate, mini-jeu), ni autour du camion de M. Ranvel (matin ou express), ni le jour 1. Deux commandes de groupe sont espacées d’au moins 80 minutes. Il y a au plus une visite vendeuse du catalogue des clients et un client du catalogue des passants par jour (équilibre : `node tools/simulate-summer.js`).
 
 ### Réputation

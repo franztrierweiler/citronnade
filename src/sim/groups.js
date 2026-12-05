@@ -19,6 +19,7 @@ import { truthOf } from './weather.js';
 
 export const GROUP_RATE = 2;   // verres servis par minute au plus (Camille enchaîne le service)
 export const GROUP_WAIT = 20;  // minutes d'attente au plus après la commande
+export const GROUP_CROWD = 0.75; // passants en moins par verre de groupe dans l'heure qui suit (le groupe fait partie de la foule) ; 0 : expert « roi » +11 points
 export const GROUP_GAP = 80;   // minutes au moins entre deux commandes de groupe (une visite au stand à la fois)
 export const CAT_MAX = 1;      // visites vendeuses du catalogue des clients par jour, au plus (2 : expert « roi » 73 % au lieu de 60 %)
 export const LIFE_MAX = 1;     // clients du catalogue des passants (familles, enfants) par jour, au plus
