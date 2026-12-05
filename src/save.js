@@ -58,6 +58,7 @@ export function validGame(s) {
     && nums(s.stock, ['sugarKg', 'iceKg', 'cups', 'luxe']) && list(s.stock.lemons, l => nums(l, ['kg', 'day']))
     && obj(s.equipment) && num(s.equipment.stand) && typeof s.equipment.press === 'string'
     && ['caisse', 'tpe', 'phone'].every(k => typeof s.equipment[k] === 'boolean')
+    && (s.equipment.drone === undefined || typeof s.equipment.drone === 'boolean') // V3 ; absent (V2.0, V2.1) : pas de drone
     && (s.over === null || typeof s.over === 'string')
     && list(s.specialDays, Number.isInteger) && list(s.loyal, obj) && list(s.invites, obj);
 }
@@ -65,6 +66,7 @@ export function validGame(s) {
 /**
  * Reprise d'une partie V1.2 : ajoute les champs de la V2 qui manquent (Jour spécial, clients fidèles, invitations),
  * et, dans l'historique, le drapeau du Jour spécial et la météo de la tranche 1 (lue dans s.weather).
+ * Une partie V2.0 ou V2.1 se reprend telle quelle en V3 (même forme, version 2) : equipment.drone absent = drone non acheté.
  * Ne modifie pas s ; rend s tel quel s'il n'a pas la forme d'une partie.
  */
 export function migrate(s) {

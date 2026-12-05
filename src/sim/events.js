@@ -27,7 +27,7 @@ export const EVENTS = [
     from: 'Journal', text: ['Demain, tournoi de beach-volley', 'sur la plage !'] },
   { id: 'colonie', n: [231], label: 'Colonie de vacances', day: 12, span: 1, fixed: false, announce: true, demand: 1.15,
     from: 'Oncle Franz', text: ['Une colonie arrive à l\'hôtel voisin :', 'des enfants sur la plage demain !'] },
-  { id: '14juillet', n: [87, 101, 182, 203], label: 'Fête nationale', day: 14, span: 1, fixed: true, announce: true, demand: 1,
+  { id: '14juillet', n: [87, 101, 182, 203], label: 'Fête nationale', day: 14, span: 1, fixed: true, announce: true, demand: 1, close: 840,
     from: 'Radio', text: ['Demain, fête nationale : fanfare,', 'Patrouille de France et feu d\'artifice !'] },
   { id: 'voilier', n: [219], label: 'Voilier échoué', day: 16, span: 1, fixed: false, announce: false, demand: 1.05,
     from: 'Radio', text: [] },
@@ -178,6 +178,14 @@ export function summerEvents(seed) {
 export function eventsOn(seed, day) {
   if (!Number.isFinite(seed)) return [];
   return summerEvents(seed).filter((e) => day >= e.day && day < e.day + e.span);
+}
+
+/** Minute de fermeture du stand (0 = 9 h) : 720 (21 h), ou plus tard un jour d'événement en soirée (14 juillet : 840, 23 h). */
+export const DAY_CLOSE = 720;
+export function closingMinute(seed, day) {
+  let close = DAY_CLOSE;
+  for (const e of eventsOn(seed, day)) if (e.close > close) close = e.close;
+  return close;
 }
 
 /** Multiplicateur des clients potentiels dû aux événements du jour, pour la tranche slotIndex. */

@@ -7,7 +7,7 @@ import { catalogDays, dayInfo, planCatalog, TX, catalogTexts, CATALOG_N, MIN_GAP
 import { planRegistered, registered, unregisterAnimations, registerAnimations, flightRegistered, moduleRng } from '../src/render/registry.js';
 import { planDay, createAnims, bubbleLines, BUBBLE_MAX } from '../src/render/anims.js';
 import { PHRASES } from '../src/render/phrases.js';
-import { planEast } from '../src/render/east.js';
+import { planEast, SWEEP_END } from '../src/render/east.js';
 import { initialState } from '../src/sim/game.js';
 import { simulateDay } from '../src/sim/day.js';
 import { createRng } from '../src/sim/rng.js';
@@ -71,19 +71,14 @@ test('catalogue plage : au plus MAX_PER_DAY animations ponctuelles par jour, min
     assert.ok(rareSeen.has(n), `n° ${n} jamais planifié`);
 });
 
-test('tracteur du matin : chaque matin vers 9 h, sauf si le bout est (east.js) occupe la cale avant son retour', () => {
-  let days = 0, mornings = 0;
+test('tracteur du matin : tous les matins à 9 h ; le bout est (east.js, n° 270 et 271) prend la cale après son retour', () => {
   for (const seed of [3, 8, 13, 21]) for (let d = 1; d <= 62; d++) {
     const s = stateOf(seed, d), tr = planCatalog(d, s, ctxFor(seed, d)).find((it) => it.n === 142), east = planEast(d, s).filter((x) => x.sub === 'boat' || x.sub === 'tractor');
-    mornings++;
-    const clash = east.some((e) => e.t < Math.ceil(tractorDur()) + 3);
-    assert.equal(!!tr, !clash, `jour ${d}`);
-    if (!tr) continue;
-    days++;
+    assert.ok(tr, `graine ${seed}, jour ${d} : tracteur du matin`);
     assert.equal(tr.t, 0);
-    for (const e of east) assert.ok(tr.t + tr.dur <= e.t, `jour ${d}`);
+    assert.equal(tr.dur, SWEEP_END);
+    for (const e of east) assert.ok(e.t >= tr.t + tr.dur + 3, `graine ${seed}, jour ${d} : ${e.sub} à ${e.t}`);
   }
-  assert.ok(days >= mornings * 0.6, `${days} matins sur ${mornings}`);
 });
 
 test('tracteur du matin : descend la cale, ratisse le sable le long du rivage, repart', () => {

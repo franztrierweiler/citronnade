@@ -8,7 +8,7 @@ import { isSpecial } from './sim/special.js';
 import { arrivalClosure } from './render/skate.js';
 import { TIMES } from './clock.js';
 import { previousSnapshot, clearDays } from './save.js';
-import { summerEvents, announcementsFor, eventsOn, lateMinute, deliveryByFor } from './sim/events.js';
+import { summerEvents, announcementsFor, eventsOn, lateMinute, deliveryByFor, closingMinute } from './sim/events.js';
 import { ESTIMATES, categoryOf } from './sim/advisor.js';
 import { loyalVisits, markLoyalUsed } from './sim/grey.js';
 import { dayPrices, expressCost } from './sim/economy.js';
@@ -43,7 +43,7 @@ const dayOptions = (day) => ({ deliveryMinute: day.deliveryMinute, priceSchedule
  * Renvoie {day, state} ; day inchangé (même objet) si rien ne change. Le prix reste dans state.price pour le lendemain.
  */
 export function resimulate(day, state, minute, change) {
-  const t = Math.min(720, Math.floor(minute) + 1);
+  const t = Math.min(closingMinute(state.seed, state.day), Math.floor(minute) + 1); // 21 h, 23 h le 14 juillet
   let next = day, s = state;
   if (change.price !== undefined) {
     if (change.price === state.price) return { day, state };

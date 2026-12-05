@@ -1,4 +1,4 @@
-// Simulation d'une journée de vente, minute par minute (0 = 9 h, 720 = 21 h).
+// Simulation d'une journée de vente, minute par minute (0 = 9 h, 720 = 21 h ; 14 juillet : jusqu'à 840 = 23 h).
 import { createRng, randInt } from './rng.js';
 import { dateOfDay } from './calendar.js';
 import { supplierPrices, dayPrices, EXPRESS_FEE } from './economy.js';
@@ -8,11 +8,10 @@ import { potentialPerHour, referencePrice, drawClient, buys, crowdAt } from './d
 import { demandClass } from './weather.js';
 import { isSpecial, hasBonus, specialPrice, SPECIAL_BONUS, SPECIAL_REPUTATION } from './special.js';
 import { pickPhrase } from '../render/phrases.js';
-import { eventsOn } from './events.js';
+import { eventsOn, closingMinute } from './events.js';
 import { activeEffects } from './effects.js';
 import './modules.js'; // effets des modules sur la vente (registerDayEffect)
 
-const DAY_MINUTES = 720;
 const SLOT_MINUTES = 240;
 const GLASS_LIFE = 30; // minutes avant qu'un verre pressé soit perdu
 const MAX_WAIT = 3;
@@ -90,6 +89,8 @@ export function iceForSale(iceKg, qty, frigo) {
  * Coupure d'électricité du calendrier (n° 243, cut:{from, to}) : TPE sans effet, ni ses clients en plus ni paiement par carte.
  * deliveries : livraisons express [{t, order}] (au plus une par jour), ajoutées au stock à la minute t (événement 'express') ;
  * leur supplément va dans report.costs.express (les marchandises comptent comme les autres, à la consommation), la commande dans report.express.
+ * Fermeture : 21 h (minute 720), ou plus tard un jour d'événement en soirée (closingMinute, 14 juillet : 840) ; après 21 h,
+ * météo, publicité et événements de la tranche 17 h – 21 h, sans nouvelle fonte de la glace ; report.perHour a une case par heure ouverte.
  * @returns {{stock, money:number, reputation:number, report:DayReport, timeline:TimelineEvent[]}}
  */
 const rideSpan = (c) => !!(c.hold || c.ride); // fermetures d'un tour en skate (src/render/skate.js)
@@ -100,6 +101,7 @@ export function simulateDay(state, opts) {
   const schedule = opts.priceSchedule ?? [];
   let price = state.price;
   const slots = state.weather[day - 1].slots;
+  const DAY_MINUTES = closingMinute(state.seed, day); // 720, ou 840 le 14 juillet
   const month = dateOfDay(day).month;
   const frigo = eq.stand === 5;
   const iceGlass = icePerGlass(frigo);
@@ -129,7 +131,7 @@ export function simulateDay(state, opts) {
   const buyTimes = []; // minutes des achats, pour suivre la demande
   const used = { lemonsKg: 0, sugarKg: 0, iceKg: 0, cups: 0 };
   const count = { arrivals: 0, price: 0, stock: 0, wait: 0, away: 0, lukewarm: 0, iced: 0 };
-  const perHour = Array(12).fill(0);
+  const perHour = Array(Math.ceil(DAY_MINUTES / 60)).fill(0);
   let pressClock = 0, clientId = 0, sold = 0, served = 0, revenue = 0, tips = 0, fees = 0, wastedGlasses = 0, meltedKg = 0;
 
   const leave = (t, c, reason) => {
@@ -170,7 +172,7 @@ export function simulateDay(state, opts) {
     for (const p of schedule) if (p.t === t) { price = p.price; paid = paidFor(price); }
     const closed = isClosed(t);
     powerOff = !!cut && t >= cut.from && t < cut.to;
-    const slotIndex = Math.floor(t / SLOT_MINUTES);
+    const slotIndex = Math.min(slots.length - 1, Math.floor(t / SLOT_MINUTES)); // après 21 h : tranche 17 h – 21 h
     const slot = slots[slotIndex];
     // Livraison avant la fonte : la glace livrée en début de tranche fond dès cette tranche
     if (t === opts.deliveryMinute) {
@@ -182,7 +184,7 @@ export function simulateDay(state, opts) {
       stock = addDelivery(stock, d.order, day);
       timeline.push({ t, type: 'express', order: d.order });
     }
-    if (t % SLOT_MINUTES === 0) {
+    if (t % SLOT_MINUTES === 0 && t < slots.length * SLOT_MINUTES) { // fonte en début de tranche (pas à 21 h)
       const melt = meltIce(stock, slot.temp, frigo);
       stock = melt.stock;
       meltedKg += melt.lostKg;

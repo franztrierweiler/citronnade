@@ -54,7 +54,7 @@ test('14 juillet : module du registre, soirée prolongée jusqu\'à 23 h, horlog
   assert.equal(nightSpeedRegistered(14, k.flambeaux.t + 5), 1);
   assert.equal(nightSpeedRegistered(13, k.feu.t + 5), null);
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(main, /nightEndRegistered\(game\.day, nightEnd\(game\.day\)\)/);
+  assert.match(main, /nightEndRegistered\(game\.day, nightEnd\(game\.day, closeMin\(\)\)\)/);
   assert.match(main, /nightSpeedRegistered\(/);
 });
 

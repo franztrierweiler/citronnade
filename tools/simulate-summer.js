@@ -44,6 +44,12 @@ for (const profile of Object.keys(PROFILES).filter((p) => !only.length || only.i
   }).filter(Boolean));
   const deltas = comps.map((c) => c.delta);
   const hot = comps.filter((c) => c.hot).map((c) => c.delta);
+  // drone de livraison (CDC § 14) : achat, gain net par jour (avec ou sans batterie d'appoint), défi « Drone remboursé »
+  const droneDays = runs.map((r) => r.purchases.find((p) => p.item === 'drone')?.day).filter((d) => d !== undefined);
+  const droneNet = (battery) => mean(runs.flatMap((r) => r.state.history.filter((h) => h.drone && (h.drone.limit === null) === battery).map((h) => h.drone.net)));
+  const droneDone = runs.filter((r) => challengeStatus(r.state).find((c) => c.id === 'drone')?.done).length;
+  const drone = droneDays.length ? ` | drone ${pct(droneDays.length)} (jour médian ${quantile(droneDays, 0.5)}, net ${droneNet(true).toFixed(1)} €/j`
+    + ` avec batterie), remboursé ${pct(droneDone)}` : '';
   const pair = (k) => `${k} ${paired[k].length} × ${mean(paired[k]).toFixed(1)} €`;
   const special = deltas.length ? ` | Jour spécial ${deltas.length} × ${mean(deltas).toFixed(1)} €, chaud ${hot.length} × ${mean(hot).toFixed(1)} €`
     + ` (même jour sans : ${pair('chaud')}, ${pair('autre')})` : '';
@@ -58,5 +64,5 @@ for (const profile of Object.keys(PROFILES).filter((p) => !only.length || only.i
     `triporteur ${pct(tri.length)}`,
     `jour médian ${day ?? '-'}`,
     `défis tous ${pct(done.filter((k) => k === total).length)}, 2 et plus ${pct(done.filter((k) => k >= 2).length)}`,
-  ].join(' | ') + special);
+  ].join(' | ') + drone + special);
 }
