@@ -153,3 +153,22 @@ test('textes : tableau de bord (voyant rouge et raison) et bilan du soir', async
   assert.match(droneLine(run(base({}, { weather: Array(62).fill(windy) })).report.drone), /vent/);
   assert.match(droneLine(run(base()).report.drone), /^Drone : \d+ livraisons/);
 });
+
+test('stand fermé : aucune commande du drone pendant la fermeture, pas de rafale à la réouverture', () => {
+  const s = base(), open = run(s), shut = simulateDay(s, { deliveryMinute: 0, closed: [{ from: 200, to: 400 }] });
+  const t0 = droneBuys(open).map((e) => e.t), t1 = droneBuys(shut).map((e) => e.t);
+  assert.ok(t0.some((t) => t >= 200 && t < 400), 'des commandes à ces heures, stand ouvert');
+  assert.ok(!t1.some((t) => t >= 200 && t < 400), `${t1}`);
+  assert.deepEqual(t1.filter((t) => t < 200), t0.filter((t) => t < 200));
+  for (let i = 1; i < t1.length; i++) assert.ok(t1[i] - t1[i - 1] >= DRONE.trip - 1e-9, `${t1}`);
+});
+
+test('vols : aucun ne se pose après until (base rangée), ni les suivants', () => {
+  const timeline = [100, 690, 700, 705, 710].map((t, i) => ({ t, type: 'buy', who: 'drone', qty: 1, clientId: i }));
+  const all = droneFlights(timeline), cut = droneFlights(timeline, 727);
+  assert.equal(all.length, 5);
+  assert.ok(all.at(-1).end > 760, 'sans limite, les vols se décalent loin');
+  assert.ok(cut.length >= 2 && cut.length < 5);
+  for (const f of cut) assert.ok(f.end <= 727);
+  assert.deepEqual(cut, all.slice(0, cut.length));
+});
