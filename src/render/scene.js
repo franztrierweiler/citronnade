@@ -282,8 +282,8 @@ export function createScene(canvas) {
     for (const m of stand) for (const v of m.verts) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); }
     standBox = {lo, hi};
     const r = rng(day * 7 + 1);
-    walkers = []; // jour de foule (14 juillet) : au-delà des 20 premiers, deux promeneurs sur trois passent devant le stand, côté ville
-    for (let i = 0, n = walkerPool(day); i < n; i++) walkers.push({x0:-45 + r() * 90, dir:r() < 0.5 ? -1 : 1, lane:i >= 20 && i % 3 ? FRONT_LANE[0] + r() * (FRONT_LANE[1] - FRONT_LANE[0]) : 4.9 + r() * 3.3, span:i >= 20 && i % 3 ? FRONT_SPAN : 90, v:SPEED * (0.8 + r() * 0.4), spr:personSprite_(rndPerson(r, {}), day * 100 + i)});
+    walkers = []; // jour de foule (14 juillet) : au-delà des 20 premiers, trois promeneurs sur quatre passent devant le stand, côté ville
+    for (let i = 0, n = walkerPool(day); i < n; i++) walkers.push({x0:-45 + r() * 90, dir:r() < 0.5 ? -1 : 1, lane:i >= 20 && i % 4 ? FRONT_LANE[0] + r() * (FRONT_LANE[1] - FRONT_LANE[0]) : 4.9 + r() * 3.3, span:i >= 20 && i % 4 ? FRONT_SPAN : 90, v:SPEED * (0.8 + r() * 0.4), spr:personSprite_(rndPerson(r, {}), day * 100 + i)});
     people = new Map();
   }
   // stand en cours d'installation ou de rangement (setup.js) : 'open' (complet), 'build' (avancement k de 0 à 1), 'empty'
