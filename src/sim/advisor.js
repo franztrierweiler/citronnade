@@ -3,6 +3,7 @@ import { potentialPerHour, referencePrice } from './demand.js';
 import { PRESSES } from './catalog.js';
 import { glassesPerKg, icePerGlass } from './stock.js';
 import { isSpecial, hasBonus, specialPrice, SPECIAL_BONUS } from './special.js';
+import { expectedDroneGlasses, equipmentTomorrow } from './drone.js';
 
 const dry = (t) => ({ temp: t, rain: false });
 const wet = (t) => ({ temp: t, rain: true });
@@ -130,14 +131,15 @@ function expectedGlasses(state, cat) {
   return e;
 }
 
-/** Conseil de commande pour demain, tiré du bulletin. @returns {{order:import('./game.js').Order, text:string[]}} */
+/** Conseil de commande pour demain, tiré du bulletin ; les verres que livrera le drone comptent. @returns {{order:import('./game.js').Order, text:string[]}} */
 export function adviseOrder(state) {
   const d = state.day;
   const bulletin = state.weather[d]?.bulletin ?? { pressure: 'stable', wind: 2, clouds: 'cumulus', sea: 'peu agitée' };
   const cat = categoryOf(bulletin);
   const slots = ESTIMATES[cat];
   const press = state.equipment.press;
-  const e = ADVICE_MARGIN * Math.max(expectedGlasses(state, cat), DOUX_FLOOR * expectedGlasses(state, 'doux'));
+  const drone = expectedDroneGlasses(equipmentTomorrow(state), slots, bulletin); // drone de livraison (src/sim/drone.js)
+  const e = ADVICE_MARGIN * (Math.max(expectedGlasses(state, cat), DOUX_FLOOR * expectedGlasses(state, 'doux')) + drone);
   const usable = state.stock.lemons.filter((l) => l.day >= d - 1).reduce((s, l) => s + l.kg, 0);
   const iced = slots.some((s) => !s.rain && s.temp >= 18);
   const order = {

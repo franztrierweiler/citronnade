@@ -1,7 +1,7 @@
 // Drone de livraison (CDC § 14) : commandes de la plage, livrées depuis la base fixée sur la table.
 // Effet sur la vente (effects.js) : visites « remote » payées par téléphone, 1 € de plus par verre ; électricité 10 € par jour ;
 // au sol sans paiement par téléphone ou par vent fort (bulletin) ; sans batterie d'appoint (stand 0 à 2), 10 livraisons au plus.
-// Débit : une commande à la fois, un aller-retour dure DRONE.trip minutes de jeu. Pur ; générateur propre (ventes du stand inchangées).
+// Débit : une commande à la fois, un aller-retour dure DRONE.trip minutes de jeu, plus DRONE.recharge sans batterie d'appoint. Pur ; générateur propre (ventes du stand inchangées).
 import { registerDayEffect } from './effects.js';
 import { demandClass } from './weather.js';
 import { isSpecial, specialPrice } from './special.js';
@@ -11,9 +11,10 @@ export const DRONE = {
   cost: ITEMS.drone.cost, fee: 1, electricity: 10, limit: 10,
   batteryStand: 3,          // table de luxe et au-delà : batterie d'appoint, pas de limite
   windy: 4,                 // force du vent au bulletin à partir de laquelle le drone reste au sol
-  trip: 20,                 // minutes entre deux commandes acceptées (aller-retour, recharge comprise)
+  trip: 20,                 // minutes entre deux commandes acceptées avec batterie d'appoint (aller-retour : PHASES)
+  recharge: 35,             // sans batterie d'appoint : minutes de recharge sur la base en plus de l'aller-retour
   from: 60, until: 600,     // commandes de 10 h à 19 h
-  perHour: [0, 3, 6, 9], // commandes par heure selon la classe de demande de la tranche, plage pleine
+  perHour: [0, 5, 9, 12], // commandes par heure selon la classe de demande de la tranche, plage pleine
   two: 0.25,                // part des commandes de deux verres
 };
 // Phases d'une livraison, en minutes autour de la vente b (verre accroché sous le drone) :
@@ -38,11 +39,13 @@ export function droneGrounded(state) {
 }
 /** Livraisons au plus dans la journée : DRONE.limit sans batterie d'appoint, sinon null (pas de limite). */
 export const droneLimit = (eq) => (eq.stand >= DRONE.batteryStand ? null : DRONE.limit);
+/** Minutes entre deux commandes acceptées : aller-retour, plus la recharge sur la base sans batterie d'appoint. */
+export const droneTrip = (eq) => DRONE.trip + (eq.stand >= DRONE.batteryStand ? 0 : DRONE.recharge);
 
 /** Commandes du jour : visites sans passage au stand, une à la fois, espacées d'un aller-retour. */
 export function droneVisits(state, rng) {
   if (!state.equipment?.drone || droneGrounded(state)) return [];
-  const limit = droneLimit(state.equipment) ?? Infinity, slots = state.weather[state.day - 1].slots;
+  const limit = droneLimit(state.equipment) ?? Infinity, slots = state.weather[state.day - 1].slots, trip = droneTrip(state.equipment);
   const out = [];
   let free = DRONE.from;
   for (let t = DRONE.from; t < DRONE.until; t++) {
@@ -50,9 +53,34 @@ export function droneVisits(state, rng) {
     const hit = rng() < lam, two = rng() < DRONE.two; // deux tirages par minute : la suite ne dépend pas des refus
     if (!hit || t < free || out.length >= limit) continue;
     out.push({ t, qty: two ? 2 : 1, who: 'drone', pay: 'phone', extra: DRONE.fee, remote: true });
-    free = t + DRONE.trip;
+    free = t + trip;
   }
   return out;
+}
+
+/** Équipement de demain : celui du jour plus les achats en attente (drone, téléphone, tables), livrés au matin. */
+export function equipmentTomorrow(state) {
+  const eq = { ...state.equipment }, pending = state.pending ?? [];
+  if (pending.includes('drone')) eq.drone = true;
+  if (pending.includes('phone')) eq.phone = true;
+  for (const it of pending) if (/^stand\d$/.test(it)) eq.stand = Math.max(eq.stand, Number(it.slice(5)));
+  return eq;
+}
+
+/**
+ * Verres que le drone devrait livrer dans une journée aux tranches `slots`, avec l'équipement `eq` et le bulletin du jour
+ * (conseil de commande, profils automatiques) : 0 sans drone, sans paiement par téléphone ou par vent fort ;
+ * commandes acceptées au rythme λ / (1 + λ × aller-retour), 10 livraisons au plus sans batterie, 1,25 verre par livraison.
+ */
+export function expectedDroneGlasses(eq, slots, bulletin) {
+  if (!eq?.drone || !eq.phone || (bulletin?.wind ?? 0) >= DRONE.windy) return 0;
+  let n = 0;
+  for (let t = DRONE.from; t < DRONE.until; t++) {
+    const lam = DRONE.perHour[demandClass(slots[Math.min(slots.length - 1, Math.floor(t / 240))])] * beachAt(t) / 60;
+    n += lam / (1 + lam * droneTrip(eq));
+  }
+  const limit = droneLimit(eq);
+  return (limit === null ? n : Math.min(n, limit)) * (1 + DRONE.two);
 }
 
 /** Vols du jour d'après la chronologie : [{b, start, back, end, qty, i}] ; un vol ne part pas avant le retour du précédent. */

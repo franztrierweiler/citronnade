@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { initialState, startDay, deliveryMinuteFor, ZERO_ORDER } from '../src/sim/game.js';
 import { simulateDay } from '../src/sim/day.js';
 import { createRng } from '../src/sim/rng.js';
-import { PROFILES, playSummer, decideEvening, EXPERT_PURCHASES } from '../src/sim/strategies.js';
+import { PROFILES, playSummer, decideEvening, EXPERT_LIST } from '../src/sim/strategies.js';
 import { categoryOf } from '../src/sim/advisor.js';
 import { specialComparison } from '../src/sim/special.js';
 import { dateOfDay, DAYS } from '../src/sim/calendar.js';
@@ -32,7 +32,7 @@ test('négligent : commande de 60 verres, 3 kg de glace, prix 1,50 €', () => {
 
 test('expert : achats dans l\'ordre de sa liste, stands dans l\'ordre', () => {
   const r = playSummer(5, 'expert');
-  const ranks = r.purchases.map((p) => EXPERT_PURCHASES.indexOf(p.item));
+  const ranks = r.purchases.map((p) => EXPERT_LIST.indexOf(p.item));
   assert.ok(ranks.every((k) => k >= 0));
   assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b));
   const stands = r.purchases.filter((p) => p.item.startsWith('stand')).map((p) => p.item);
