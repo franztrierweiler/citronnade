@@ -633,3 +633,15 @@ body { hyphens: manual; -webkit-hyphens: manual; word-break: normal; overflow-wr
   animation: j-timer linear forwards; }
 @keyframes j-timer { to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .ov.journal .paper { animation: none; transition: none; } }
+.msg-day { margin: 0.7em 0 0.4em; text-align: center; font-size: 0.75em; font-weight: 700; color: #6b7a86; letter-spacing: 0.02em; }
+.msg b time { float: right; margin-left: 0.6em; font-weight: 400; color: #8a949c; }
+.msg.to-validate { box-shadow: 0 0 0 2px #e8a33a inset; }
+/* statut de la commande de demain, sous la jauge du palier */
+.order-status { position: absolute; right: 2.7em; top: 4.45em; display: flex; align-items: center; gap: 0.35em; padding: 0.15em 0.6em;
+  background: var(--panel); border-radius: 0.6em; pointer-events: none; white-space: nowrap; }
+.order-status span { font-size: 0.62em; font-weight: 700; color: #e9edf2; }
+.order-status .ico { width: 0.8em; height: 0.8em; }
+.order-status.ok span { color: #8fe3a0; }
+.order-status.todo span { color: #ffb347; }
+.order-status.none span { color: #b8c0c8; }
+.order-status[hidden], .bar.open ~ .order-status { display: none; }

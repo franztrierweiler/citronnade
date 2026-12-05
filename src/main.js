@@ -9,9 +9,9 @@ import { initialState, newSummer, finalScore, placeOrder } from './sim/game.js';
 import { adviseOrder, eveningChecklist, orderReminderDue } from './sim/advisor.js';
 import { decideEvening } from './sim/strategies.js';
 import { createRng } from './sim/rng.js';
-import { DAYS } from './sim/calendar.js';
+import { DAYS, dateOfDay } from './sim/calendar.js';
 import { saveGame, loadGame, loadRecord, saveRecord, importGame, exportGame, clearDays, resetGame } from './save.js';
-import { createHud, slotAt } from './ui/hud.js';
+import { createHud, slotAt, icon } from './ui/hud.js';
 import { createPhone } from './ui/phone.js';
 import * as P from './ui/panels.js';
 import { createAudio, gapLimiter } from './audio.js';
@@ -74,6 +74,7 @@ const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), true);
 const hud = createHud(ui);
 const phone = createPhone(ui);
+phone.setStamp(() => (game ? { day: game.day, minute: clock.minute } : null)); // date et heure des messages
 
 // ---------- arrivée d'un message : bip, bandeau sous le bandeau d'état, Camille regarde son téléphone (n° 111) ----------
 const TOAST_MS = readTime(4000); // bandeaux : facteur de lecture (src/lecture.js)
@@ -271,7 +272,25 @@ function stepSlateTour() {
   tour.start('slate');
 }
 
+// statut de la commande de demain, sous la jauge du palier : passée (date de livraison), à passer avant 18 h, ou rien à faire
+const orderStatus = document.createElement('div');
+orderStatus.className = 'order-status'; orderStatus.hidden = true;
+hud.el.appendChild(orderStatus);
+function refreshOrderStatus() {
+  const show = !!today && !!game && !parcoursOn && game.day < DAYS;
+  let text = '', cls = '';
+  if (show) {
+    const d = dateOfDay(game.day + 1), dd = String(d.date).padStart(2, '0'), mm = String(d.month).padStart(2, '0');
+    if (ordered(game.order)) { text = `Commande passée pour le ${dd}/${mm}/27`; cls = 'ok'; }
+    else if (clock.minute >= TIMES.checklist && clock.minute < TIMES.orderClose) { text = 'Commande à passer avant 18 h'; cls = 'todo'; }
+    else if (clock.minute >= TIMES.orderClose) { text = `Pas de commande pour le ${dd}/${mm}/27`; cls = 'none'; }
+  }
+  const html = text ? `${icon('lemon')}<span>${text}</span>` : '';
+  if (orderStatus.dataset.html !== html) { orderStatus.dataset.html = html; orderStatus.innerHTML = html; orderStatus.className = `order-status ${cls}`; }
+  orderStatus.hidden = !text;
+}
 function refreshHud(force) {
+  refreshOrderStatus();
   if (!today) return;
   const k = Math.floor(clock.minute * 2) * 2 + (slateReady() ? 1 : 0);
   if (!force && k === hudKey) return;
@@ -523,8 +542,8 @@ function ackOrder() {
 function applyAdvice(order, adviceDay) {
   const why = today && !parcoursOn ? adviceRefusal(game, adviceDay, clock.minute) : 'Ce conseil n’est plus valable';
   if (why) { P.notice(ui, why); return false; }
-  if (introAdvice) { introAdvice.order = order; return true; }
-  if (panelSetOrder) { panelSetOrder(order); return true; }
+  if (introAdvice) { introAdvice.order = order; return 'filled'; }
+  if (panelSetOrder) { panelSetOrder(order); return 'filled'; }
   const view = liveView(today, game, clock.minute).state;
   const r = placeOrder(view, order);
   if (!r.ok) { P.notice(ui, 'Pas assez d’argent pour cette commande'); return false; }
@@ -534,7 +553,7 @@ function applyAdvice(order, adviceDay) {
   reorder.hidden = true;
   P.notice(ui, 'Commande passée pour demain');
   ackOrder();
-  return true;
+  return 'placed';
 }
 reorder.addEventListener('click', () => { if (!panelOpen && clock.minute < TIMES.orderClose) evening(); });
 
