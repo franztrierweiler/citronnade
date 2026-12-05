@@ -221,6 +221,7 @@ export function showTitle(root, record, ctx = {}) {
     + '<button type="button" class="btn alt new-btn">Recommencer l’été</button></span></footer>'
     + '<div class="credits" hidden><h2>Crédits</h2><p>Camille, 8 ans, vient de Nantes passer l’été chez ses grands-parents à Villers-sur-Mer.</p>'
     + '<p>L’oncle Franz, depuis Paris, le conseille par message.</p><p>D’après le programme « Citronnade » paru dans Hebdogiciel en 1985, catégorie Exelvision EXL100.</p>'
+    + '<p>Plan des rues de Villers-sur-Mer : © contributeurs OpenStreetMap (licence ODbL).</p>'
     + '<button type="button" class="btn close">Fermer</button></div>');
   const credits = o.querySelector('.credits'), file = o.querySelector('input[type=file]');
   file.addEventListener('change', () => { if (file.files[0]) ctx.onImport?.(file.files[0]); file.value = ''; });

@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
-import { buildTown, hillY, isOldTown, colStrips, WIN, TOWN, PLAIN, GROUP, VILLA_LOTS, TOWN_LOD, LACETS, LACET_W, WEST_W,
-  VILLA_FAR, TERRAIN_LOD, HOUSE_LOD, HOUSE_FAR, GARDEN_FAR, STREET_E, MANOR_LOT } from '../src/render/town.js';
+import { buildTown, hillY, isOldTown, colStrips, WIN, TOWN, PLAIN, GROUP, VILLA_LOTS, VILLA_D, TOWN_LOD, LACETS, WEST_W,
+  VILLA_FAR, TERRAIN_LOD, HOUSE_LOD, HOUSE_FAR, GARDEN_FAR, MANOR_LOT } from '../src/render/town.js';
+import { roadHit } from '../src/render/streets.js';
 import { CASINO, isOldCasino } from '../src/render/casino.js';
 import { lodHidden, LOD_FAR } from '../src/render/decor.js';
 import { cliffSegment, cliffPoint, CLIFF, CAP_Z } from '../src/render/coast.js';
@@ -50,8 +51,9 @@ test('ville : la colline, les arbres et les villas d\'origine sont remplacés, l
   // une villa détaillée par lot, des vitres de la couleur V.win (winFaces de scene.js)
   assert.equal(WIN, V.win);
   assert.equal(made.filter((m) => m.town === 'villa').length, VILLA_LOTS.length);
-  // villas jusqu'au casino ; ni sur le casino, ni sur la rue à l'est, ni sur le lot du manoir
-  assert.ok(VILLA_LOTS.length > 60 && VILLA_LOTS.every((x) => x + 14 <= CASINO.x0 || x >= MANOR_LOT.x1), 'lots hors du casino et du manoir');
+  // villas jusqu'au casino ; ni sur le casino, ni sur la rue à l'est, ni sur le lot du manoir, ni sur une rue réelle
+  assert.ok(VILLA_LOTS.length > 45 && VILLA_LOTS.every((x) => x + 14 <= CASINO.x0 || x >= MANOR_LOT.x1), 'lots hors du casino et du manoir');
+  assert.ok(VILLA_LOTS.every((x) => !roadHit(x, TOWN.front - VILLA_D, x + 14, TOWN.front)), 'lots hors des rues');
   const panes = made.flatMap((m) => m.faces.filter((f) => f.c === WIN));
   assert.ok(panes.length > 1000, `${panes.length} vitres`);
   for (const k of ['houses', 'gardens', 'terrain', 'glass']) assert.ok(made.some((m) => m.town === k), k);
@@ -116,22 +118,14 @@ test('ville : raccords de la colline, sans trou, des Vaches Noires (x = −1060)
   for (let x = 60; x <= 200; x += 10) assert.ok(hillY(x, TOWN.front - PLAIN - 150) > 30, `colline au fond, derrière la pétanque, en x = ${x}`);
 });
 
-test('ville : rues qui montent étroites (rue derrière le casino), bordées d\'arbres', () => {
-  const casino = LACETS.find((l) => l.a === -8);
-  assert.ok(casino && LACET_W <= 5);
-  assert.deepEqual(colStrips(-8, 4).map((s) => [s[0], s[1], s[2]]), [[-8, -4, false], [-4, 0, true], [0, 4, false]]);
-  const {M} = world(), made = buildTown(M), ts = made.filter((m) => m.town === 'terrain');
-  let roads = 0;
-  for (const m of ts) for (const f of m.faces) {
-    const xs = f.i.map((k) => m.verts[k][0]), zs = f.i.map((k) => m.verts[k][2]);
-    if (!ROAD.has(f.c) || Math.min(...xs) < -8 - 1e-6 || Math.max(...xs) > 4 + 1e-6 || Math.max(...zs) - Math.min(...zs) < 5) continue; // hors rues horizontales
-    roads++; assert.ok(Math.max(...xs) - Math.min(...xs) <= LACET_W + 1e-6, 'chaussée de la rue qui monte');
-  }
-  assert.ok(roads >= 5, `${roads} dalles de la rue derrière le casino`);
-  // arbres des deux côtés de la chaussée, de près
-  const gardens = made.filter((m) => m.town === 'gardens');
-  const near = (x) => gardens.some((m) => m.verts.some((v) => Math.abs(v[0] - x) < 0.01 && v[2] < -20 && v[2] > -60));
-  assert.ok(near(-8 + (12 - LACET_W) / 4) && near(4 - (12 - LACET_W) / 4), 'arbres le long de la rue');
+test('ville : plus de rue en lacets ni de rue de la grille : dalles de jardin, rues réelles à part (streets.js)', () => {
+  assert.deepEqual(LACETS, []);
+  assert.deepEqual(colStrips(-8, 4), [[-8, 4, true]]);
+  const {M} = world(), made = buildTown(M);
+  for (const m of all(made).filter((q) => q.town === 'terrain' || q.town === 'terrain-far'))
+    for (const f of m.faces) if (ROAD.has(f.c)) assert.ok(f.i.every((k) => m.verts[k][0] >= TOWN.x1 - 1e-6 || m.verts[k][0] < -440 - 1e-6), 'dalle de rue dans la ville');
+  assert.ok(made.some((m) => m.town === 'streets' && m.lod[0].town === 'streets-far'), 'rues réelles');
+  assert.equal(made.filter((m) => m.town === 'church').length, 1, 'église');
 });
 
 test('ville : idempotent (la scène peut être créée plusieurs fois)', () => {
