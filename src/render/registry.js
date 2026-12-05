@@ -17,7 +17,8 @@
 // - sounds : {nom: (audio) => …} ; joué par api.sound(nom) ; audio.custom donne {ctx, out, noise, tone} (audio.js).
 // - flight(item, m, day) -> trajet {kind, duration, at(t)} ou null : vol du drone qui cadre l'événement (une fois par item,
 //   seulement quand un vol est permis) ; frameFlight(target) de drone-view.js en fait un simple. Sans effet de bord : il est
-//   aussi appelé à l'avance (flightsAhead) ; un trajet qui suit une cible mobile porte follow: true (pas préparé à l'avance).
+//   aussi appelé à l'avance (flightsAhead) ; un trajet qui suit une cible mobile porte follow: true (pas préparé à l’avance),
+//   et live: true si son regard dépend de l’état du jeu à chaque image (décor du vol choisi image par image).
 // - nightEnd(day) -> minute | null : fin de la soirée affichée prolongée (14 juillet : 23 h) ; main.js garde la plus tardive.
 // - nightSpeed(day, minute) -> vitesse | null : horloge de la nuit ralentie (6 sinon) ; main.js garde la plus lente.
 // - ui(hooks) : une fois au démarrage (main.js) ; hooks = {root (#ui), ctrl (barre des boutons), scene, audio, anims, phone,
@@ -101,6 +102,19 @@ export function flightRegistered(items, minute, day) {
     if (path) { flown.add(it); return path; }
   }
   return null;
+}
+/** Minute de jeu du prochain vol qu'un item demandera dans les ahead minutes à venir (vols qui suivent une cible compris),
+ *  ou null ; sans effet de bord (l'item n'est pas marqué filmé). Sert à réserver la place d'un vol d'événement : pas de vol
+ *  automatique juste avant, et un vol automatique en cours s'efface quand il commence (main.js). */
+export function nextFlightAt(items, minute, day, ahead = 20, step = 0.5) {
+  let best = null;
+  for (const it of items) {
+    const mod = it.module && mods.get(it.module);
+    if (!mod?.flight || flown.has(it) || it.t > minute + ahead || it.t + it.dur <= minute) continue;
+    for (let m = Math.max(minute, it.t), end = Math.min(minute + ahead, it.t + it.dur); m < end && (best === null || m < best); m += step)
+      if (mod.flight(it, m - it.t, day)) { best = m; break; }
+  }
+  return best;
 }
 /** Vols que les items demanderont dans les ahead minutes de jeu à venir (au plus un par item, pas encore filmé) :
  *  la scène en prépare la liste des maillages à l'avance (scene.prefly). flight doit être sans effet de bord. */

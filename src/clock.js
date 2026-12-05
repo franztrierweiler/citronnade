@@ -14,6 +14,16 @@ export function advance(minute, dt, speed) {
 }
 
 /**
+ * Vitesse de l'horloge : 6 la nuit (ou le ralenti slowNight d'un module, le 14 juillet) ; avance rapide ×4, sauf pendant un
+ * mini-jeu et pendant un vol d'événement (le drone filme l'événement à vitesse normale, ×4 reprend après).
+ */
+export function clockSpeed({ night = false, slowNight = null, fast = false, mini = false, eventFlight = false } = {}) {
+  const x4 = fast && !eventFlight ? 4 : 1;
+  if (night) return slowNight ? slowNight * x4 : 6;
+  return (mini ? 1 : x4) * (slowNight ?? 1);
+}
+
+/**
  * Un pas d'horloge : clock = {minute, target, speed, paused} ; sans minute visée (target null) ou en pause, rien ne bouge.
  * Renvoie une copie avec reached = minute visée atteinte (jamais dépassée).
  */

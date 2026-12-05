@@ -354,3 +354,27 @@ test('« Reprendre ces quantités » seulement si la commande conseillée n\'est
   assert.equal(hasOrder({ lemonsKg: 0, sugarKg: 1, iceKg: 0, cups100: 0 }), true);
   assert.equal(hasOrder(null), false);
 });
+
+test('barre repliée : paliers de resserrement selon l’espace libre, avec hystérésis', async () => {
+  const { nextFit, FIT_MAX } = await import('../src/ui/hud.js');
+  let f = { level: 0, gains: [], before: null };
+  assert.deepEqual(nextFit(f, 3), { level: 0, gains: [], before: null }); // place largement suffisante
+  f = nextFit(f, -1.2); // chevauchement : on resserre
+  assert.equal(f.level, 1);
+  f = nextFit(f, 0.1); // gain mesuré 1,3 em, encore trop juste : palier suivant
+  assert.equal(f.level, 2);
+  assert.ok(Math.abs(f.gains[0] - 1.3) < 1e-9);
+  f = nextFit(f, 2); // gain 1,9 em, assez de place : on reste
+  assert.equal(f.level, 2);
+  assert.equal(f.before, null);
+  assert.equal(nextFit(f, 2.5).level, 2); // 2,5 − 1,9 = 0,6 < 0,8 : pas de retour (pas d'oscillation)
+  assert.equal(nextFit(f, 2.8).level, 1); // 2,8 − 1,9 = 0,9 : retour au palier 1
+  let g = { level: FIT_MAX, gains: [1, 1, 1], before: null };
+  assert.equal(nextFit(g, -3).level, FIT_MAX); // plafond
+});
+
+test('barre repliée : gobelets de luxe sans libellé', async () => {
+  const { cupsShort } = await import('../src/ui/hud.js');
+  assert.deepEqual(cupsShort({ cups: 120, luxe: 49 }), { text: '49', luxe: true });
+  assert.deepEqual(cupsShort({ cups: 120, luxe: 0 }), { text: '120', luxe: false });
+});

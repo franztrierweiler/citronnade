@@ -228,9 +228,25 @@ test('dessin dans la scène : chaque item se dessine sans erreur, sons et vols d
   assert.ok(Math.abs(pr.duration - (6 + CHASE_OUT)) < 1e-9, "revient une fois l'avion passé");
   now += 30; assert.ok(Math.abs(pr.duration - (6 + CHASE_OUT)) < 1e-9, 'durée fixée');
   assert.ok(pr.at(pr.duration).pos.every((v, i) => Math.abs(v - [-10, 5.2, -6][i]) < 1e-9), 'retour à la caméra de jeu');
+  // vol parti tard (avion déjà loin, partie accélérée) : le regard s'arrête 3 minutes après le passage, pas vers le ciel
+  drawNavy(raf, RAF.end - 1, api);
+  const late = pr.at(CHASE_OUT).target, gone = rafalePose(RAF.pass + 3).pos;
+  assert.ok(Math.hypot(late[0] - gone[0], late[1] - gone[1], late[2] - gone[2]) < 1e-6 && late[1] < 60, 'regard au ras de la mer');
+  assert.ok(pr.live && pr.follow, 'décor choisi image par image');
   assert.equal(navyFlight({kind:'deck', film:false, jets:2}, 2), null);
   assert.equal(navyFlight({kind:'deck', film:true, jets:2}, 2).kind, 'appontage');
   assert.equal(navyFlight({kind:'carrier'}, 100), null);
   assert.equal(flightRegistered([nh], nh.t + NH.down + 1, 27).kind, 'nh90');
   assert.equal(NAVY_N.deck, 247);
+});
+
+test('appontage filmé : visée au milieu du pont, de plus près, retour court', async () => {
+  const { DECK_AIM, DECK_FROM, toWorld } = await import('../src/render/navy.js');
+  assert.ok(DECK_AIM[0] > -130 && DECK_AIM[0] < 130, 'visée sur le pont (repère du navire : -130 à 130 m)');
+  const f = navyFlight({kind:'deck', film:true, jets:3}, 2), shot = f.at(2.5);
+  const d = Math.hypot(...shot.pos.map((v, i) => v - shot.target[i]));
+  assert.ok(d < 320, `drone à ${d.toFixed(0)} m du pont`);
+  assert.deepEqual(shot.target, toWorld(DECK_AIM));
+  assert.deepEqual(shot.pos, toWorld(DECK_FROM));
+  assert.ok(Math.abs(f.duration - (2.5 + 7 + 1.6)) < 1e-9, 'retour en 1,6 s');
 });

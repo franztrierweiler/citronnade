@@ -119,3 +119,36 @@ test('poste de secours : drapeau vert, jaune ou rouge selon la mer ; pas de baig
   for (const s of life.filter((x) => x.kind === 'swimmer')) assert.ok(s.pos[2] > 73, 'dans la mer');
   assert.equal(life.filter((x) => x.kind === 'ball').length, 1);
 });
+
+test('vols d’événement : place réservée, vol automatique effacé, horloge à ×1 pendant le vol', async () => {
+  const { EVENT_QUIET, yieldToEvent } = await import('../src/render/drone-view.js');
+  const reg = await import('../src/render/registry.js');
+  const { clockSpeed } = await import('../src/clock.js');
+  // pas de vol automatique dans les 20 minutes qui précèdent un vol d'événement prévu
+  const due = {minute:300, lastFlight:100};
+  assert.equal(autoFlightDue({...due, nextEvent:null}), true);
+  assert.equal(autoFlightDue({...due, nextEvent:300 + EVENT_QUIET - 1}), false);
+  assert.equal(autoFlightDue({...due, nextEvent:300 + EVENT_QUIET}), true);
+  // un vol d'événement efface un vol automatique, jamais un autre vol d'événement
+  assert.equal(yieldToEvent({flying:true, eventFlight:false, eventNow:true}), true);
+  assert.equal(yieldToEvent({flying:true, eventFlight:true, eventNow:true}), false);
+  assert.equal(yieldToEvent({flying:true, eventFlight:false, eventNow:false}), false);
+  // ×4 suspendu pendant un vol d'événement (jour et nuit ralentie), repris après
+  assert.equal(clockSpeed({fast:true}), 4);
+  assert.equal(clockSpeed({fast:true, eventFlight:true}), 1);
+  assert.equal(clockSpeed({fast:true, mini:true}), 1);
+  assert.equal(clockSpeed({night:true}), 6);
+  assert.equal(clockSpeed({night:true, slowNight:0.5, fast:true}), 2);
+  assert.equal(clockSpeed({night:true, slowNight:0.5, fast:true, eventFlight:true}), 0.5);
+  assert.equal(clockSpeed({slowNight:0.5, fast:true}), 2);
+  // nextFlightAt : minute du prochain vol demandé (vols qui suivent une cible compris), sans marquer l'item filmé
+  reg.registerAnimations({id:'test-next', plan:() => [], flight:(it, m) => (m >= 10 && m < 14 ? {...flightPath('survol', 1), follow:true} : null)});
+  try {
+    const it = {n:1, t:100, dur:30, module:'test-next'};
+    assert.equal(reg.nextFlightAt([it], 92, 1), 110); // dans les 20 minutes (pas de 0,5 min)
+    assert.equal(reg.nextFlightAt([it], 85, 1), null); // dans 25 minutes
+    assert.equal(reg.nextFlightAt([it], 110, 1, 0.5), 110); // vol à partir maintenant
+    assert.ok(reg.flightRegistered([it], 110, 1)); // l'item était encore à filmer
+    assert.equal(reg.nextFlightAt([it], 111, 1), null); // filmé : plus de vol prévu
+  } finally { reg.unregisterAnimations('test-next'); }
+});

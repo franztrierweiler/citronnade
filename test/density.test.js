@@ -123,3 +123,50 @@ test('vols prévisibles : flightsAhead rend le trajet qu\'un item demandera dans
     assert.equal(flightsAhead([follow], 5, 1).length, 0); // trajet qui suit une cible mobile : pas préparé à l'avance
   } finally { unregisterAnimations('test-ahead'); unregisterAnimations('test-follow'); }
 });
+
+test('appareil lent recalculé en continu : allégé après 3 s sous 25 images/s, normal après 10 s au-dessus de 40', async () => {
+  const { slowStart, nextSlow } = await import('../src/render/density.js');
+  const run = (s, fps, ms) => { for (let t = 0; t < ms; t += 1000 / fps) s = nextSlow(s, 1000 / fps); return s; };
+  let s = slowStart();
+  s = run(s, 60, 5000);
+  assert.equal(s.slow, false);
+  s = run(s, 20, 2500); // moyenne glissante : il faut d'abord descendre sous 25, puis y rester 3 s
+  assert.equal(s.slow, false);
+  s = run(s, 20, 2500);
+  assert.equal(s.slow, true);
+  s = run(s, 35, 20000); // entre les deux seuils : on reste allégé
+  assert.equal(s.slow, true);
+  s = run(s, 60, 8000);
+  assert.equal(s.slow, true);
+  s = run(s, 60, 4000);
+  assert.equal(s.slow, false);
+  // un trou (onglet caché) ne compte pas comme une image lente
+  const t = nextSlow(slowStart(), 5000);
+  assert.deepEqual(t, slowStart());
+  // pointe brève : pas de bascule
+  s = run(run(slowStart(), 60, 2000), 10, 1500);
+  s = run(s, 60, 3000);
+  assert.equal(s.slow, false);
+  // images irrégulières (30 et 60 ms, environ 22 images/s) : bascule malgré le bruit de la moyenne
+  let j = run(slowStart(), 60, 1000);
+  for (let t = 0; t < 6000; t += 90) j = nextSlow(nextSlow(j, 30), 60);
+  assert.equal(j.slow, true);
+});
+
+test('file et foule plafonnées : les premiers de la file, ceux qui arrivent s’il reste de la place, tirage stable', async () => {
+  const { clientsShown, DENSITY } = await import('../src/render/density.js');
+  const L = (states) => states.map((state, id) => ({id, state}));
+  assert.deepEqual(clientsShown(L(['leave', 'queue', 'queue', 'queue', 'walk']), {queue:2, clients:10}), [true, true, true, false, false]);
+  assert.deepEqual(clientsShown(L(['queue', 'walk', 'leave']), {queue:3, clients:10}), [true, true, true]);
+  // foule : au plus 3 qui vont et viennent dans le champ ; hors du champ, toujours gardés (le moteur les écarte)
+  const crowd = L(Array(8).fill('leave')); crowd.push({id:99, state:'leave', inField:false});
+  const a = clientsShown(crowd, {queue:5, clients:3});
+  assert.equal(a.filter(Boolean).length, 4);
+  assert.equal(a[8], true);
+  // stable : quand un client gardé s'en va, les autres gardés le restent
+  const kept = crowd.filter((c, i) => a[i]).map((c) => c.id), gone = kept[0];
+  const rest = crowd.filter((c) => c.id !== gone), b2 = clientsShown(rest, {queue:5, clients:3});
+  const kept2 = rest.filter((c, i) => b2[i]).map((c) => c.id);
+  for (const id of kept.slice(1)) assert.ok(kept2.includes(id));
+  assert.ok(DENSITY.slow.queue < DENSITY.normal.queue && DENSITY.slow.clients < DENSITY.normal.clients && DENSITY.slow.flyRes < DENSITY.normal.flyRes && DENSITY.slow.beach < 1);
+});

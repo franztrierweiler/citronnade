@@ -464,11 +464,14 @@ function drawVendor(it, m, api) {
 }
 
 // ---------- vols du drone ----------
+// appontage filmé : visée au milieu du pont (repère du navire), depuis 280 m environ côté digue et arrière : pont entier
+// dans le champ, avions en approche compris ; retour court (la mer vide jusqu'à la digue)
+export const DECK_AIM = [-60, 10, 0], DECK_FROM = [-210, 40, 230];
 /** Vol qui cadre l'événement, ou null : NH90 en stationnaire, passage du Rafale, appontage filmé. */
 export function navyFlight(it, m) {
   if (it.kind === 'nh90' && m >= NH.down && m < NH.down + 14) return frameFlight([HOVER[0], 4.5, HOVER[2]], {from:[-16, 7, 8], fov:56, hold:6, kind:'nh90'});
   if (it.kind === 'rafale' && m >= RAF.pass - 14 && m < RAF.pass - 6) return chaseFlight(it);
-  if (it.kind === 'deck' && it.film && m >= 1 && m < 4) return frameFlight(toWorld([-150, 22, -10]), {from:toWorld([-260, 55, 330]), fov:45, hold:7, kind:'appontage'});
+  if (it.kind === 'deck' && it.film && m >= 1 && m < 4) return frameFlight(toWorld(DECK_AIM), {from:toWorld(DECK_FROM), fov:50, hold:7, back:1.6, kind:'appontage'});
   return null;
 }
 
@@ -481,14 +484,15 @@ const smooth = (u) => { const k = Math.max(0, Math.min(1, u)); return k * k * (3
 export function chaseFlight(it, clock = () => performance.now() / 1000) {
   const G = {pos:[...CAMERA.pos], target:[...CAMERA.target], fov:CAMERA.fov}, start = clock();
   let endT = null;
-  const jet = () => rafalePose(liveMinute(it)).pos || HOVER;
+  // regard sur l’avion, jusqu’à 3 minutes après le passage : au-delà il grimpe vers le large (plus rien à voir, brume du ciel)
+  const jet = () => rafalePose(Math.min(liveMinute(it), RAF.pass + 3)).pos || HOVER;
   const pose = (t) => {
     if (t < CHASE_IN) { const k = smooth(t / CHASE_IN); return {pos:lerpV(G.pos, CHASE_AT.pos, k), target:lerpV(G.target, jet(), k), fov:lerp(G.fov, CHASE_AT.fov, k)}; }
     if (endT === null || t < endT) return {pos:[...CHASE_AT.pos], target:jet(), fov:CHASE_AT.fov};
     const k = smooth((t - endT) / CHASE_OUT);
     return {pos:lerpV(CHASE_AT.pos, G.pos, k), target:lerpV(jet(), G.target, k), fov:lerp(CHASE_AT.fov, G.fov, k)};
   };
-  return {kind:'rafale', follow:true, at:pose, // suit l'avion : liste des maillages calculée pendant le vol
+  return {kind:'rafale', follow:true, live:true, at:pose, // suit l'avion : décor choisi image par image (scene.js)
     get duration() {
       const el = clock() - start;
       if (endT === null && el >= CHASE_IN && (liveMinute(it) >= RAF.pass + 3 || el >= CHASE_MAX)) endT = el;
