@@ -350,7 +350,7 @@ function dashHtml(state, r, low) {
   }
   const be = breakEven(r.glassesSold, r.breakEvenGlasses ?? 0);
   const rows = [
-    ['Recette', euros(r.revenue)],
+    ['Recette (chiffre d’affaires)', euros(r.revenue)],
     ['Verres vendus', `${r.glassesSold} (${r.lastHour ?? 0} dans l’heure)`],
     ['Clients perdus', nLost ? `${nLost} (${causes})` : '0'],
     ['Paiements', pay],

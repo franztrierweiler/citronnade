@@ -122,7 +122,7 @@ export const prepareMax = (state) => STANDS[startDay(state).equipment.stand].rea
 /** Texte de la couverture du magazine ; withRecord = false (parcours rapide) : pas de ligne de record. */
 export function coverText(score, record, withRecord = true) {
   const best = record && record.profit >= score.profit;
-  const lines = [`Recette de l’été : ${euros(score.revenue)}`, `Bénéfice : ${euros(score.profit)}`, `Rentabilité : ${Math.round(score.profitability * 100)} %`];
+  const lines = [`Recette de l’été (chiffre d’affaires) : ${euros(score.revenue)}`, `Bénéfice : ${euros(score.profit)}`, `Rentabilité : ${Math.round(score.profitability * 100)} %`];
   if (withRecord) lines.push(best ? `Record : ${euros(record.profit, 0)}` : 'Nouveau record !');
   return { title: score.title, lines };
 }
@@ -401,7 +401,7 @@ export function showReport(root, report, ctx = {}) {
     w.iceKg > 0 && `${kgText(w.iceKg)} de glace fondue`, w.luxe && `${w.luxe} verres de luxe cassés`].filter(Boolean);
   const minus = (x) => euros(-x);
   const rows = [
-    ['Recette', euros(report.revenue)], ['Pourboires', euros(report.tips)],
+    ['Recette (chiffre d’affaires)', euros(report.revenue)], ['Pourboires', euros(report.tips)],
     ['Marchandises', minus(report.costs.goods)], ['Publicité', minus(report.costs.ads)], ['Frais de carte et de téléphone', minus(report.costs.fees)],
   ];
   if (report.costs.express > 0) rows.push(['Livraison express', minus(report.costs.express)]);
