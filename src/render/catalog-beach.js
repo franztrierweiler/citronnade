@@ -27,6 +27,7 @@ export const TX = {
   castle:['Le jury passe à la tour de gauche !', 'Ce château a de vraies douves !', 'Mon château a même un pont-levis !', 'Je donne un dix sur dix à celui-là.'],
   swimmer:['Brrr… Elle est glacée, cette eau !', 'Vite, une citronnade bien fraîche !', 'Tiens, enroule-toi dans ta serviette !'],
   tooth:['Regarde ! Une dent de crocodile fossile !', 'Elle a des millions d\'années, non ?'],
+  line:['C\'est quoi, la ligne par terre ?', 'C\'est le méridien de Greenwich !', 'Il passe aussi sous mon lit !'],
   tourists:['Un sourire devant le panneau !', 'Villers-sur-Mer, on y est enfin !'],
   meridian:['Ici, c\'est le méridien zéro, tu sais.', 'Arrête, tu inventes encore !', 'Si, regarde la ligne par terre !',
     'Hop ! Je saute à l\'hémisphère ouest !', 'Et hop, retour à l\'est !'],
@@ -148,6 +149,7 @@ const DEFS = [
   {n:161, ok:(i) => !i.slots[0].rain, p:0.35, win:[5, 45], dur:40, params:(r, i) => ({cab:Math.floor(r() * 7) * 2 + 2, col:Math.floor(r() * 4)})},
   {n:163, ok:(i) => !i.slots[0].rain, p:0.25, win:[10, 100], dur:70, params:() => ({})},
   {n:164, ok:(i) => !i.rainy, p:0.08, win:[40, 500], dur:0, params:() => ({})},
+  {n:276, ok:(i) => !i.rainy, p:0.1, win:[40, 500], dur:0, params:() => ({})},
   {n:165, ok:(i) => (i.weekday === 2 || i.weekday === 6) && !i.slots[0].rain, p:1, win:[10, 90], dur:75, params:(r) => ({k:Math.floor(r() * 3)})},
   {n:166, ok:(i) => !i.slots[1].rain && !i.slots[2].rain, p:0.3, win:[450, 510], dur:60, params:() => ({})},
   {n:167, ok:(i) => i.month === 8 && !i.slots[2].rain && !i.grey, p:0.4, win:[700, 740], dur:100, params:() => ({})},
@@ -206,7 +208,8 @@ export function planCatalog(day, state, ctx) {
   const [ia, ib] = ctx.invite ?? [0, 0]; // partie d'un jour gris (anims.js) : créneau réservé, Camille absente
   const gone = new Set();
   for (const it of kept) { // une visite au stand : un visiteur à la fois, place réservée ; pas après la fermeture ni pendant la partie
-    if (it.n === 164 || it.n === 157) { it.steps = it.n === 164 ? [{who:'v', text:TX.tooth[0]}, {who:'c', text:TX.tooth[1]}] : [{who:'v', text:TX.swimmer[1]}, {who:'c', text:TX.swimmer[2]}];
+    if (it.n === 164 || it.n === 157 || it.n === 276) { it.steps = it.n === 164 ? [{who:'v', text:TX.tooth[0]}, {who:'c', text:TX.tooth[1]}]
+        : it.n === 276 ? [{who:'v', text:TX.line[0]}, {who:'c', text:TX.line[1]}, {who:'c', text:TX.line[2]}] : [{who:'v', text:TX.swimmer[1]}, {who:'c', text:TX.swimmer[2]}];
       const walk = it.n === 157 ? 22 : 0; it.visit = ctx.visitDur(it.steps); it.walk = walk; it.dur = walk + it.visit + 10; it.t = ctx.reserve(it.t, it.dur);
       if (it.t + it.dur > (ctx.CLOSE ?? 720) - 10 || (it.t < ib && it.t + it.dur > ia)) gone.add(it); }
   }
@@ -332,6 +335,17 @@ DRAW[164] = (it, m, api) => { // enfant montre une dent de crocodile fossile (vi
   const idx = Math.floor((m - walkIn) / BUB);
   if (idx >= 0 && idx < it.steps.length) { const st = it.steps[idx]; if (st.who === 'c') api.bubble(api.camHead(), st.text, 'camille'); else say(api, s, st.text, '164k'); }
   void S; void V;
+};
+DRAW[276] = (it, m, api) => { // un petit enfant arrive du méridien et demande ce qu'est la ligne par terre (visite du stand)
+  const path = [[MERIDIAN_X, 5.8], [0.55, 5.8], [0.55, 3.15]], walkIn = 5, talk = it.steps.length * BUB;
+  const s = api.actor('276-k', () => api.art.personSprite({...KID, h:24, shirt:'#3a8ad8'}, '276-k'));
+  let p, walking = true;
+  if (m < walkIn) p = pathAt(path, m / walkIn);
+  else if (m < walkIn + talk) { p = {x:0.55, z:3.15}; walking = false; }
+  else p = pathAt([...path].reverse(), (m - walkIn - talk) / walkIn);
+  s.pos = [p.x, 0, p.z]; s.o.walk = walking && Math.floor(m * 3) % 2 === 0; api.sprite(s);
+  const idx = Math.floor((m - walkIn) / BUB);
+  if (idx >= 0 && idx < it.steps.length) { const st = it.steps[idx]; if (st.who === 'c') api.bubble(api.camHead(), st.text, 'camille'); else say(api, s, st.text, '276k'); }
 };
 DRAW[165] = (it, m, api) => { // jour de marché : passants qui reviennent avec des paniers pleins
   const N = 5;

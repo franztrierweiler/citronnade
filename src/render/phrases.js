@@ -292,6 +292,7 @@ export const PHRASES = {
     'Tiens, enroule-toi dans ta serviette !',
     'Regarde ! Une dent de crocodile fossile !',
     'Elle a des millions d\'années, non ?',
+    'C\'est quoi, la ligne par terre ?', 'C\'est le méridien de Greenwich !', 'Il passe aussi sous mon lit !',
     'Un sourire devant le panneau !',
     'Villers-sur-Mer, on y est enfin !',
     'Ici, c\'est le méridien zéro, tu sais.',
