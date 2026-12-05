@@ -6,6 +6,8 @@ import { BUB } from '../lecture.js';
 import { createRng } from '../sim/rng.js';
 import { registerAnimations } from './registry.js';
 import { bikerDays, fineDay } from '../sim/groups.js';
+import { motoPose, motoMeshes, motoRiderDecal } from './moto3d.js';
+import { farFrom } from './vehicle-kit.js';
 import { groupsFor, servedAt, stepsFor } from './group-sale.js';
 
 export const BIKERS_N = 268;
@@ -99,7 +101,13 @@ export function bikerPose(it, m) {
 /** Une image : motos garées en rang, motards au stand ; bruit de moteurs à l'arrivée et au départ (api du registre). */
 export function drawBikers(it, m, api) {
   const p = bikerPose(it, m), heads = new Map(), A = api.art, day = api.day();
-  for (const mo of p.motos) api.sprite(A.moto([mo.x, 0, mo.z], it.look[mo.i].moto, mo.ridden ? it.look[mo.i] : null, mo.roll, mo.flip));
+  for (const mo of p.motos) { // motos en 3D (moto3d.js), motard en selle peint dans le plan de la moto ; sprite sans le moteur 3D
+    const lk = it.look[mo.i], sc = api.scene;
+    if (!api.mesh || !sc?.project) { api.sprite(A.moto([mo.x, 0, mo.z], lk.moto, mo.ridden ? lk : null, mo.roll, mo.flip)); continue; }
+    const pose = motoPose(mo.x, mo.flip ? -1 : 1, mo.z);
+    for (const mesh of motoMeshes(lk.moto, pose, sc.sunny, farFrom(sc.camPos, pose) || api.lite?.())) api.mesh(mesh);
+    if (mo.ridden && A.motoRider) api.sprite(motoRiderDecal(pose, sc.project, sc.camF, (g) => A.motoRider(g, lk)), true);
+  }
   for (const r of p.riders) {
     const lk = it.look[r.i], spr = api.actor(`biker${r.i}`, () => A.personSprite({h:46, hat:false, glasses:false, long:false, dress:false,
       shirt:lk.jacket, pants:'#1f2533', helmet:lk.helmet, extra:'biker'}, `biker${day}-${r.i}`));
