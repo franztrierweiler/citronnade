@@ -576,3 +576,60 @@ body { hyphens: manual; -webkit-hyphens: manual; word-break: normal; overflow-wr
 .bar .it-d.fly .ico { animation: drone-hover 0.6s ease-in-out infinite alternate; }
 @keyframes drone-hover { to { transform: translateY(-0.15em); } }
 .shop li small.note { display: block; font-size: 0.8em; color: #a0521a; font-weight: 400; }
+
+/* ---------- Les Échos du business normand (src/ui/journal-view.js) : une du matin et bouton du journal ---------- */
+.journal-btn { position: absolute; right: 0.6em; top: 4.75em; width: 1.7em; height: 1.7em; padding: 0.22em; border-radius: 50%;
+  border: 2px solid var(--gold); background: var(--panel); line-height: 0; }
+.journal-btn svg { width: 100%; height: 100%; }
+.journal-btn[hidden] { display: none; }
+.ov.journal { z-index: 6; background: rgba(0, 0, 0, 0.55); }
+.ov.journal .paper { position: relative; box-sizing: border-box; width: 92%; max-height: 94%; overflow: auto; padding: 0.9em 1.3em 1em;
+  font: max(0.6em, 8.5px)/1.32 Georgia, "Times New Roman", serif; color: #1d1b18; text-align: left;
+  background: #f6ead8 linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0.03)); box-shadow: 0 0.6em 2em rgba(0, 0, 0, 0.5);
+  animation: j-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.1); transition: transform 0.36s ease-in, opacity 0.36s ease-in; }
+.ov.journal.closing { background: transparent; transition: background 0.36s; pointer-events: none; }
+.ov.journal.closing .paper { opacity: 0.2; }
+@keyframes j-in { from { transform: scale(0.6) rotate(-3deg); opacity: 0; } }
+.ov.journal .jm { text-align: center; border-bottom: 3px double #2a2a2a; padding-bottom: 0.25em; margin-bottom: 0.55em; }
+.ov.journal .jm-top { display: flex; justify-content: space-between; font: 600 0.82em var(--font); letter-spacing: 0.04em; text-transform: uppercase;
+  border-bottom: 1px solid #2a2a2a; padding-bottom: 0.2em; color: #4a443c; }
+.ov.journal h1 { margin: 0.12em 0 0; font: 700 2.7em/1.05 Georgia, "Times New Roman", serif; letter-spacing: 0.03em; color: #141210; }
+.ov.journal .jm-sub { font: italic 0.85em Georgia, serif; color: #5a5248; border-top: 1px solid #2a2a2a; margin-top: 0.2em; padding-top: 0.15em; }
+.ov.journal .cols { display: grid; grid-template-columns: 1fr 2.3fr 1.15fr; gap: 0 1em; }
+.ov.journal section { min-width: 0; }
+.ov.journal .c2 { border-left: 1px solid #b8a68e; border-right: 1px solid #b8a68e; padding: 0 1em; }
+.ov.journal h3 { margin: 0.5em 0 0.25em; padding-bottom: 0.12em; font: 700 0.85em var(--font); letter-spacing: 0.06em; text-transform: uppercase;
+  color: #8e2f22; border-bottom: 1px solid #2a2a2a; }
+.ov.journal section > h3:first-child, .ov.journal .sub h3 { margin-top: 0; }
+.ov.journal p { margin: 0 0 0.35em; }
+.ov.journal .kicker { display: inline-block; font: 700 0.8em var(--font); letter-spacing: 0.08em; text-transform: uppercase; color: #fff; background: #8e2f22;
+  padding: 0.1em 0.45em; }
+.ov.journal h2 { margin: 0.15em 0 0.25em; font: 700 2.15em/1.08 Georgia, "Times New Roman", serif; color: #141210; }
+.ov.journal .lead { font-size: 1.12em; font-weight: 700; color: #2c2924; border-bottom: 1px solid #b8a68e; padding-bottom: 0.5em; margin-bottom: 0.55em; }
+.ov.journal .sub { display: grid; grid-template-columns: 1.15fr 1fr; gap: 0 1em; }
+.ov.journal .sub > div + div { border-left: 1px solid #b8a68e; padding-left: 1em; }
+.ov.journal .fc { display: flex; gap: 0.4em; margin-bottom: 0.35em; }
+.ov.journal .fd { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 0.2em 0; background: rgba(255, 255, 255, 0.45); border: 1px solid #d6c5ab; }
+.ov.journal .fn { font: 600 0.75em var(--font); text-transform: uppercase; color: #5a5248; }
+.ov.journal .fd b { font: 700 1.1em var(--font); }
+.ov.journal .wx { width: 2.1em; height: 2.1em; }
+.ov.journal .big { font: 700 2em/1 Georgia, serif; color: #8e2f22; margin: 0.1em 0 0.25em; }
+.ov.journal .big small { display: block; font: 600 0.4em var(--font); color: #5a5248; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 0.2em; }
+.ov.journal .quote { display: flex; align-items: baseline; gap: 0.35em; font: 700 1.9em/1 Georgia, serif; }
+.ov.journal .quote span { font-size: 0.6em; }
+.ov.journal .quote .up { color: #b3261e; }
+.ov.journal .quote .down { color: #2e7d4f; }
+.ov.journal .quote .flat { color: #5a5248; }
+.ov.journal .cap { font: 0.78em var(--font); color: #5a5248; margin: 0.1em 0 0.2em; }
+.ov.journal .spark { display: block; width: 100%; height: auto; max-height: 4.2em; }
+.ov.journal .quotes { width: 100%; border-collapse: collapse; font: 0.85em var(--font); margin: 0.2em 0 0.3em; }
+.ov.journal .quotes td { border-top: 1px dotted #b8a68e; padding: 0.08em 0; }
+.ov.journal .quotes td + td { text-align: right; font-weight: 700; }
+.ov.journal .adv { font-style: italic; }
+.ov.journal .stand { margin-top: 0.5em; padding: 0.15em 0.55em 0.3em; background: #efdcc0; border: 1px solid #c9b18f; }
+.ov.journal .j-close { position: absolute; right: 0.3em; top: 0.25em; width: 1.6em; height: 1.6em; border: 0; border-radius: 50%; background: transparent;
+  color: #4a443c; font: 700 2.2em/1 var(--font); padding: 0; }
+.ov.journal .j-timer { position: sticky; left: 0; bottom: -1em; height: 0.25em; width: 100%; margin-top: 0.4em; background: #8e2f22; transform-origin: left;
+  animation: j-timer linear forwards; }
+@keyframes j-timer { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .ov.journal .paper { animation: none; transition: none; } }

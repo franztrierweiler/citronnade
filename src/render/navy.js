@@ -455,10 +455,15 @@ function commandoSprite(api) {
 // rubalise autour de la zone d'exercice (côté digue et côtés), poteaux tous les 14 m environ
 const TAPE = [[3, 64], [3, 46], [3, 28], [17, 28], [31, 28], [45, 28], [58, 28], [58, 46], [58, 64]];
 
+/** Marchand de journaux (n° 222, et n° 277 : newspaper.js) : casquette, sacoche de cuir et pile de journaux ; A : api.art. */
+export function newsVendorSprite(A, key) {
+  const s = A.personSprite({shirt:'#2b4a8a', pants:'#3a3a40', hat:true, h:44}, key), d = s.draw;
+  s.draw = (g) => { d(g); g.fillStyle = '#c79a52'; g.fillRect(3.5, -24, 6, 9); g.fillStyle = '#f4f1e6'; g.fillRect(4.2, -28, 4.6, 5); g.fillStyle = '#666'; g.fillRect(4.6, -27, 3.6, 0.6); };
+  return s;
+}
 function drawVendor(it, m, api) {
   const p = vendorPose(m);
-  const v = api.actor('navy-vendor', () => { const s = api.art.personSprite({shirt:'#2b4a8a', pants:'#3a3a40', hat:true, h:44}, 'navy-vendor'); const d = s.draw;
-    s.draw = (g) => { d(g); g.fillStyle = '#c79a52'; g.fillRect(3.5, -24, 6, 9); g.fillStyle = '#f4f1e6'; g.fillRect(4.2, -28, 4.6, 5); g.fillStyle = '#666'; g.fillRect(4.6, -27, 3.6, 0.6); }; return s; });
+  const v = api.actor('navy-vendor', () => newsVendorSprite(api.art, 'navy-vendor'));
   v.pos = [p.vendor.x, 0, p.vendor.z]; v.o.walk = p.vendor.walk && Math.floor(m * 3) % 2 === 0; api.sprite(v, true);
   if (p.vendor.say) api.bubble([p.vendor.x, v.h + 0.35, p.vendor.z], p.vendor.say, 'navy-vendor');
   const b = p.buyer, head = spectator(api, `navy-buyer-${api.day()}`, {kid:false, shirt:'#e87ab0'}, b, {paper:b.paper});
