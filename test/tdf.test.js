@@ -99,7 +99,7 @@ test('positions : tête de course, éléments sur la promenade, hélicoptère au
   assert.equal(headX(pl, 0), X_FROM); assert.ok(headX(pl, 10) < headX(pl, 0));
   assert.equal(along(pl, 0, 30), null, 'pas encore entré');
   assert.equal(along(pl, pl.dur, Math.max(...pl.vehicles.map((v) => v.d))), null, 'toute la course est passée à la fin');
-  for (let m = 0; m < pl.dur; m += 2) { const h = heliPos(pl, m); assert.ok(h[1] > 12 && h[2] > 20, 'au-dessus de la plage'); }
+  for (let m = 0; m < pl.dur; m += 2) { const h = heliPos(pl, m); assert.ok(h[1] > 8 && h[2] > 20, 'au-dessus de la plage'); }
   let gifts = 0;
   for (let m = 0; m < cv.dur; m += 0.25) for (const c of cv.cars) for (const th of c.throws) { const g = giftPose(cv, m, c, th); if (g) { gifts++; assert.ok(g.pos[1] > 0.5); } }
   assert.ok(gifts > 50, `${gifts} positions de cadeaux`);

@@ -144,14 +144,16 @@ export function rafalePose(m) {
 }
 
 // ---------- patrouilles (n° 287) : fin de la trajectoire du Rafale catapulté (approche du large, passage bas, dégagement),
-// venue de l'est (dir −1) ou en miroir de l'ouest (dir +1) ----------
+// venue de l'est (dir −1) ou en miroir de l'ouest (dir +1), autour du point de passage au plus près ----------
+const PAT_X = 60; // point du passage au plus près, dans le champ de la caméra de jeu : axe du miroir des passages venus de l'ouest
 const PAT_KEYS = RAF_KEYS.filter(([m]) => m >= 28).map(([m, p]) => [m - 28, p]);
 /** Avions de la patrouille à la minute m : [{k, pos, dir, pitch, roll, ab}] ; en échelon, le chef devant, ailiers décalés vers la mer. */
 export function patrolPose(it, m) {
   const out = [], mx = it.dir > 0 ? -1 : 1;
   for (let k = 0; k < it.jets; k++) {
     const t = m - k * PAT.lag; if (t < 0 || t > PAT.end) continue;
-    const path = (u) => { const q = catmull(PAT_KEYS, Math.max(0, Math.min(PAT.end, u))); return [q[0] * mx, q[1] + k * 3, q[2] + k * PAT.side]; };
+    const path = (u) => { const q = catmull(PAT_KEYS, Math.max(0, Math.min(PAT.end, u))); const low = 8 * Math.exp(-(((u - PAT.pass) / 3) ** 2)); // encore plus bas au plus près de la plage
+      return [mx > 0 ? q[0] : 2 * PAT_X - q[0], q[1] + k * 3 - low, q[2] + k * PAT.side]; };
     out.push({k, ...flying(path, t), ab:t >= PAT.pass - 3 && t < PAT.pass + 6, gear:false});
   }
   return out;
@@ -327,7 +329,10 @@ function spectator(api, key, s, p, o = {}) {
   spr.pos = [p.x, 0, p.z]; spr.h = base.h; spr.px = base.px;
   spr.draw = (g) => { base.draw(g); const h = base.o.h, hy = -h + 3.4;
     if (o.ears) { g.fillStyle = base.o.skin; g.fillRect(-4.9, hy, 1.5, 2.3); g.fillRect(3.4, hy, 1.5, 2.3); }
-    if (o.glasses) { g.fillStyle = base.o.skin; g.fillRect(-4.2, hy + 3, 1.4, 2.6); g.fillRect(2.8, hy + 3, 1.4, 2.6); g.fillStyle = '#1e2126'; g.fillRect(-3.4, hy - 0.2, 6.8, 2.6); }
+    if (o.glasses && p.back) { // vu de dos : coudes levés, jumelles qui dépassent de chaque côté de la tête
+      g.fillStyle = base.o.shirt; g.fillRect(-6.4, hy + 3.6, 2.2, 2.6); g.fillRect(4.2, hy + 3.6, 2.2, 2.6);
+      g.fillStyle = '#1e2126'; g.fillRect(-4.6, hy + 0.6, 1.4, 1.8); g.fillRect(3.2, hy + 0.6, 1.4, 1.8);
+    } else if (o.glasses) { g.fillStyle = base.o.skin; g.fillRect(-4.2, hy + 3, 1.4, 2.6); g.fillRect(2.8, hy + 3, 1.4, 2.6); g.fillStyle = '#1e2126'; g.fillRect(-3.4, hy - 0.2, 6.8, 2.6); }
     if (o.paper) { g.fillStyle = '#f4f1e6'; g.fillRect(2.5, -h * 0.62, 5, 6.5); g.fillStyle = '#555'; g.fillRect(3.2, -h * 0.62 + 1.2, 3.6, 0.7); g.fillRect(3.2, -h * 0.62 + 3, 3.6, 0.5); }
   };
   api.sprite(spr, true);
@@ -380,8 +385,8 @@ function drawPatrol(it, m, api) {
   if (m >= PAT.pass + 1 && m < PAT.pass + 1 + BUB) api.bubble(headOf(GLASSES[1]), NAVY_TX.patrol, 'navy-patrol');
 }
 // passants aux jumelles, au parapet, tournés vers la mer, pendant les quatre jours du porte-avions (en plus du curieux)
-export const GLASSES = [{x:9.4, z:WALL_Z + 0.1, side:1, delay:2, kid:false, shirt:'#e23b2e'}, {x:10.4, z:WALL_Z + 0.15, side:1, delay:2.6, kid:true, shirt:'#f2c230'},
-  {x:16.8, z:WALL_Z + 0.1, side:1, delay:3.4, kid:false, shirt:'#2e9d5a'}];
+export const GLASSES = [{x:4.4, z:WALL_Z + 0.1, side:1, delay:2, kid:false, shirt:'#e23b2e'}, {x:5.4, z:WALL_Z + 0.15, side:1, delay:2.6, kid:true, shirt:'#f2c230'},
+  {x:12.6, z:WALL_Z + 0.1, side:1, delay:3.4, kid:false, shirt:'#2e9d5a'}];
 const headOf = (s) => [s.x, (s.kid ? 28 : 44) * 0.04 + 0.35, s.z];
 export const GLASSES_SAY = [80, 330]; // minutes du jour où l'un d'eux le dit
 

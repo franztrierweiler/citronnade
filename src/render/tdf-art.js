@@ -208,10 +208,10 @@ export function motoModel(fairing, jacket, helmet, cam = false) {
   b.f([[1.35, 0.55, zc + 0.25], [1.5, 1.08, zc + 0.22], [1.95, 1.05, zc + 0.16], [1.85, 0.62, zc + 0.22]], fairing, ci);
   b.f([[1.85, 0.62, zc - 0.22], [1.85, 0.62, zc + 0.22], [1.95, 1.05, zc + 0.16], [1.95, 1.05, zc - 0.16]], fairing, ci);
   { const f = {i:[[1.951, 0.85, zc - 0.07], [1.951, 0.85, zc + 0.07], [1.951, 0.95, zc + 0.07], [1.951, 0.95, zc - 0.07]].map(b.v), c:LAMP, ci, e:true}; b.faces.push(f); }
-  b.f([[1.5, 1.08, zc - 0.18], [1.95, 1.05, zc - 0.14], [1.85, 1.32, zc - 0.12], [1.62, 1.3, zc - 0.15]], 'rgba(160,200,230,0.55)'); // bulle
+  b.f([[1.5, 1.08, zc - 0.18], [1.95, 1.05, zc - 0.14], [1.85, 1.32, zc - 0.12], [1.62, 1.3, zc - 0.15]], '#7fa3bd'); // bulle teintée
   box(b, [1.0, 0.62, zc - 0.2], [1.45, 0.86, zc + 0.2], fairing);                                     // réservoir
   box(b, [0.35, 0.68, zc - 0.17], [1.05, 0.8, zc + 0.17], '#1d1f22');                                 // selle
-  for (const z of [[-0.12, 0.12], [W - 0.12, W + 0.12]]) box(b, [0.15, 0.4, z[0]], [0.6, 0.78, z[1]], fairing); // valises
+  for (const z of [[0.08, 0.22], [W - 0.22, W - 0.08]]) box(b, [0.2, 0.5, z[0]], [0.52, 0.74, z[1]], fairing); // valises
   { const f = {i:[[0.14, 0.62, zc - 0.1], [0.14, 0.62, zc + 0.1], [0.14, 0.7, zc + 0.1], [0.14, 0.7, zc - 0.1]].map(b.v), c:RED, ci, e:true}; b.faces.push(f); }
   box(b, [1.72, 0.3, zc - 0.04], [1.8, 1.0, zc + 0.04], CHROME);                                     // fourche
   box(b, [1.55, 1.04, zc - 0.36], [1.6, 1.08, zc + 0.36], '#1d1f22');                                 // guidon
@@ -224,7 +224,7 @@ export function motoModel(fairing, jacket, helmet, cam = false) {
     b.f([[x0 + lean, y0 + 0.7, zc - 0.19], [x0 + 0.25 + lean, y0 + 0.68, zc - 0.19], [x0 + 0.25 + lean, y0 + 0.68, zc + 0.19], [x0 + lean, y0 + 0.7, zc + 0.19]], jk, ci);
     b.f([[x0 + 0.25, y0 + 0.1, zc - 0.21], [x0 + 0.25, y0 + 0.1, zc + 0.21], [x0 + 0.25 + lean, y0 + 0.68, zc + 0.19], [x0 + 0.25 + lean, y0 + 0.68, zc - 0.19]], jk, ci);
     const hx = x0 + lean + 0.13, hy = y0 + 0.86;
-    drum(b, hx, zc, 0.15, hy - 0.13, hy + 0.06, 8, hm); cone(b, hx, zc, 0.15, hy + 0.06, hy + 0.16, 8, hm);
+    drum(b, hx, zc, 0.15, hy - 0.13, hy + 0.06, 8, hm); cone(b, hx, zc, 0.15, hy + 0.06, hy + 0.11, 8, hm);
     box(b, [hx + 0.1, hy - 0.06, zc - 0.1], [hx + 0.16, hy + 0.03, zc + 0.1], '#26303a');               // visière
   };
   rider(0.62, 0.78, jacket, helmet, 0.22);
@@ -233,7 +233,8 @@ export function motoModel(fairing, jacket, helmet, cam = false) {
     rider(0.2, 0.86, '#1f2a44', '#f2f2f2', -0.12);
     box(b, [-0.35, 1.38, zc + 0.14], [0.2, 1.62, zc + 0.34], '#1d1f24'); drum(b, -0.38, zc + 0.24, 0.08, 1.44, 1.56, 6, '#3c4a58');
   }
-  const {wheels, rims} = wheelSet([rx, fx], wr, [[zc - 0.06, zc + 0.06]], '#9aa0a6');
+  // roue unique par essieu : flanc et jante des deux côtés (deux demi-roues adossées)
+  const {wheels, rims} = wheelSet([rx, fx], wr, [[zc - 0.06, zc], [zc + 0.06, zc]], '#9aa0a6');
   const shadow = {verts:[[-0.1, 0.012, -0.05], [MOTO.len + 0.1, 0.012, -0.05], [MOTO.len + 0.1, 0.012, W + 0.05], [-0.1, 0.012, W + 0.05]], faces:[{i:[0, 1, 2, 3], c:SHADOW}]};
   return {body:b.mesh(), wheels, rims, shadow, K:{len:MOTO.len, wid:W, wheel:wr}};
 }
@@ -253,7 +254,8 @@ export const HELI = {len:10.4, rotor:5.2};
 export function heliModel(angle = 0) {
   const b = builder(), Z = 0, ci = b.v([7.2, 1.3, Z]);
   const body = [{x:5.0, y:1.45, w:0.9, h:1.0}, {x:5.6, y:1.35, w:1.5, h:1.6}, {x:7.0, y:1.3, w:1.7, h:1.75}, {x:8.4, y:1.2, w:1.6, h:1.5}, {x:9.4, y:1.0, w:1.1, h:0.95}, {x:9.9, y:0.95, w:0.4, h:0.4}].map((s) => ({...s, z:Z}));
-  loft(b, body, '#f4f5f2', (k, j) => (k >= 2 && (j === 0 || j === 7 || j === 1 || j === 6)) || (k === 3 && (j === 2 || j === 5)), ci);
+  // vitres : flancs hauts de la cabine (j = 0 et 3), puis tout le haut du nez (bulle) ; j = 1 et 2 : dessus, 4 à 7 : dessous
+  loft(b, body, '#f4f5f2', (k, j) => (k === 2 && (j === 0 || j === 3)) || (k >= 3 && j <= 3), ci);
   const bandC = '#1f5ab0'; // bande bleue de la chaîne, en saillie sur les flancs
   for (const s of [-1, 1]) b.f([[5.6, 0.9, Z + s * 0.79], [8.4, 0.85, Z + s * 0.83], [8.4, 1.05, Z + s * 0.83], [5.6, 1.1, Z + s * 0.79]].map((p) => [p[0], p[1], p[2] + s * 0.03]), bandC, ci);
   const ci2 = b.v([3, 1.7, Z]);

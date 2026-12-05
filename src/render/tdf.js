@@ -29,7 +29,8 @@ export const tdfTexts = () => [TDF_TX.cheer, TDF_TX.yellow, TDF_TX.camille, ...T
 export const ROAD_Z = 6.8;                    // axe de la course : promenade derrière le stand (Camille en z = 4,3, parapet en 9,3)
 export const X_FROM = 85, X_TO = -55;          // de l'est (au loin à droite) vers l'ouest
 export const CAR_V = 3, PEL_V = 6;             // mètres par minute de jeu : caravane au pas, peloton (une minute = 0,42 s)
-export const CROWD_FROM = 120;                 // spectateurs en place dès 11 h
+export const CROWD_FROM = 120;
+export const CHEER_X = 45;                     // la foule crie quand la tête de course entre dans la vue de jeu                 // spectateurs en place dès 11 h
 export const CARAVAN_GAP = 15;                 // mètres entre deux chars
 export const SAY_AT = [95, 330, 450];          // répliques de Camille dans la journée (minutes depuis 9 h)
 export const EVENING_AT = 688;                 // le soir, avant de plier le stand
@@ -100,7 +101,7 @@ export function along(it, m, d) {
 /** Hélicoptère de la télévision : en avant du peloton, au-dessus de la plage ; il arrive du large à l'est, puis repart. */
 export function heliPos(it, m) {
   const h = headX(it, m), x = Math.max(X_TO - 60, h + 16), k = clamp01(m / 6), out = clamp01((m - it.dur + 6) / 6);
-  return [lerp(x + 120, x, k) - out * 80, 17 + Math.sin(m * 0.7) * 0.4 + out * 20, 30 + Math.cos(m * 0.5) * 0.6];
+  return [lerp(x + 120, x, k) - out * 80, 10 + Math.sin(m * 0.7) * 0.4 + out * 20, 34 + Math.cos(m * 0.5) * 0.6];
 }
 /** Objet lancé par le char c à la minute m : {pos, kind, color, spin} ou null (vol de 1,6 minute vers un spectateur). */
 export function giftPose(it, m, c, th) {
@@ -179,10 +180,12 @@ function drawPeloton(it, m, api) {
       : v.kind === 'broom' ? {text:'Voiture-balai', ink:'#1f4f8a', sub:'Fin de course'} : null;
     drawVehicle(api, vehicleModel(v), x, ROAD_Z + v.z, label);
   }
+  // sens des coureurs à l'écran : vers la gauche dans la vue de jeu, selon la caméra en vol
+  const pa = api.project([h, 0, ROAD_Z]), pb = api.project([h - 1, 0, ROAD_Z]), face = pa && pb && pb[0] !== pa[0] ? Math.sign(pb[0] - pa[0]) : FACE;
   it.riders.forEach((rd, i) => {
     const x = along(it, m, rd.d); if (x === null) return;
     const pos = [x, 0, ROAD_Z + rd.z];
-    if (inView(api, pos)) api.sprite(riderSprite(pos, rd.jersey, rd.helmet, FACE, m * 14 + (rd.ph || 0), {stripe:rd.stripe, frame:rd.frame, number:!rd.yellow}), true);
+    if (inView(api, pos)) api.sprite(riderSprite(pos, rd.jersey, rd.helmet, face, m * 14 + (rd.ph || 0), {stripe:rd.stripe, frame:rd.frame, number:!rd.yellow}), true);
   });
   // hélicoptère de la télévision au-dessus de la plage, avec son bruit de rotor
   const hp = heliPos(it, m);
@@ -194,14 +197,16 @@ function drawPeloton(it, m, api) {
   if (h < 20 && api.once(it, 'bravo')) api.sound('plage_bravo');
   // répliques : la foule, puis le maillot jaune, puis Camille
   const heads = drawHeads(api);
-  if (h <= 26 && h > 26 - PEL_V * BUB) { const k = nearest(crowdItem, h, heads, false); if (k >= 0) api.bubble(heads[k], TDF_TX.cheer, 'tdf-cheer'); }
-  else if (h <= 26 - PEL_V * BUB && h > 26 - 2 * PEL_V * BUB) { const k = nearest(crowdItem, h + 6, heads, false); if (k >= 0) api.bubble(heads[k], TDF_TX.yellow, 'tdf-yellow'); }
-  else if (h <= 26 - 2 * PEL_V * BUB && h > 26 - 3 * PEL_V * BUB) camSay(api, TDF_TX.camille);
+  // une bulle à la fois, chacune le temps de la lire : dès que la tête de course entre dans la vue de jeu (x = 45)
+  const u = m - (X_FROM - CHEER_X) / PEL_V;
+  if (u >= 0 && u < BUB) { const k = nearest(crowdItem, 14, heads, false); if (k >= 0) api.bubble(heads[k], TDF_TX.cheer, 'tdf-cheer'); }
+  else if (u >= BUB && u < 2 * BUB) { const k = nearest(crowdItem, 5, heads, false); if (k >= 0) api.bubble(heads[k], TDF_TX.yellow, 'tdf-yellow'); }
+  else if (u >= 2 * BUB && u < 3 * BUB) camSay(api, TDF_TX.camille);
 }
 // têtes des spectateurs de l'image (pour les bulles du peloton) : dessinées par l'item de la foule
 let crowdItem = null, crowdHeads = [];
 const drawHeads = () => crowdHeads;
-/** Sens des coureurs à l'écran (le peloton roule vers −x : vers la gauche de la vue de jeu). */
+/** Sens des coureurs à l'écran par défaut (le peloton roule vers −x : vers la gauche de la vue de jeu). */
 export const FACE = -1;
 
 function drawSay(it, m, api) { if (m < BUB) camSay(api, it.text); }
