@@ -4,6 +4,7 @@
 // frames(minute, n), overlay(id) (image plein écran de l'entrée : photo, cockpit, gros plan), flyShot(id) (vol de l'entrée jusqu'à
 // sa seconde flyAt, image laissée à l'écran), fly('survol' | 'est' | 'camille' | 'zenith' | index d'item, minute).
 import { createScene } from '../src/render/scene.js';
+import { standGear } from '../src/render/stands.js';
 import { createAnims, planDay } from '../src/render/anims.js';
 import { galleryEntry, galleryDay, itemOf, galleryFlight } from '../src/galerie.js';
 import { drawPhoto } from '../src/render/fete-art.js';
@@ -49,7 +50,7 @@ globalThis.bench = {
     const key = seed + ':' + d;
     let r = cache.get(key); if (!r) cache.set(key, r = stateAt(seed, d));
     today = r.o.day; game = r.o.state; prev = r.report;
-    scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day, game.seed);
+    scene.setDay(game.weather[game.day - 1], standGear(game), game.day, game.seed);
     this.replan();
     return {day:game.day, weather:game.weather[game.day - 1].slots.map((s) => s.temp + (s.rain ? 'P' : ''))};
   },
@@ -62,7 +63,7 @@ globalThis.bench = {
     const o = openDay(state);
     today = o.day; game = o.state; prev = game.history[game.history.length - 1] ?? null;
     anims.memo(null); anims.setRides([]);
-    scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day);
+    scene.setDay(game.weather[game.day - 1], standGear(game), game.day);
     this.replan();
     for (const x of anims.items) if (x.zoom && x.zoomAt <= g.shot) x.zoomed = true; // plans rapprochés de l'ardoise déjà passés
     const it = itemOf(anims.items, g);

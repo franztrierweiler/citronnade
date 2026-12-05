@@ -4,6 +4,7 @@
 // Règles dans src/sim/ ; enchaînement d'une journée dans src/flow.js ; horloge dans src/clock.js.
 import { readTime, frenchSpacesLive } from './lecture.js';
 import { createScene } from './render/scene.js';
+import { standGear } from './render/stands.js';
 import { createAnims, MINI_WALK } from './render/anims.js';
 import { VIGNETTE_BOX } from './render/anims-art.js';
 import { initialState, newSummer, finalScore, placeOrder } from './sim/game.js';
@@ -607,7 +608,7 @@ function beginDay(state) {
   const o = openDay(state);
   today = o.day; game = o.state;
   prevReport = game.history[game.history.length - 1] ?? null;
-  scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day, game.seed);
+  scene.setDay(game.weather[game.day - 1], standGear(game), game.day, game.seed);
   clock = { ...clock, minute: 0, target: null };
   lastFlight = 0; flights = 0; served = 0; flewBefore = false; eventFlight = false;
   resetDayB1();
@@ -923,7 +924,7 @@ function resumePlayer() {
   suggested.clear(); for (const id of k.suggested) suggested.add(id);
   suggestion = null; suggestEl.hidden = true;
   anims.memo(k.memo);
-  scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day);
+  scene.setDay(game.weather[game.day - 1], standGear(game), game.day);
   anims.mini(null); anims.setRides(rides);
   replan();
   anims.setEve(eveShown);
