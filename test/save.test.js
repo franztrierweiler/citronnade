@@ -94,3 +94,35 @@ test('nouveaux champs vérifiés', () => {
   for (const b of [{ ...s, specialDays: ['x'] }, { ...s, loyal: [1] }, { ...s, invites: null }])
     assert.throws(() => importGame(JSON.stringify(b)), /Fichier de partie invalide/);
 });
+
+// Review Focus 4 (V3) : partie sauvegardée par la V2.0 (fixtures/save-v2.0.json, écrite par le code de la V2.0, commit 993459e,
+// au matin du jour 10) : reprise au même jour, drone non acheté, journée et soirée sans erreur.
+test('partie V2.0 reprise en V3 : même jour, sans drone, journée jouable', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { openDay, closeDay } = await import('../src/flow.js');
+  const { adviseOrder } = await import('../src/sim/advisor.js');
+  const { challengeStatus } = await import('../src/sim/challenges.js');
+  const { droneGrounded, droneStatus } = await import('../src/sim/drone.js');
+  const text = readFileSync(new URL('./fixtures/save-v2.0.json', import.meta.url), 'utf8'), v20 = JSON.parse(text);
+  const st = mem();
+  st.setItem(SAVE_KEY, text);
+  const s = loadGame(st);
+  assert.ok(s, 'partie valide');
+  assert.equal(s.day, 10);
+  assert.equal(s.money, v20.money);
+  assert.ok(!s.equipment.drone, 'drone non acheté');
+  assert.equal(droneGrounded(s), null);
+  assert.deepEqual(s.history, v20.history);
+  assert.deepEqual(importGame(text), s);
+  const o = openDay(s);
+  assert.equal(o.day.morning.day, 10);
+  assert.equal(o.day.result.report.drone, undefined, 'pas de bilan du drone');
+  assert.equal(o.day.result.report.costs.drone, undefined);
+  assert.equal(droneStatus(o.day.morning, o.day.result.timeline, 300), null);
+  const c = closeDay(o.state, o.day.result);
+  assert.equal(c.state.day, 11);
+  assert.ok(Number.isFinite(c.state.money));
+  assert.ok(adviseOrder(c.state).order);
+  assert.equal(challengeStatus(c.state).find((x) => x.id === 'drone').progress, 0);
+  assert.throws(() => importGame(JSON.stringify({ ...v20, equipment: { ...v20.equipment, drone: 'oui' } })), /invalide/);
+});
