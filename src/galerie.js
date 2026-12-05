@@ -35,6 +35,7 @@ export const GALLERY = [
   e('reportage', 'Reportage télé du matin', 14, 'tv13', 'tv-news', 2, {from:0, shot:8}),
   e('rafale14', '14 juillet : Rafale', 14, 'bastille', 'rafales', 60, {shot:73.5}),
   e('a400m', '14 juillet : A400M', 14, 'bastille', 'transport', 72, {shot:80}),
+  e('nh90-14', '14 juillet : quatre NH90', 14, 'bastille', 'helicos', 122, {shot:142}),
   e('patrouille', 'Patrouille de France', 14, 'bastille', 'patrouille', 250, {shot:256}),
   e('photo', 'La photo de la Patrouille', 14, 'bastille', 'patrouille', 250, {from:256, shot:260, overlay:'photo'}),
   e('coeur', 'Le cœur dans le ciel', 14, 'bastille', 'coeur', 290, {shot:300}),

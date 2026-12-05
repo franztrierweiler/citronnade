@@ -32,7 +32,7 @@ test('liste : identifiants uniques, titres courts, scène qui part avant la vign
     assert.ok(g.from >= 0 && g.from <= g.shot, g.id);
     assert.equal(galleryEntry(g.id), g);
   }
-  for (const k of ['repetition', 'interview', 'reportage', 'rafale14', 'a400m', 'patrouille', 'coeur', 'photo', 'fanfare', 'flambeaux', 'feu',
+  for (const k of ['repetition', 'interview', 'reportage', 'rafale14', 'a400m', 'nh90-14', 'patrouille', 'coeur', 'photo', 'fanfare', 'flambeaux', 'feu',
     'nh90', 'porte-avions', 'drone', 'motards', 'celebre', 'cirque', 'procession', 'concert', 'rallye', 'tournage', 'maree', 'gros-plan',
     'arrivee', 'ranvel', 'colibri', 'americains', 'voiles', 'caravane', 'peloton', 'essouffle', 'zenith', 'rues', 'foule14', 'patrouilles', 'oncle']) assert.ok(galleryEntry(k), k);
   assert.equal(whenOf(galleryEntry('feu')), '14 juillet, 22 h 30');
