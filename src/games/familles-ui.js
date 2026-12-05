@@ -5,6 +5,7 @@
 // onTurn(n, posées) est appelé après chaque demande (familles posées en tout), close() sur la promesse ferme le jeu de l'extérieur.
 // cardSvg, backSvg et emblemSvg sont purs (chaînes SVG), testables sous Node.
 import { FAMILIES, MEMBERS, newFamilles, ask, botTurn, askPhrase, memberText, cardOf, cardId, canAsk } from './familles.js';
+import { addQuitCross, quitResult } from './quit.js';
 
 const SKIN = ['#f1c9a5', '#e0ac7e', '#c68642', '#8d5524', '#f3d2b8', '#a86b3c', '#d9a066'];
 const HAIR = ['#6b3e1d', '#2b1d14', '#c58a3a', '#1a1a1a', '#8a4b20', '#3b2416', '#d9b25a'];
@@ -105,8 +106,7 @@ export function showFamilles(root, {seed = 1, onTurn, onQuit, delay = 1} = {}) {
   const ov = document.createElement('div');
   ov.className = 'ov familles';
   ov.innerHTML = `<div class="fam-table">
-    <header class="fam-head"><span class="fam-logo"><svg viewBox="-7 -7 14 14">${emblemSvg(0, 0, 0)}</svg>Les 7 familles de Villers</span>
-      <button class="btn alt fam-stop">Arrêter</button></header>
+    <header class="fam-head"><span class="fam-logo"><svg viewBox="-7 -7 14 14">${emblemSvg(0, 0, 0)}</svg>Les 7 familles de Villers</span></header>
     <div class="fam-opps">${[1, 2, 3].map((i) => `<button class="fam-opp" data-p="${i}"><span class="fam-name">${g.players[i].name}</span>
       <span class="fam-backs"></span><span class="fam-posed"></span><span class="fam-bubble" hidden></span></button>`).join('')}</div>
     <div class="fam-mid"><div class="fam-deck">${backSvg()}<b></b></div><p class="fam-msg"></p><div class="fam-mine"><span class="fam-posed"></span></div></div>
@@ -142,12 +142,12 @@ export function showFamilles(root, {seed = 1, onTurn, onQuit, delay = 1} = {}) {
   const hush = () => ov.querySelectorAll('.fam-bubble').forEach((b) => { b.hidden = true; });
   const msg = (text) => { $('.fam-msg').textContent = text; };
 
-  function finish(finished) {
+  function finish(finished, quit = false) {
     if (closed) return;
     closed = true;
     timers.forEach(clearTimeout); timers.clear();
     ov.remove();
-    resolve({finished, turns: g.turns});
+    resolve(finished ? {finished, turns: g.turns} : quitResult(g.turns, quit));
   }
 
   // Une demande jouée (par Camille ou un voisin), racontée en deux bulles.
@@ -227,7 +227,6 @@ export function showFamilles(root, {seed = 1, onTurn, onQuit, delay = 1} = {}) {
     const el = e.target.closest('button');
     if (!el || closed) return;
     e.stopPropagation();
-    if (el.classList.contains('fam-stop')) { onQuit?.(); return finish(false); }
     if (el.classList.contains('fam-opp')) {
       if (busy || g.turn !== 0 || g.over) return;
       target = +el.dataset.p;
@@ -247,6 +246,7 @@ export function showFamilles(root, {seed = 1, onTurn, onQuit, delay = 1} = {}) {
     }
   });
 
+  addQuitCross($('.fam-table'), () => { if (g.over) return finish(true); onQuit?.(); finish(false, true); });
   const promise = new Promise((r) => { resolve = r; });
   promise.close = () => finish(false);
   render();

@@ -414,11 +414,7 @@ export function planDay(day, state, report, timeline, ctx) {
       add({n:258, t:wet[Math.floor(gr() * wet.length)] * 240 + gpick(20, 160), dur:40});
       add({n:263, t:wet[Math.floor(gr() * wet.length)] * 240 + gpick(30, 170), dur:30});
     }
-    const kinds = [260, 261, 262];
-    for (let i = 0, t = gpick(30, 120); i < 2 && t < 600; i++) {
-      add({n:kinds.splice(Math.floor(gr() * kinds.length), 1)[0], kind:'vignette', t, dur:50});
-      t += 50 + gpick(90, 200);
-    }
+    // fenêtres d'en face (260 à 262, jeux de société chez les voisins) : retirées à la demande de l'auteur (V3.2.2)
   }
   for (const e of timeline) if (e.type === 'leave' && e.reason === 'away') says.set(e.clientId, TX.away);
   for (const e of timeline) {
@@ -800,7 +796,7 @@ export function createAnims(scene, rng) {
     if (!path || t < 0) return null;
     const walk = (k) => { const p = along3(path, k); cam.pos = p; cam.draw = A.camilleWalk(scene.raining); };
     if (t < MINI_WALK) { walk(t / MINI_WALK); if (t < BUB) say(camHead(), TX.going, 'camille'); return {slate}; }
-    if (mi.back == null || minute < mi.back) { cam.pos = [...HIDDEN]; vignetteNow = {kind:mi.kind, m:t - MINI_WALK}; return {slate}; }
+    if (mi.back == null || minute < mi.back) { cam.pos = [...HIDDEN]; return {slate}; } // pas de vue chez les voisins pendant la partie (V3.2.2)
     const tb = minute - mi.back;
     if (tb < MINI_WALK) { walk(1 - tb / MINI_WALK); return {slate}; }
     return null;
@@ -994,5 +990,5 @@ export function createAnims(scene, rng) {
   }
 
   return {plan, update, zoom, phone, setEve, mini, setRides, memo, departSpeed:departSpeedAt, set onSound(f) { soundHook = f; }, get items() { return items; },
-    get rides() { return items.filter((it) => it.kind === 'ride'); }, get zooming() { return !!zoomState; }, get gestures() { return gestures; }};
+    get rides() { return items.filter((it) => it.kind === 'ride'); }, get zooming() { return !!zoomState; }, get vignette() { return vignetteNow; }, get gestures() { return gestures; }};
 }

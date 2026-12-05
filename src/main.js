@@ -5,6 +5,7 @@
 import { readTime, frenchSpacesLive } from './lecture.js';
 import { createScene } from './render/scene.js';
 import { createAnims, MINI_WALK } from './render/anims.js';
+import { VIGNETTE_BOX } from './render/anims-art.js';
 import { initialState, newSummer, finalScore, placeOrder } from './sim/game.js';
 import { adviseOrder, eveningChecklist, orderReminderDue } from './sim/advisor.js';
 import { decideEvening } from './sim/strategies.js';
@@ -31,7 +32,7 @@ import { eveningNews, suggestionContext, suggestionSteps } from './flow.js';
 import { nextSuggestion } from './sim/suggest.js';
 import { specialComparison } from './sim/special.js';
 import { slateText } from './render/anims.js';
-import { invitationFor, miniSession, BIG_GAMES, MINI_MINUTES, INVITES } from './sim/grey.js';
+import { invitationFor, miniSession, miniOutcome, vignetteInvite, BIG_GAMES, MINI_MINUTES, INVITES } from './sim/grey.js';
 import { showScrooble } from './games/scrooble-ui.js';
 import { showFamilles } from './games/familles-ui.js';
 import { showMorpion } from './games/morpion-ui.js';
@@ -336,6 +337,7 @@ function frame(now) {
   const prev = clock.minute;
   clock = step(clock, dt);
   stepMini(dt);
+  stepVignetteTap();
   if (today) {
     const z = anims.update(clock.minute);
     if (z && !zoomWait) { zoomWait = true; z.then(() => { zoomWait = false; }); }
@@ -425,16 +427,17 @@ function endGame(r) {
   const kind = mini.kind, now = clock.minute;
   mini.session.end(); mini.phase = 'back'; mini.pending = 0;
   miniBar.hidden = true;
-  if (r.finished && (kind !== 'morpion' || r.camilleWon)) audio.cheer();
+  const out = miniOutcome(kind, r);
+  if (out.cheer) audio.cheer();
   if (BIG_GAMES.includes(kind)) {
-    if (r.turns > 0) game = { ...game, loyal: [...(game.loyal ?? []), { who: kind, used: false }] }; // clients fidèles au prochain beau jour
+    if (out.loyal) game = { ...game, loyal: [...(game.loyal ?? []), { who: kind, used: false }] }; // clients fidèles au prochain beau jour
     const back = Math.max(now, mini.from + MINI_WALK);
     changeDay({ closed: { from: mini.closedFrom, to: Math.min(closeMin(), Math.floor(back) + MINI_WALK + 1) } });
     anims.mini({ kind, from: mini.from, back });
     mini.until = back + MINI_WALK;
   } else {
-    if (r.turns > 0 && now < closeMin() - 3) changeDay({ visits: [{ t: Math.floor(now) + 2, qty: 3, who: 'morpion' }] });
-    anims.mini({ kind, from: mini.from, to: now, result: r.finished ? r.winner : 'stop' });
+    if (out.visit && now < closeMin() - 3) changeDay({ visits: [{ t: Math.floor(now) + 2, qty: 3, who: 'morpion' }] });
+    anims.mini({ kind, from: mini.from, to: now, result: out.result });
     mini.until = now + 6; // l'enfant lève les bras ou dit au revoir, puis Camille réécrit son prix
   }
 }
@@ -477,6 +480,38 @@ function stepMini(dt) {
     miniBar.querySelector('.mini-clock').textContent = clockText(clock.minute);
   } else if (mini.phase === 'back' && clock.minute >= mini.until) finishMini();
 }
+
+// Vignette des fenêtres d'en face (n° 260 à 262) : un toucher ouvre l'invitation du jour, ou le jeu du dessin.
+// Zone DOM posée sur l'encadré du canevas (halo, « Touche pour jouer ») ; pas pendant un panneau, la pause, un vol ou les explications.
+const vignetteTap = document.createElement('button');
+vignetteTap.type = 'button'; vignetteTap.className = 'vignette-tap'; vignetteTap.hidden = true;
+vignetteTap.setAttribute('aria-label', 'Jouer avec les voisins');
+vignetteTap.innerHTML = '<span>Touche pour jouer</span>';
+ui.appendChild(vignetteTap);
+function vignetteOffer() {
+  const v = anims.vignette;
+  if (!v || !today || !game || parcoursOn || galleryOn || mini || asking || panelOpen || modHold || zoomWait || anims.zooming || tour.active
+    || userPause || night || scene.flying || portrait.matches || phone.expressOpen || clock.minute >= TIMES.checklist
+    || expressOnRoad(today, clock.minute, EXPRESS_AWAY)) return null;
+  return vignetteInvite(v.kind, { day: game.day, invite, invites: game.invites });
+}
+function stepVignetteTap() {
+  const inv = vignetteOffer();
+  vignetteTap.hidden = !inv;
+  if (!inv) return;
+  const r = canvas.getBoundingClientRect(), u = ui.getBoundingClientRect(), k = r.width / 960;
+  vignetteTap.style.left = `${r.left - u.left + VIGNETTE_BOX.x * k}px`;
+  vignetteTap.style.top = `${r.top - u.top + VIGNETTE_BOX.y * k}px`;
+  vignetteTap.style.width = `${VIGNETTE_BOX.w * k}px`;
+  vignetteTap.style.height = `${VIGNETTE_BOX.h * k}px`;
+}
+vignetteTap.addEventListener('click', () => {
+  const inv = vignetteOffer();
+  vignetteTap.hidden = true;
+  if (!inv) return;
+  if (inv === invite) invite.sent = true; // l'invitation prévue ne revient pas plus tard
+  offer({ ...inv, sent: true });
+});
 
 // la soirée attend la fin ou l'arrêt de la partie (et la réponse à une invitation)
 const miniPlayed = () => until(() => !asking && (!mini || mini.phase === 'back'));

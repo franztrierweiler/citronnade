@@ -347,6 +347,8 @@ export function slateGrid(pos, marks) {
 // Vignette (n° 259 à 262, 264, 265) : ce qui se passe derrière les fenêtres d'en face ou dans la cabine voisine,
 // hors du champ de la caméra de jeu ; encadré en haut à gauche, sous le bandeau d'état. m : minutes de jeu depuis le début.
 const VX = 12, VY = 104, VW = 216, VH = 132;
+/** Encadré de la vignette dans le repère 960×540 (main.js : zone touchable). */
+export const VIGNETTE_BOX = {x:VX, y:VY, w:VW, h:VH};
 // personnage vu en buste derrière la table : tête, cheveux, épaules ; bras levés (joie) ou posés
 function bust(g, x, y, s, look, arms) {
   const sk = look.skin || '#f2c7a5';

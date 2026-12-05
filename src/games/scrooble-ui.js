@@ -2,6 +2,7 @@
 // Contrat de mini-jeu : showScrooble résout à la fin ou à l'abandon ; onTurn(turnIndex) à chaque tour joué
 // (turnIndex de 0 à 4) ; close() sur la promesse ferme le jeu de l'extérieur.
 import { newScrooble, placeWord, passTurn, neighbourTurn, letterPoints, BONUS, SIZE, MAX_TURNS } from './scrooble.js';
+import { addQuitCross, quitResult } from './quit.js';
 
 /** Un coup qui rapporte au moins autant fait dire « Bien joué, Camille ! » aux voisins. */
 const NICE = 10;
@@ -47,7 +48,6 @@ export function showScrooble(root, { seed = 1, onTurn = () => {}, onQuit = () =>
     </div>
     <div class="scr-btns">
       <button type="button" class="btn alt swap">Changer mes lettres</button>
-      <button type="button" class="btn stop">Arrêter</button>
     </div>
     <p class="scr-legend"><i class="b-L2"></i> lettre ×2 <i class="b-M2"></i> mot ×2</p>
   </div>
@@ -180,20 +180,7 @@ export function showScrooble(root, { seed = 1, onTurn = () => {}, onQuit = () =>
     say('Tu changes tes lettres. À toi la prochaine fois !');
     neighbours();
   });
-  $('.stop').addEventListener('click', () => {
-    if (done) return;
-    const ask = document.createElement('div');
-    ask.className = 'scr-ask';
-    ask.innerHTML = '<div class="box"><p>Arrêter la partie ?</p><div class="row">'
-      + '<button type="button" class="btn alt no">Non</button><button type="button" class="btn yes">Oui</button></div></div>';
-    ov.appendChild(ask);
-    ask.addEventListener('click', (e) => {
-      const b = e.target.closest('.yes, .no');
-      if (!b) return;
-      ask.remove();
-      if (b.matches('.yes')) { onQuit(); finish(false); }
-    });
-  });
+  addQuitCross($('.scr-box'), () => { if (game.over) return finish(true); onQuit(); finish(false, true); });
 
   function neighbours() {
     busy = true; render();
@@ -220,13 +207,13 @@ export function showScrooble(root, { seed = 1, onTurn = () => {}, onQuit = () =>
     end.querySelector('.home').addEventListener('click', () => finish(true));
   }
 
-  function finish(finished) {
+  function finish(finished, quit = false) {
     if (done) return;
     done = true;
     for (const t of timers) clearTimeout(t);
     timers.clear();
     ov.remove();
-    resolveFn({finished, turns:game.turn});
+    resolveFn(finished ? {finished, turns:game.turn} : quitResult(game.turn, quit));
   }
 
   const promise = new Promise((resolve) => { resolveFn = resolve; });

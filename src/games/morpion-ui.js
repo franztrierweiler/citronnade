@@ -2,6 +2,7 @@
 // Contrat commun des mini-jeux : la promesse résout à la fin ou à l'abandon ;
 // `close()` et `interrupt()` (un client arrive) la ferment de l'extérieur.
 import { newMatch, play, nextRound, childMove, lineWinner, LINES } from './morpion.js';
+import { addQuitCross, quitResult } from './quit.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const CHILD_DELAY = 750;
@@ -28,7 +29,7 @@ export function showMorpion(root, { seed = 1, onTurn = () => {}, onQuit = () => 
       <div class="mo-head"><span class="mo-title">Morpion</span><span class="mo-score" aria-live="polite"></span></div>
       <p class="mo-msg" aria-live="polite"></p>
       <div class="mo-board">${GRID}<div class="mo-cells"></div></div>
-      <div class="mo-foot"><button type="button" class="mo-quit">Arrêter</button><button type="button" class="mo-next" hidden>Continuer</button></div>
+      <div class="mo-foot"><button type="button" class="mo-next" hidden>Continuer</button></div>
     </div>`;
   const cellsEl = el.querySelector('.mo-cells');
   const msgEl = el.querySelector('.mo-msg');
@@ -45,12 +46,12 @@ export function showMorpion(root, { seed = 1, onTurn = () => {}, onQuit = () => 
     cells.push(b);
   }
 
-  function finish(finished) {
+  function finish(finished, quit = false) {
     if (done) return;
     done = true;
     clearTimeout(timer);
     el.remove();
-    resolveFn({ finished, turns, camilleWon: finished && match.winner === 'x', winner: finished ? match.winner : null });
+    resolveFn(finished ? { finished, turns, camilleWon: match.winner === 'x', winner: match.winner } : quitResult(turns, quit));
   }
 
   function say(t) { msgEl.textContent = t; }
@@ -116,7 +117,7 @@ export function showMorpion(root, { seed = 1, onTurn = () => {}, onQuit = () => 
     try { onTurn(turns); } catch { /* l'horloge est l'affaire de l'appelant */ }
   }
 
-  el.querySelector('.mo-quit').addEventListener('click', () => { finish(false); onQuit(); });
+  addQuitCross(el.querySelector('.morpion'), () => { if (match.matchOver) return finish(true); finish(false, true); onQuit(); });
   nextBtn.addEventListener('click', () => finish(true));
 
   const promise = new Promise((resolve) => { resolveFn = resolve; });

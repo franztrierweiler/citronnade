@@ -5,12 +5,13 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { planBastille, PASSES, PAF_FROM, PAF_TO, B14_TX, RAFALE_TIMES, RAFALE_N, TRANSPORT_N, rafalesAt, transportAt, rafaleTalk,
-  TRANSPORT_SPEED, RAFALE_SPEED, bastilleTexts } from '../src/render/bastille.js';
+  TRANSPORT_SPEED, RAFALE_SPEED, bastilleTexts, HELI_N, HELI_SPEED, helicosAt, heliTalk } from '../src/render/bastille.js';
 import { planTv, tvDay, interviewSteps, techPose, TV_TX, TV_N, NEWS_N, NEWS_LINES, NEWS_BUBBLES, newsBubble, INSTALL, TRIPODS, tripodMesh, cableMesh } from '../src/render/tv13.js';
 import { planPaf13, DUR as PAF13_DUR } from '../src/render/paf13.js';
 import { drawPhoto, drawInterview, drawTvNews, PHOTO_SHOW, INTERVIEW_SHOW } from '../src/render/fete-art.js';
 import { a400Body, a400Props, a400Far, PROP_STEPS } from '../src/render/a400m-art.js';
-import { planRegistered, moduleOf } from '../src/render/registry.js';
+import { planRegistered, moduleOf, soundRegistered } from '../src/render/registry.js';
+import { CAMERA } from '../src/render/camera.js';
 import { bubbleLines } from '../src/render/anims.js';
 import { initialState } from '../src/sim/game.js';
 import { createRng } from '../src/sim/rng.js';
@@ -84,6 +85,50 @@ test('A400M : trois avions de transport, peu après le premier passage des Rafal
   assert.notDeepEqual(b0.verts[2], b1.verts[2], 'les hélices tournent');
   assert.ok(PROP_STEPS >= 4);
   assert.equal(typeof moduleOf('bastille').sounds.a400m, 'function');
+});
+
+test('NH90 (n° 291) : le 14 juillet seulement, quatre hélicoptères gris en formation, lents, bas au-dessus de la mer, hors des autres passages', () => {
+  for (const seed of [1, 4, 9]) {
+    const s = initialState(seed);
+    for (const d of [1, 13, 15, 32]) assert.equal(planBastille(d, {...s, day:d}, {rng:createRng(1)}).filter((it) => it.n === HELI_N).length, 0, `jour ${d}`);
+    assert.equal(planRegistered(13, {...s, day:13}).filter((it) => it.n === HELI_N).length, 0, "jour 13 : modules du registre");
+    const its = day14(seed), h = its.filter((it) => it.n === HELI_N);
+    assert.equal(h.length, 1);
+    const [it] = h, end = it.t + it.dur;
+    assert.equal(it.kind, 'helicos');
+    // hors des Rafale, de l'A400M, de la Patrouille et des autres scènes du jour (sauf la digue pavoisée et les drapeaux, toute la journée)
+    for (const o of its) if (o !== it && o.kind !== 'pavois' && o.kind !== 'drapeaux') assert.ok(end <= o.t || it.t >= o.t + o.dur, `${o.kind} à ${o.t}`);
+    assert.ok(end <= PAF_FROM || it.t >= PAF_TO, 'hors de la Patrouille');
+    assert.ok(it.t >= 60 && end <= 720, 'en journée');
+  }
+  assert.ok(HELI_SPEED < 40, 'lents');
+  const T = globalThis.T, cam = T.camera(CAMERA.pos, CAMERA.target, CAMERA.fov), it = day14(2).find((x) => x.n === HELI_N);
+  let seen = 0;
+  for (let m = 0; m < it.dur; m += 0.5) {
+    const p = helicosAt(m);
+    assert.ok(p.length <= 4);
+    for (const x of p) {
+      assert.ok(x.pos[2] > 60, 'au-dessus de la mer'); assert.ok(x.pos[1] > 6 && x.pos[1] < 25, 'assez bas');
+      const q = T.project(x.pos, cam); if (q && q[0] >= 0 && q[0] <= CAM.W && q[1] >= 0 && q[1] <= CAM.H) seen++;
+    }
+  }
+  assert.equal(helicosAt(20).length, 4, 'quatre en formation');
+  assert.equal(helicosAt(it.dur).length, 0, 'partis à la fin de l’item');
+  assert.ok(seen > 100, `dans la vue de jeu (${seen})`);
+  assert.equal(heliTalk()[0][2], 'Quatre hélicoptères !');
+  for (const [, , t] of heliTalk()) assert.ok(fits(t), t);
+  assert.equal(typeof soundRegistered('nh90'), 'function', 'battement des pales (navy.js)');
+  // dessin : 4 cellules grises et 4 rotors, réplique, bruit de rotor, disques des pales
+  const meshes = [], said = [], sounds = [], ov = [], mod = moduleOf('bastille');
+  const api = {art:{personSprite:(look) => ({pos:[0, 0, 0], h:1.7, px:42, o:{h:42, ...look}, draw() {}})}, scene:{camille:{pos:[0, 0, 0]}, camPos:CAMERA.pos}, actor:(k, make) => make(),
+    camHead:() => [0, 1.6, 4], project:(pt) => T.project(pt, cam), day:() => 14, flying:() => false, sprite() {}, mesh:(x) => meshes.push(x), bubble:(p, t) => said.push(t),
+    overlay:(f) => ov.push(f), sound:(k) => sounds.push(k), once:() => true, rng:() => createRng(1), pos:{CAMILLE:[0, 0, 0]}};
+  mod.draw(it, 12, api);
+  assert.equal(meshes.length, 8);
+  const cols = new Set(meshes[0].faces.map((f) => f.c));
+  assert.ok(!cols.has('#4b5534') && cols.has('#6e777c'), 'gris, plus de camouflage');
+  assert.ok(said.includes('Quatre hélicoptères !') && sounds.length === 1 && ov.length === 1);
+  const { g } = fake(); ov[0](g, api.project);
 });
 
 test('télévision : camion et caméras le 13 (après la répétition) et le 14, absents les autres jours', () => {

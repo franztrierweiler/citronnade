@@ -6,12 +6,16 @@
 // téléphone ou leur appareil, et la photo prise s'affiche en plein écran 2 s (fete-art.js) ; une dame crie « Vive l'armée ! ».
 // Six Rafale passent côte à côte, sans fumée (n° 283, modèle de navy-art.js), vers 10 h (deux garçons en parlent) puis trois
 // fois hors des passages de la Patrouille ; peu après le premier, trois avions de transport A400M survolent lentement la mer
-// devant la plage, hélices qui tournent, grondement sourd (n° 285, a400m-art.js).
+// devant la plage, hélices qui tournent, grondement sourd (n° 285, a400m-art.js). En fin de matinée, entre deux passages
+// des Rafale, quatre hélicoptères NH90 gris en échelon longent lentement la plage au-dessus de la mer, rotors qui tournent,
+// battement des pales (n° 291, modèle de navy-art.js repeint ; bruit « nh90 » de navy.js) ; un enfant : « Quatre hélicoptères ! ».
 // Positions pures (testées sous Node) ; module du registre (registry.js) ; ambiance seule : ventes inchangées.
 // Soirée : nightEnd prolonge la nuit jusqu'à 23 h ; nightSpeed ralentit l'horloge pour les flambeaux et le feu (main.js).
 import { BUB } from '../lecture.js';
 import { rafaleMesh, rafaleFar } from './navy-art.js';
 import { a400Body, a400Props, a400Far, PROP_STEPS } from './a400m-art.js';
+import { nh90Body, nh90Rotor, NH, NH_HUB, NH_RADIUS } from './navy-art.js';
+import { rotorDisc } from './heli3d.js';
 import { drawPhoto, PHOTO_SHOW } from './fete-art.js';
 import { registerAnimations } from './registry.js';
 import { CAMERA } from './camera.js';
@@ -24,19 +28,20 @@ export const BASTILLE_DAY = 14;
 export const NIGHT_END = 840;            // 23 h : fin de la soirée du 14 juillet
 export const SMOKE_LIFE = 10;            // minutes de jeu avant qu'une fumée ne soit dissipée
 export const SPARK_CAP = 240;            // étincelles du feu d'artifice dessinées au plus par image
-const TIMES = {flags:45, rafales:60, transport:72, fanfare:300, patrouille:250, coeur:290, flambeaux:765, feu:810};
+const TIMES = {flags:45, rafales:60, transport:72, helicos:122, fanfare:300, patrouille:250, coeur:290, flambeaux:765, feu:810};
 /** Passages de la Patrouille, de 13 h à 16 h 30 (minutes 240 à 450) : [type, minute]. */
 export const PASSES = [['patrouille', 250], ['coeur', 290], ['patrouille', 335], ['coeur', 375], ['patrouille', 418]];
 export const PAF_FROM = 240, PAF_TO = 450;
-export const RAFALE_N = 283, TRANSPORT_N = 285;
+export const RAFALE_N = 283, TRANSPORT_N = 285, HELI_N = 291;
 /** Passages des six Rafale : vers 10 h, puis hors de la Patrouille (13 h – 16 h 30) et de la fanfare. */
 export const RAFALE_TIMES = [60, 160, 485, 585];
-const DURS = {flags:200, rafales:34, transport:44, fanfare:150, patrouille:28, coeur:30, flambeaux:45, feu:NIGHT_END - TIMES.feu};
+const DURS = {flags:200, rafales:34, transport:44, helicos:36, fanfare:150, patrouille:28, coeur:30, flambeaux:45, feu:NIGHT_END - TIMES.feu};
 // BUB : durée d'une bulle, facteur de lecture compris (src/lecture.js)
 
 export const B14_TX = {
   vive:'Vive le 14 juillet !', paf:'La Patrouille de France !', armee:'Vive l’armée !', photo:'Clic ! Je la prends en photo !',
   boy1:'On dirait que c’est l’armée de l’air !', boy2a:'Oui, c’est la fête nationale.', boy2b:'Cet après-midi, il y a la Patrouille de France !', bravo:'Bravo la patrouille !', heart:'Un cœur dans le ciel !',
+  heli1:'Quatre hélicoptères !', heli2:'Des NH90 : ils volent bas, on les voit bien.',
   lampion:'Regarde mon lampion !', bleue:'Oh, la belle bleue !', rouge:'Ah, la belle rouge !', clap:'Bravo ! Bravo !',
 };
 export const bastilleTexts = () => Object.values(B14_TX);
@@ -64,6 +69,7 @@ export function planBastille(day, state, ctx) {
     it('flags', 1402, {kind:'drapeaux', walkers:flags}),
     ...RAFALE_TIMES.map((t, k) => ({n:RAFALE_N, kind:'rafales', t, dur:DURS.rafales, pass:k, ...(k === 0 ? {kids:[{x:4.2, z:9.0}, {x:5.4, z:9.1}]} : {})})),
     it('transport', TRANSPORT_N),
+    it('helicos', HELI_N, {kids:[{x:7.6, z:9.0}, {x:8.6, z:9.15}]}),
     it('fanfare', 87),
     ...PASSES.map(([kind, t], k) => ({n:kind === 'coeur' ? 182 : 101, kind, t, dur:DURS[kind], pass:k, first:k === PASSES.findIndex((x) => x[0] === kind),
       spect:crowd(r, 6, -3, 13, 8.7, 9.3), lady:k === 2, photo:k % 2 === 0 || k === 1})),
@@ -280,6 +286,27 @@ const DRAW = {
     if (m >= 3 && api.once(it, 'a400')) api.sound('a400m');
     if (m >= 16 && api.once(it, 'a400b')) api.sound('a400m');
   },
+  helicos(it, m, api) { // quatre NH90 gris en échelon, lents, au-dessus de la mer devant la plage
+    const T = T3(), cp = api.scene?.camPos || CAMERA.pos, now = globalThis.performance?.now() ?? 0, ang = now / 1000 * 26, hubs = [];
+    let near = Infinity;
+    for (const p of helicosAt(m)) {
+      const dist = Math.hypot(p.pos[0] - cp[0], p.pos[1] - cp[1], p.pos[2] - cp[2]);
+      if (dist > 2000) continue;
+      near = Math.min(near, dist);
+      const opt = {ry:Math.atan2(-p.dir[2], p.dir[0]), rz:p.pitch, rx:0, t:p.pos};
+      api.mesh(T.transform(greyNh90(T), opt));
+      api.mesh(T.transform(nh90Rotor(T, ang + p.i * 0.7), opt));
+      hubs.push([p.pos[0] + p.dir[0] * NH_HUB[0], p.pos[1] + NH_HUB[1], p.pos[2] + p.dir[2] * NH_HUB[0]]);
+    }
+    if (hubs.length && !api.flying?.()) api.overlay((g, project) => { for (const h of hubs) rotorDisc(g, project, h, NH_RADIUS, 0.14); });
+    if (near < 1200 && api.once(it, 'rotor' + Math.floor(now / 3000))) api.sound(near < 260 ? 'nh90' : 'nh90far');
+    const heads = it.kids.map((k, i) => {
+      const spr = api.actor(`b14-heli${i}`, () => api.art.personSprite(i ? {back:true, walk:false} : {back:true, walk:false, h:28, shirt:'#f2c230'}, `b14-heli-${i}`));
+      spr.pos = [k.x, 0, k.z]; api.sprite(spr, true);
+      return [k.x, spr.h + 0.35, k.z];
+    });
+    for (const [k, i, text] of heliTalk()) if (m >= k && m < k + BUB) api.bubble(heads[i], text, `b14-heli${i}`);
+  },
   patrouille(it, m, api) {
     const heads = spectators(it, api, 'paf');
     drawJets(it, m, api);
@@ -338,6 +365,21 @@ export function transportAt(m) {
     .filter((p) => p.pos[0] < 900);
 }
 export const TRANSPORT_SPEED = TRANSPORT.v, RAFALE_SPEED = RAF6.v;
+// NH90 : de droite à gauche (vers -x), parallèles à la plage, en échelon (suivants plus près du bord : étalés dans le champ),
+// nez un peu baissé, léger tangage
+const HELI = {x0:600, v:22, y:7, z:112, gap:30, side:-14, gone:-90};
+export const HELI_SPEED = HELI.v;
+/** Quatre NH90 à la minute m : [{i, pos, dir, pitch}] ; un hélicoptère sorti du champ à gauche n'est plus rendu. */
+export function helicosAt(m) {
+  return [0, 1, 2, 3].map((i) => ({i, pos:[HELI.x0 + i * HELI.gap - HELI.v * m, HELI.y + i * 1.2 + 0.4 * Math.sin(m * 0.9 + i), HELI.z + i * HELI.side],
+    dir:[-1, 0, 0], pitch:-0.07 + 0.015 * Math.sin(m * 1.3 + i)})).filter((p) => p.pos[0] > HELI.gone && p.pos[0] < 1400);
+}
+// gris de la Marine : camouflage vert et brun repeint, cocardes, vitres et noir gardés
+const GREY = {[NH.g1]:'#6e777c', [NH.g2]:'#5f686d', [NH.br]:'#687176'};
+let nhGrey = null;
+const greyNh90 = (T) => nhGrey || (nhGrey = (({verts, faces}) => ({verts, faces:faces.map((f) => (GREY[f.c] ? {...f, c:GREY[f.c]} : f))}))(nh90Body(T)));
+/** Répliques au passage des NH90 : [minute, enfant (0) ou parent (1), texte]. */
+export const heliTalk = () => [[11, 0, B14_TX.heli1], [11 + BUB, 1, B14_TX.heli2]];
 /** Répliques des deux garçons : [minute, garçon (0 ou 1), texte], dans l'ordre. */
 export const rafaleTalk = () => [[5, 0, B14_TX.boy1], [5 + BUB, 1, B14_TX.boy2a], [5 + 2 * BUB, 1, B14_TX.boy2b]];
 

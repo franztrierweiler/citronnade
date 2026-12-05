@@ -75,7 +75,7 @@ body { hyphens: manual; -webkit-hyphens: manual; word-break: normal; overflow-wr
 .slate-ctl.open .step { display: block; }
 
 /* ---------- téléphone ---------- */
-.phone-wrap { position: absolute; inset: 0; pointer-events: none; }
+.phone-wrap, #ui > .phone-wrap { position: absolute; inset: 0; pointer-events: none; } /* plein écran transparent : seuls ses enfants captent le toucher (#ui > * les rendait tous actifs) */
 .phone-wrap > * { pointer-events: auto; }
 .phone-btn { position: absolute; right: 0.8em; bottom: 0.8em; width: 3em; height: 3em; border-radius: 50%; border: 2px solid #fff;
   background: var(--panel); display: grid; place-items: center; }
@@ -350,8 +350,8 @@ body { hyphens: manual; -webkit-hyphens: manual; word-break: normal; overflow-wr
 .carnet .tier small { color: #666; }
 /* morpion */
 .morpion-ov { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(10, 12, 18, 0.55); }
-.morpion { width: min(92%, 30em, 78vh); padding: 0.7em; border-radius: 0.6em; background: #8a5a32; box-shadow: 0 0.4em 1.2em #000a; color: #f4f1e8; font-family: var(--chalk); }
-.morpion .mo-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5em; padding: 0.3em 0.6em; background: #2c3436; border-radius: 0.3em 0.3em 0 0; }
+.morpion { position: relative; width: min(92%, 30em, 78vh); padding: 0.7em; border-radius: 0.6em; background: #8a5a32; box-shadow: 0 0.4em 1.2em #000a; color: #f4f1e8; font-family: var(--chalk); }
+.morpion .mo-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5em; padding: 0.3em 3.4em 0.3em 0.6em; background: #2c3436; border-radius: 0.3em 0.3em 0 0; }
 .morpion .mo-title { font-size: 1.5em; font-weight: 700; }
 .morpion .mo-score { font-size: 0.85em; color: #cfd8d4; text-align: right; }
 .morpion .mo-msg { margin: 0; min-height: 1.6em; padding: 0 0.7em 0.3em; background: #2c3436; font-size: 1.15em; text-align: center; }
@@ -397,7 +397,6 @@ body { hyphens: manual; -webkit-hyphens: manual; word-break: normal; overflow-wr
 .fam-head { display: flex; align-items: center; justify-content: space-between; }
 .fam-logo { display: flex; align-items: center; gap: 0.4em; font-weight: 900; font-size: 1.25em; color: #fff; text-shadow: 0 0.08em 0 #7a4f22, 0 0 0.4em #0006; }
 .fam-logo svg { width: 1.5em; height: 1.5em; }
-.fam-stop { padding: 0.35em 1.2em; }
 .fam-opps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1em; }
 .fam-opp { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.15em; padding: 0.3em 0.4em; min-height: 6.9em;
   border: 0.15em solid transparent; border-radius: 0.8em; background: #fff5; color: inherit; }
@@ -488,7 +487,6 @@ body { hyphens: manual; -webkit-hyphens: manual; word-break: normal; overflow-wr
 .scr-slot > .scr-tile { width: 100%; height: 100%; }
 .scr-btns { display: flex; gap: 0.6em; }
 .scr-btns .btn { padding: 0.5em 1em; }
-.scr-btns .stop { background: #b5402e; }
 .scr-legend { margin: 0; font-size: 0.75em; color: #666; display: flex; align-items: center; gap: 0.35em; }
 .scr-legend i { display: inline-block; width: 1em; height: 1em; border-radius: 0.2em; margin-left: 0.5em; }
 .scr-legend .b-L2 { background: #ffe680; }
@@ -570,6 +568,24 @@ body { hyphens: manual; -webkit-hyphens: manual; word-break: normal; overflow-wr
 .mini-bar.morpion { top: 4.6em; right: 0.4em; left: auto; transform: none; }
 .mini-bar[hidden], .mini-bar [hidden] { display: none; }
 .mini-clock { color: var(--gold); font-size: 1.1em; font-variant-numeric: tabular-nums; }
+/* croix d'arrêt des mini-jeux (src/games/quit.js) : coin haut droit du panneau, assez grande pour un doigt */
+.mini-x { position: absolute; top: 0.4em; right: 0.4em; z-index: 4; display: grid; place-items: center; width: 2.6em; height: 2.6em; min-width: 48px; min-height: 48px; padding: 0;
+  border: 0.15em solid #fff; border-radius: 50%; background: #b5402e; color: #fff; cursor: pointer;
+  box-shadow: 0 0.15em 0.5em #0008; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.mini-x svg { width: 55%; height: 55%; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; pointer-events: none; }
+.mini-x:hover, .mini-x:focus-visible { background: #d0503a; outline: none; }
+.vignette-tap { position: absolute; z-index: 3; box-sizing: border-box; padding: 0; border: 0; border-radius: 10px; background: transparent; cursor: pointer;
+  animation: vignette-halo 1.6s ease-in-out infinite; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.vignette-tap[hidden] { display: none; }
+.vignette-tap span { position: absolute; left: 50%; top: calc(100% + 0.35em); transform: translateX(-50%); padding: 0.15em 0.7em; border-radius: 1em;
+  background: var(--gold, #ffd34e); color: #2a2a2a; font-size: 0.62em; font-weight: 700; white-space: nowrap; box-shadow: 0 0.1em 0.3em #0006; }
+@keyframes vignette-halo { 0%, 100% { box-shadow: 0 0 0.3em 0.1em rgba(255, 211, 78, 0.45); } 50% { box-shadow: 0 0 0.9em 0.3em rgba(255, 211, 78, 0.85); } }
+.mini-ask { position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; border-radius: inherit; background: rgba(0, 0, 0, 0.45); }
+.mini-ask .box { min-width: 14em; padding: 1em 1.4em; border-radius: 0.9em; background: #f6f3ea; color: #2a2a2a; box-shadow: 0 0.5em 2em #000a;
+  display: flex; flex-direction: column; align-items: center; gap: 0.8em; text-align: center; font-family: var(--font); }
+.mini-ask p { margin: 0; font-size: 1.15em; font-weight: 700; }
+.mini-ask .row { display: flex; gap: 1em; }
+.mini-ask .btn { min-width: 5em; min-height: 44px; font-size: 1.05em; }
 .mini-msg { font-weight: 600; }
 .mini-bar .btn { padding: 0.3em 1em; }
 
