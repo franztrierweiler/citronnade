@@ -64,6 +64,12 @@ export function subjectsFor(e, look, f) {
   return out;
 }
 
+/** Matériel du stand que montrent les gros plans (presse, caisse, terminal, paiement par téléphone, verres de luxe). */
+export function gearOf(state) {
+  const eq = state.equipment || {};
+  return {press:eq.press || 'main', caisse:!!eq.caisse, tpe:!!eq.tpe, phone:!!eq.phone, luxe:(state.stock?.luxe ?? 0) >= 1};
+}
+
 /** Gros plans d'une journée : items {n, kind:'closeup', t, dur, subject, look, env, data, clientId}. */
 export function planCloseups(day, state, ctx) {
   const tl = ctx.timeline || [];
@@ -74,6 +80,7 @@ export function planCloseups(day, state, ctx) {
   const rainAt = ctx.rainAt || ((t) => !!w.slots[slotOf(t)]?.rain);
   const iced = (state.stock?.iceKg ?? 0) > 0 || state.equipment?.stand === 5 || (state.order?.iceKg ?? 0) > 0;
   const inv = ctx.invite;
+  const gear = gearOf(state);
   const crowd = tl.filter((e) => e.type === 'arrive' && !e.who).length; // affluence du jour : plus de gros plans quand il y a du monde
   const n = Math.min(MAX, crowd >= 70 ? 4 : crowd >= 35 ? 3 : crowd >= 6 ? 2 : crowd ? 1 : 0);
   if (!n) return [];
@@ -102,7 +109,7 @@ export function planCloseups(day, state, ctx) {
       : {...c.look, fur:pick(r, FURS), scoop:pick(r, SCOOPS), collar:pick(r, COLLARS), umbrella:pick(r, ['#e23b2e', '#2e6bd0', '#2e9d5a']),
         ...(subject === 'cheers' ? (({skin, shirt}) => ({skin2:skin, shirt2:shirt}))(lookOfClient(c.e.clientId + 1000, day)) : {})};
     out.push({n:CLOSEUP_N, kind:'closeup', t:c.e.t, dur:DUR, subject, client:c.e.clientId, look, // client : pas clientId (ce n’est pas une animation du client dans la scène)
-      env:{rain, eve:c.e.t >= eve, hot:w.slots[slotOf(c.e.t)].temp >= 27}, data:{price:c.e.type === 'leave' ? state.price : c.e.price, side:r() < 0.5 ? -1 : 1}});
+      env:{rain, eve:c.e.t >= eve, hot:w.slots[slotOf(c.e.t)].temp >= 27}, data:{price:c.e.type === 'leave' ? state.price : c.e.price, side:r() < 0.5 ? -1 : 1, gear}});
   }
   out.sort((a, b) => a.t - b.t);
   // jour du Tour de France : le deuxième gros plan sur un achat (le premier sinon) montre Camille essoufflé qui tient le coup (n° 290)
