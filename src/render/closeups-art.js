@@ -309,11 +309,11 @@ export const SUBJECTS = {
     shoulders(g, 260, 250, 150, look.shirt);
     head(g, 260, 150, 95, look, {eyes:sw > 0.5 ? 'closed' : 'open', mouth:'sip', blush:sw > 0.3, brows:sw > 0.5 ? 'up' : 'none'});
     const level = 0.85 - seg(k, 0.3, 0.9) * 0.35;
-    glass(g, 248, 445, 1.25, {fill:level, ice:2, straw:1, bend:false, lemon:true});
-    hand(g, 322, 372, 1.5, look.skin, {flip:-1});
-    sleeve(g, 520, PH + 30, 350, 380, 38, look.shirt, look.skin);
-    if (sw > 0.2) for (let i = 0; i < 3; i++) ell(g, 263, 215 + ((k * 900 + i * 30) % 80), 3, 5, LEMONADE, 0); // la citronnade monte dans la paille // la citronnade monte dans la paille
-    if (sw > 0.6) { heart(g, 420, 110 - seg(k, 0.55, 1) * 50, 1.6, seg(k, 0.55, 0.65)); heart(g, 460, 160 - seg(k, 0.6, 1) * 40, 1.1, seg(k, 0.6, 0.7)); }
+    sleeve(g, 540, PH + 30, 340, 330, 38, look.shirt, look.skin);
+    glass(g, 248, 398, 1.25, {fill:level, ice:2, straw:1, bend:false, lemon:true}); // haut de la paille aux lèvres
+    hand(g, 318, 322, 1.5, look.skin, {flip:-1});
+    if (sw > 0.2) for (let i = 0; i < 3; i++) ell(g, 263, 212 + ((k * 600 + i * 14) % 40), 3, 5, LEMONADE, 0); // la citronnade monte dans la paille // la citronnade monte dans la paille // la citronnade monte dans la paille
+    if (sw > 0.6) { heart(g, 400, 190 - seg(k, 0.55, 1) * 50, 1.6, seg(k, 0.55, 0.65)); heart(g, 450, 230 - seg(k, 0.6, 1) * 40, 1.1, seg(k, 0.6, 0.7)); }
     bubble(g, 'Mmm !', 470, 70, [380, 150], seg(k, 0.5, 0.6), 36);
   },
   // deux verres s'entrechoquent : Tchin !
@@ -393,18 +393,18 @@ export const SUBJECTS = {
   umbrella(g, k, look, env) {
     bgSea(g, {...env, rain:true});
     rain(g, k);
-    shoulders(g, 300, 330, 130, look.shirt);
-    head(g, 300, 236, 80, look, {eyes:'open', mouth:seg(k, 0.5, 0.6) ? 'smile' : 'flat', look:[0, -1]});
+    shoulders(g, 270, 330, 130, look.shirt);
+    head(g, 270, 236, 80, look, {eyes:'open', mouth:seg(k, 0.5, 0.6) ? 'smile' : 'flat', look:[0, -1]});
     const o = seg(k, 0.15, 0.5), cols = ['#e23b2e', '#ffffff'];
-    const R = mix(30, 230, o), top = 70, rim = mix(180, 130, o);
-    line(g, [[300, top - 30], [300, 372]], 8); curve(g, 300, 372, 300, 392, 318, 390, 8);
+    const R = mix(30, 230, o), top = 70, rim = mix(180, 130, o), CX = 375;
+    line(g, [[CX, top - 30], [CX, 372]], 8); curve(g, CX, 372, CX, 392, CX + 18, 390, 8);
     for (let i = 0; i < 6; i++) {
       const a0 = mix(-R, R, i / 6), a1 = mix(-R, R, (i + 1) / 6);
-      ink(g, cols[i % 2] === '#ffffff' ? '#ffffff' : (look.umbrella || '#e23b2e'), () => { g.moveTo(300, top); g.lineTo(300 + a0, rim); g.quadraticCurveTo(300 + (a0 + a1) / 2, rim - 14 * o, 300 + a1, rim); g.closePath(); }, 3.5);
+      ink(g, cols[i % 2] === '#ffffff' ? '#ffffff' : (look.umbrella || '#e23b2e'), () => { g.moveTo(CX, top); g.lineTo(CX + a0, rim); g.quadraticCurveTo(CX + (a0 + a1) / 2, rim - 14 * o, CX + a1, rim); g.closePath(); }, 3.5);
     }
-    if (o >= 1) for (let i = 0; i < 6; i++) { const f = (k * 3 + i * 0.17) % 1; drop(g, 120 + i * 72 + f * 20 * (i < 3 ? -1 : 1), 70 + Math.abs(i - 2.5) * 22 - f * 30, 0.8); }
-    hand(g, 300, 360, 1.2, look.skin, {rot:-Math.PI / 2});
-    onoma(g, 'Flop !', 480, 330, 44, seg(k, 0.45, 0.58), 0.15);
+    if (o >= 1) for (let i = 0; i < 6; i++) { const f = (k * 3 + i * 0.17) % 1; drop(g, 195 + i * 72 + f * 20 * (i < 3 ? -1 : 1), 70 + Math.abs(i - 2.5) * 22 - f * 30, 0.8); }
+    hand(g, CX, 350, 1.2, look.skin, {rot:-Math.PI / 2});
+    onoma(g, 'Flop !', 500, 330, 44, seg(k, 0.45, 0.58), 0.15);
   },
   // en pleine chaleur : une goutte de sueur glisse du front au menton, l'éventail s'agite
   sweat(g, k, look, env) {
@@ -489,7 +489,8 @@ export const SUBJECTS = {
     ell(g, 300, 170, 120, 18, '#e8eef2'); poly(g, [[260, 170], [300, 100], [340, 170]], '#e8eef2'); // presse-agrumes
     const sq = Math.abs(Math.sin(seg(k, 0.15, 0.85) * Math.PI * 3));
     g.save(); g.translate(300, 110 - sq * 18); g.scale(1 + sq * 0.12, 1 - sq * 0.22);
-    ell(g, 0, -30, 80, 56, '#f7d93a'); ell(g, -26, -50, 16, 10, '#fff4a8', 0); line(g, [[-78, -18], [78, -18]], 3, '#e8c22a');
+    ink(g, '#f7d93a', () => { g.moveTo(-80, 0); g.bezierCurveTo(-80, -80, 80, -80, 80, 0); g.closePath(); }); // demi-citron, face coupée en bas
+    ell(g, -30, -36, 16, 9, '#fff4a8', 0); ell(g, 0, 0, 80, 10, '#fff4a8', 3);
     g.restore();
     hand(g, 300, 30 - sq * 18, 1.6, CAM.skin, {rot:Math.PI / 2});
     if (sq > 0.5) for (let i = 0; i < 5; i++) drop(g, 300 + (i - 2) * 50 * sq, 130 - (i % 2) * 30 * sq, 1, LEMONADE);
