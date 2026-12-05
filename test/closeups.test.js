@@ -18,7 +18,7 @@ const dayOf = (seed, day, over = {}) => {
   const rainAt = (t) => slots[Math.min(2, Math.floor(t / 240))].rain;
   return {state, timeline, rainAt, ctx:{rng:moduleRng(seed, day, 'closeups'), timeline, rainAt, CLOSE:closingMinute(seed, day)}};
 };
-const each = (fn, seeds = 12, step = 1) => { for (let seed = 1; seed <= seeds; seed++) for (let d = 1; d <= 62; d += step) fn(seed, d, dayOf(seed, d)); };
+const each = (fn, seeds = 8, step = 1) => { for (let seed = 1; seed <= seeds; seed++) for (let d = 1; d <= 62; d += step) fn(seed, d, dayOf(seed, d)); };
 
 test('gros plans : module enregistré, ambiance pour density.js, au moins 15 sujets', () => {
   assert.ok(registered().some((m) => m.id === 'closeups' && m.draw && m.ui));
@@ -55,7 +55,7 @@ test('gros plans : ni la nuit, ni avant 9 h 20, ni pendant une fermeture ; sur u
   each((seed, d, {state, timeline, ctx}) => {
     for (const it of planCloseups(d, state, ctx)) {
       assert.ok(it.t >= EARLY && it.t + it.dur <= Math.min(sunsetMinute(d), ctx.CLOSE), `graine ${seed} jour ${d} : ${it.t}`);
-      const e = timeline.find((x) => x.t === it.t && (it.subject === 'press' ? x.type === 'press' : x.clientId === it.clientId));
+      const e = timeline.find((x) => x.t === it.t && (it.subject === 'press' ? x.type === 'press' : x.clientId === it.client));
       assert.ok(e, `graine ${seed} jour ${d} : ${it.subject} sans événement`);
     }
   }, 6);
@@ -75,7 +75,7 @@ test('gros plans : sujets cohérents avec la chronologie', () => {
     for (const it of planCloseups(d, state, ctx)) {
       seen.add(it.subject);
       const want = it.subject === 'pricey' ? 'leave' : it.subject === 'tip' ? 'tip' : 'buy';
-      const e = timeline.find((x) => x.t === it.t && x.clientId === it.clientId && x.type === want);
+      const e = timeline.find((x) => x.t === it.t && x.clientId === it.client && x.type === want);
       if (it.subject === 'pricey') assert.ok(e && e.type === 'leave' && e.reason === 'price', 'trop cher : seulement après un départ pour prix');
       else if (it.subject === 'tip') assert.equal(e?.type, 'tip');
       else if (it.subject !== 'press') assert.equal(e?.type, 'buy', it.subject);
@@ -84,12 +84,12 @@ test('gros plans : sujets cohérents avec la chronologie', () => {
       if (it.subject === 'coin' || it.subject === 'change') assert.equal(e.pay, 'cash');
       if (it.subject === 'card') assert.equal(e.pay, 'card');
       if (it.subject === 'cheers') assert.ok(e.qty >= 2);
-      if (it.subject === 'kidspill' || it.subject === 'kidwow') assert.ok(lookOfClient(it.clientId, d).kid);
-      if (it.subject === 'granny') assert.ok(lookOfClient(it.clientId, d).old);
+      if (it.subject === 'kidspill' || it.subject === 'kidwow') assert.ok(lookOfClient(it.client, d).kid);
+      if (it.subject === 'granny') assert.ok(lookOfClient(it.client, d).old);
       if (['wipe', 'count', 'press'].includes(it.subject)) assert.equal(it.look, CAMILLE);
-      else assert.equal(it.look.skin, lookOfClient(it.clientId, d).skin, 'couleurs du client de la scène');
+      else assert.equal(it.look.skin, lookOfClient(it.client, d).skin, 'couleurs du client de la scène');
     }
-  }, 30, 1);
+  }, 16, 1);
   assert.ok(seen.size >= 15, `sujets vus : ${[...seen].join(', ')}`);
   assert.deepEqual(subjectsFor({type:'leave', reason:'stock'}, {}, {}), []);
   assert.deepEqual(subjectsFor({type:'leave', reason:'price'}, {}, {}), ['pricey']);

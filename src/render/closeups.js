@@ -100,7 +100,7 @@ export function planCloseups(day, state, ctx) {
     const look = ['wipe', 'count', 'press'].includes(subject) ? CAMILLE
       : {...c.look, fur:pick(r, FURS), scoop:pick(r, SCOOPS), collar:pick(r, COLLARS), umbrella:pick(r, ['#e23b2e', '#2e6bd0', '#2e9d5a']),
         ...(subject === 'cheers' ? (({skin, shirt}) => ({skin2:skin, shirt2:shirt}))(lookOfClient(c.e.clientId + 1000, day)) : {})};
-    out.push({n:CLOSEUP_N, kind:'closeup', t:c.e.t, dur:DUR, subject, clientId:c.e.clientId, look,
+    out.push({n:CLOSEUP_N, kind:'closeup', t:c.e.t, dur:DUR, subject, client:c.e.clientId, look, // client : pas clientId (ce n’est pas une animation du client dans la scène)
       env:{rain, eve:c.e.t >= eve, hot:w.slots[slotOf(c.e.t)].temp >= 27}, data:{price:c.e.type === 'leave' ? state.price : c.e.price, side:r() < 0.5 ? -1 : 1}});
   }
   return out.sort((a, b) => a.t - b.t);
