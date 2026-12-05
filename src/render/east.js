@@ -59,7 +59,7 @@ export function makePath(...pieces) {
 // n° 142 (catalog-beach.js) : le tracteur cribleur passe chaque matin de 9 h à son retour ; ses passages sont ici pour
 // que planEast laisse la cale libre jusqu'à son départ (voitures et bateaux n° 270, tracteur n° 271 après lui).
 export const SWEEP = makePath([[84, -5], [68, 5], [52, 5], [48, 10], [48, 50], [44, 54], [8, 54], [4, 58], [8, 62], [44, 62], [48, 58], [48, 12], [52, 5], [68, 5], [84, -5], [100, -5]]);
-export const SWEEP_V = 9; // m par minute de jeu
+export const SWEEP_V = 2; // m par minute de jeu : au pas, environ 2 h 20 de travail
 export const sweepDur = () => SWEEP.len / SWEEP_V + 3;
 /** Minute où le tracteur du matin (n° 142, parti à 9 h) a quitté la cale et la promenade. */
 export const SWEEP_END = Math.ceil(sweepDur());
@@ -352,7 +352,7 @@ export function planEast(day, state) {
   const dusk = (sunset(day) - 9) * 60 - 15;
   ramp.push([0, SWEEP_END]); // tracteur du matin (n° 142, catalog-beach.js) : la cale est à lui jusqu'à son retour
   const free = (a, b) => !ramp.some(([x, y]) => a < y + 5 && b > x - 5);
-  // tracteur : ratisser tôt le matin (avant les bateaux), ou tirer un bateau quand la cale est libre (après eux)
+  // tracteur : ratisser en fin de journée (la plage se vide), ou tirer un bateau quand la cale est libre (après les bateaux)
   const tractor = r() < 0.35 ? {n:EAST_N.tractor, kind:'east', sub:'tractor', job:calmSea(w) && fineEast(w) && r() < 0.5 ? 'tow' : 'rake'} : null;
   const placeTractor = (t0, tMax) => {
     tractor.dur = Math.ceil(tractorDur(tractor));
@@ -361,7 +361,6 @@ export function planEast(day, state) {
       if (t + tractor.dur <= dusk && dryBetween(w, t, t + tractor.dur) && free(t, t + tractor.dur)) { tractor.t = t; items.push(tractor); ramp.push([t, t + tractor.dur]); return; }
     }
   };
-  if (tractor?.job === 'rake') placeTractor(r() * 40, 110);
   if (fineEast(w) && calmSea(w)) {
     const car = () => CARS[Math.floor(r() * CARS.length)], hull = () => HULLS[Math.floor(r() * HULLS.length)];
     const place = (it, t0, step, tMax) => { for (let t = Math.round(t0); t <= tMax; t += step) if (t + it.dur <= dusk && free(t, t + it.dur)) { it.t = t; items.push(it); ramp.push([t, t + it.dur]); return true; } return false; };
@@ -374,7 +373,8 @@ export function planEast(day, state) {
       if (evening) place(b, Math.min(dusk - b.dur, 430 + r() * 80), 20, dusk - b.dur); else place(b, 280 + r() * 60, 20, 420);
     }
   }
-  if (tractor?.job === 'tow') placeTractor(60 + r() * 200, 480);
+  if (tractor?.job === 'tow') placeTractor(SWEEP_END + 10 + r() * 200, 480);
+  if (tractor?.job === 'rake') placeTractor(480 + r() * 40, 600);
   if (!w.slots[1].rain && !w.slots[2].rain && w.slots[1].temp >= 18 && r() < (isGreyDay(w) ? 0.25 : 0.75)) {
     const g = planGame(r, r() < 0.3), t = Math.round(300 + r() * 180);
     if (t + g.dur <= Math.min(dusk, 690)) items.push({n:EAST_N.petanque, kind:'east', sub:'petanque', t, ...g, dur:Math.ceil(g.dur)});

@@ -92,7 +92,7 @@ test('tracteur du matin : descend la cale, ratisse le sable le long du rivage, r
     if (p.tr.z > 58) far++;
   }
   assert.ok(sand > 30 && ramp > 5 && far > 5);
-  assert.ok(SWEEP.len / SWEEP_V < 60, 'moins de 60 minutes');
+  assert.ok(SWEEP.len / SWEEP_V > 100 && SWEEP.len / SWEEP_V < 180, 'au pas : entre 1 h 40 et 3 h');
   assert.ok(sweeperPose(0).tr.z < 0 && sweeperPose(dur).tr.x > 90, 'arrive et repart par la rue');
 });
 

@@ -75,7 +75,7 @@ test('n° 271 et 272 : tracteur de temps en temps, pétanque l\'après-midi, la 
     for (const it of items) {
       if (it.sub === 'tractor') {
         tractors++; it.job === 'rake' ? rake++ : tow++;
-        if (it.job === 'rake') assert.ok(it.t < 120, 'ratissage le matin');
+        if (it.job === 'rake') assert.ok(it.t >= 480, 'ratissage en fin de journée');
         else assert.ok(fineEast(w) && calmSea(w));
         for (let t = it.t; t < it.t + it.dur; t += 10) assert.ok(!w.slots[t < 240 ? 0 : t < 480 ? 1 : 2].rain, 'pas sous la pluie');
       }
