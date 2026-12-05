@@ -42,3 +42,18 @@ export function wrapWords(s, max) {
   if (cur) lines.push(cur);
   return lines;
 }
+
+/**
+ * Interface DOM : applique frSpaces à tous les textes sous root, maintenant et à chaque changement (MutationObserver) ;
+ * le navigateur ne coupe donc jamais une ligne avant « ! » ni après « « ». Navigateur seulement.
+ */
+export function frenchSpacesLive(root) {
+  const skip = /^(SCRIPT|STYLE|TEXTAREA|INPUT|CANVAS)$/;
+  const fix = (n) => {
+    if (n.nodeType === 3) { const t = frSpaces(n.data); if (t !== n.data) n.data = t; } else if (n.nodeType === 1 && !skip.test(n.nodeName)) n.childNodes.forEach(fix);
+  };
+  fix(root);
+  const obs = new MutationObserver((list) => { for (const m of list) { if (m.type === 'characterData') fix(m.target); else m.addedNodes.forEach(fix); } });
+  obs.observe(root, {childList:true, subtree:true, characterData:true});
+  return obs;
+}
