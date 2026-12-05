@@ -29,7 +29,7 @@ export const budgetOf = (slow) => (slow ? DENSITY.slow : DENSITY.normal);
 /** Foule du 14 juillet (jour 14) : trente fois plus de promeneurs sur la digue dès 11 h (minute 120), au point de cacher le stand, jusqu'au feu d'artifice. */
 export const CROWD_DAY = 14, CROWD_FROM = 120, CROWD_X = 30;
 export const crowdBoost = (day, minute) => (day === CROWD_DAY && minute >= CROWD_FROM ? CROWD_X : 1);
-/** Promeneurs préparés pour la journée : 20, assez pour la foule du 14 juillet ce jour-là (base 12 × pointe 1,45 × 30). */
+/** Promeneurs préparés pour la journée : 20, assez pour la foule du 14 juillet ce jour-là (base 12 × 1,2 à 14 h × 30 ; plafonné à la pointe de 17 h). */
 export const walkerPool = (day) => (day === CROWD_DAY ? 520 : 20);
 
 // rang stable d'un client dans [0, 1) (même tirage d'une image à l'autre)

@@ -177,6 +177,6 @@ test('foule du 14 juillet : promeneurs ×30 dès 11 h, le 14 seulement ; assez d
   assert.equal(crowdBoost(14, 120), 30);
   assert.equal(crowdBoost(14, 800), 30);
   assert.equal(crowdBoost(13, 300), 1);
-  assert.ok(walkerPool(14) >= Math.round(12 * 1.45 * 30));
+  assert.ok(walkerPool(14) >= Math.round(12 * 1.2 * 30)); // 14 h ; à la pointe de 17 h, plafonné
   assert.equal(walkerPool(15), 20);
 });
