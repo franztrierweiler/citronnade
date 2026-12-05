@@ -4,6 +4,8 @@
 import * as A from './anims-art.js';
 import { dropShadow, vgrad, roundRect, label as labelText } from './sign-art.js';
 import { eastPose, eastIdle, ZONE, SIGN, TRACTOR_PARK, BOAT_SPOT, COURT, SAND_Y } from './east.js';
+import { carModel, trailerModel, zForward, CARS, TRAILER } from './car3d.js';
+import { farFrom } from './vehicle-kit.js';
 
 const FAR = 420; // m : au-delà, la zone n'est pas dessinée (vue drone au-dessus des Vaches Noires)
 let base = null;
@@ -63,6 +65,22 @@ function meshes() {
 export const eastMeshes = () => meshes();
 const place = (m, p) => T.transform(m, {rx:p.pitch || 0, ry:p.yaw || 0, t:[p.x, p.y, p.z]});
 
+// voiture (break à attelage) et remorque à bateau de car3d.js, dans le repère « avant vers +z » d'east.js : roues qui tournent
+// selon l'avancée le long du cap, maquette allégée au loin. La voiture est avancée de 0,1 m (arrière en z = −2,15, attelage
+// sous la tête de la remorque), comme l'ancien pavé.
+const EAST_CAR = 'break', CAR_SHIFT = 0.1;
+const along = (p) => p.x * Math.sin(p.yaw || 0) + p.z * Math.cos(p.yaw || 0);
+const shifted = (ms, dz) => ms.map((m) => ({faces:m.faces, verts:m.verts.map(([x, y, z]) => [x, y, z + dz])}));
+/** Maillages de la voiture d'une pose d'east.js ({x, y, z, yaw, pitch, color}). */
+export function eastCar(c, scene) {
+  const S = CARS[EAST_CAR], lite = farFrom(scene?.camPos, c);
+  return shifted(zForward(carModel(EAST_CAR, c.color, {hitch:true}), S.LEN, S.WID, -along(c) / S.wr, lite), CAR_SHIFT).map((m) => place(m, c));
+}
+/** Maillages de la remorque à bateau d'une pose d'east.js. */
+export function eastTrailer(t, scene) {
+  return zForward(trailerModel(), TRAILER.LEN, TRAILER.WID, -along(t) / TRAILER.wr, farFrom(scene?.camPos, t)).map((m) => place(m, t));
+}
+
 /** Zone de l'est dans le champ de la caméra courante (et assez près) ? */
 export function eastVisible(scene) {
   const c = scene.camPos;
@@ -113,8 +131,8 @@ const LOOKS = {owner:{shirt:'#2a6fb5', pants:'#2b3046', hat:false}, driver:{shir
 export function drawEast(it, m, api) {
   if (!eastVisible(api.scene)) return;
   const p = eastPose(it, m), K = meshes(), heads = new Map();
-  for (const c of p.cars) api.mesh(place(K.carOf(c.color), c));
-  for (const t of p.trailers) api.mesh(place(K.trailer, t));
+  for (const c of p.cars) for (const m of eastCar(c, api.scene)) api.mesh(m);          // break en 3D (car3d.js)
+  for (const t of p.trailers) for (const m of eastTrailer(t, api.scene)) api.mesh(m);  // remorque à bateau en 3D
   for (const b of p.boats) {
     api.mesh(place(b.kind === 'fishing' ? K.fishing : K.dinghyOf(b.color), b));
     if (b.on === 'sand') api.mesh(place(K.cart, {...b, y:b.y - 0.25}));
