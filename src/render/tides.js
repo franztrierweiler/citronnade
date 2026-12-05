@@ -281,7 +281,7 @@ export function planTides(day, state, ctx = {}) {
       const busy = (t) => (ctx.items || []).some((x) => x.steps && t < x.t + x.dur && t + it.dur > x.t) || items.some((x) => PROM.has(x.n) && t < x.t + x.dur && t + it.dur > x.t);
       let t = it.t; while (busy(t) && t < it.t + 60) t += 5;
       if (busy(t) || t + it.dur > 840) continue;
-      it.t = t;
+      it.t = t; it.front = true; // anims.js (rideAdjust) : une visite décalée ne vient pas sur ce passage
     }
     if (c.n === 217) {
       const count = big ? 9 + Math.floor(r() * 4) : 2 + Math.floor(r() * 2);

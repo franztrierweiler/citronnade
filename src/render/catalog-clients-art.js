@@ -95,5 +95,3 @@ export function plane(pos, text = 'CITRONNADE') {
     rrect(g, 9, -5, 26, 6, 0.4, '#ffffff'); g.fillStyle = '#c0392b'; g.font = 'bold 4.2px sans-serif'; g.fillText(text, 11, -0.5);
   }, 1.6, 0.2);
 }
-/** Écharpe de célébrité : lunettes noires et foulard, posés sur une personne (look). */
-export const STAR_LOOK = {dress:true, long:true, hat:true, glasses:true, shirt:'#c0287a', h:44};

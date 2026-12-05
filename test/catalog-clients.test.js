@@ -9,6 +9,8 @@ import { planDay, createAnims, bubbleLines, BUBBLE_MAX } from '../src/render/ani
 import { initialState } from '../src/sim/game.js';
 import { simulateDay } from '../src/sim/day.js';
 import { createRng } from '../src/sim/rng.js';
+import { playSummer } from '../src/sim/strategies.js';
+import { buildClients } from '../src/render/scene.js';
 
 const engine = (f) => readFileSync(new URL(`../src/engine/${f}.js`, import.meta.url), 'utf8');
 for (const f of ['moteur', 'personnages', 'poly3d', 'monde3d']) vm.runInThisContext(engine(f), {filename:f});
@@ -75,6 +77,42 @@ test('conditions : chaque animation respecte son « Quand » du catalogue', () =
     if (mine.some((it) => it.def === 'klaxon')) assert.equal(c.stand, 5);
   }
   assert.ok(seen.size >= 22, `${seen.size} animations vues : ${[...seen].join(' ')}`);
+});
+
+test('n° 141 (client célèbre) : seulement dans events-town ; n° 140 (« la même chose que lui ») quelques fois par été', () => {
+  assert.ok(!DEFS.some((d) => d.n === 141));
+  const per = [];
+  for (let seed = 1; seed <= 6; seed++) {
+    const ctx = {rand:createRng(seed), last:new Map()};
+    let prev = null, k = 0;
+    playSummer(seed, 'expert', (s, opts, result) => {
+      const items = planDay(s.day, s, prev, result.timeline, ctx).items;
+      prev = result.report;
+      for (const it of items.filter((x) => x.module === 'catalog-clients' && x.n === 140)) {
+        k++;
+        const c = buildClients(result.timeline).find((x) => x.id === it.clientId);
+        assert.ok(c && c.outcome === 'buy' && Math.abs(c.arrive - it.t) < 1e-9, `graine ${seed}, jour ${s.day}`);
+      }
+    });
+    per.push(k);
+  }
+  const mean = per.reduce((a, b) => a + b, 0) / per.length;
+  assert.ok(mean >= 1.5 && mean <= 8, `${per}`);
+});
+
+test('visites : pas de place réservée pour une visite écartée (pluie, fermeture)', () => {
+  const ctx = (rain) => {
+    const taken = [];
+    return {taken, ctx:{rng:createRng(9), clients:[], items:[], rainAt:() => rain, peek:(t) => t, reserve:(t, dur) => { taken.push([t, dur]); return t; }}};
+  };
+  for (let d = 1; d <= 62; d++) {
+    const s = {...initialState(3), day:d, slate:true, price:1.5};
+    const wet = ctx(true), dry = ctx(false);
+    assert.equal(planCatalog(d, s, wet.ctx).filter((it) => it.people).length, 0);
+    assert.deepEqual(wet.taken, [], `jour ${d}`);
+    const got = planCatalog(d, s, dry.ctx).filter((it) => it.people);
+    assert.deepEqual(dry.taken.map(([t]) => t), got.map((it) => it.t));
+  }
 });
 
 test('ventes inchangées et plan déterministe : le module n\'ajoute que ses items', () => {
