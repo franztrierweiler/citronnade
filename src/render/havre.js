@@ -11,6 +11,12 @@
 
 export const LAT0 = 49.3235, M_LAT = 111200, M_LON = 72470, MERID_X = 18; // digue de Villers (z = 0), mètres par degré
 export const ZOOM = 2;            // exagération des hauteurs
+/** Décalage de la silhouette vers la droite à l'écran (degrés, autour de Villers), demandé par l'auteur : Le Havre ne
+ *  doit pas aller si loin à gauche, et le Charles de Gaulle (navy.js, cap 33°) doit paraître à sa gauche. Les positions
+ *  vraies (havrePieces, HAVRE_SPOTS) restent celles de la carte ; seul le dessin est tourné. */
+export const HAVRE_TURN = 25;
+/** Point [x, z] tourné de HAVRE_TURN degrés vers l'est autour de l'origine (même distance). */
+export function turned([x, z]) { const a = HAVRE_TURN * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [x * c + z * s, -x * s + z * c]; }
 export const R_EFF = 7.43e6;      // rayon de la Terre avec la réfraction (m)
 /** Position dans le repère du jeu [x, z] d'un point (latitude, longitude en degrés). */
 export const geo = (lat, lon) => [MERID_X + lon * M_LON, (lat - LAT0) * M_LAT];
@@ -168,8 +174,8 @@ function apparentWidth(p) {
 export function havreSprites(L) {
   const c = havreLook(L); if (!c) return [];
   return havrePieces().map((p) => {
-    const d = Math.hypot(p.at[0], p.at[1]), w = p.kind === 'ridge' ? apparentWidth(p) : 0, f = DRAW[p.kind];
-    return {pos:[p.at[0], -2.5 - drop(d), p.at[1]], h:100, px:100, cull:false, lod:false, havre:p.id, draw:(g) => {
+    const d = Math.hypot(p.at[0], p.at[1]), w = p.kind === 'ridge' ? apparentWidth(p) : 0, f = DRAW[p.kind], at = turned(p.at);
+    return {pos:[at[0], -2.5 - drop(d), at[1]], h:100, px:100, cull:false, lod:false, havre:p.id, draw:(g) => {
       const T = g.getTransform ? g.getTransform() : {a:1, b:0}, px = 1 / (Math.hypot(T.a, T.b) || 1); // un pixel réel, en mètres
       f(g, p, c, px, w);
     }};

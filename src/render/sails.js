@@ -192,7 +192,7 @@ export function beachedMeshes(T) {
 /** Vol du drone : depuis la plage, regard vers le nord-nord-est (Le Havre), les voiles au premier plan. */
 export function sailsFlight(it) {
   if (it.n !== SAILS_FLY_N) return null;
-  return frameFlight([76, 4, 163], {from:[2, 13, 44], hold:6, fov:46, kind:'voiles'});
+  return frameFlight([124, 4, 162], {from:[2, 13, 44], hold:6, fov:46, kind:'voiles'}); // regard vers Le Havre dessiné (cap ≈ 46°, havre.js HAVRE_TURN)
 }
 
 registerAnimations({id:'sails', plan:planSails, idle:idleSails, decor:beachedMeshes, flight:sailsFlight});
