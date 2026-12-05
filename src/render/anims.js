@@ -569,6 +569,7 @@ export function createAnims(scene, rng) {
   const onceDone = new WeakMap();
   const modApi = {scene, art:A, actor, camHead, project:(pt) => scene.project(pt), day:() => day, flying:() => scene.flying,
     sprite:(s, keep) => { if (keep) fixed.add(s); extras.push(s); }, mesh:(m) => meshes.push(m), bubble:say, overlay:(f) => modOverlays.push(f),
+    obstacle:(box) => { if (!obstacle && box) obstacle = box; }, // emprise d'un véhicule garé (camion du marché…), contournée comme le camion
     sound:(k) => soundHook?.(k), lite:() => !!scene.stats?.slow, particles:() => budgetOf(scene.stats?.slow).particles,
     once:(it, key) => { let s = onceDone.get(it); if (!s) onceDone.set(it, s = new Set()); if (s.has(key)) return false; s.add(key); return true; },
     rng:(it, salt = 0) => createRng(((day * 7919) ^ Math.imul(Math.round(it.t * 4) + 1, 2654435761) ^ (it.n | 0) * 97 ^ salt) >>> 0),
@@ -941,6 +942,7 @@ export function createAnims(scene, rng) {
     else if (slateOn && ctx.slateText) extras.push(A.slate(SLATE_POS, eve && !zoomState ? slateText(0, 'eve') : ctx.slateText));
     // une seule bulle à la fois par personnage : la plus récente
     const byWho = new Map(); for (const b of bubbles) byWho.set(b.who, b); bubbles = [...byWho.values()];
+    scene.setObstacle?.(obstacle); // un module a pu poser l'emprise d'un véhicule garé
     if (obstacle) for (const s of extras) if (!fixed.has(s) && s.pos) s.pos = [s.pos[0], s.pos[1], avoidBox(s.pos[0], s.pos[2], obstacle, s.pos[2] < 7 ? -1 : 1)];
     for (const s of extras) { scene.sprites.add(s); sprites.push(s); }
     for (const m of meshes) scene.meshes.add(m);
