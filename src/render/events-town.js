@@ -21,6 +21,7 @@ import * as ART from './events-town-art.js';
 import { oldCarPose, oldCarMeshes, oldCarDecals, OLDCAR_FAR } from './oldcars.js';
 import { farFrom } from './vehicle-kit.js';
 import { circusPose, circusMeshes, circusDecals } from './circus-van.js';
+import { drawBoat, festoonMesh, flankText, cabinPilot, deckCrew, BOATS } from './boat3d.js';
 import { iceCartPose, iceCartMeshes, iceCartDecals } from './icecart.js';
 
 export const TOWN_N = {glacier:68, rappeur:210, rallye:239, trampolines:214, dickey:267, tournage:240, braderie:171, concert:232, cirque:211,
@@ -423,7 +424,7 @@ export function townPose(it, m) {
     if (pr.fall) pos = [pos[0], pos[1] - 3.6 * k, pos[2] + 1.6 * k];
     const out = {kind:pr.kind, pos, k, m};
     for (const key of ['style', 'color', 'cloth', 'c', 'build', 'show', 'spread', 'roll']) if (pr[key] !== undefined) out[key] = pr[key];
-    if (pr.kf) out.flip = (keyAt(pr.kf, m + 0.1)?.x ?? pos[0]) < pos[0];
+    if (pr.kf) { const nx = keyAt(pr.kf, m + 0.1); out.flip = (nx?.x ?? pos[0]) < pos[0]; out.moving = !!nx && Math.hypot(nx.x - pos[0], nx.z - pos[2]) > 1e-3; }
     props.push(out);
   }
   for (const l of sc.lines) if (m >= l.t && m < l.t + l.dur && !(l.dry && wet) && (l.who === 'c' || actors.some((a) => a.id === l.who))) says.push({who:l.who, text:l.text});
@@ -549,7 +550,17 @@ function onScreen(api, s) {
 }
 // véhicules en 3D (maillages et peintures dans le plan des faces), dessinés seulement dans le champ
 const inField = (api, pos, r) => onScreen(api, {pos, h:r});
+const sheerAt10 = () => BOATS.fishing.free + 0.1; // pont avant du bateau de pêche (le prêtre y bénit la mer)
+const PROC_TEXT = [{x:10.2, text:'CN 815', size:42, w:1.8}, {x:2.4, text:'STELLA MARIS', size:26, w:2.6, f:0.35}];
 const VEHICLES_3D = {
+  boat(p, api) { // bateau de la procession du 15 août (boat3d.js) : bateau de pêche pavoisé, couronne de fleurs à l'avant
+    if (!api.mesh) { const s = ART.prop(p); if (s && onScreen(api, s)) api.sprite(s, true); return; }
+    const S = BOATS.fishing, y0 = S.free + 0.02;
+    drawBoat(api, 'fishing', p.pos[0], -2.55, p.pos[2], -1, {speed:p.moving ? 0.25 : 0, swell:0.35, phase:2.1, extra:[festoonMesh()],
+      o:{hull:'#f4f2ec', sheer:'#1f5ab0', boot:'#c0392b'}, decals:(q, sc) => [...flankText('fishing', q, sc.project, sc.camF, sc.camPos, PROC_TEXT),
+        cabinPilot('fishing', q, sc.project, sc.camF, sc.camPos, {xa:7.5, xb:8.2, yw0:y0 + 1.15, yw1:y0 + 1.75, z0:1.15, z1:S.WID - 1.15}, {coat:'#2a3b4f', hat:'#1f2a44'}),
+        ...deckCrew('fishing', q, sc.project, sc.camF, [{x:10.0, y:sheerAt10(), look:{coat:'#1a1a1a', hat:'#1a1a1a', skin:'#e0ac85'}}])]});
+  },
   car(p, api, i) { // voitures anciennes du rallye (oldcars.js)
     if (!api.mesh || !inField(api, p.pos, 2.4)) return;
     const pose = oldCarPose(p.style, p.pos[0], p.flip ? -1 : 1, p.pos[2]), sc = api.scene, far = farFrom(sc?.camPos, pose);
