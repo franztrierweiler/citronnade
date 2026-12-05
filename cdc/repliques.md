@@ -123,6 +123,11 @@ Statut : brouillon. Toutes les répliques du jeu, existantes et nouvelles, class
 | Regardez, c'est un Rafale, ça fait du bruit ! | n° 221 |
 | Le porte-avions et le Rafale viennent de Toulon, c'est là où j'habite. | n° 221 |
 | La Patrouille de France ! | 14 juillet |
+| Un cœur dans le ciel ! | n° 182 |
+| Regarde mon lampion ! | retraite aux flambeaux (14 juillet) |
+| Oh, la belle bleue ! | feu d'artifice (14 juillet) |
+| Ah, la belle rouge ! | feu d'artifice (14 juillet) |
+| Bravo ! Bravo ! | fin du feu d'artifice (14 juillet) |
 | C'est toi dans le journal ! | n° 246 |
 | Regarde, c'est le petit garçon qu'on a vu dans le journal ! | n° 246 |
 | Moi aussi je veux faire un stand ! | réputation haute |
@@ -152,6 +157,11 @@ Statut : brouillon. Toutes les répliques du jeu, existantes et nouvelles, class
 | Il paraît que demain il fera encore plus chaud. | veille de canicule (indice) |
 | Tu as vu le voilier sur la plage ? | n° 219 |
 | C'est le tournage d'un film ! | n° 240 |
+| Un journal, s'il vous plaît ! | passant qui achète le journal (n° 222) |
+| Ils descendent à la corde, quel courage ! | n° 220 |
+| Il vient d'apponter, la crosse a accroché ! | curieux aux jumelles (n° 247) |
+| Et un autre qui arrive, train sorti ! | curieux aux jumelles (n° 247) |
+| Plage fermée : exercice militaire ! | policier sur la plage (n° 220) |
 
 ### Remarques des promeneurs et des clients
 
@@ -167,6 +177,27 @@ Règle (décidé) : un promeneur s'arrête un instant devant le stand, ou un cli
 | Tu fais du jus d'orange aussi ? | question curieuse |
 | Ah, tu ressembles à un acteur ! | question curieuse |
 | Faites-vous du café, jeune homme ? | question curieuse |
+
+### Marée, estran et incidents (V3)
+
+Liste complète : `src/render/tides.js` (`TIDE_TX`) et `src/render/incidents.js` (`INC_TX`).
+
+| Réplique | Quand |
+|---|---|
+| Regarde, j'ai attrapé un crabe ! — Il est magnifique ! Tu le relâches ? | enfant au seau, marée basse (n° 28), réponse de Camille |
+| Pardon ! Il sort de l'eau… — Pas grave, ça rafraîchit ! | grand chien mouillé, marée haute (n° 41) |
+| Une belle pêche, ce matin ! — Bravo ! Des crevettes ? | pêcheur à l'épuisette (n° 55) |
+| Une pièce ancienne ! · Encore une capsule… · Une bague ! Je la porte à la mairie. | détecteur de métaux (n° 216) |
+| Trois kilos de crevettes ! · Grande marée : tout le monde est là ! | pêcheurs aux filets (n° 217, 235) |
+| J'ai trouvé un coquillage ! · Regarde, un crabe ! | enfants dans les flaques (n° 218) |
+| Regarde le char à voile, il file ! | n° 150 |
+| La mer est au pied de la digue ! · Les cabines ont les pieds dans l'eau ! · Je n'avais jamais vu ça ! | marée exceptionnelle (n° 244) |
+| Il s'est échoué cette nuit, le pauvre. · La police a fermé la plage. · Le tracteur arrive, la mer monte ! · Bravo ! Il flotte ! | voilier échoué (n° 219) |
+| Regarde, l'hélicoptère de la gendarmerie ! · Un véliplanchiste en difficulté… · Ouf, il est sauvé ! Bravo ! | n° 204 |
+| Au feu ! La poubelle brûle ! · Reculez, il y a de la fumée ! · Merci les pompiers ! | n° 205 |
+| Oh, un parachutiste ! · Regarde sa voile bleu, blanc, rouge ! · Bravo ! Pile sur le sable ! | n° 248 |
+| Oh, les chevaux ! · Ils viennent du haras, à côté. | n° 249 |
+| Au secours ! · Les sauveteurs arrivent ! · Bravo les sauveteurs ! | n° 250 |
 
 ## 7. Personnages récurrents
 
@@ -274,7 +305,8 @@ Règle (décidé) : un promeneur s'arrête un instant devant le stand, ou un cli
 |---|---|---|
 | Vendeur de chichis | Chichis, beignets ! | n° 56 |
 | Camionnette du cirque | Ce soir, sous le chapiteau, le cirque Ringer ! | n° 211 |
-| Marchand de journaux | L'aéronavale s'entraîne en Normandie, beau spectacle en vue depuis la plage de Villers ! | n° 222 (veille) |
+| Marchand de journaux | Demandez le journal ! L'aéronavale s'entraîne en Normandie ! | n° 222 (veille), 1re bulle |
+| Marchand de journaux | Beau spectacle en vue depuis la plage de Villers ! | n° 222 (veille), 2e bulle |
 | Marchand de journaux | Demandez le journal ! Grève du train demain ! | veille de n° 207 |
 | Titre de presse | Bientôt une IA dans un citron ? Un jeune entrepreneur montre le chemin ! | journal local, le lendemain du reportage (n° 246), si Camille a le drone ou utilise la Business Intelligence ; aussi possible en titre de l'article de fin d'été |
 | Haut-parleur du poste de secours | Baignade interdite, drapeau rouge ! | mer agitée |
@@ -395,3 +427,87 @@ Règle (décidé) : les explications changent d'une semaine à l'autre. Chaque s
 | 9 | Chercher des fossiles | Le site est protégé : on ne creuse pas la falaise, on regarde les blocs tombés sur la plage. · Allez-y à marée basse, toujours avec un adulte. · Et si vous trouvez quelque chose d'extraordinaire, montrez-le au Paléospace ! | Moi j'ai trouvé un fossile l'an dernier ! |
 
 Remarque : les chiffres (160 millions d'années, six kilomètres) sont des ordres de grandeur à faire relire avant la publication du jeu.
+
+## 12. Grands événements de la ville et des fêtes (V3, `src/render/events-town.js`)
+
+Les répliques déjà listées plus haut (Dickey, cirque Ringer, journaliste, oncle Franz, maire) sont reprises telles quelles.
+
+| Personnage | Réplique | Quand |
+|---|---|---|
+| Camille | Un glacier ! À moi de bien servir. | n° 68, le marchand de glaces s'installe |
+| Marchand de glaces | Glaces ! Vanille, fraise, chocolat ! · Une bonne glace pour la plage ? | n° 68 |
+| Client du glacier | Une boule fraise, s'il vous plaît ! | n° 68 |
+| Rappeur | Yo ! Villers, ça va ou quoi ? · OK, OK… Je range ma musique. | n° 210 |
+| Vacanciers | Baissez le son, on ne s'entend plus ! · C'est la plage, pas une boîte de nuit ! | n° 210 |
+| Policier municipal | Monsieur, on baisse le son et on me suit. | n° 210 |
+| Camille | Ouf, le calme revient ! | n° 210, après le départ du rappeur |
+| Camille | Waouh, des voitures de collection ! | n° 239 |
+| Spectateurs | Bravo ! Quelle belle carrosserie ! · Regarde, un camion comme celui du primeur ! | n° 239 |
+| Enfant sur un trampoline | Plus haut ! Plus haut ! | n° 214 |
+| Camille | Un tournage, ici ? Génial ! | n° 240 |
+| Réalisateur | Moteur… Action ! · Coupez ! On la refait ! · C'est dans la boîte, merci à tous ! | n° 240 |
+| Acteur | Je t'attendrai toujours sur cette digue… | n° 240 |
+| Camille | La braderie ! Il y a du monde partout. | n° 171 |
+| Vendeurs de la braderie | Tout à un euro, profitez-en ! · Regardez, des livres anciens ! | n° 171 |
+| Chineur | Vous me le faites à deux euros ? | n° 171 |
+| Employé de la mairie | Attention, on monte la scène ! | n° 232, le matin |
+| Camille | Un concert ce soir près du casino ! | n° 232 |
+| Chanteuse | Bonsoir Villers ! On est là pour vous ! | n° 232, le soir |
+| Public | Une autre ! Une autre ! | n° 232 |
+| Enfant | Maman, on peut aller au cirque ? | n° 211 |
+| Procession | Des fleurs pour les marins disparus. | n° 181 |
+| Camille | C'est beau, toutes ces fleurs sur l'eau… | n° 181 |
+| Bénévoles | Encore une bouteille en plastique ! · Mon sac est déjà plein ! | n° 242, sur la plage |
+| Bénévoles | Six citronnades pour les bénévoles ! · Ça donne soif, le ramassage ! | n° 242, au stand |
+| Camille | Merci d'avoir nettoyé la plage ! | n° 242 |
+| Oncle Franz | Surprise ! Je suis venu de Paris te voir ! · Délicieuse ! Tu tiens bien ton commerce. | n° 71 |
+| Camille | Oncle Franz ! Une citronnade pour toi ? · Merci, tonton ! | n° 71 |
+| Vedette incognito | Une citronnade, s'il vous plaît. Chut ! · Incognito ! Tenez, un autographe. | n° 92 |
+| Camille | Mais… vous êtes… ? · Merci ! Je le garde précieusement ! | n° 92 |
+| Curieux | C'était elle ! Une citronnade, vite ! · Elle a bu ici ? Moi aussi, j'en veux une ! | n° 141 |
+| Camille | Bonjour monsieur le maire ! Une citronnade ? · Merci, monsieur le maire ! | n° 241 |
+| Maire | Délicieuse ! Bravo, Camille ! | n° 241 |
+| Journaliste de la presse locale | Bonjour ! Presse locale : un reportage sur la digue. · Merci ! L'article paraît demain. | n° 246 |
+| Camille | Ouistiti ! | n° 246, la photo |
+| Passant | C'est toi dans le journal ! | n° 246, le lendemain |
+| Camille | Oui, c'est moi ! Une citronnade ? | n° 246, le lendemain |
+| Enfant | Regarde, c'est le petit garçon qu'on a vu dans le journal ! | n° 246, le lendemain |
+| Journaliste de Cap Éco | Bonjour Camille ! Je suis journaliste à Cap Éco. · Bravo pour votre été, Camille ! | n° 200 |
+| Camille | Bien écouter la météo… et sourire ! | n° 200, réponse à « Camille, votre secret ? » |
+| Photographe | Une photo pour la couverture ! Souriez ! | n° 200 |
+| Camille | Quel bel été… Merci, Villers ! | n° 201, dernier soir, face à la mer |
+## 12. Grands événements de plage et de sport (V3, `src/render/events-beach.js`)
+
+| Qui | Réplique | Quand |
+|---|---|---|
+| Touriste américain | Happy Fourth of July! · Your lemonade looks great! | n° 255, couple qui passe devant le stand |
+| Camille | Joyeux 4 juillet ! | n° 255 |
+| Parent, au château | Encore une tour, papa ! · Il faut du sable mouillé ! · Attention, ça s'écroule ! · Plus que les drapeaux ! | n° 255, pendant la construction |
+| Jury | Quel beau château ! Bravo. · Superbe, ces remparts ! · Et cette tortue, quel travail ! · Très joli, les enfants ! | n° 255, de parcelle en parcelle |
+| Jury | Premier prix : la famille Miller ! (Martin, Johnson, Lefèvre, Smith, Durand) | n° 255, remise des prix |
+| Famille gagnante | Hourra ! On a gagné ! | n° 255 |
+| Camille | Que de camping-cars ce soir ! Demain, la plage sera pleine. | n° 223, la veille, vers 17 h |
+| Camille | La plage est pleine, quel monde ! | n° 223, le jour même |
+| Entraîneur des joggeurs | Un, deux ! Un, deux ! · On garde le rythme ! · On respire, les amis ! | n° 213 |
+| Joggeurs, au stand | Deux citronnades bien fraîches ! · On repassera demain matin ! | n° 213, fin de matinée |
+| Camille | Voilà ! Bonne fin de course ! | n° 213 |
+| Employé de la mairie | Un tournoi de beach-volley demain ! | n° 224, la veille, en collant l'affiche |
+| Camille | Super, un tournoi demain sur la plage ! | n° 224, la veille |
+| Joueur de beach-volley | Point ! · Bien joué ! · Quel smash ! · Allez, on y croit ! · Balle de match ! · Victoire ! | n° 224 |
+| Moniteur de la colonie | On reste groupés, les enfants ! | n° 231, la veille |
+| Enfant de la colonie | On va à la plage demain ? | n° 231, la veille |
+| Camille | Une colonie ! Demain, il y aura des enfants. | n° 231, la veille |
+| Enfants de la colonie | À toi ! · Attrape ! · On fait un relais ? | n° 231, jeux sur la plage |
+| Moniteur, au stand | Dix citronnades, s'il te plaît ! | n° 231, fin de matinée |
+| Camille | Dix ? Tout de suite ! | n° 231 |
+| Enfant de la colonie | Merci Camille ! | n° 231 |
+| Spectateurs de la course | Allez, allez ! · Courage, c'est bientôt fini ! · Bravo, les coureurs ! | n° 170 |
+| Coureur, au stand | Une citronnade, vite ! Je repars ! | n° 170, 234 |
+| Camille | Tiens, et bon courage ! | n° 170, 234 |
+| Spectateurs des régates | C'est parti ! · Le voilier rouge est en tête ! · Regarde, ils virent la bouée ! · Quel beau spectacle ! | n° 236 |
+| Cerf-voliste | Regarde le dragon ! · Le poisson vole tout seul ! · Quelle pieuvre géante ! | n° 237 |
+| Cerf-voliste | Pas de vent… ils ne décollent pas ! | n° 237, sans vent |
+| Pêcheur | Ça mord ! · Encore un petit ! · Un bar, peut-être ! | n° 238 |
+| Juge de la pesée | 3,2 kilos ! Le bar l'emporte ! | n° 238, pesée de midi |
+| Spectateurs de la course cycliste | Voilà le peloton ! · Allez, allez ! | n° 245 |
+| Camille | Ils roulent drôlement vite ! | n° 245 |
