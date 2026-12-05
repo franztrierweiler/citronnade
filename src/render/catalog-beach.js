@@ -4,8 +4,10 @@
 // Fréquence : chaque animation d'ambiance a ses jours, tirés une fois d'après la graine (jamais deux jours de suite à moins de
 // 3 jours d'écart) ; au plus MAX_PER_DAY animations de ce module par jour.
 // Minute 0 = 9 h ; tranches de 240 minutes (9–13, 13–17, 17–21).
+import { BUB as READ_BUB } from '../lecture.js';
 import { createRng } from '../sim/rng.js';
 import { registerAnimations, strHash } from './registry.js';
+import { groupsFor, servedAt, stepsFor, startFor } from './group-sale.js';
 import { truthOf } from '../sim/weather.js';
 import { dateOfDay } from '../sim/calendar.js';
 import { isGreyDay } from '../sim/grey.js';
@@ -15,7 +17,7 @@ import { groundY, RAMP, SWEEP, SWEEP_V, sweepDur } from './east.js';
 import { eastMeshes } from './east-art.js';
 
 export const SAND = -2.5;
-export const MIN_GAP = 3, MAX_PER_DAY = 4, BUB = 6;
+export const MIN_GAP = 3, MAX_PER_DAY = 4, BUB = READ_BUB; // BUB : src/lecture.js
 export const MERIDIAN_X = 18, SIGN_AT = [-6, 8.4], KIOSK_AT = [34, 3.6];
 
 // répliques (aussi dans PHRASES.plage de phrases.js : test/catalog-beach.test.js vérifie l'identité)
@@ -26,6 +28,7 @@ export const TX = {
   castle:['Le jury passe à la tour de gauche !', 'Ce château a de vraies douves !', 'Mon château a même un pont-levis !', 'Je donne un dix sur dix à celui-là.'],
   swimmer:['Brrr… Elle est glacée, cette eau !', 'Vite, une citronnade bien fraîche !', 'Tiens, enroule-toi dans ta serviette !'],
   tooth:['Regarde ! Une dent de crocodile fossile !', 'Elle a des millions d\'années, non ?'],
+  line:['C\'est quoi, la ligne par terre ?', 'C\'est le méridien de Greenwich !', 'Il passe aussi sous mon lit !'],
   tourists:['Un sourire devant le panneau !', 'Villers-sur-Mer, on y est enfin !'],
   meridian:['Ici, c\'est le méridien zéro, tu sais.', 'Arrête, tu inventes encore !', 'Si, regarde la ligne par terre !',
     'Hop ! Je saute à l\'hémisphère ouest !', 'Et hop, retour à l\'est !'],
@@ -147,6 +150,7 @@ const DEFS = [
   {n:161, ok:(i) => !i.slots[0].rain, p:0.35, win:[5, 45], dur:40, params:(r, i) => ({cab:Math.floor(r() * 7) * 2 + 2, col:Math.floor(r() * 4)})},
   {n:163, ok:(i) => !i.slots[0].rain, p:0.25, win:[10, 100], dur:70, params:() => ({})},
   {n:164, ok:(i) => !i.rainy, p:0.08, win:[40, 500], dur:0, params:() => ({})},
+  {n:276, ok:(i) => !i.rainy, p:0.1, win:[40, 500], dur:0, params:() => ({})},
   {n:165, ok:(i) => (i.weekday === 2 || i.weekday === 6) && !i.slots[0].rain, p:1, win:[10, 90], dur:75, params:(r) => ({k:Math.floor(r() * 3)})},
   {n:166, ok:(i) => !i.slots[1].rain && !i.slots[2].rain, p:0.3, win:[450, 510], dur:60, params:() => ({})},
   {n:167, ok:(i) => i.month === 8 && !i.slots[2].rain && !i.grey, p:0.4, win:[700, 740], dur:100, params:() => ({})},
@@ -191,7 +195,7 @@ function daysOf(def, state) {
 export function planCatalog(day, state, ctx) {
   const info = dayInfo(state, day), r = ctx.rng, got = [];
   for (const def of DEFS) {
-    if (!daysOf(def, state).has(day)) continue;
+    if (def.n === 157 || !daysOf(def, state).has(day)) continue; // n° 157 : vente planifiée par la simulation (plus bas)
     const t = def.win[0] + Math.floor(r() * (def.win[1] - def.win[0] + 1)), it = {n:def.n, kind:'catalog', t, dur:def.dur, ...def.params(r, info)};
     got.push(it);
   }
@@ -205,11 +209,19 @@ export function planCatalog(day, state, ctx) {
   const [ia, ib] = ctx.invite ?? [0, 0]; // partie d'un jour gris (anims.js) : créneau réservé, Camille absente
   const gone = new Set();
   for (const it of kept) { // une visite au stand : un visiteur à la fois, place réservée ; pas après la fermeture ni pendant la partie
-    if (it.n === 164 || it.n === 157) { it.steps = it.n === 164 ? [{who:'v', text:TX.tooth[0]}, {who:'c', text:TX.tooth[1]}] : [{who:'v', text:TX.swimmer[1]}, {who:'c', text:TX.swimmer[2]}];
+    if (it.n === 164 || it.n === 157 || it.n === 276) { it.steps = it.n === 164 ? [{who:'v', text:TX.tooth[0]}, {who:'c', text:TX.tooth[1]}]
+        : it.n === 276 ? [{who:'v', text:TX.line[0]}, {who:'c', text:TX.line[1]}, {who:'c', text:TX.line[2]}] : [{who:'v', text:TX.swimmer[1]}, {who:'c', text:TX.swimmer[2]}];
       const walk = it.n === 157 ? 22 : 0; it.visit = ctx.visitDur(it.steps); it.walk = walk; it.dur = walk + it.visit + 10; it.t = ctx.reserve(it.t, it.dur);
       if (it.t + it.dur > (ctx.CLOSE ?? 720) - 10 || (it.t < ib && it.t + it.dur > ia)) gone.add(it); }
   }
-  return gone.size ? kept.filter((it) => !gone.has(it)) : kept;
+  const res = gone.size ? kept.filter((it) => !gone.has(it)) : kept;
+  // n° 157 : le nageur achète vraiment (src/sim/groups.js) ; jour, minute et quantité de la simulation, la réponse de
+  // Camille tombe à la vente ; place au stand réservée d'avance (anims.js)
+  for (const g of groupsFor(ctx.timeline, 'catalog-beach')) {
+    const steps = stepsFor(g, [{who:'v', text:TX.swimmer[1]}, {who:'c', text:TX.swimmer[2]}], 1), walk = 22, visit = ctx.visitDur ? ctx.visitDur(steps) : 2 * 12 + 2 * BUB;
+    res.push({n:157, kind:'catalog', t:startFor(g, walk, 1, BUB), dur:walk + visit + 10, steps, visit, walk, g});
+  }
+  return res;
 }
 
 // ---------- poses ----------
@@ -285,6 +297,7 @@ DRAW[157] = (it, m, api) => { // nageur qui sort de l'eau en grelottant et court
     return;
   }
   const t = m - L, s = person(api, '157-n', {h:42, shirt:'#d8312f', pants:'#d8312f', hat:false}, 0.55, 0, 3.15);
+  s.o.cup = servedAt(it.g, it.t + m) > 0; // verre servi (vente réelle)
   if (t < BUB) say(api, s, it.steps[0].text, '157n'); else if (t < 2 * BUB) api.bubble(api.camHead(), it.steps[1].text, 'camille');
   if (t > 2 * BUB) { const k2 = clamp01((t - 2 * BUB) / 8), p = pathAt([[0.55, 3.15], [8, 5.8], [-12, 5.8]], k2); person(api, '157-n', {h:42, shirt:'#d8312f', pants:'#d8312f', hat:false}, p.x, 0, p.z, true); }
 };
@@ -305,12 +318,13 @@ DRAW[160] = (it, m, api) => { // chien qui rapporte un bâton dans les vagues
   if (Math.floor(m / 14) === 0 && m > 1 && m < 1 + BUB) say(api, owner, TX.dog[0], '160o');
 };
 DRAW[161] = (it, m, api) => { // une famille ouvre sa cabine et sort chaises et glacière
+  // la porte donne sur la mer, cachée par les cabines vue de la digue : la famille s'installe assez loin pour être vue
   const cx = api.art.CABINS?.[it.cab] ?? 4 + it.cab * 1.9, k = clamp01(m / 14), cols = ['#e23b2e', '#2e6bd0', '#f2c230', '#2e9d5a'];
-  const f = [[0, 14.4, ADULT], [1.2, 14.6, ADULT], [2.3, 14.4, KID], [3, 14.7, KID]];
+  const f = [[0, 20.4, ADULT], [1.2, 20.6, ADULT], [2.3, 20.4, KID], [3, 20.7, KID]];
   f.forEach(([dx, z, look], i) => { const kk = clamp01(k * 1.4 - i * 0.1); const s = person(api, `161-${i}`, look, cx + dx * kk + 0.8, SAND, 13.4 + (z - 13.4) * kk + 0.4 + (i % 2) * 0.6, kk > 0 && kk < 1);
     if (i === 0 && m > 4 && m < 4 + BUB) say(api, s, TX.cabin[0], '161a'); if (i === 2 && m > 11 && m < 11 + BUB) say(api, s, TX.cabin[1], '161k'); });
-  if (k > 0.2) { api.sprite(deckSpr([cx + 0.2, SAND, 15.6], cols[it.col])); api.sprite(deckSpr([cx + 2.4, SAND, 15.9], cols[(it.col + 1) % 4])); }
-  if (k > 0.5) api.sprite(api.art.cooler([cx + 4, SAND, 15.2], m));
+  if (k > 0.6) { api.sprite(deckSpr([cx + 0.2, SAND, 21.6], cols[it.col])); api.sprite(deckSpr([cx + 2.4, SAND, 21.9], cols[(it.col + 1) % 4])); }
+  if (k > 0.8) api.sprite(api.art.cooler([cx + 4, SAND, 21.2], m));
 };
 DRAW[163] = (it, m, api) => { // sortie géologique guidée : file en route vers les falaises
   const k = m / it.dur;
@@ -331,6 +345,17 @@ DRAW[164] = (it, m, api) => { // enfant montre une dent de crocodile fossile (vi
   const idx = Math.floor((m - walkIn) / BUB);
   if (idx >= 0 && idx < it.steps.length) { const st = it.steps[idx]; if (st.who === 'c') api.bubble(api.camHead(), st.text, 'camille'); else say(api, s, st.text, '164k'); }
   void S; void V;
+};
+DRAW[276] = (it, m, api) => { // un petit enfant arrive du méridien et demande ce qu'est la ligne par terre (visite du stand)
+  const path = [[MERIDIAN_X, 5.8], [0.55, 5.8], [0.55, 3.15]], walkIn = 5, talk = it.steps.length * BUB;
+  const s = api.actor('276-k', () => api.art.personSprite({...KID, h:24, shirt:'#3a8ad8'}, '276-k'));
+  let p, walking = true;
+  if (m < walkIn) p = pathAt(path, m / walkIn);
+  else if (m < walkIn + talk) { p = {x:0.55, z:3.15}; walking = false; }
+  else p = pathAt([...path].reverse(), (m - walkIn - talk) / walkIn);
+  s.pos = [p.x, 0, p.z]; s.o.walk = walking && Math.floor(m * 3) % 2 === 0; api.sprite(s);
+  const idx = Math.floor((m - walkIn) / BUB);
+  if (idx >= 0 && idx < it.steps.length) { const st = it.steps[idx]; if (st.who === 'c') api.bubble(api.camHead(), st.text, 'camille'); else say(api, s, st.text, '276k'); }
 };
 DRAW[165] = (it, m, api) => { // jour de marché : passants qui reviennent avec des paniers pleins
   const N = 5;
@@ -528,13 +553,10 @@ export function drawCatalog(it, m, api) {
 
 // ---------- repères de Villers : décor fixe ----------
 const col = {white:'#f4f2ec', brass:'#c9a227', blue:'#2a4a7a', red:'#c0392b', stone:'#d8cfb8', slate:'#3a4250', wood:'#8a6a4a', glass:'#4a6a88'};
-/** Maillages fixes : panneau d'entrée de ville, ligne du méridien de Greenwich, kiosque à musique, Paléospace. */
+/** Maillages fixes : ligne du méridien de Greenwich, kiosque à musique, Paléospace (panneau d'entrée de ville : town-sign.js). */
 export function catalogDecor(T) {
-  const out = [], [sx, sz] = SIGN_AT;
-  // panneau « Villers-sur-Mer » : deux poteaux, plaque blanche bordée de rouge
-  out.push(T.box([sx - 0.7, 0, sz], [sx - 0.62, 1.7, sz + 0.08], '#666a70'), T.box([sx + 0.62, 0, sz], [sx + 0.7, 1.7, sz + 0.08], '#666a70'));
-  out.push(T.box([sx - 0.9, 1.0, sz - 0.02], [sx + 0.9, 1.75, sz + 0.06], col.red), T.box([sx - 0.82, 1.07, sz - 0.05], [sx + 0.82, 1.68, sz + 0.04], col.white));
-  out.push(T.box([sx - 0.6, 1.3, sz - 0.07], [sx + 0.6, 1.4, sz - 0.05], col.blue), T.box([sx - 0.4, 1.45, sz - 0.07], [sx + 0.4, 1.52, sz - 0.05], col.blue));
+  const out = [];
+  // panneau « Villers-sur-Mer » en SIGN_AT : sprite de town-sign.js (vrai texte)
   // méridien de Greenwich : bande en laiton en travers de la promenade, stèle, bornes
   out.push(T.box([MERIDIAN_X - 0.1, 0, -2], [MERIDIAN_X + 0.1, 0.035, 10], col.brass));
   out.push(T.box([MERIDIAN_X - 0.45, 0, 9.0], [MERIDIAN_X + 0.45, 1.1, 9.5], col.stone), T.box([MERIDIAN_X - 0.4, 1.1, 9.05], [MERIDIAN_X + 0.4, 1.2, 9.45], '#b8ad94'), T.box([MERIDIAN_X - 0.05, 1.2, 9.05], [MERIDIAN_X + 0.05, 1.6, 9.45], col.brass));

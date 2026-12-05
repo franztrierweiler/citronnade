@@ -3,7 +3,7 @@ import { startDay, deliveryMinuteFor, ZERO_ORDER, stepPrice, endDay, checkBankru
 import { simulateDay } from './sim/day.js';
 import { DAYS } from './sim/calendar.js';
 import { liveDay, euros } from './ui/hud.js';
-import { priceText, slateText } from './render/anims.js';
+import { priceText, slateText, GROUP_BEFORE } from './render/anims.js';
 import { isSpecial } from './sim/special.js';
 import { arrivalClosure } from './render/skate.js';
 import { TIMES } from './clock.js';
@@ -12,6 +12,7 @@ import { summerEvents, announcementsFor, eventsOn, lateMinute, deliveryByFor, cl
 import { ESTIMATES, categoryOf } from './sim/advisor.js';
 import { loyalVisits, markLoyalUsed } from './sim/grey.js';
 import { dayPrices, expressCost } from './sim/economy.js';
+import { groupsOf, EXPRESS_CLEAR } from './sim/groups.js';
 
 /**
  * Matin : achats livrés, journée simulée d'avance avec la commande de la veille, puis commande remise à zéro
@@ -78,9 +79,15 @@ export const EXPRESS_AFTER_MORNING = 120; // livraison express au plus tôt 2 h 
 const DAY_END = TIMES.close;
 const ORDER_KEYS = ['lemonsKg', 'sugarKg', 'iceKg', 'cups100'];
 
-/** Minute d'arrivée d'une express commandée à la minute donnée ; le camion du matin doit être reparti (1 h 30 environ). */
-export const expressArrival = (day, minute) =>
-  Math.min(DAY_END - 1, Math.max(Math.floor(minute) + EXPRESS_DELAY, (day.deliveryMinute ?? 0) + EXPRESS_AFTER_MORNING));
+/**
+ * Minute d'arrivée d'une express commandée à la minute donnée ; le camion du matin doit être reparti (1 h 30 environ),
+ * et un groupe déjà en route vers le stand (src/sim/groups.js) aussi : le camion arrive EXPRESS_CLEAR minutes après sa commande.
+ */
+export function expressArrival(day, minute) {
+  let t = Math.max(Math.floor(minute) + EXPRESS_DELAY, (day.deliveryMinute ?? 0) + EXPRESS_AFTER_MORNING);
+  for (const g of groupsOf(day.result?.timeline)) if (g.t - GROUP_BEFORE <= minute + 1 && Math.abs(g.t - t) < EXPRESS_CLEAR) t = g.t + EXPRESS_CLEAR;
+  return Math.min(DAY_END - 1, t);
+}
 
 /** Camion express pas encore reparti à la minute : arrivé à d.t, reparti `after` minutes plus tard. */
 export const expressOnRoad = (day, minute, after) => (day.deliveries ?? []).some((d) => minute < d.t + after);

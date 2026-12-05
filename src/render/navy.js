@@ -8,6 +8,7 @@
 // moteur : il est dessiné de loin avec des couleurs « cuites » (bake). Un vol du drone cadre le NH90, le passage du Rafale et un appontage.
 // Plan pur et testé sous Node ; générateur propre (registre) : ventes et autres animations inchangées. Aucun effet sur la vente
 // (la demande de ces jours est déjà dans events.js).
+import { BUB, readTime } from '../lecture.js';
 import { registerAnimations } from './registry.js';
 import { eventsOn, summerEvents } from '../sim/events.js';
 import { frameFlight } from './drone-view.js';
@@ -40,7 +41,7 @@ const SAND = -2.5, WALL_Z = 9.3, LANE_Z = 6.4, WALK_V = 0.9; // pas des spectate
 export const DAY_END = 900;                   // le porte-avions reste jusqu'à la fin de la journée
 export const RAF = {launch:1.2, off:2, pass:47, end:64}; // Rafale : catapulte, décollage, passage au plus près, fin
 export const NH = {arrive:10, rope:11, down:12, gap:1.6, slide:1.4, up:34, climb:1.8, leave:46, gone:58, dur:70};
-export const VENDOR_DUR = 64;
+export const VENDOR_DUR = 65;
 const lerp = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k));
 const lerpV = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
 const ease = (u) => { const k = Math.max(0, Math.min(1, u)); return k * k * (3 - 2 * k); };
@@ -186,7 +187,7 @@ export function nhPose(m) {
 }
 
 // ---------- marchand de journaux (veille) ----------
-const V_STOPS = [[26, 0], [14, 7], [5, 9], [-14, 0]]; // [x, minutes d'arrêt] ; il crie pendant ses arrêts
+const V_STOPS = [[26, 0], [14, 8], [5, 9], [-14, 0]]; // [x, minutes d'arrêt] ; il crie pendant ses arrêts
 const V_Z = 6.9, V_SPEED = 0.85, BUYER = [6.6, WALL_Z];
 /** Pose du marchand et de l'acheteur : {vendor:{x, z, walk, say}, buyer:{x, z, walk, back, paper, say}}. */
 export function vendorPose(m) {
@@ -195,17 +196,18 @@ export function vendorPose(m) {
     const [x0] = V_STOPS[i - 1], [x1, wait] = V_STOPS[i], dur = Math.abs(x1 - x0) / V_SPEED;
     if (m < t + dur) { x = lerp(x0, x1, (m - t) / dur); break; }
     t += dur; x = x1;
-    if (m < t + wait) { walk = false; stop = i; if (m - t < 6) say = NAVY_TX.vendor[i - 1] ?? null; break; }
+    if (m < t + wait) { walk = false; stop = i; if (m - t < BUB) say = NAVY_TX.vendor[i - 1] ?? null; break; }
     t += wait;
   }
   const vendor = {x, z:V_Z, walk, say};
   // l'acheteur, au parapet, se retourne quand le marchand s'arrête près de lui, prend un journal et retourne regarder la mer
   const t2 = arrivalAt(2), meet = [V_STOPS[2][0] + 0.7, V_Z + 0.5], go = 2.5;
+  const stay = readTime(3), talk = readTime(2); // il parle, prend son journal, repart (facteur de lecture : src/lecture.js)
   let buyer;
   if (m < t2) buyer = {x:BUYER[0], z:BUYER[1], walk:false, back:true, paper:false};
   else if (m < t2 + go) buyer = {x:lerp(BUYER[0], meet[0], (m - t2) / go), z:lerp(BUYER[1], meet[1], (m - t2) / go), walk:true, back:false, paper:false};
-  else if (m < t2 + go + 3) buyer = {x:meet[0], z:meet[1], walk:false, back:false, paper:m >= t2 + go + 2, say:m < t2 + go + 2 ? NAVY_TX.buyer : null};
-  else if (m < t2 + 2 * go + 3) buyer = {x:lerp(meet[0], BUYER[0], (m - t2 - go - 3) / go), z:lerp(meet[1], BUYER[1], (m - t2 - go - 3) / go), walk:true, back:true, paper:true};
+  else if (m < t2 + go + stay) buyer = {x:meet[0], z:meet[1], walk:false, back:false, paper:m >= t2 + go + talk, say:m < t2 + go + talk ? NAVY_TX.buyer : null};
+  else if (m < t2 + 2 * go + stay) buyer = {x:lerp(meet[0], BUYER[0], (m - t2 - go - stay) / go), z:lerp(meet[1], BUYER[1], (m - t2 - go - stay) / go), walk:true, back:true, paper:true};
   else buyer = {x:BUYER[0], z:BUYER[1], walk:false, back:true, paper:true};
   if (stop === 2 && buyer.say) vendor.say = null; // une bulle à la fois
   return {vendor, buyer};
@@ -312,7 +314,7 @@ function drawRafale(it, m, api) {
   if (p.phase === 'deck' && p.steam && api.flying() && distTo(api, p.pos) < 900) // vapeur de la catapulte (de près seulement)
     for (let k = 0; k < 8; k++) api.sprite({pos:toWorld([40 + k * 9, DECK_Y, 4 + Math.sin(k * 2.1)]), h:2 + (k % 3), px:10, draw:steamPuff}, true);
   const ears = m >= RAF.pass - 3 && m < RAF.pass + 3;
-  const talkA = m >= RAF.pass + 3 && m < RAF.pass + 9, talkB = m >= RAF.pass + 9 && m < RAF.pass + 15;
+  const talkA = m >= RAF.pass + 3 && m < RAF.pass + 3 + BUB, talkB = m >= RAF.pass + 3 + BUB && m < RAF.pass + 3 + 2 * BUB;
   const kids = it.crowd.map((s, i) => (s.kid ? i : -1)).filter((i) => i >= 0);
   const heads = [];
   it.crowd.forEach((s, i) => {
@@ -335,7 +337,7 @@ function drawDeck(it, m, api) {
   }
   // le curieux aux jumelles commente le premier appontage
   const first = TD0 + 0.6;
-  if (m >= first && m < first + 5) api.bubble(WATCHER_HEAD(), NAVY_TX.watch[it.said ? 1 : 0], 'navy-watcher');
+  if (m >= first && m < first + readTime(5)) api.bubble(WATCHER_HEAD(), NAVY_TX.watch[it.said ? 1 : 0], 'navy-watcher');
 }
 const WATCHER = {x:2.3, z:WALL_Z + 0.1, side:-1, delay:0, kid:false, shirt:'#2b4a8a'};
 const WATCHER_HEAD = () => [WATCHER.x, 44 * 0.04 + 0.35, WATCHER.z];
@@ -399,7 +401,7 @@ function drawNh90(it, m, api) {
   for (let i = 1; i < TAPE.length; i++) lineSprite(api, [TAPE[i - 1][0], SAND + 0.85, TAPE[i - 1][1]], [TAPE[i][0], SAND + 0.85, TAPE[i][1]], '#d8312f', 0.09, Math.hypot(TAPE[i][0] - TAPE[i - 1][0], TAPE[i][1] - TAPE[i - 1][1]) / 2);
   for (const [x, z] of TAPE) lineSprite(api, [x, SAND, z], [x, SAND + 0.95, z], '#e8e8e8', 0.08);
   const cops = [[6, 27], [52, 27]].map(([x, z], i) => { const s = api.actor(`navy-cop${i}`, () => api.art.personSprite(api.art.POLICE, `navy-cop${i}`)); s.pos = [x, SAND, z]; s.o.walk = false; api.sprite(s, true); return [x, SAND + s.h + 0.35, z]; });
-  if (m >= 2 && m < 8) api.bubble(cops[0], NAVY_TX.police, 'navy-cop');
+  if (m >= 2 && m < 2 + BUB) api.bubble(cops[0], NAVY_TX.police, 'navy-cop');
   if (p.heli) {
     const body = once('nh90', () => nh90Body(T)), ang = (performance.now() / 1000) * 26;
     const opt = {ry:yawOf(p.heli.dir), rz:p.heli.pitch, rx:p.heli.roll, t:p.heli.pos};
@@ -420,8 +422,8 @@ function drawNh90(it, m, api) {
   }
   const heads = drawCrowd(it, m, api);
   const kid = it.crowd.findIndex((s) => s.kid);
-  if (m >= NH.down + 1 && m < NH.down + 7 && heads[kid]) api.bubble(heads[kid], NAVY_TX.commandos, 'navy-kid');
-  if (m >= NH.down + 9 && m < NH.down + 15 && heads[kid + 2]) api.bubble(heads[kid + 2], NAVY_TX.rope, 'navy-crowd');
+  if (m >= NH.down + 1 && m < NH.down + 1 + BUB && heads[kid]) api.bubble(heads[kid], NAVY_TX.commandos, 'navy-kid');
+  if (m >= NH.down + 2 + BUB && m < NH.down + 2 + 2 * BUB && heads[kid + 2]) api.bubble(heads[kid + 2], NAVY_TX.rope, 'navy-crowd');
 }
 function rotorBlur(g, project, c, radius, alpha) {
   g.save(); g.globalAlpha = alpha; g.fillStyle = '#1a1c18'; g.beginPath(); let first = true;
@@ -453,10 +455,15 @@ function commandoSprite(api) {
 // rubalise autour de la zone d'exercice (côté digue et côtés), poteaux tous les 14 m environ
 const TAPE = [[3, 64], [3, 46], [3, 28], [17, 28], [31, 28], [45, 28], [58, 28], [58, 46], [58, 64]];
 
+/** Marchand de journaux (n° 222, et n° 277 : newspaper.js) : casquette, sacoche de cuir et pile de journaux ; A : api.art. */
+export function newsVendorSprite(A, key) {
+  const s = A.personSprite({shirt:'#2b4a8a', pants:'#3a3a40', hat:true, h:44}, key), d = s.draw;
+  s.draw = (g) => { d(g); g.fillStyle = '#c79a52'; g.fillRect(3.5, -24, 6, 9); g.fillStyle = '#f4f1e6'; g.fillRect(4.2, -28, 4.6, 5); g.fillStyle = '#666'; g.fillRect(4.6, -27, 3.6, 0.6); };
+  return s;
+}
 function drawVendor(it, m, api) {
   const p = vendorPose(m);
-  const v = api.actor('navy-vendor', () => { const s = api.art.personSprite({shirt:'#2b4a8a', pants:'#3a3a40', hat:true, h:44}, 'navy-vendor'); const d = s.draw;
-    s.draw = (g) => { d(g); g.fillStyle = '#c79a52'; g.fillRect(3.5, -24, 6, 9); g.fillStyle = '#f4f1e6'; g.fillRect(4.2, -28, 4.6, 5); g.fillStyle = '#666'; g.fillRect(4.6, -27, 3.6, 0.6); }; return s; });
+  const v = api.actor('navy-vendor', () => newsVendorSprite(api.art, 'navy-vendor'));
   v.pos = [p.vendor.x, 0, p.vendor.z]; v.o.walk = p.vendor.walk && Math.floor(m * 3) % 2 === 0; api.sprite(v, true);
   if (p.vendor.say) api.bubble([p.vendor.x, v.h + 0.35, p.vendor.z], p.vendor.say, 'navy-vendor');
   const b = p.buyer, head = spectator(api, `navy-buyer-${api.day()}`, {kid:false, shirt:'#e87ab0'}, b, {paper:b.paper});

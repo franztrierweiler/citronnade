@@ -17,7 +17,9 @@ globalThis.T = globalThis.CAM.P3;
 const CTX = {VISIT:12, BUB:6, CLOSE:720, FOLD:6, reserve:(t) => t, items:[], rainAt:() => false, visitDur:(steps) => 24 + steps.length * 6};
 const dayOfEvent = (seed, id) => summerEvents(seed).find((e) => e.id === id).day;
 const stateOn = (seed, d) => ({...initialState(seed), day:d, slate:true, price:1.5});
-const plan = (seed, d, ctx = {}) => planTown(d, stateOn(seed, d), {...CTX, rng:createRng(d), ...ctx});
+// chronologie du jour : visiteurs qui commandent (Dickey, bénévoles, client célèbre et curieux, maire : src/sim/groups.js)
+const timelineOf = (seed, d) => simulateDay(stateOn(seed, d), {deliveryMinute:0}).timeline;
+const plan = (seed, d, ctx = {}) => planTown(d, stateOn(seed, d), {...CTX, rng:createRng(d), timeline:timelineOf(seed, d), ...ctx});
 function fakeScene() {
   const rec = {sprites:[], meshes:0, bubbles:[], sounds:[], overlays:0};
   return {rec, camille:{pos:[0, 0, 0]}, overlays:{add() {}}, setTimeline() {}, setStandMode() {}, setObstacle() {}, camPos:[0, 5, -20], project:() => [10, 10],
@@ -66,14 +68,14 @@ test('événements de la ville : mascotte un matin pendant les trampolines, visi
 });
 
 test('événements de la ville : visiteurs placés par reserve et hors de la partie d\'un jour gris', () => {
-  const d = dayOfEvent(5, 'maire'), asked = [];
+  const d = dayOfEvent(5, 'oncle'), asked = [];
   const its = plan(5, d, {reserve:(t, dur) => { asked.push([t, dur]); return t + 7; }});
-  const m = its.find((x) => x.kind === 'maire');
+  const m = its.find((x) => x.kind === 'oncle');
   assert.ok(asked.some(([t, dur]) => t + 7 === m.t && dur === m.dur));
   // livraison express ce jour-là : le visiteur ne tombe pas pendant la présence du camion
-  const free = plan(5, d).find((x) => x.kind === 'maire');
+  const free = plan(5, d).find((x) => x.kind === 'oncle');
   const truck = {n:72, t:free.t - 5, dur:40};
-  const moved = plan(5, d, {items:[truck]}).find((x) => x.kind === 'maire');
+  const moved = plan(5, d, {items:[truck]}).find((x) => x.kind === 'oncle');
   assert.ok(moved.t >= truck.t + truck.dur || moved.t + moved.dur <= truck.t, `${moved.t}`);
 });
 

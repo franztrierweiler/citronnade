@@ -199,7 +199,7 @@ test('coverText : titre du palier, chiffres en français, record', () => {
   const score = { revenue: 4120.5, profit: 3890, profitability: 0.944, title: "Entrepreneur de l'été" };
   const c = coverText(score, { profit: 2500 });
   assert.equal(c.title, "Entrepreneur de l'été");
-  assert.deepEqual(c.lines, [`Recette de l’été : 4 120,50${NB}€`, `Bénéfice : 3 890,00${NB}€`, 'Rentabilité : 94 %', 'Nouveau record !']);
+  assert.deepEqual(c.lines, [`Recette de l’été (chiffre d’affaires) : 4 120,50${NB}€`, `Bénéfice : 3 890,00${NB}€`, 'Rentabilité : 94 %', 'Nouveau record !']);
   assert.equal(coverText(score, { profit: 5000 }).lines[3], `Record : 5 000${NB}€`);
   assert.equal(coverText(score, null).lines[3], 'Nouveau record !');
   assert.equal(coverText({ ...score, profit: 100, title: 'Jeune pousse de la digue' }, null).title, 'Jeune pousse de la digue');

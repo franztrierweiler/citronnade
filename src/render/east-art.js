@@ -2,6 +2,7 @@
 // transformés à chaque image), personnages et boules en sprites, panneau « Mise à l'eau ». Rien n'est dessiné quand la zone
 // est hors champ ou trop loin. Les globaux des moteurs (T, P, ell, rrect) ne sont lus qu'à l'appel : le module se charge sous Node.
 import * as A from './anims-art.js';
+import { dropShadow, vgrad, roundRect, label as labelText } from './sign-art.js';
 import { eastPose, eastIdle, ZONE, SIGN, TRACTOR_PARK, BOAT_SPOT, COURT, SAND_Y } from './east.js';
 
 const FAR = 420; // m : au-delà, la zone n'est pas dessinée (vue drone au-dessus des Vaches Noires)
@@ -75,12 +76,20 @@ export function eastVisible(scene) {
 
 // sprites : panneau, boules (2 px au moins), personnages (bras levé pour lancer, assis dans un bateau)
 const sprite = (pos, px, h, draw, bias = 0) => ({pos, px, h, draw, bias});
+// panneau « Mise à l'eau » : plaque bleue à liseré blanc sur un poteau, texte sur deux lignes, bateau sur sa remorque
+// au bas d'une cale (1 unité = 3,7 cm ; plaque de 1,1 × 0,85 m, haut à 2,2 m)
 const signSprite = sprite([SIGN[0], 0, SIGN[1]], 60, 2.2, (g) => {
-  P(g, -0.8, -60, 1.6, 60, '#d8d8d8');
-  rrect(g, -15, -60, 30, 22, 2, '#1f4f9a'); rrect(g, -14, -59, 28, 20, 1.6, '#2a64b8');
-  g.fillStyle = '#ffffff'; g.font = '700 5.4px "Segoe UI", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('MISE', 0, -54.5); g.fillText('À L\'EAU', 0, -48.5);
-  P(g, -9, -43.5, 18, 1, '#ffffff'); P(g, -6, -44.8, 12, 1.3, '#ffffff'); P(g, -0.4, -47, 0.8, 2.2, '#ffffff'); // petit bateau
+  g.save();
+  g.fillStyle = vgrad(g, -60, 0, '#d8dce0', '#a8aeb4'); g.fillRect(-0.8, -38, 1.6, 38);
+  dropShadow(g, -15, -60, 30, 23, 2, 0.6, 0.2);
+  g.fillStyle = '#ffffff'; roundRect(g, -15, -60, 30, 23, 2); g.fill();
+  g.fillStyle = vgrad(g, -59, -38, '#2f6fc4', '#1f4f9a'); roundRect(g, -14, -59, 28, 21, 1.5); g.fill();
+  labelText(g, 'MISE', 0, -53.6, {size:4.8, weight:800, color:'#ffffff', maxW:24});
+  labelText(g, 'À L’EAU', 0, -48.4, {size:4.8, weight:800, color:'#ffffff', maxW:24});
+  g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(-11, -39.6); g.lineTo(11, -42.6); g.lineTo(11, -41.7); g.lineTo(-11, -38.8); g.closePath(); g.fill(); // cale
+  g.beginPath(); g.moveTo(-3, -42.6); g.lineTo(5, -43.8); g.lineTo(3.6, -41.8); g.lineTo(-2.2, -41.0); g.closePath(); g.fill();       // coque
+  g.fillRect(0.7, -46.4, 0.5, 3.2);                                                                                                   // mât
+  g.restore();
 });
 const minPx = (g, r) => Math.max(r, 1.1 / Math.abs(g.getTransform().a || 1));
 const ballSprite = (b) => sprite([b.x, b.y, b.z], 8, 0.08, (g) => {

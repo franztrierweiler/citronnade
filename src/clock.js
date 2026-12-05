@@ -34,10 +34,11 @@ export function step(clock, dt) {
 }
 
 /**
- * Fin de la soirée affichée : nuit tombée (coucher + 45 min), au plus 23 h, et au moins 25 minutes après la fermeture
- * (stand plié, n° 100) : 21 h 25 d'ordinaire, 23 h 25 le 14 juillet (close = 840, vente jusqu'à 23 h).
+ * Fin de la soirée affichée : nuit tombée (coucher + 45 min), au plus 23 h, et au moins 40 minutes après la fermeture
+ * (n° 100 : stand rangé dans la remorque, Camille parti avec, skate.js departOf) : 21 h 40 d'ordinaire, 23 h 40 le
+ * 14 juillet (close = 840, vente jusqu'à 23 h).
  */
-export const FOLD_AFTER = 25;
+export const FOLD_AFTER = 40;
 export function nightEnd(day, close = TIMES.close) {
   const dark = Math.round((sunsetHour(day) - 9) * 60) + 45;
   return Math.max(close + FOLD_AFTER, Math.min(840, dark));

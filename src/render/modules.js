@@ -11,3 +11,7 @@ import './tides.js';
 import './incidents.js';
 import './events-beach.js';
 import './navy.js';
+import './horses.js';
+import './town-sign.js';
+import './newspaper.js';
+import './closeups.js';

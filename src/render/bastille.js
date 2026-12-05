@@ -4,6 +4,7 @@
 // 23 h (vue drone de nuit, n° 96). D'après cdc/maquettes/quatorze-juillet.html et alphajet.html.
 // Positions pures (testées sous Node) ; module du registre (registry.js) ; ambiance seule : ventes inchangées.
 // Soirée : nightEnd prolonge la nuit jusqu'à 23 h ; nightSpeed ralentit l'horloge pour les flambeaux et le feu (main.js).
+import { BUB } from '../lecture.js';
 import { registerAnimations } from './registry.js';
 import { CAMERA } from './camera.js';
 import { frameFlight } from './drone-view.js';
@@ -17,7 +18,7 @@ export const SMOKE_LIFE = 10;            // minutes de jeu avant qu'une fumée n
 export const SPARK_CAP = 240;            // étincelles du feu d'artifice dessinées au plus par image
 const TIMES = {flags:45, fanfare:300, patrouille:360, coeur:392, flambeaux:765, feu:810};
 const DURS = {flags:200, fanfare:150, patrouille:28, coeur:30, flambeaux:45, feu:NIGHT_END - TIMES.feu};
-const BUB = 6;
+// BUB : durée d'une bulle, facteur de lecture compris (src/lecture.js)
 
 export const B14_TX = {
   vive:'Vive le 14 juillet !', paf:'La Patrouille de France !', bravo:'Bravo la patrouille !', heart:'Un cœur dans le ciel !',

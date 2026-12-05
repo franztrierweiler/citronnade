@@ -3,9 +3,11 @@
 // ne sont lus qu'à l'intérieur de createScene, pour que les fonctions pures restent testables sous Node.
 import { crowdAt } from '../sim/demand.js';
 import { standMeshes, standSprites } from './stands.js';
+import { standPhases, standAt } from './setup.js';
 import { backingSize } from './dpr.js';
 import { seaState } from './sea.js';
 import { createSeaLayer } from './sea-layer.js';
+import { createFrontLayer, behindFront } from './front-layer.js';
 import { shoreNow, tideDay, flyShoreZ, estranMeshes } from './tides.js';
 import { rainGear, drawPerson } from './people.js';
 import { drawCamille } from './camille.js';
@@ -24,6 +26,7 @@ import { createRenderer, prepared } from './fly-render.js';
 import { flyItems, flyCandidates, flySelect, samplePoses, pathKey, candidateJob, stepJob } from './fly-list.js';
 
 import { CAMERA } from './camera.js';
+import { BUB, breakAt } from '../lecture.js';
 export { CAMERA };
 const GAME_MIN_S = 300 / 720;          // secondes réelles par minute de jeu (une heure = 25 s)
 export const SPEED = 0.78 * GAME_MIN_S; // 0,78 m/s (pas tranquille de promenade) en mètres par minute de jeu
@@ -114,11 +117,12 @@ export function tintAt(day, weather, minute) {
 
 // ---------- bulles ----------
 
-// Coupure d'une bulle, identique à splitBubble (src/engine/monde3d.js) : au-delà de 26 caractères, deux lignes.
+// Coupure d'une bulle, identique à splitBubble (src/engine/monde3d.js) : au-delà de 26 caractères, deux lignes, coupées à
+// l'espace permise (breakAt, src/lecture.js : jamais avant ! ? : ; », ni après «) la plus proche du milieu.
 export function bubbleLines(s) {
   if (s.length <= 26) return [s];
   const mid = s.length / 2; let best = -1;
-  for (let i = 0; i < s.length; i++) if (s[i] === ' ' && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
+  for (let i = 0; i < s.length; i++) if (breakAt(s, i) && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
   return best < 0 ? [s] : [s.slice(0, best), s.slice(best + 1)];
 }
 // Place les bulles [{x, y, text}] (pointe en x, y, taille 18) : une bulle qui en chevauche une autre déjà placée
@@ -190,7 +194,7 @@ export function clientPos(cs, c, m) {
   const target = [queueX(cs, c, c.arrive), QUEUE_Z], pin = [[target[0] + c.side * 40, c.lane], [target[0], c.lane], target];
   const t0 = c.arrive - lenOf(pin) / SPEED;
   const res = (p, state, d) => ({x:p[0], z:p[1], state, cup:state === 'leave' && c.outcome === 'buy',
-    bubble:state === 'leave' && (c.outcome === 'leave' || c.say) && m - c.end < 6 ? (c.say !== undefined ? c.say : reasonSay(c)) || null : null, step:Math.floor(d / 0.6) % 2});
+    bubble:state === 'leave' && (c.outcome === 'leave' || c.say) && m - c.end < BUB ? (c.say !== undefined ? c.say : reasonSay(c)) || null : null, step:Math.floor(d / 0.6) % 2});
   if (m < t0) return res(pin[0], 'hidden', 0);
   if (m < c.arrive) { const d = (m - t0) * SPEED; return res(along(pin, d), 'walk', d); }
   if (m < c.end) return res([queueX(cs, c, m), QUEUE_Z], 'queue', 0);
@@ -249,6 +253,7 @@ export function createScene(canvas) {
   const east = eastDecor(T); // bout est de la digue : cale de mise à l'eau, terre-plein, terrain de pétanque (east.js)
   const modDecor = decorRegistered(T); // décor fixe des modules du registre (registry.js), versions de loin dans m.lod
   const seaLayer = createSeaLayer({T, cam, M, RW, RH, rng}); // vagues, moutons, ressac et reflets animés
+  const frontLayer = createFrontLayer({T, cam, RW, RH}); // muret, cabines… recollés sur les objets animés de la plage
   const lampHeads = [], lampMeshes = [];
   for (const x of LAMPS_X) { // vitres des lanternes allumées la nuit
     const l = lampMesh(x, LAMP_Z + 0.08); lampMeshes.push(l.mesh, ...l.glass); l.glass.forEach((mesh, i) => lampHeads.push({mesh, pos:l.heads[i]}));
@@ -256,7 +261,7 @@ export function createScene(canvas) {
   const extern = new Set(), overlays = new Set(), tops = new Set(), said = [], camille_ = {pos:[-1.3, 0, 4.3], h:31 * PX, px:31, draw:(gg) => drawCamille(gg, 'ready')};
   const meshes = new Set(); // maillages des animations (camion de M. Ranvel)
   let quiet = false; // bulles de la scène masquées pendant une question de Camille (bulle cliquable)
-  let weather = SUNNY, level = 0, day = 1, clients = [], people = new Map(), walkers = [], stand = [], standSpr = [], standBox = null, standMode = 'open', folded = null;
+  let weather = SUNNY, level = 0, day = 1, clients = [], people = new Map(), walkers = [], stand = [], standSpr = [], standBox = null, standK = 1, phases = null, standCut = null;
   let bgKey = null, paintKey = null, flight = null, shadowOn = false, rainNow = false, obstacle = null; // obstacle : boîte interdite aux passants (avoidBox)
   let shore = 73; // rivage du moment (marée, tides.js)
   const stats = {fps:0, drawMs:0, bgMs:0, bgFrame:0, slow:false, sea:seaLayer.stats, flyMs:0, flyMax:0, flyKind:null};
@@ -271,7 +276,7 @@ export function createScene(canvas) {
 
   function setDay(w, standLevel, d) {
     weather = w || SUNNY; level = standLevel | 0; day = d || 1; bgKey = null; bgJobKey = null;
-    stand = standMeshes(level); standSpr = standSprites(level); folded = null; standMode = 'open';
+    stand = standMeshes(level); standSpr = standSprites(level); standK = 1; phases = null; standCut = null;
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (const m of stand) for (const v of m.verts) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); }
     standBox = {lo, hi};
@@ -280,16 +285,22 @@ export function createScene(canvas) {
     for (let i = 0; i < 20; i++) walkers.push({x0:-45 + r() * 90, dir:r() < 0.5 ? -1 : 1, lane:4.9 + r() * 3.3, v:SPEED * (0.8 + r() * 0.4), spr:personSprite_(rndPerson(r, {}), day * 100 + i)});
     people = new Map();
   }
-  // stand plié pour la nuit : table pliée contre la chaise (niveaux 0 et 1), sinon bâche sur le stand
-  function foldedMeshes() {
-    if (level <= 1) return [T.box([-2.0, 0, 4.75], [-0.6, 0.85, 4.81], '#d6d6d6'), T.box([-0.3, 0, 4.75], [0.1, 0.82, 4.8], '#2e6b9e')];
-    const {lo, hi} = standBox, top = Math.min(hi[1], 1.4);
-    return [T.box([lo[0] + 0.05, 0, lo[2] + 0.05], [hi[0] - 0.05, top, hi[2] - 0.05], '#3f5f7f'),
-      T.box([lo[0] + 0.3, top, lo[2]], [lo[0] + 0.36, top + 0.02, hi[2]], '#d8c890'), T.box([hi[0] - 0.36, top, lo[2]], [hi[0] - 0.3, top + 0.02, hi[2]], '#d8c890')];
+  // stand en cours d'installation ou de rangement (setup.js) : 'open' (complet), 'build' (avancement k de 0 à 1), 'empty'
+  // (rien sur la digue : Camille a tout emporté dans sa remorque)
+  function setStandMode(mode, k = 1) {
+    const v = mode === 'open' ? 1 : mode === 'empty' ? 0 : Math.max(0, Math.min(1, Number(k) || 0));
+    if (v !== standK) { standK = v; standCut = null; }
   }
-  function setStandMode(mode) {
-    standMode = mode === 'folded' ? 'folded' : 'open';
-    if (standMode === 'folded' && !folded) folded = foldedMeshes();
+  function standNow() {
+    if (standK >= 1) return stand;
+    if (!standCut) { phases = phases || standPhases(stand); standCut = standAt(phases, standK); }
+    return standCut;
+  }
+  // ombre du stand (beau temps), dessinée avec lui : elle grandit pendant l'installation
+  function standShadow(dx) {
+    if (!standBox || standK <= 0) return null;
+    const {lo, hi} = standBox, h = Math.min(hi[1], 2.2) * Math.min(1, standK * 1.25), y = 0.012, pro = '#6e3a33';
+    return {verts:[[lo[0], y, lo[2]], [lo[0] + dx * h, y, lo[2]], [hi[0] + dx * h, y, hi[2]], [hi[0], y, hi[2]]], faces:[{i:[0, 1, 2, 3], c:pro}]};
   }
   function setTimeline(events) { clients = buildClients(events || []); people = new Map(); }
 
@@ -300,7 +311,6 @@ export function createScene(canvas) {
     for (let x = -60; x < 36; x += 10) { if (STAIRS.some((xs) => Math.abs(x + 1 - xs) < 3)) continue; S.push(q(x, 8.45, x + 2, 8.98, 0.95, 0.01, pro)); }
     for (let x = -60; x < 40; x += 2) S.push(q(x, 10.0, x, 10.4, 1.05, 0.01, pro));
     for (const x of LAMPS_X) S.push(q(x, LAMP_Z, x, LAMP_Z + 0.16, 7.5, 0.01, pro));
-    const {lo, hi} = standBox; S.push(q(lo[0], lo[2], hi[0], hi[2], Math.min(hi[1], 2.2), 0.012, pro));
     return S;
   }
 
@@ -365,6 +375,7 @@ export function createScene(canvas) {
     // (au-delà de z = 40, la mer sur le sable est peinte dans le décor : flood, ci-dessous)
     const td = tideDay(day); if (td.exc) td.near = shore < 64 ? Math.max(40, 6 * Math.round(shore / 6) - 12) : 58;
     yield* seaLayer.rebuildSteps(scale, L, sea, all, beach, day, td);
+    yield* frontLayer.rebuildSteps(scale, nb, all.slice(0, fixed)); // en dernier : couche prête en même temps que le décor
     [bg, nb] = [nb, bg]; [bgg, nbg] = [nbg, bgg]; // le nouveau décor s'affiche avec son masque de mer
     stats.bgMs = ms + seaLayer.stats.maskMs;
   }
@@ -401,7 +412,8 @@ export function createScene(canvas) {
 
   // Camille, stand, promeneurs, clients et sprites des animations à la minute de jeu ; bulles des clients
   function people_(minute, L) {
-    const spr = [camille_, SIGN, ...(standMode === 'open' ? standSpr : [])];
+    // la plaque SIGN du moteur (coupée au bord bas gauche de l'image) n'est plus dessinée : panneau d'entrée de town-sign.js
+    const spr = [camille_, ...(standK >= 1 ? standSpr : [])];
     // promeneurs d'ambiance (un tiers sur un appareil lent : density.js)
     const wanted = L.phase === 'day' ? Math.round(L.walkers * crowdAt(minute)) : L.walkers; // affluence de l'heure (crowdAt)
     const b = budgetOf(stats.slow), nW = Math.min(walkers.length, thin(wanted, b.walkers));
@@ -448,13 +460,23 @@ export function createScene(canvas) {
     const {spr, bubbles} = people_(minute, L);
     // jardinières redessinées seulement devant un objet animé qui passe derrière elles (le décor est sous tous les objets
     // animés) ; moteur rapide (fly-render.js) : maillages fixes préparés une fois, sprites hors champ écartés
-    const scn = (standMode === 'open' ? stand : folded).slice();
+    const scn = standNow().slice();
+    const sh = shadowOn && L.shadow ? standShadow(L.shadow) : null; if (sh) scn.unshift(sh);
     if (meshes.size) {
       const boxes = []; for (const m of meshes) { scn.push(m); boxes.push(screenBox(m, cam, T.project)); }
       for (const i of plantersOver(planterBox, boxes)) scn.push(planters[i]);
     }
-    gr.render(g, scn, cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:spr, clip:false}, cached);
-    stats.sprites = gr.spriteCount; stats.faces = gr.count - gr.spriteCount;
+    // objets animés sur la plage derrière les cabines : dessinés d'abord, puis recouverts par le premier plan de la digue
+    const o = {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, clip:false}, part = (list) => {
+      const p = [[], []]; for (const x of list) p[behindFront(x) ? 0 : 1].push(x); return p; };
+    const [back, fore] = part(spr), [backM, foreM] = part(scn);
+    let nS = 0, nF = 0;
+    if (frontLayer.ok && (back.length || backM.length)) {
+      gr.render(g, backM, cam, {...o, sprites:back}, cached); nS = gr.spriteCount; nF = gr.count - nS;
+      frontLayer.draw(g);
+      gr.render(g, foreM, cam, {...o, sprites:fore}, cached);
+    } else gr.render(g, scn, cam, {...o, sprites:spr}, cached);
+    stats.sprites = nS + gr.spriteCount; stats.faces = nF + gr.count - gr.spriteCount;
     finish(minute, L, now);
     // calques externes sous les bulles, puis toutes les bulles (clients et animations) placées ensemble, puis calques du dessus
     const project = (pt) => T.project(pt, view);
@@ -688,7 +710,7 @@ export function createScene(canvas) {
     const fm = flyMeshes(view); flyTide(shore = shoreNow(day, minute)); // marée : sol du vol au rivage du moment
     for (const m of fm) fr.add(m, true);
     const est = estranMeshes(shore); if (est) fr.add(est, true);
-    for (const m of standMode === 'open' ? stand : folded) fr.add(m, true);
+    for (const m of standNow()) fr.add(m, true);
     for (const m of meshes) fr.add(m, true); // préparation en cache sur le maillage (refaite si ses sommets changent)
     if (Math.hypot(view.pos[0] + 79, view.pos[2] - 10) < 330) for (const m of flagMeshes(T, sea.wind, ts)) fr.add(m);
     if (Math.hypot(view.pos[0] - POST.x, view.pos[2] - POST.z) < 330) fr.add(flagMesh(T, () => FLAG_COLOR[lifeguardFlag(sea)], ...postFlagTop(), sea.wind, ts, {len:1.1, hgt:0.7, cols:4, rows:2}));

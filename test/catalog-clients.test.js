@@ -125,9 +125,11 @@ test('ventes inchangées et plan déterministe : le module n\'ajoute que ses ite
     // sans le module : les autres animations gardent leur minute (sauf la visite des fleurs, qui peut glisser pour laisser la place au stand)
     unregisterAnimations('catalog-clients');
     let ref;
-    try { ref = planDay(d, s, report, timeline, {rand:createRng(4), last:new Map()}).items; } finally { registerAnimations(mod); }
+    // sans tour en skate (rides : []) : un tour évite les visites de groupe du module (src/sim/groups.js) et décale les autres visiteurs
+    try { ref = planDay(d, s, report, timeline, {rand:createRng(4), last:new Map(), rides:[]}).items; } finally { registerAnimations(mod); }
+    const mine = planDay(d, s, report, timeline, {rand:createRng(4), last:new Map(), rides:[]}).items;
     const key = (list) => list.filter((it) => it.module !== 'catalog-clients' && it.n !== 274).map((it) => [it.n, it.t]);
-    assert.deepEqual(key(plan.items), key(ref));
+    assert.deepEqual(key(mine), key(ref));
   }
   assert.notEqual(moduleRng(3, 5, 'catalog-clients')(), moduleRng(3, 6, 'catalog-clients')());
 });
@@ -136,7 +138,7 @@ test('visite : durée, marche d\'arrivée, attente, dialogue, départ ; hold ajo
   const pos = {SPOT:[0.55, 3.15], LANE:5.8, LEFT:-12};
   const it = {people:['adult', 'adult', 'adult'], steps:[{who:'v', text:'a'}, {who:'c', text:'b'}], t:0};
   it.dur = visitDur(3, it.steps);
-  assert.equal(it.dur, 24 + 2 * 0.6 * 2 + 12);
+  assert.equal(it.dur, 24 + 2 * 0.6 * 2 + 2 * BUB);
   const a = visitPoints(it, 5, pos), mid = visitPoints(it, 12 + 1.2 + 3, pos), end = visitPoints(it, it.dur - 0.1, pos);
   assert.ok(a.pts[0].walk && a.idx === -1);
   assert.equal(mid.idx, 0);

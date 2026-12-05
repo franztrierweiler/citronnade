@@ -8,8 +8,11 @@
 // - 170, 234 : course à pied sur la digue, spectateurs, un coureur assoiffé au stand ;
 // - 236 : régates devant la plage ; 237 : festival de cerfs-volants (presque rien sans vent) ;
 // - 238 : concours de pêche en surfcasting, pesée à midi ; 245 : course cycliste dans la rue derrière la promenade.
-// Ambiance seulement : la demande de ces jours est déjà chiffrée dans events.js (ventes inchangées). Générateur propre
-// (ctx.rng du registre) ; visiteurs du stand par ctx.reserve (un à la fois). Pur et testé sous Node (registry.js).
+// La demande de ces jours est chiffrée dans events.js ; les visiteurs du stand qui commandent (deux joggeurs, la colonie
+// et ses dix verres, le coureur) sont des ventes réelles planifiées par la simulation (src/sim/groups.js) : minute et
+// quantité lues dans la chronologie, place au stand réservée d'avance (anims.js), verres servis seulement.
+// Générateur propre (ctx.rng du registre). Pur et testé sous Node (registry.js).
+import { BUB as READ_BUB } from '../lecture.js';
 import { registerAnimations } from './registry.js';
 import { eventsOn } from '../sim/events.js';
 import { DAYS, longDate } from '../sim/calendar.js';
@@ -18,8 +21,18 @@ import { rainGear } from './people.js';
 import { isGreyDay } from '../sim/grey.js';
 import { frameFlight, flagMesh } from './drone-view.js';
 import * as B from './events-beach-art.js';
+import { groupsFor, cupsAt, stepsFor, startFor } from './group-sale.js';
 
-const CLOSE = 720, BUB = 6, VISIT = 12;
+// visiteur qui commande (src/sim/groups.js) : la réponse de Camille (réplique 1) tombe à la minute de la vente ;
+// sans visite de groupe ce jour-là (stand fermé, jour gris), il ne vient pas
+function buyerVisit(ctx, id, steps0, item) {
+  const g = groupsFor(ctx.timeline, 'events-beach').find((x) => x.id === id);
+  if (!g) return null;
+  const steps = stepsFor(g, steps0, 1);
+  return {...item, kind:'visit', t:startFor(g, VISIT, 1, BUB), dur:ctx.visitDur(steps), steps, g};
+}
+
+const CLOSE = 720, BUB = READ_BUB, VISIT = 12; // BUB : src/lecture.js
 
 /** Événements animés ici -> numéros du catalogue (ceux de events.js). */
 export const BEACH_IDS = {chateaux:[255], departs:[223], joggeurs:[213], volley:[224], colonie:[231], course:[170, 234],
@@ -109,8 +122,9 @@ function planJoggers(r, ctx) {
   const group = {n:213, kind:'joggers', event:'joggeurs', t, dur:Math.ceil((JOG_FROM - JOG_TO + count / 2 * 1.2) / JOG_V) + 2, count, shirts, says:TX.joggers.coach.map((text) => ({who:'coach', text}))};
   const out = [group];
   const steps = [{who:0, text:TX.joggers.visit[0]}, {who:'c', text:TX.joggers.visit[1]}, {who:1, text:TX.joggers.visit[2]}];
-  const dur = ctx.visitDur(steps), at = 140 + Math.floor(r() * 12); // fin de matinée, entre deux vols automatiques du drone (11 h, 13 h)
-  if (ctx.visitOk(at)) out.push({n:213, kind:'visit', event:'joggeurs', t:ctx.reserve(at, dur), dur, steps, who:[{...JOGGER, shirt:shirts[0]}, {...JOGGER, shirt:shirts[1], long:true}]});
+  // fin de matinée, entre deux vols automatiques du drone (11 h, 13 h) : fenêtre de src/sim/groups.js
+  const v = buyerVisit(ctx, 'joggeurs', steps, {n:213, event:'joggeurs', who:[{...JOGGER, shirt:shirts[0]}, {...JOGGER, shirt:shirts[1], long:true}]});
+  if (v) out.push(v);
   return out;
 }
 const JOGGER = {hat:false, glasses:false, dress:false, pants:'#1a1a1a', extra:'band'};
@@ -140,9 +154,9 @@ function planColony(r, ctx) {
   if (!ctx.rainAt(60)) out.push({n:231, kind:'colonyBeach', event:'colonie', t:30, dur:120, kids:10, center:[22, -2.5, 42],
     says:TX.colonie.play.map((text) => ({who:'kid', text}))});
   const steps = [{who:0, text:TX.colonie.visit[0]}, {who:'c', text:TX.colonie.visit[1]}, {who:1, text:TX.colonie.visit[2]}];
-  const dur = ctx.visitDur(steps), at = 140 + Math.floor(r() * 12);
-  if (ctx.visitOk(at)) out.push({n:231, kind:'visit', event:'colonie', t:ctx.reserve(at, dur), dur, steps, group:6,
+  const v = buyerVisit(ctx, 'colonie', steps, {n:231, event:'colonie', group:6,
     who:[{hat:false, glasses:false, dress:false, shirt:COLO_CAP, pants:'#2b3046'}, ...Array.from({length:6}, (_, i) => ({h:28, hat:false, glasses:false, dress:false, shirt:COLO_CAP, long:i % 2 === 1}))]});
+  if (v) out.push(v);
   return out;
 }
 
@@ -154,8 +168,8 @@ function planRace(r, ctx) {
   const race = {n:170, kind:'race', event:'course', t:30, dur:170, runners, crowd, says:TX.course.cheer.map((text) => ({who:'crowd', text}))};
   const out = [race];
   const steps = [{who:0, text:TX.course.visit[0]}, {who:'c', text:TX.course.visit[1]}];
-  const dur = ctx.visitDur(steps), at = 60 + Math.floor(r() * 14);
-  if (ctx.visitOk(at)) out.push({n:234, kind:'visit', event:'course', t:ctx.reserve(at, dur), dur, steps, who:[{...JOGGER, shirt:runners[0].shirt, bib:runners[0].num}]});
+  const v = buyerVisit(ctx, 'coureur', steps, {n:234, event:'course', who:[{...JOGGER, shirt:runners[0].shirt, bib:runners[0].num}]});
+  if (v) out.push(v);
   return out;
 }
 
@@ -315,14 +329,11 @@ function drawTourists(it, m, api) {
 
 // --- 223 : grands départs ---
 const ROAD = {'-1':-6.4, 1:-10.2};
-// le casino (monde3d.js) occupe la rue de x = 8 à 40 : les véhicules y passent derrière, invisibles
-const behindCasino = (x) => x > 6 && x < 42;
 const BUS_X = -22; // car de la colonie garé devant l'hôtel voisin, à l'ouest du casino
 function drawTraffic(it, m, api) {
   for (const v of it.vehicles) {
     const u = m - v.at; if (u < 0) continue;
     const x = v.dir > 0 ? -90 + 3.5 * u : 90 - 3.5 * u; if (Math.abs(x) > 92) continue;
-    if (behindCasino(x)) continue;
     const pos = [x, 0, ROAD[v.dir]];
     if (inView(api, pos)) api.sprite(B.vehicle(pos, v.kind, v.color, v.dir, v.bikes, u * 3), true);
   }
@@ -369,7 +380,7 @@ function visitPose(it, m, P) {
 function drawVisit(it, m, api) {
   const p = visitPose(it, m, api.pos), sprs = [];
   it.who.forEach((look, i) => {
-    const q = p.at(i), spr = person(api, `visit-${it.event}-${i}`, look, [q[0], 0, q[1]], {walk:p.walking && step(m + i * 0.3, 3), cup:!p.walking ? false : m > VISIT, keep:true});
+    const q = p.at(i), spr = person(api, `visit-${it.event}-${i}`, look, [q[0], 0, q[1]], {walk:p.walking && step(m + i * 0.3, 3), cup:it.g ? cupsAt(it.g, it.t + m, it.who.length) > i : p.walking && m > VISIT, keep:true});
     if (look.bib && inView(api, spr.pos)) api.sprite(B.bib(spr.pos, spr.px, look.bib), true);
     sprs.push(spr);
   });
@@ -538,9 +549,9 @@ function drawCycling(it, m, api) {
   if (api.once(it, `klaxon${pass.k}`)) api.sound('plage_klaxon');
   if (api.flying()) {
     const X = pass.x, roll = m * 9;
-    for (const [d, z] of [[0, -7.6], [6, -8.8]]) { const p = [X - d, 0, z]; if (Math.abs(p[0]) < 140 && !behindCasino(p[0])) api.sprite(api.art.moto(p, '#e8e4da', {jacket:'#1f3a6e', helmet:'#ffffff'}, roll, false), true); }
-    it.riders.forEach((rd, i) => { const p = [X - rd.d, 0, rd.z]; if (Math.abs(p[0]) < 140 && !behindCasino(p[0])) api.sprite(B.cyclist(p, rd.jersey, '#ffffff', 1, m * 4 + i), true); });
-    for (const [d, kind] of [[92, 'suiveuse'], [100, 'auto']]) { const p = [X - d, 0, -8.4]; if (Math.abs(p[0]) < 140 && !behindCasino(p[0])) api.sprite(B.vehicle(p, kind, '#ffffff', 1, kind === 'suiveuse', roll), true); }
+    for (const [d, z] of [[0, -7.6], [6, -8.8]]) { const p = [X - d, 0, z]; if (Math.abs(p[0]) < 140) api.sprite(api.art.moto(p, '#e8e4da', {jacket:'#1f3a6e', helmet:'#ffffff'}, roll, false), true); }
+    it.riders.forEach((rd, i) => { const p = [X - rd.d, 0, rd.z]; if (Math.abs(p[0]) < 140) api.sprite(B.cyclist(p, rd.jersey, '#ffffff', 1, m * 4 + i), true); });
+    for (const [d, kind] of [[92, 'suiveuse'], [100, 'auto']]) { const p = [X - d, 0, -8.4]; if (Math.abs(p[0]) < 140) api.sprite(B.vehicle(p, kind, '#ffffff', 1, kind === 'suiveuse', roll), true); }
   }
   if (pass.x > -40 && pass.x < 0) say(api, crowd[1], TX.cycliste.cheer[0], 'crowd');
   else if (pass.x >= 0 && pass.x < 60) say(api, crowd[4], TX.cycliste.cheer[1], 'crowd2');

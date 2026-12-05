@@ -67,7 +67,8 @@ test('catalogue plage : au plus MAX_PER_DAY animations ponctuelles par jour, min
     assert.equal(its.filter((it) => it.n === 'plage').length, 1);
     for (const it of its) { assert.ok(it.t >= 0 && it.dur > 0 && it.t + it.dur <= 840, `n° ${it.n} t ${it.t} dur ${it.dur}`); rareSeen.add(it.n); }
   }
-  for (const n of [146, 147, 148, 149, 151, 153, 154, 155, 156, 157, 158, 159, 160, 161, 163, 164, 165, 166, 167, 168, 169, 175, 176, 177, 179, 180, 215])
+  // n° 157 : le nageur achète, planifié par la simulation (src/sim/groups.js, test/groups.test.js)
+  for (const n of [146, 147, 148, 149, 151, 153, 154, 155, 156, 158, 159, 160, 161, 163, 164, 165, 166, 167, 168, 169, 175, 176, 177, 179, 180, 215])
     assert.ok(rareSeen.has(n), `n° ${n} jamais planifié`);
 });
 
@@ -92,7 +93,7 @@ test('tracteur du matin : descend la cale, ratisse le sable le long du rivage, r
     if (p.tr.z > 58) far++;
   }
   assert.ok(sand > 30 && ramp > 5 && far > 5);
-  assert.ok(SWEEP.len / SWEEP_V < 60, 'moins de 60 minutes');
+  assert.ok(SWEEP.len / SWEEP_V > 100 && SWEEP.len / SWEEP_V < 180, 'au pas : entre 1 h 40 et 3 h');
   assert.ok(sweeperPose(0).tr.z < 0 && sweeperPose(dur).tr.x > 90, 'arrive et repart par la rue');
 });
 
@@ -175,6 +176,7 @@ test('tracteur du matin : le tracteur et sa herse sont dessinés pendant son pas
   const it = a.items.find((x) => x.n === 142);
   assert.ok(it, 'tracteur planifié le jour 1');
   const count = (minute) => { const before = sc.rec.meshes; a.update(minute); return sc.rec.meshes - before; };
-  assert.ok(count(it.t + 12) >= 2, 'tracteur et herse');
-  assert.equal(count(it.t + it.dur + 20) >= 2, false);
+  const after = count(it.t + it.dur + 20); // remorque de Camille garée derrière le stand (setup.js) : toujours là
+  assert.ok(count(it.t + 12) >= after + 2, 'tracteur et herse');
+  assert.equal(after, count(it.t + it.dur + 21), 'plus de tracteur après son passage');
 });

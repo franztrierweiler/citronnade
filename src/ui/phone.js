@@ -3,6 +3,7 @@ import { icon, euros } from './hud.js';
 import { APP_ICON, MSG_APP } from './toasts.js';
 import { quantityText, hasOrder } from '../sim/advisor.js';
 import { expressCost, orderCost, EXPRESS_FEE } from '../sim/economy.js';
+import { longDate } from '../sim/calendar.js';
 
 /** Messages de l'oncle Franz : 3 lignes au plus. */
 export const franzLines = (lines) => lines.slice(0, 3);
@@ -94,11 +95,21 @@ export function createPhone(root) {
   btn.addEventListener('click', () => open(phone.hidden));
   wrap.querySelector('.close').addEventListener('click', () => open(false));
 
+  // date et heure de chaque message : stamp() -> {day, minute} (setStamp) ; séparateur au changement de jour
+  let stamp = null, lastDay = null;
   const add = (from, lines) => {
+    const now = stamp?.();
+    if (now && now.day !== lastDay) {
+      lastDay = now.day;
+      const sep = document.createElement('div'); sep.className = 'msg-day';
+      const d = longDate(now.day); sep.textContent = `Jour ${now.day} · ${d[0].toUpperCase()}${d.slice(1)}`;
+      msgs.appendChild(sep);
+    }
     const m = document.createElement('div');
     m.className = 'msg' + (isFranz(from) ? ' franz' : '');
     const body = isFranz(from) ? franzLines(lines) : lines;
-    m.innerHTML = `<b>${esc(from)}</b>${body.map((l) => `<p>${esc(l)}</p>`).join('')}`;
+    const when = now ? `<time>${hourText(Math.max(0, now.minute))}</time>` : '';
+    m.innerHTML = `<b>${esc(from)}${when}</b>${body.map((l) => `<p>${esc(l)}</p>`).join('')}`;
     msgs.appendChild(m);
     if (phone.hidden) { unread++; badge.textContent = String(unread); badge.hidden = false; }
     msgs.scrollTop = msgs.scrollHeight;
@@ -110,6 +121,8 @@ export function createPhone(root) {
     el: wrap,
     /** Arrivée d'un message (bip, bandeau, Camille regarde son téléphone) : cb(from, lines, phoneOpen). */
     onMessage(cb) { onArrive = cb; },
+    /** Date et heure affichées sur chaque message : fn() -> {day, minute} (minute de jeu, 0 = 9 h) ou null. */
+    setStamp(fn) { stamp = fn; },
     get isOpen() { return !phone.hidden; },
     open() { open(true); },
     close() { open(false); },
@@ -133,11 +146,17 @@ export function createPhone(root) {
       if (hasOrder(advice.order)) { // « Rien à commander » : pas de bouton
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'apply'; b.textContent = 'Reprendre ces quantités';
-        b.addEventListener('click', () => { if (onApply(advice.order) === false) return; b.textContent = 'Quantités reprises ✓'; b.disabled = true; });
         const qty = document.createElement('small');
         qty.className = 'advice-qty'; qty.textContent = quantityText(advice.order); // quantités à côté du bouton
         const hint = document.createElement('small');
         hint.textContent = 'Tu peux les modifier ensuite dans la commande.';
+        // onApply -> 'placed' (commande passée), 'filled' (quantités mises dans le bon de commande, à valider) ou false (refusé)
+        b.addEventListener('click', () => {
+          const r = onApply(advice.order); if (r === false) return;
+          b.disabled = true;
+          if (r === 'placed') { b.textContent = 'Commande passée ✓'; hint.textContent = 'M. Ranvel livre demain matin.'; }
+          else { b.textContent = 'Quantités mises dans ta commande ✓'; hint.textContent = 'N’oublie pas de valider ta commande avant 18 h !'; m.classList.add('to-validate'); }
+        });
         m.append(b, qty, hint);
       }
       folded = true; list.dataset.foldable = '1'; drawList();

@@ -3,9 +3,10 @@
 import { createRng } from '../sim/rng.js';
 import { pickPhrase } from './phrases.js';
 import { SPEED } from './scene.js';
+import { BUB } from '../lecture.js';
 
 export const REMARK_GAP = 20;   // minutes de jeu au moins entre deux remarques
-export const REMARK_BUB = 6;    // durée de la bulle
+export const REMARK_BUB = BUB;  // durée de la bulle (src/lecture.js)
 const WALK = 14;                // un promeneur parcourt 14 m avant de s'arrêter devant le stand, puis 14 m après
 const STOP_X = -2.2, LANES = [5.4, 5.9, 6.4];
 const FIRST = 50, LAST = 690;   // bulles entre 9 h 50 et 20 h 30

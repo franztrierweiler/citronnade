@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { planDay } from '../src/render/anims.js';
-import { arrivalOf, arrivalPose, arrivalClosure, ARRIVAL_N, HELM, UNFOLD } from '../src/render/skate.js';
+import { arrivalOf, arrivalPose, arrivalClosure, openingOf, ARRIVAL_N, HELM } from '../src/render/skate.js';
+import { INSTALL, BANDS, CART_PARK } from '../src/render/setup.js';
 import { TRUCK } from '../src/render/truck.js';
 import { RANVEL_WALK } from '../src/render/anims.js';
 import { initialState } from '../src/sim/game.js';
@@ -45,23 +46,27 @@ test('arrivée de Camille planifiée chaque matin à 9 h : en skate, ou à pied 
   }
 });
 
-test('arrivée : quelques minutes, stand plié puis déplié, skate et casque posés (casque seulement en skate)', () => {
+test('arrivée : avec la remorque, avant 9 h, il installe le stand ; skate et casque posés (casque seulement en skate)', () => {
   for (const w of [DRY, WET]) {
     const a = arrivalOf(w);
     assert.equal(a.foot, w === WET);
     assert.ok(a.end >= 15 && a.end <= 30, `${a.end} minutes`);
-    assert.ok(a.end - a.walk === UNFOLD && a.gear - a.in === HELM);
-    const first = arrivalPose(a, 1);
-    assert.ok(first.folded && !first.skate && !first.helmet && first.cam.x < -5, 'il arrive de la gauche, stand plié');
+    assert.ok(Math.abs(a.end - openingOf(a.foot)) < 1e-9, 'ouverture inchangée');
+    assert.ok(a.start < 0 && a.start > -12, `parti de chez lui plus tôt (${a.start})`);
+    assert.ok(Math.abs(a.end - a.walk - INSTALL) < 1e-9 && Math.abs(a.gear - a.in - HELM) < 1e-9);
+    const first = arrivalPose(a, 0);
+    assert.ok(first.k === 0 && !first.skate && !first.helmet && first.cam.x < -3 && first.cam.x > -9, 'à 9 h, il arrive de la gauche, dans l’image, stand pas installé');
+    assert.ok(first.cart.x < first.cam.x && first.cart.load === BANDS, 'remorque chargée derrière lui');
     assert.equal(first.cam.mode, a.foot ? 'walk' : 'ride');
     assert.equal(first.cam.helmet, !a.foot, 'casque sur la tête en skate');
     assert.equal(first.cam.umbrella, a.foot, 'parapluie sous la pluie');
-    const unfold = arrivalPose(a, a.walk + 0.5);
-    assert.equal(unfold.cam.mode, 'unfold');
-    assert.ok(unfold.folded && !arrivalPose(a, a.walk + UNFOLD - 0.5).folded, 'il déplie le stand');
+    const mid = arrivalPose(a, a.walk + INSTALL / 2);
+    assert.ok(mid.k > 0.2 && mid.k < 0.8, 'il installe le stand');
+    assert.ok(arrivalPose(a, a.walk - 0.1).k === 0 && arrivalPose(a, a.end - 0.01).k > 0.9);
     const done = arrivalPose(a, a.end + 0.1);
     assert.equal(done.cam, null);
-    assert.ok(done.skate && done.helmet === !a.foot);
+    assert.ok(done.k === 1 && done.cart.load === 0 && done.skate && done.helmet === !a.foot);
+    assert.ok(Math.hypot(done.cart.x - CART_PARK[0], done.cart.z - CART_PARK[2]) < 1e-9, 'remorque garée derrière le stand');
   }
 });
 

@@ -2,6 +2,7 @@
 // Repris de cdc/maquettes/galerie.js et nouveautes.html (le camion de M. Ranvel est en 3D : truck.js). Les globaux des moteurs (P, disc, ell, rrect, poly, person,
 // camille, rndPerson, text, rng, CAB_COLS, GOLD, RW, RH, hud3) ne sont lus qu'à l'appel : le module se charge sous Node.
 
+import { paper, vgrad, label as labelText, wrapFit, drawLines, sun, waves, cableTie } from './sign-art.js';
 import { drawPerson } from './people.js';
 import { helmetShape, drawCamilleRide, drawCamilleRain, DECK } from './camille.js';
 
@@ -196,19 +197,29 @@ export function slate(pos, txt) {
   }, 1.3);
 }
 
-// affiche de l'événement du jour, collée sur un réverbère (2 lignes de 14 caractères environ)
+// affiche de l'événement du jour, tenue par deux colliers sur le premier réverbère (0,92 × 1,28 m, sous la plaque
+// « Villers-sur-Mer » de town-sign.js) : bandeau rouge « AUJOURD'HUI », texte en trois lignes au plus, soleil et vagues
+export const POSTER_W = 0.92, POSTER_H = 1.28;
 export function poster(pos, label) {
-  const lines = [''];
-  for (const w of String(label).split(' ')) {
-    const cur = lines[lines.length - 1];
-    if (cur && (cur + ' ' + w).length > 14 && lines.length < 2) lines.push(w); else lines[lines.length - 1] = cur ? cur + ' ' + w : w;
-  }
-  return spr(pos, 30, (g) => {
-    P(g, -12, -30, 24, 30, '#fff4c8'); P(g, -12, -30, 24, 7, '#d8312f'); P(g, -12, -1, 24, 1, '#c9b98a');
-    g.save(); g.fillStyle = '#ffffff'; g.font = '800 4.2px "Segoe UI", Arial, sans-serif'; chalkLine(g, 'AUJOURD’HUI', 0, -25, 21);
-    g.fillStyle = '#1f2a44'; g.font = '800 4px "Segoe UI", Arial, sans-serif';
-    lines.forEach((l, i) => chalkLine(g, l, 0, -15 + i * 6, 21)); g.restore();
-  }, 1.7, 0.3);
+  const W = 92, H = 128, x0 = -W / 2, y0 = -H; // 1 unité = 1 cm
+  return spr(pos, H, (g) => {
+    g.save();
+    paper(g, x0, y0, W, H, {curl:9});
+    // bandeau rouge, filet clair
+    g.fillStyle = vgrad(g, y0 + 6, y0 + 30, '#e23a32', '#c4262a'); g.fillRect(x0 + 5, y0 + 6, W - 10, 24);
+    g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x0 + 5, y0 + 6, W - 10, 1.2);
+    labelText(g, 'AUJOURD’HUI', 0, y0 + 23.5, {size:15, weight:800, color:'#ffffff', maxW:W - 16});
+    // texte de l'événement (découpage de src/lecture.js)
+    const fit = wrapFit(g, label, {size:20, maxW:W - 14, maxH:58, maxLines:3, weight:800});
+    drawLines(g, fit, 0, y0 + 64, '#1f2a44', 800);
+    // filet, puis soleil et vagues en bas
+    g.fillStyle = '#d8312f'; g.fillRect(-12, y0 + 95, 24, 1.4);
+    sun(g, 22, y0 + 108, 6);
+    waves(g, x0 + 5, y0 + 106, W - 10, 14);
+    // colliers autour du fût, dans les marges haute et basse
+    cableTie(g, 0, y0 + 3, 26, 2); cableTie(g, 0, -4, 26, 2);
+    g.restore();
+  }, POSTER_H, 0.3);
 }
 // banderole du Jour spécial, tendue sur le devant de la table
 export function banner(pos) {

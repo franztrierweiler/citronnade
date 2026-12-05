@@ -5,6 +5,8 @@ import { bubbleLines, BUBBLE_MAX } from '../src/render/anims.js';
 import { createRng } from '../src/sim/rng.js';
 import { initialState } from '../src/sim/game.js';
 import { simulateDay } from '../src/sim/day.js';
+import { registerDayEffect, unregisterDayEffect } from '../src/sim/effects.js';
+import { GROUPS_EFFECT } from '../src/sim/groups.js';
 
 test('au moins 300 répliques, sans doublon', () => {
   const all = allPhrases();
@@ -65,7 +67,10 @@ test('phraseAt et langOf : fixes pour un numéro', () => {
 test('simulation : mêmes ventes qu\'avant à graine égale', () => {
   const before = [[1, 1, 12, 18], [7, 5, 7, 10.5], [42, 12, 1, 1.5], [123, 30, 13, 19.5], [2024, 45, 5, 7.5]]; // ventes de référence (V2 recalée : 2,25 clients par heure)
   for (const [seed, day, glasses, revenue] of before) {
-    const r = simulateDay({ ...initialState(seed), day, slate: day > 1 }, { deliveryMinute: 0 }).report;
+    // ventes des passants : sans les visites de groupe des animations (src/sim/groups.js, test/groups.test.js)
+    unregisterDayEffect('groups');
+    let r;
+    try { r = simulateDay({ ...initialState(seed), day, slate: day > 1 }, { deliveryMinute: 0 }).report; } finally { registerDayEffect(GROUPS_EFFECT); }
     assert.equal(r.glassesSold, glasses, `graine ${seed}`);
     assert.equal(r.revenue, revenue, `graine ${seed}`);
     for (const m of r.remarks) assert.ok(['reproche', 'compliment'].includes(m.kind) && allPhrases().includes(m.text), m.text);

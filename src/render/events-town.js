@@ -4,10 +4,15 @@
 // camionnette du cirque Ringer (211), procession du 15 août (181), nettoyage citoyen (242), oncle Franz (71),
 // client célèbre et file de curieux (92, 141), visite du maire (241), reportage photo et journal du lendemain (246),
 // journaliste du magazine et dernier soir (200, 201).
-// Ambiance pure : la demande de ces jours est déjà chiffrée dans events.js. Plan et poses purs (testés sous Node) ;
+// La demande de ces jours est chiffrée dans events.js ; les visiteurs qui commandent (Dickey et ses copains, bénévoles,
+// client célèbre et ses curieux, maire) sont des ventes réelles planifiées par la simulation (src/sim/groups.js) :
+// minute de la commande et quantité lues dans la chronologie, verres servis seulement. Plan et poses purs (testés sous Node) ;
 // chaque item porte un scénario (acteurs à images clés, objets, bulles, sons) lu par drawTown (events-town-art.js).
+import { BUB as READ_BUB } from '../lecture.js';
 import { registerAnimations, moduleRng } from './registry.js';
-import { eventsOn, summerEvents } from '../sim/events.js';
+import { eventsOn } from '../sim/events.js';
+import { mascotDay } from '../sim/groups.js';
+import { groupsFor, saleStep, stepsFor, startFor, cupTime } from './group-sale.js';
 import { invitationFor, MINI_MINUTES } from '../sim/grey.js';
 import { frameFlight } from './drone-view.js';
 import { rainGear } from './people.js';
@@ -365,7 +370,15 @@ const S = {
 const cache = new WeakMap();
 function scriptOf(it) {
   let sc = cache.get(it);
-  if (!sc) { sc = S[it.kind](it); cache.set(it, sc); }
+  if (!sc) {
+    sc = S[it.kind](it);
+    if (it.g) { // vente réelle : verre de chacun à la minute où il est servi (src/sim/groups.js)
+      const buyers = sc.actors.filter((a) => /^(v|k\d?|b\d|f\d)$/.test(a.id));
+      sc.cupFrom = {};
+      buyers.forEach((a, i) => { delete a.cupFrom; sc.cupFrom[a.id] = cupTime(it.g, i, buyers.length) - it.t; });
+    }
+    cache.set(it, sc);
+  }
   return sc;
 }
 const slotOf = (m) => Math.min(2, Math.max(0, Math.floor(m / 240)));
@@ -413,11 +426,7 @@ export function townPose(it, m) {
 // ---------- plan ----------
 const VIS_KINDS = new Set(['dickey', 'benevoles', 'oncle', 'celebre', 'maire', 'reportage', 'journal', 'magazine']);
 /** Jour de la mascotte Dickey : un des jours des trampolines, tiré de la graine. */
-export function mascotDay(seed) {
-  const e = summerEvents(seed).find((x) => x.id === 'dickey');
-  if (!e) return null;
-  return e.day + Math.floor(moduleRng(seed, 0, 'events-town', 267)() * e.span);
-}
+export { mascotDay }; // src/sim/groups.js : Dickey commande pour ses copains
 /** Sortes d'items du jour (tests). */
 export function townKindsOn(seed, day) {
   const ids = eventsOn(seed, day).map((e) => e.id), out = [];
@@ -437,7 +446,7 @@ const CARS = [{style:'roadster', color:'#c0392b'}, {style:'berline', color:'#1f3
 export function planTown(day, state, ctx) {
   const seed = state.seed, kinds = townKindsOn(seed, day);
   if (!kinds.length) return [];
-  const rng = ctx.rng, VISIT = ctx.VISIT ?? 12, BUB = ctx.BUB ?? 6, rainAt = ctx.rainAt ?? (() => false);
+  const rng = ctx.rng, VISIT = ctx.VISIT ?? 12, BUB = ctx.BUB ?? READ_BUB, rainAt = ctx.rainAt ?? (() => false);
   const pick = (a, b) => a + Math.floor(rng() * (b - a + 1));
   const wet = (state.weather?.[day - 1]?.slots ?? []).map((s) => !!s.rain);
   // première minute sèche à partir de t (sinon t) pour un spectacle en plein air de durée dur
@@ -454,7 +463,18 @@ export function planTown(day, state, ctx) {
     for (let k = 0; k < 30; k++) { const b = busy.find(([a, z]) => t < z && t + dur > a); if (!b) break; t = b[1] + 1; }
     return t;
   };
-  const items = [];
+  const items = [], groups = groupsFor(ctx.timeline, 'events-town');
+  // visiteur qui commande : minute de la simulation (la réponse de Camille tombe à la vente), place réservée d'avance
+  // (anims.js) ; sans visite de groupe (fermeture du stand), il ne vient pas
+  const buyer = (kind, steps0, extra = {}) => {
+    const g = groups.find((x) => x.id === kind);
+    if (!g) return null;
+    const sale = saleStep(steps0, kind === 'dickey' ? 2 : 0), steps = stepsFor(g, steps0, sale);
+    const dur = ctx.visitDur ? ctx.visitDur(steps) : 2 * VISIT + steps.length * BUB, t = startFor(g, VISIT, sale, BUB);
+    const it = {n:TOWN_N[kind], kind, t, dur, steps, visit:VISIT, bub:BUB, wet, g, ...extra};
+    items.push(it); busy.push([t, t + dur]);
+    return it;
+  };
   const visitor = (kind, [lo, hi], steps, extra = {}) => {
     const dur = ctx.visitDur ? ctx.visitDur(steps) : 2 * VISIT + steps.length * BUB;
     hi = Math.max(lo, Math.min(hi, 445 - dur));
@@ -476,21 +496,22 @@ export function planTown(day, state, ctx) {
         break;
       }
       case 'trampolines': items.push({n:214, kind, t:30, dur:570, first:eventsOn(seed, day - 1).every((e) => e.id !== 'dickey')}); break;
-      case 'dickey': visitor(kind, [50, 160], TOWN_TX.dickey); break;
+      case 'dickey': buyer(kind, TOWN_TX.dickey); break;
       case 'tournage': items.push({n:240, kind, t:dry(pick(120, 300), 84, 500), dur:84}); break;
       case 'braderie': items.push({n:171, kind, t:20, dur:620}); break;
       case 'concert': items.push({n:232, kind, t:60, dur:CLOSE - 60, show:600}); break;
       case 'cirque': items.push({n:211, kind, t:pick(240, 480), dur:18}); break;
       case 'procession': items.push({n:181, kind, t:pick(80, 110), dur:62}); break;
       case 'nettoyage': items.push({n:242, kind, t:30, dur:120}); break;
-      case 'benevoles': visitor(kind, [150, 200], TOWN_TX.benevoles); break;
+      case 'benevoles': buyer(kind, TOWN_TX.benevoles); break;
       case 'oncle': visitor(kind, [240, 420], TOWN_TX.oncle); break;
       case 'celebre': {
-        const it = visitor(kind, [180, 420], TOWN_TX.celebre);
-        items.push({n:141, kind:'fans', t:it.t + it.dur - VISIT + 2, dur:34});
+        buyer(kind, TOWN_TX.celebre);
+        const g = groups.find((x) => x.id === 'fans'); // les curieux arrivent en 6 minutes et demie, commandent, attendent
+        if (g) items.push({n:141, kind:'fans', t:g.t - 7, dur:34, g});
         break;
       }
-      case 'maire': visitor(kind, [240, 420], TOWN_TX.maire); break;
+      case 'maire': buyer(kind, TOWN_TX.maire); break;
       case 'reportage': visitor(kind, [120, 360], TOWN_TX.reportage); break;
       case 'journal': visitor(kind, [60, 300], TOWN_TX.journal, {kidT:pick(330, 520)}); break;
       case 'magazine': visitor(kind, [270, 330], TOWN_TX.magazine); break;

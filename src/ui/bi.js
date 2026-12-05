@@ -1,5 +1,6 @@
 // Business Intelligence : recette, bénéfice et stocks par jour (CDC § 16).
 // biSeries, chartFindings et franzChartComment sont purs (testés sous Node) ; showBI dessine deux graphes sur canvas.
+import { wrapWords } from '../lecture.js';
 import { formatDate, isWeekend } from '../sim/calendar.js';
 import { euros } from './hud.js';
 
@@ -40,15 +41,8 @@ export function biSeries(state, { eventsOf = () => [] } = {}) {
   return { days };
 }
 
-/** Coupe un texte en lignes de 42 caractères au plus. */
-function wrap(text) {
-  const lines = []; let cur = '';
-  for (const w of text.split(' ')) {
-    if (cur && (cur + ' ' + w).length > LINE_MAX) { lines.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w;
-  }
-  if (cur) lines.push(cur);
-  return lines.join('\n');
-}
+/** Coupe un texte en lignes de 42 caractères au plus (ponctuation double collée au mot : src/lecture.js). */
+const wrap = (text) => wrapWords(text, LINE_MAX).join('\n');
 
 const mean = (a, k = 'revenue') => sum(a.map((d) => d[k])) / a.length;
 /** a nettement au-dessus de b (moyenne de k) : au moins `ratio` fois, et d'au moins `gap` euros. */
@@ -234,10 +228,10 @@ export function showBI(root, state, ctx = {}) {
   o.innerHTML = `<div class="sheet bi-sheet" role="dialog" aria-label="Business Intelligence">
     <div class="bi-head"><h2>Business Intelligence</h2><button type="button" class="btn bi-close">Fermer</button></div>
     ${days.length ? `<div class="bi-scroll"><div class="bi-inner">
-      <h3>Recette et bénéfice par jour</h3>
-      ${legend([sw(COL.revenue, 'Recette'), sw(COL.profit, 'Bénéfice'), sw(COL.loss, 'Perte'),
+      <h3>Recette (chiffre d’affaires) et bénéfice par jour</h3>
+      ${legend([sw(COL.revenue, 'Recette (chiffre d’affaires)'), sw(COL.profit, 'Bénéfice'), sw(COL.loss, 'Perte'),
         ...Object.entries(MARKS).map(([k, t]) => `<li><svg class="bi-mk" viewBox="-6 -6 12 12" aria-hidden="true"><path d="${{ event: 'M0-5 5 0 0 5-5 0z', ad: 'M-4-4h8v8h-8z', buy: 'M0-5 5 4h-10z', special: 'M-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0' }[k]}"/></svg>${t}</li>`)])}
-      <canvas class="bi-money" aria-label="Recette et bénéfice par jour"></canvas>
+      <canvas class="bi-money" aria-label="Recette (chiffre d’affaires) et bénéfice par jour"></canvas>
       <h3>Stocks à la fermeture <small>(100 % = le plus haut niveau de l'été)</small></h3>
       ${legend(STOCKS.map(([, n, c, d]) => sw(c, n, d.length ? d : null)))}
       <canvas class="bi-stocks" aria-label="Stocks par jour"></canvas>

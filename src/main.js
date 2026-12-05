@@ -2,15 +2,16 @@
 // → nuit (stand plié) → bilan → faillite éventuelle → sauvegarde → bascule de date ; après le 31 août, magazine et record.
 // Parcours rapide : ?parcours=1 (bouton sur l'écran titre), &depuis=N pour n'en voir que la fin. Partie neuve : ?seed=N impose la graine.
 // Règles dans src/sim/ ; enchaînement d'une journée dans src/flow.js ; horloge dans src/clock.js.
+import { readTime, frenchSpacesLive } from './lecture.js';
 import { createScene } from './render/scene.js';
 import { createAnims, MINI_WALK } from './render/anims.js';
 import { initialState, newSummer, finalScore, placeOrder } from './sim/game.js';
 import { adviseOrder, eveningChecklist, orderReminderDue } from './sim/advisor.js';
 import { decideEvening } from './sim/strategies.js';
 import { createRng } from './sim/rng.js';
-import { DAYS } from './sim/calendar.js';
+import { DAYS, dateOfDay } from './sim/calendar.js';
 import { saveGame, loadGame, loadRecord, saveRecord, importGame, exportGame, clearDays, resetGame } from './save.js';
-import { createHud, slotAt } from './ui/hud.js';
+import { createHud, slotAt, icon } from './ui/hud.js';
 import { createPhone } from './ui/phone.js';
 import * as P from './ui/panels.js';
 import { createAudio, gapLimiter } from './audio.js';
@@ -23,7 +24,7 @@ import { franzEveningNotes } from './ui/franz.js';
 import { eventsOn, closingMinute } from './sim/events.js';
 import { resolutionQuery } from './render/dpr.js';
 import { createTour, tourDue, slateTourDue } from './ui/tour.js';
-import { flightPath, autoFlightDue, flightKind, yieldToEvent, EVENT_QUIET } from './render/drone-view.js';
+import { flightPath, autoFlightDue, flightKind, yieldToEvent, EVENT_QUIET, serveFlightDue } from './render/drone-view.js';
 import { soundRegistered, flightRegistered, nextFlightAt, uiRegistered, nightEndRegistered, nightSpeedRegistered } from './render/registry.js';
 import { eveningNews, suggestionContext, suggestionSteps } from './flow.js';
 import { nextSuggestion } from './sim/suggest.js';
@@ -35,6 +36,7 @@ import { showFamilles } from './games/familles-ui.js';
 import { showMorpion } from './games/morpion-ui.js';
 
 const q = new URLSearchParams(location.search), ui = document.getElementById('ui');
+frenchSpacesLive(document.body); // espaces insécables avant ! ? : ; » et après « dans tous les textes de l'interface
 const showError = (msg) => { const p = document.createElement('pre'); p.className = 'error'; p.textContent = msg; ui.appendChild(p); };
 addEventListener('error', (e) => showError(String(e.message)));
 addEventListener('unhandledrejection', (e) => showError(String(e.reason)));
@@ -72,9 +74,10 @@ const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), true);
 const hud = createHud(ui);
 const phone = createPhone(ui);
+phone.setStamp(() => (game ? { day: game.day, minute: clock.minute } : null)); // date et heure des messages
 
 // ---------- arrivée d'un message : bip, bandeau sous le bandeau d'état, Camille regarde son téléphone (n° 111) ----------
-const TOAST_MS = 4000;
+const TOAST_MS = readTime(4000); // bandeaux : facteur de lecture (src/lecture.js)
 const toasts = createToastQueue(TOAST_MS);
 const toastEl = document.createElement('button');
 toastEl.type = 'button'; toastEl.className = 'toast'; toastEl.hidden = true;
@@ -83,7 +86,7 @@ toastEl.addEventListener('click', () => { toasts.dismiss(); toastEl.hidden = tru
 // Tout message attend la fermeture des panneaux ; téléphone ouvert au moment de l'afficher : bip et geste sans bandeau.
 phone.onMessage((from, lines) => toasts.push({ from, text: toastText(lines), lines: toastLines(lines) }));
 function stepToasts(now) {
-  const s = toasts.step(now, panelOpen || zoomWait || tour.active || userPause || mini?.phase === 'play');
+  const s = toasts.step(now, panelOpen || modHold || zoomWait || tour.active || userPause || mini?.phase === 'play');
   if (s.started) {
     if (!phone.isOpen) {
       toastEl.innerHTML = notifHtml(s.started); // notification de téléphone (messagerie Papote), texte échappé
@@ -112,7 +115,7 @@ helpBtn.addEventListener('click', () => { if (today) { refreshHud(true); tour.st
 // ---------- B2 : carnet et Business Intelligence (barre dépliée), horloge arrêtée pendant ces panneaux ;
 // bruitages de la journée ; messages du soir de l'oncle Franz (défis réussis, commentaire d'un graphe) ----------
 hud.onTool(async (kind) => {
-  if (!game || !today || parcoursOn || panelOpen || tour.active || userPause) return;
+  if (!game || !today || parcoursOn || panelOpen || modHold || tour.active || userPause) return;
   panelOpen = true;
   try {
     if (kind === 'carnet') await showCarnet(ui, liveView(today, game, clock.minute).state);
@@ -177,8 +180,8 @@ ctrl.addEventListener('click', (e) => {
 // ---------- vue drone : bouton, vol automatique au plus une fois par 2 heures de jeu ; un toucher l'abrège ----------
 // vol d'événement (module du registre) : horloge à ×1 pendant le vol (clockSpeed) ; il efface un vol automatique en cours,
 // et aucun vol automatique ne part dans les EVENT_QUIET minutes qui le précèdent
-let lastFlight = 0, flights = 0, eventFlight = false, flewBefore = false; // lastFlight : minute du départ, puis de la fin du dernier vol
-const flightBlocked = () => !today || parcoursOn || zoomWait || anims.zooming || panelOpen || userPause || tour.active || portrait.matches || miniBusy();
+let lastFlight = 0, flights = 0, served = 0, eventFlight = false, flewBefore = false; // lastFlight : minute du départ, puis de la fin du dernier vol
+const flightBlocked = () => !today || parcoursOn || zoomWait || anims.zooming || panelOpen || modHold || userPause || tour.active || portrait.matches || miniBusy();
 function startFlight(kind) {
   lastFlight = clock.minute; flights++;
   scene.fly(flightPath(kind, game.day, kind === 'camille' ? { focus: rideFocus, bubbles: !!rideNow() } : {})); // plan rapproché : suit Camille (tour en skate)
@@ -205,6 +208,8 @@ function stepFlight() {
     paused: userPause || portrait.matches, tourActive: tour.active, miniGame: miniBusy(), parcours: parcoursOn, night: night || clock.minute >= TIMES.close }))
     startFlight(rideNow() ? 'camille' : flightKind(flights)); // pendant un tour en skate : plan rapproché sur Camille
   else if (rideFlightDue()) startFlight('camille');
+  else if (today && serveFlightDue({ minute: clock.minute, lastFlight, served, timeline: today.result.timeline, close: TIMES.close, riding: !!rideNow(), night,
+    blocked: flightBlocked() || phone.isOpen || nextFlightAt(anims.items, clock.minute, game.day, EVENT_QUIET) !== null })) { served++; startFlight('camille'); } // Camille au service, vu de près
 }
 canvas.addEventListener('pointerdown', () => scene.land());
 
@@ -213,14 +218,19 @@ let game = null;          // GameState de la partie en cours (ou du parcours rap
 let today = null;         // journée simulée : {morning, deliveryMinute, schedule, result}
 let prevReport = null;    // bilan de la veille (animations)
 let clock = { minute: 180, target: null, speed: 1, paused: false };
-let resolveClock = null, zoomWait = false, panelOpen = false, night = false, parcoursOn = false, hudKey = null;
+let resolveClock = null, zoomWait = false, panelOpen = false, modHold = false, night = false, parcoursOn = false, hudKey = null;
 let flags = {}, panelSetOrder = null, warned = false;
 /** Fermeture du stand du jour : 21 h, 23 h le 14 juillet (vente pendant la retraite aux flambeaux et le feu d'artifice). */
 const closeMin = () => (game ? closingMinute(game.seed, game.day) : TIMES.close);
 
 // éléments d'interface des modules du registre (registry.js, ui(hooks)) : points d'accroche
+// busy() : un panneau, une question, les explications, un plan rapproché, la pause ou la nuit occupent l'écran ;
+// hold(on) : horloge arrêtée pendant un panneau de module (journal du matin, src/ui/journal-view.js)
 uiRegistered({ root: ui, ctrl, scene, audio, anims, phone, game: () => game, today: () => today, minute: () => clock.minute,
-  fly: (path) => { if (!today || flightBlocked() || phone.isOpen || scene.flying) return false; startEventFlight(path); return true; } });
+  fly: (path) => { if (!today || flightBlocked() || phone.isOpen || scene.flying) return false; startEventFlight(path); return true; },
+  parcours: () => parcoursOn, flying: () => scene.flying, hold: (on) => { modHold = !!on; },
+  busy: () => !today || flightBlocked() || panelOpen || modHold || zoomWait || anims.zooming || tour.active || userPause || asking || mini?.phase === 'play' || night
+    || portrait.matches || phone.isOpen || phone.expressOpen || !!ui.querySelector('.ov:not(.journal)') }); // busy : pas d'image plein écran (une du journal, gros plans de closeups.js)
 
 /** Fait tourner l'horloge jusqu'à la minute visée. */
 function runTo(target) {
@@ -255,14 +265,32 @@ const slateReady = () => (slateOn ||= slateOpen(game, anims.items, clock.minute,
 // Jour 1 : explications de l'ardoise dès qu'elle s'ouvre (après le maire), horloge arrêtée pendant la série.
 let slateTourShown = false;
 function stepSlateTour() {
-  if (!today || tour.active || zoomWait || anims.zooming || panelOpen || asking || mini?.phase === 'play' || userPause || night) return;
+  if (!today || tour.active || zoomWait || anims.zooming || panelOpen || modHold || asking || mini?.phase === 'play' || userPause || night) return;
   if (!slateTourDue(game.day, parcoursOn, slateReady(), slateTourShown)) return;
   slateTourShown = true;
   refreshHud(true); // ardoise visible avant la bulle
   tour.start('slate');
 }
 
+// statut de la commande de demain, sous la jauge du palier : passée (date de livraison), à passer avant 18 h, ou rien à faire
+const orderStatus = document.createElement('div');
+orderStatus.className = 'order-status'; orderStatus.hidden = true;
+hud.el.appendChild(orderStatus);
+function refreshOrderStatus() {
+  const show = !!today && !!game && !parcoursOn && game.day < DAYS;
+  let text = '', cls = '';
+  if (show) {
+    const d = dateOfDay(game.day + 1), dd = String(d.date).padStart(2, '0'), mm = String(d.month).padStart(2, '0');
+    if (ordered(game.order)) { text = `Commande passée pour le ${dd}/${mm}/27`; cls = 'ok'; }
+    else if (clock.minute >= TIMES.checklist && clock.minute < TIMES.orderClose) { text = 'Commande à passer avant 18 h'; cls = 'todo'; }
+    else if (clock.minute >= TIMES.orderClose) { text = `Pas de commande pour le ${dd}/${mm}/27`; cls = 'none'; }
+  }
+  const html = text ? `${icon('lemon')}<span>${text}</span>` : '';
+  if (orderStatus.dataset.html !== html) { orderStatus.dataset.html = html; orderStatus.innerHTML = html; orderStatus.className = `order-status ${cls}`; }
+  orderStatus.hidden = !text;
+}
 function refreshHud(force) {
+  refreshOrderStatus();
   if (!today) return;
   const k = Math.floor(clock.minute * 2) * 2 + (slateReady() ? 1 : 0);
   if (!force && k === hudKey) return;
@@ -288,14 +316,17 @@ hud.el.querySelector('.bar').addEventListener('click', () => { flags.checkedStoc
 
 // ---------- image ----------
 let last = 0;
+const slowest = (a, b) => (a === null ? b : b === null ? a : Math.min(a, b));
 document.addEventListener('visibilitychange', () => { last = 0; }); // retour d'arrière-plan : pas de bond
 function frame(now) {
   const dt = last ? now - last : 0;
   last = now;
   // 14 juillet : flambeaux et feu d'artifice ralentis, stand encore ouvert (journée) ou plié (nuit)
-  const slowNight = game && (night || clock.minute >= TIMES.close) ? nightSpeedRegistered(game.day, clock.minute) : null;
+  // départ du soir (n° 100) : temps normal pendant que Camille range et s'en va avec sa remorque (gestes doux)
+  const slowNight = game && (night || clock.minute >= TIMES.close) ? slowest(nightSpeedRegistered(game.day, clock.minute), anims.departSpeed(clock.minute)) : null;
   clock.speed = clockSpeed({ night, slowNight, fast, mini: !!mini, eventFlight: eventFlight && scene.flying }); // ×4 hors mini-jeu et vol d'événement
-  clock.paused = userPause || zoomWait || panelOpen || tour.active || portrait.matches || asking || mini?.phase === 'play' || phone.expressOpen;
+  clock.paused = userPause || zoomWait || panelOpen || modHold || tour.active || portrait.matches || asking || mini?.phase === 'play' || phone.expressOpen
+    || !!suggestion; // Camille pose une question : l'horloge attend la réponse (Oui, variante, Non)
   const prev = clock.minute;
   clock = step(clock, dt);
   stepMini(dt);
@@ -414,7 +445,7 @@ function stepMini(dt) {
   if (!today || parcoursOn) return;
   // invitation différée pendant une livraison express (formulaire ouvert, camion en route ou à quai)
   if (invite && !invite.sent && !mini && !asking && clock.minute >= invite.at && clock.minute < TIMES.checklist
-    && !panelOpen && !zoomWait && !anims.zooming && !tour.active && !userPause && !night
+    && !panelOpen && !modHold && !zoomWait && !anims.zooming && !tour.active && !userPause && !night
     && !phone.expressOpen && !expressOnRoad(today, clock.minute, EXPRESS_AWAY)) {
     invite.sent = true;
     offer(invite);
@@ -512,8 +543,8 @@ function ackOrder() {
 function applyAdvice(order, adviceDay) {
   const why = today && !parcoursOn ? adviceRefusal(game, adviceDay, clock.minute) : 'Ce conseil n’est plus valable';
   if (why) { P.notice(ui, why); return false; }
-  if (introAdvice) { introAdvice.order = order; return true; }
-  if (panelSetOrder) { panelSetOrder(order); return true; }
+  if (introAdvice) { introAdvice.order = order; return 'filled'; }
+  if (panelSetOrder) { panelSetOrder(order); return 'filled'; }
   const view = liveView(today, game, clock.minute).state;
   const r = placeOrder(view, order);
   if (!r.ok) { P.notice(ui, 'Pas assez d’argent pour cette commande'); return false; }
@@ -523,7 +554,7 @@ function applyAdvice(order, adviceDay) {
   reorder.hidden = true;
   P.notice(ui, 'Commande passée pour demain');
   ackOrder();
-  return true;
+  return 'placed';
 }
 reorder.addEventListener('click', () => { if (!panelOpen && clock.minute < TIMES.orderClose) evening(); });
 
@@ -536,7 +567,7 @@ function beginDay(state) {
   prevReport = game.history[game.history.length - 1] ?? null;
   scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day);
   clock = { ...clock, minute: 0, target: null };
-  lastFlight = 0; flights = 0; flewBefore = false; eventFlight = false;
+  lastFlight = 0; flights = 0; served = 0; flewBefore = false; eventFlight = false;
   resetDayB1();
   invite = parcoursOn ? null : invitationFor(game, game.day); mini = null; anims.mini(null); miniBar.hidden = true;
   setupRides(); // animations du jour et tours en skate (replan compris)
@@ -621,8 +652,8 @@ function announceSpecial(on) {
 // Actions suggérées : bulle de Camille au plus une fois par heure de jeu (chacune une fois par jour) ;
 // un toucher fait l'action (prix sur l'ardoise, commande du soir), sinon elle disparaît après 30 minutes de jeu.
 const SUGGEST_MIN = 30;
-const suggestEl = document.createElement('button');
-suggestEl.type = 'button'; suggestEl.className = 'suggest'; suggestEl.hidden = true;
+const suggestEl = document.createElement('div'); // question de Camille : texte et boutons de réponse (Oui, variante, Non)
+suggestEl.className = 'suggest'; suggestEl.hidden = true;
 ui.appendChild(suggestEl);
 let suggestion = null, lastSuggest = null, suggestMinute = -1;
 const suggested = new Set();
@@ -649,27 +680,43 @@ function stepSuggest() {
   if (!s || suggested.has(s.id) || (s.action.type === 'price' && !slateReady())) return;
   suggested.add(s.id); lastSuggest = m;
   suggestion = { ...s, until: m + SUGGEST_MIN };
-  suggestEl.textContent = s.text;
+  suggestEl.innerHTML = '';
+  const q = document.createElement('span'); q.className = 'sq'; q.textContent = s.text;
+  const row = document.createElement('span'); row.className = 'choices';
+  for (const c of s.choices ?? [{ label: 'Oui', action: s.action }, { label: 'Non', action: { type: 'none' } }]) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = c.label;
+    if (c.action.type === 'none') b.className = 'no';
+    b.addEventListener('click', (e) => { e.stopPropagation(); answerSuggest(c.action); });
+    row.appendChild(b);
+  }
+  suggestEl.append(q, row);
   suggestEl.hidden = !placeSuggest();
 }
-suggestEl.addEventListener('click', () => {
+/** Réponse à la question de Camille : action du bouton choisi (prix, livraison express, commande du soir, ou rien). */
+function answerSuggest(action) {
   const s = suggestion;
   suggestion = null; suggestEl.hidden = true;
-  if (!s || !today || parcoursOn) return;
-  if (s.action.type === 'price') {
+  if (!s || !today || parcoursOn || action.type === 'none') return;
+  if (action.type === 'express') {
+    if (expressOffer() && !miniBusy()) phone.openExpress(action.preset);
+    else P.notice(ui, 'Plus de livraison express aujourd’hui : commande ce soir, avant 18 h.');
+    return;
+  }
+  if (action.type === 'evening') {
+    if (!panelOpen && clock.minute >= TIMES.evening && clock.minute < TIMES.orderClose && game.day < DAYS) evening();
+    else P.notice(ui, 'D’accord : je commanderai plus ce soir, avant 18 h.');
+    return;
+  }
+  if (action.type === 'price') {
     if (!slateReady() || clock.minute >= closeMin()) return;
-    for (const d of suggestionSteps(s.action.delta)) {
+    for (const d of suggestionSteps(action.delta)) {
       const r = priceStep(today, game, d, clock.minute, slateZoom);
       if (r.day !== today) { today = r.day; game = r.state; }
     }
     replan();
     refreshHud(true);
-  } else if (s.action.type === 'order') {
-    if (expressOffer() && !miniBusy()) phone.openExpress(s.id === 'gobelets' ? { cups100: 1 } : { lemonsKg: 2 }); // livraison express, de 9 h 30 à 18 h
-    else if (!panelOpen && clock.minute >= TIMES.evening && clock.minute < TIMES.orderClose && game.day < DAYS) evening();
-    else P.notice(ui, 'Ce soir, avant 18 h : commander plus pour demain.');
   }
-});
+}
 
 // ---------- livraison express : M. Ranvel repasse en journée (10 € de plus), une fois par jour, de 9 h 30 à 18 h ----------
 // Formulaire dans le téléphone (horloge arrêtée tant qu'il est ouvert) ; argent débité à la commande ;

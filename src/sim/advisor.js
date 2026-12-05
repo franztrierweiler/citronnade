@@ -96,7 +96,7 @@ function itemLines(order) {
     }
     if (lines.length <= 1) return lines;
   }
-  return ['Voici ma commande, juste en dessous.'];
+  return ['Voici ma recommandation de commande :'];
 }
 
 /** Commande non nulle : sinon (« Rien à commander »), pas de bouton « Reprendre ces quantités ». */

@@ -1,4 +1,5 @@
 // Panneaux : titre et crédits, soirée (bulletin, commande, achats, publicité), bilan, bascule de date, faillite, magazine.
+import { readTime } from '../lecture.js';
 import { placeOrder, buy, buyAd, startDay, itemCost } from '../sim/game.js';
 import { supplierPrices, orderCost } from '../sim/economy.js';
 import { STANDS, PRESSES, ITEMS, ADS, canBuy } from '../sim/catalog.js';
@@ -121,7 +122,7 @@ export const prepareMax = (state) => STANDS[startDay(state).equipment.stand].rea
 /** Texte de la couverture du magazine ; withRecord = false (parcours rapide) : pas de ligne de record. */
 export function coverText(score, record, withRecord = true) {
   const best = record && record.profit >= score.profit;
-  const lines = [`Recette de l’été : ${euros(score.revenue)}`, `Bénéfice : ${euros(score.profit)}`, `Rentabilité : ${Math.round(score.profitability * 100)} %`];
+  const lines = [`Recette de l’été (chiffre d’affaires) : ${euros(score.revenue)}`, `Bénéfice : ${euros(score.profit)}`, `Rentabilité : ${Math.round(score.profitability * 100)} %`];
   if (withRecord) lines.push(best ? `Record : ${euros(record.profit, 0)}` : 'Nouveau record !');
   return { title: score.title, lines };
 }
@@ -164,13 +165,13 @@ function overlay(root, cls, html) {
   return o;
 }
 
-/** Bandeau bref en bas d'écran ; ms = 0 : reste affiché. */
+/** Bandeau bref en bas d'écran ; ms = 0 : reste affiché (sinon ms allongé du facteur de lecture, src/lecture.js). */
 export function notice(root, text, ms = 4000, cls = '') {
   const n = document.createElement('div');
   n.className = 'notice ' + cls;
   n.textContent = text;
   root.appendChild(n);
-  if (ms > 0) setTimeout(() => n.remove(), ms);
+  if (ms > 0) setTimeout(() => n.remove(), readTime(ms));
   return n;
 }
 /** Question oui/non dans le jeu ; résout true sur « Oui ». */
@@ -400,7 +401,7 @@ export function showReport(root, report, ctx = {}) {
     w.iceKg > 0 && `${kgText(w.iceKg)} de glace fondue`, w.luxe && `${w.luxe} verres de luxe cassés`].filter(Boolean);
   const minus = (x) => euros(-x);
   const rows = [
-    ['Recette', euros(report.revenue)], ['Pourboires', euros(report.tips)],
+    ['Recette (chiffre d’affaires)', euros(report.revenue)], ['Pourboires', euros(report.tips)],
     ['Marchandises', minus(report.costs.goods)], ['Publicité', minus(report.costs.ads)], ['Frais de carte et de téléphone', minus(report.costs.fees)],
   ];
   if (report.costs.express > 0) rows.push(['Livraison express', minus(report.costs.express)]);

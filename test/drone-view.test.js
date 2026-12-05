@@ -29,10 +29,10 @@ for (const kind of ['survol', 'est', 'camille']) {
   });
 }
 
-test('durées : survol de 10 à 12 s, plan Camille de 5 s', () => {
+test('durées : survol de 10 à 12 s, plan Camille de 8 s (le temps de le voir servir)', () => {
   const s = flightPath('survol', 1).duration, c = flightPath('camille', 1).duration;
   assert.ok(s >= 10 && s <= 12, `survol ${s}`);
-  assert.equal(c, 5);
+  assert.equal(c, 8);
 });
 
 test('survol : départ au large face au stand, regard vers l’ouest puis vers l’est, retour le long de la digue', () => {

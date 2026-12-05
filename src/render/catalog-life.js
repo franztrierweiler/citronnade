@@ -1,19 +1,22 @@
 // V3, A8 : catalogue des passants, sections B (familles et enfants), C (animaux) et D (sport et loisirs), n° 22 à 60 hors ceux de la V1
 // (21, 36, 39, 42, 48) et hors n° 28, 41, 55 (marée : voir les marées et l'estran du module de la marée).
-// Ambiance pure : aucun effet sur la demande ni sur le stock (n° 23, 24, 32, 34, 35, 60 : clients pour l'image seulement ; n° 38 : le citron volé
-// n'est pas décompté ; n° 56 : pas de concurrence chiffrée).
+// Ambiance, sauf les clients des n° 23, 24, 32, 34 et 35 : ventes réelles planifiées par la simulation (src/sim/groups.js,
+// chronologie : événement 'group'), l'animation se place autour de la vente et ne montre que les verres servis.
+// N° 60 : clients pour l'image seulement ; n° 38 : le citron volé n'est pas décompté ; n° 56 : pas de concurrence chiffrée.
 // Planification pure et testée sous Node : générateur propre (ctx.rng) et tirages par hachage, donc ventes et autres animations inchangées.
 // Règles : conditions du catalogue (colonne « Quand »), une même animation ne revient pas avant 3 jours, au plus 4 animations par jour.
+import { BUB } from '../lecture.js';
 import { createRng } from '../sim/rng.js';
 import { truthOf } from '../sim/weather.js';
 import { dateOfDay, isWeekend } from '../sim/calendar.js';
 import { registerAnimations } from './registry.js';
 import { PHRASES } from './phrases.js';
 import * as L from './catalog-life-art.js';
+import { groupsFor, servedAt, saleStep, stepsFor, startFor } from './group-sale.js';
 
 export const LIFE_NUMBERS = [22, 23, 24, 25, 26, 27, 29, 30, 31, 32, 33, 34, 35, 37, 38, 40, 43, 44, 45, 46, 47, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60];
 export const COOLDOWN = 3, FIRST_DAY = 2, MAX_PER_DAY = 4;
-const BUB = 6;
+// BUB : durée d'une bulle, facteur de lecture compris (src/lecture.js)
 
 // conditions du jour d'après le temps réel (truthOf : vent 1 à 4, mer) et le calendrier
 export function dayFacts(w, day) {
@@ -88,13 +91,22 @@ export function lifeItem(n, r, VISIT = 12, t = null) {
   return it;
 }
 
-/** Items du jour : [{n, kind:'life', t, dur, tx:{clé:réplique}, steps?, visit?}] (au plus MAX_PER_DAY). */
+/** Numéros dont les clients achètent vraiment : planifiés par la simulation (src/sim/groups.js), pas ici. */
+export const SOLD = new Set([23, 24, 32, 34, 35]);
+/** Items du jour : [{n, kind:'life', t, dur, tx:{clé:réplique}, steps?, visit?, g?}] (au plus MAX_PER_DAY). */
 export function planLife(day, state, ctx = {}) {
   const seed = state.seed, rainAt = ctx.rainAt || (() => false), reserve = ctx.reserve || ((t) => t);
   const VISIT = ctx.VISIT ?? 12, r = ctx.rng || createRng((seed * 31 + day) >>> 0);
-  const today = LIFE_NUMBERS.filter((n) => lifeDays(seed, state.weather, n).includes(day) && (!LIFE[n].state || LIFE[n].state(state)));
+  // clients qui achètent (src/sim/groups.js) : jour, minute et quantité de la simulation ; la réponse de Camille tombe à la vente
+  const out = [];
+  for (const g of groupsFor(ctx.timeline, 'catalog-life')) {
+    const it = lifeItem(g.n, r, VISIT), sale = saleStep(it.steps);
+    it.t = startFor(g, VISIT, sale, BUB); it.steps = stepsFor(g, it.steps, sale); it.g = g;
+    out.push(it);
+  }
+  const today = LIFE_NUMBERS.filter((n) => !SOLD.has(n) && lifeDays(seed, state.weather, n).includes(day) && (!LIFE[n].state || LIFE[n].state(state)));
   today.sort((a, b) => hashU(seed, 1000 + a, day) - hashU(seed, 1000 + b, day));
-  const picked = today.slice(0, MAX_PER_DAY).sort((a, b) => a - b), out = [];
+  const picked = today.slice(0, Math.max(0, MAX_PER_DAY - out.length)).sort((a, b) => a - b);
   for (const n of picked) {
     const it = lifeItem(n, r, VISIT);
     if (it.steps) it.t = reserve(it.t, it.dur); // ctx.reserve : la partie d'un jour gris est réservée (anims.js, ctx.invite)
@@ -314,10 +326,11 @@ function visitScene(it, m, api, h) {
   if (m < VISIT) d = len * m / VISIT;
   else if (m < VISIT + hold + talk) { d = len; walking = false; if (m >= VISIT + hold) stepIdx = Math.min(it.steps.length - 1, Math.floor((m - VISIT - hold) / BUB)); }
   else d = len * Math.max(0, 1 - (m - VISIT - hold - talk) / VISIT);
-  const p = along(d), done = stepIdx >= (S === 24 ? 2 : 1) || m >= VISIT + hold + talk, twin = {same:'twin'};
+  const p = along(d), twin = {same:'twin'};
+  const done = it.g ? servedAt(it.g, it.t + m) > 0 : stepIdx >= (S === 24 ? 2 : 1) || m >= VISIT + hold + talk; // vente réelle : verre servi
   const look = S === 23 || S === 24 ? {} : S === 32 ? {...h.KID, shirt:'#e87a3a', pants:'#e87a3a'} : S === 34 ? {...h.KID, ...twin, shirt:'#2a9d8f'} : h.KID;
   const v = h.actor('v', look), vh = h.put(v, p[0], p[1], walking);
-  if (S === 24 || S === 32 || S === 34 || S === 35 || S === 30) v.o.cup = S === 30 || S === 35 ? false : done;
+  if (S === 24 || S === 32 || S === 34 || S === 35 || S === 30) v.o.cup = S === 30 || (S === 35 && !it.g) ? false : done;
   let kh = null;
   if (S === 23 || S === 24 || S === 34) {
     const k = h.actor('k', S === 34 ? {...h.KID, ...twin, shirt:'#2a9d8f'} : h.KID), kx = p[0] + 0.8, kz = p[1] + 0.25;

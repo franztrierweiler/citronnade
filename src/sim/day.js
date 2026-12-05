@@ -10,6 +10,7 @@ import { isSpecial, hasBonus, specialPrice, SPECIAL_BONUS, SPECIAL_REPUTATION } 
 import { pickPhrase } from '../render/phrases.js';
 import { eventsOn, closingMinute } from './events.js';
 import { activeEffects } from './effects.js';
+import { GROUP_RATE, GROUP_CROWD } from './groups.js';
 import './modules.js'; // effets des modules sur la vente (registerDayEffect)
 
 const SLOT_MINUTES = 240;
@@ -80,6 +81,10 @@ export function iceForSale(iceKg, qty, frigo) {
  * visits : acheteurs sûrs (prix sans importance), servis dès que leurs verres sont prêts, tant qu'il reste du stock ;
  * en espèces, sauf {pay} ; {extra} : supplément par verre ; {remote:true} : client absent du stand, sans événement 'arrive'
  * (commande livrée par le drone : pay 'phone', extra 1 €, src/sim/drone.js).
+ * {group:{id, n}, until} : visite de groupe d'une animation (src/sim/groups.js) : événement 'group' au lieu de 'arrive',
+ * au plus GROUP_RATE verres servis par minute dès qu'ils sont prêts, en espèces au prix payé ; à until (attente dépassée)
+ * ou stock épuisé, le groupe repart avec ce qui est servi ; ni clients perdus, ni réputation, ni remarques. Le groupe fait
+ * partie de la foule du jour : dans l'heure qui suit sa commande, qty × GROUP_CROWD passants de moins.
  * closed : stand fermé de from (compris) à to (exclu) ; ni pressage ni vente, les passants repartent (motif 'away')
  * sans compter dans clientsLost ni dans la réputation ; les visites attendent la réouverture.
  * Fermeture {from, to, hold:true, until?} (tour en skate, n° 'balade') : les passants arrivés de from à to attendent
@@ -168,6 +173,23 @@ export function simulateDay(state, opts) {
     }
   };
 
+  let absorb = 0, absorbUntil = -1; // passants remplacés par les groupes (GROUP_CROWD, src/sim/groups.js)
+  // Vente à un groupe (src/sim/groups.js) : comme sell, sans compter dans la réputation, les remarques ni la tendance.
+  const sellGroup = (t, c, qty) => {
+    const { iced, kg } = iceForSale(stock.iceKg, qty, frigo);
+    if (iced) {
+      const before = stock.iceKg;
+      stock = { ...stock, iceKg: Math.max(0, Math.round((stock.iceKg - kg) * 1e6) / 1e6) };
+      used.iceKg += before - stock.iceKg;
+    }
+    ready.splice(0, qty);
+    timeline.push({ t, type: 'buy', clientId: c.id, foreign: false, qty, pay: 'cash', price: paid, who: c.who });
+    sold += qty;
+    perHour[Math.floor(t / 60)] += qty;
+    revenue += qty * paid;
+    c.qty -= qty;
+  };
+
   for (let t = 0; t < DAY_MINUTES; t++) {
     for (const p of schedule) if (p.t === t) { price = p.price; paid = paidFor(price); }
     const closed = isClosed(t);
@@ -216,6 +238,7 @@ export function simulateDay(state, opts) {
     const n = poisson(rng, potentialPerHour(slot, day, slotIndex, powerOff ? stateNoTpe : state) * specialBonus * crowdAt(t) / 60);
     const ref = referencePrice(slot, state);
     for (let i = 0; i < n; i++) {
+      if (absorb >= 1 && t <= absorbUntil) { absorb--; continue; } // passant déjà venu avec un groupe (GROUP_CROWD)
       const c = { id: ++clientId, ...drawClient(rng, ref, month), arrival: t, decided: false };
       c.serveAt = t + (asking && t < ASK_UNTIL ? 1 : 0);
       count.arrivals++;
@@ -226,12 +249,24 @@ export function simulateDay(state, opts) {
     for (const v of visits) {
       if (v.t !== t || !(v.qty > 0)) continue;
       const c = { id: ++clientId, maxPrice: Infinity, foreign: false, qty: v.qty, who: v.who, pay: v.pay, extra: v.extra, arrival: t, decided: true, serveAt: t };
+      if (v.group) { // visite de groupe : dessinée par son animation, pas dans la file
+        c.group = true; c.until = v.until ?? Infinity;
+        absorb += v.qty * GROUP_CROWD; absorbUntil = t + 60; // le groupe fait partie de la foule de l'heure
+        timeline.push({ t, type: 'group', clientId: c.id, id: v.group.id, n: v.group.n, qty: v.qty });
+        queue.push(c);
+        continue;
+      }
       if (!v.remote) timeline.push({ t, type: 'arrive', clientId: c.id, foreign: false, who: v.who }); // remote : pas au stand (drone)
       queue.push(c);
     }
     // Service, client le plus ancien d'abord
     for (let i = 0; i < queue.length; i++) {
       const c = queue[i];
+      if (c.group) { // groupe : servi au fil du pressage, il repart à until ou quand le stock est épuisé
+        if (!closed && ready.length > 0) sellGroup(t, c, Math.min(c.qty, ready.length, GROUP_RATE));
+        if (c.qty <= 0 || t >= c.until || (ready.length === 0 && glassesPossible(stock, eq.press) < 1)) queue.splice(i--, 1);
+        continue;
+      }
       if (closed) {
         const span = closedAt(t);
         if (span.hold) { c.serveAt = Math.max(c.serveAt, span.until ?? span.to); c.held = true; } // il attend le retour de Camille
@@ -263,7 +298,7 @@ export function simulateDay(state, opts) {
     }
   }
   // Fin de journée : clients encore en attente partis, verres prêts perdus
-  for (const c of queue) leave(DAY_MINUTES, c, 'wait');
+  for (const c of queue) if (!c.group) leave(DAY_MINUTES, c, 'wait');
   for (; ready.length > 0; ready.pop()) {
     wastedGlasses++;
     timeline.push({ t: DAY_MINUTES, type: 'waste' });
