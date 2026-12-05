@@ -35,7 +35,7 @@ import { invitationFor, miniSession, BIG_GAMES, MINI_MINUTES, INVITES } from './
 import { showScrooble } from './games/scrooble-ui.js';
 import { showFamilles } from './games/familles-ui.js';
 import { showMorpion } from './games/morpion-ui.js';
-import { galleryDay } from './galerie.js';
+import { galleryDay, galleryFlight } from './galerie.js';
 import { createGalleryButton, askCode, showGallery, createSceneBar } from './ui/galerie.js';
 import { planDay } from './render/anims.js';
 
@@ -193,7 +193,7 @@ function startFlight(kind) {
 function startEventFlight(path) { lastFlight = clock.minute; flights++; eventFlight = true; scene.fly(path); }
 const droneBtn = ctrl.querySelector('.drone');
 function stepFlight() {
-  const grounded = noFly(game.day); // 13 et 14 juillet : aucun drone, ni vue drone ni vol automatique (src/sim/drone.js)
+  const grounded = !!game && noFly(game.day); // écran titre : pas encore de partie ; 13 et 14 juillet : aucun drone, ni vue drone ni vol automatique (src/sim/drone.js)
   droneBtn.hidden = !today || parcoursOn || grounded;
   if (grounded) { if (scene.flying) scene.land(); audio.drone(false); return; }
   droneBtn.classList.toggle('on', scene.flying);
@@ -234,7 +234,7 @@ const closeMin = () => (game ? closingMinute(game.seed, game.day) : TIMES.close)
 // hold(on) : horloge arrêtée pendant un panneau de module (journal du matin, src/ui/journal-view.js)
 uiRegistered({ root: ui, ctrl, scene, audio, anims, phone, game: () => game, today: () => today, minute: () => clock.minute,
   fly: (path) => { if (!today || flightBlocked() || phone.isOpen || scene.flying) return false; startEventFlight(path); return true; },
-  parcours: () => parcoursOn, flying: () => scene.flying, hold: (on) => { modHold = !!on; },
+  parcours: () => parcoursOn, gallery: () => galleryOn, flying: () => scene.flying, hold: (on) => { modHold = !!on; },
   busy: () => !today || flightBlocked() || panelOpen || modHold || zoomWait || anims.zooming || tour.active || userPause || asking || mini?.phase === 'play' || night
     || portrait.matches || phone.isOpen || phone.expressOpen || !!ui.querySelector('.ov:not(.journal)') }); // busy : pas d'image plein écran (une du journal, gros plans de closeups.js)
 
@@ -862,6 +862,10 @@ function playGallery(entry) {
   replan(); // plans rapprochés déjà passés
   refreshHud(true);
   sceneBar.show(entry);
+  const path = galleryFlight(entry, anims.items, game.day); // vol du drone de l'entrée (voiliers et Le Havre, vue à 100 m) : tout de suite
+  if (path) { // un vol encore en cours (retour en douceur de la scène précédente) finit d'abord
+    if (scene.flying) scene.fly(path).then(() => { if (run === galleryRun) startEventFlight(path); }); else startEventFlight(path);
+  }
   galleryDayRun(run);
 }
 async function galleryDayRun(run) {

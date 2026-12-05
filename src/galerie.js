@@ -2,11 +2,14 @@
 // (profil expert jusqu'au matin du jour, jamais sauvegardée), placée quelques minutes de jeu avant l'animation.
 // Entrée : {id, title, seed, day, module, kind | n, at (minute de début de l'item planifié), from (minute de départ de la scène),
 // shot (minute de la vignette, capturée par tools/galerie-shots.js), overlay ? (image plein écran ajoutée à la vignette :
-// 'photo', 'cockpit', 'closeup')}. Pur : vérifié sous Node (test/galerie.test.js).
+// 'photo', 'cockpit', 'closeup'), fly ? (vol du drone lancé dès le début de la scène : 'zenith', 'survol', 'est', ou 'item' : le
+// vol de l'item de l'entrée ; flyAt : seconde du vol de la vignette)}. Pur : vérifié sous Node (test/galerie.test.js).
 import { initialState } from './sim/game.js';
 import { openDay, closeDay, planState } from './flow.js';
 import { decideEvening } from './sim/strategies.js';
 import { dateOfDay } from './sim/calendar.js';
+import { flightPath } from './render/drone-view.js';
+import { flightRegistered } from './render/registry.js';
 
 export const GALLERY_CODE = '0109';
 export const CODE_LEN = 4;
@@ -49,12 +52,21 @@ export const GALLERY = [
   e('appontage', 'Rafale qui appontent', 34, 'navy', 'deck', 148, {shot:155}),
   e('tournage', 'Tournage d’un film', 38, 'events-town', 'tournage', 170, {shot:200}),
   e('helico', 'Hélicoptère de secours', 40, 'incidents', 'helico', 334, {shot:350}),
-  e('oncle', 'Visite de l’oncle Franz', 42, 'events-town', 'oncle', 326, {shot:360}),
+  e('oncle', 'Visite de l’oncle Franz', 42, 'events-town', 'oncle', 326, {shot:345}),
   e('concert', 'Concert près du casino', 45, 'events-town', 'concert', 60, {from:596, shot:615}),
   e('procession', 'Procession du 15 août', 46, 'events-town', 'procession', 102, {shot:124}),
   e('maree', 'Marée exceptionnelle', 50, 'tides', 'surge', 653, {shot:683}),
   e('celebre', 'Le client célèbre', 51, 'events-town', 'celebre', 389, {shot:410}),
   e('cirque', 'La camionnette du cirque', 52, 'events-town', 'cirque', 316, {shot:324}),
+  e('americains', 'Américains du 4 juillet', 4, 'events-beach', 'visit', 212, {shot:225}),
+  e('voiles', 'Voiliers de la baie, Le Havre', 4, 'sails', 'decor', 231, {n:'voiles-vol', from:231, shot:231, fly:'item', flyAt:5}),
+  e('caravane', 'Tour de France : la caravane', 5, 'tdf', 'caravan', 158, {shot:186}),
+  e('peloton', 'Tour de France : le peloton', 5, 'tdf', 'peloton', 261, {shot:275}),
+  e('essouffle', 'Camille essoufflé, 5 juillet', 5, 'tdf', 'brow', 318, {from:316, shot:319}),
+  e('zenith', 'Drone à 100 m sur le stand', 6, null, null, 150, {from:150, shot:150, fly:'zenith', flyAt:7}),
+  e('rues', 'Rues de Villers vues du drone', 6, null, null, 151, {from:151, shot:151, fly:'zenith', flyAt:11.5}),
+  e('foule14', 'Foule du feu d’artifice', 14, 'bastille', 'flambeaux', 765, {shot:805}),
+  e('patrouilles', 'Charles de Gaulle : Rafale', 34, 'navy', 'patrol', 301, {shot:319}),
   e('gros-plan', 'Gros plan au stand', 3, 'closeups', 'closeup', 534, {from:530, shot:535, overlay:'closeup'}),
 ].sort((a, b) => a.day - b.day); // tri stable : ordre de la journée gardé
 /** Date et heure de l'animation : « 14 juillet, 13 h 10 ». */
@@ -68,8 +80,16 @@ export const galleryEntry = (id) => GALLERY.find((g) => g.id === id) ?? null;
 
 /** L'item planifié qui porte l'animation d'une entrée (même module et même genre, ou même numéro), ou null. */
 export function itemOf(items, entry) {
-  return items.find((it) => (entry.module ? it.module === entry.module && it.kind === entry.kind : !it.module && it.n === entry.n)
-    && Math.round(it.t) === entry.at) ?? null;
+  if (!entry.module && entry.n === undefined) return null; // vol seul (fly), sans animation
+  return items.find((it) => (entry.module ? it.module === entry.module && it.kind === entry.kind && (entry.n === undefined || it.n === entry.n)
+    : !it.module && it.n === entry.n) && Math.round(it.t) === entry.at) ?? null;
+}
+/** Vol du drone d'une entrée (fly), lancé au début de la scène, ou null ; un vol d'item est marqué filmé (pas de second vol). */
+export function galleryFlight(entry, items, day) {
+  if (!entry.fly) return null;
+  if (entry.fly !== 'item') return flightPath(entry.fly, day);
+  const it = itemOf(items, entry);
+  return it ? flightRegistered([it], Math.max(entry.from, it.t), day) : null;
 }
 
 /** Partie à part : état au matin du jour (avant openDay), le joueur expert aux jours précédents ; prime : plan de la veille

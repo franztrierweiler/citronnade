@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { liteModel, faceArea, clipX, prismZ, vehiclePose, placePt, farFrom, LITE_DEPTH } from '../src/render/vehicle-kit.js';
 import { builder } from '../src/render/mesh-kit.js';
-import { OLDCARS, oldCarModel, oldCarPose, oldCarMeshes, oldCarDecals, oldCarWorld } from '../src/render/oldcars.js';
+import { OLDCARS, OLDCAR_STYLES, oldCarModel, oldCarPose, oldCarMeshes, oldCarDecals, oldCarWorld } from '../src/render/oldcars.js';
 import { circusModel, circusPose, circusMeshes, circusDecals } from '../src/render/circus-van.js';
 import { ICECART, iceCartModel, iceCartPose, iceCartMeshes, iceCartDecals } from '../src/render/icecart.js';
 import { MOTO, motoModel, motoPose, motoMeshes } from '../src/render/moto3d.js';
@@ -89,8 +89,14 @@ test('voitures anciennes : carrosserie modelée, vitres, phares, quatre roues, m
   }
   // le camion à tôle ondulée du défilé (truck.js) : maillages du moteur, roues comprises
   const van = oldCarMeshes('van', '#a9ada8', oldCarPose('van', 12, -1, 7.6), true);
-  assert.ok(van.length > 20 && faces(van) > 200);
+  assert.ok(van.length <= 5 && van.every((m) => m.faces.length > 0 && m.faces.length < 400) && faces(van) > 200, 'fondu en quelques maillages de moins de 400 faces');
   assert.ok(van.every((m) => m.faces.every((f) => f.c !== '#2e9d5a')), 'volet repeint');
+  assert.equal(oldCarMeshes('van', '#a9ada8', oldCarPose('van', 12, -1, 7.6), true), van, 'pose en cache');
+  // très lointain (défilé : la plupart des voitures au fond) : nettement moins de faces que la maquette allégée
+  for (const style of OLDCAR_STYLES) {
+    const p = oldCarPose(style, 50, -1, 7.6), n = (l) => faces(oldCarMeshes(style, '#c0392b', p, false, l));
+    assert.ok(n(2) < n(true) * 0.6, `${style} : ${n(2)} / ${n(true)}`);
+  }
 });
 
 test('camionnette du cirque, chariot du glacier : maillages, roues, inscriptions', () => {

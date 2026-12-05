@@ -13,6 +13,7 @@ import { PHRASES } from './phrases.js';
 import { colibriPose, colibriMeshes, colibriDecals } from './colibri.js';
 import { marketPose, marketMeshes, marketDecals, marketBox, MARKET } from './market-truck.js';
 import { dropShadow, vgrad, roundRect, heart, lemon, label as labelText, HAND } from './sign-art.js';
+import { drawBoat, flankText, deckCrew, rescueLight } from './boat3d.js';
 
 export const WEATHER_N = [74, 75, 77, 82, 83, 84, 85, 86, 88, 89, 90, 91, 93, 94, 183, 184, 185, 186, 187, 188, 189, 190, 195, 196, 199,
   207, 208, 212, 225, 227, 230, 233];
@@ -363,7 +364,13 @@ D[86] = (it, m, a) => { // voilier qui tire un bord près de la plage
 };
 D[88] = (it, m, a) => { // bateau des sauveteurs à toute allure
   const dir = it.side > 0 ? -1 : 1, x = dir < 0 ? 44 - 2.4 * m : -14 + 2.4 * m;
-  a.sprite(rescueBoat([x, 0, 88], dir, m));
+  if (!a.mesh) a.sprite(rescueBoat([x, 0, 88], dir, m));
+  else { // canot pneumatique des sauveteurs en 3D (boat3d.js) : boudins, console, gyrophare qui clignote, sillage
+    const t = performance.now() / 1000;
+    drawBoat(a, 'rescue', x, -2.55, 88, dir, {speed:1, swell:1, phase:0.7, extra:[rescueLight(Math.floor(t * 4) % 2)], decals:(p, sc) => [
+      ...flankText('rescue', p, sc.project, sc.camF, sc.camPos, [{x:4.6, text:'SAUVETAGE', size:24, w:2.4, f:0.62}]),
+      ...deckCrew('rescue', p, sc.project, sc.camF, [{x:3.3, y:0.3, look:{coat:'#e8741a', hat:'#f2f2f2'}}, {x:1.6, y:0.3, look:{coat:'#f2c230', hat:'#f2f2f2'}}])]});
+  }
   const s = person(a, it, 0, {}); place(a, s, 12, 7.2, false, 0, true); if (win(m, 6, 14)) say(a, s, G_RESCUE, 'cw88', 12, 7.2);
 };
 D[89] = (it, m, a) => { // un passant trébuche sur le skate de Camille (jour 1)

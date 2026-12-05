@@ -24,7 +24,7 @@
 // - nightEnd(day) -> minute | null : fin de la soirée affichée prolongée (14 juillet : 23 h) ; main.js garde la plus tardive.
 // - nightSpeed(day, minute) -> vitesse | null : horloge de la nuit ralentie (6 sinon) ; main.js garde la plus lente.
 // - ui(hooks) : une fois au démarrage (main.js) ; hooks = {root (#ui), ctrl (barre des boutons), scene, audio, anims, phone,
-//   game(), today(), minute(), fly(path) -> false si un vol n'est pas permis (panneau, pause, parcours rapide…)}.
+//   game(), today(), minute(), parcours(), gallery() (scène de la galerie en cours), fly(path) -> false si un vol n'est pas permis (panneau, pause, parcours rapide…)}.
 //   busy() -> true quand une image plein écran du dessus n'est pas permise (panneau, pause, plan rapproché, mini-jeu, explications,
 //   parcours rapide, téléphone, nuit) ; un module y dessine par hooks.scene.overlays.add(f, true) (gros plans : closeups.js).
 // Les items avec steps ou HARD (skate.js) écartent les tours en skate ; ctx.reserve décale les visiteurs suivants (fleurs) :

@@ -23,7 +23,9 @@ import { rainGear } from './people.js';
 import { isGreyDay } from '../sim/grey.js';
 import { frameFlight, flagMesh } from './drone-view.js';
 import * as B from './events-beach-art.js';
+import { drawVehicle3d, drawCoach3d, drawPeloton, drawEscort3d } from './events-beach-3d.js';
 import { groupsFor, cupsAt, stepsFor, startFor } from './group-sale.js';
+import { drawBoat, flankText, cabinPilot, deckCrew, committeeFlags, BOATS } from './boat3d.js';
 
 // visiteur qui commande (src/sim/groups.js) : la réponse de Camille (réplique 1) tombe à la minute de la vente ;
 // sans visite de groupe ce jour-là (stand fermé, jour gris), il ne vient pas
@@ -350,7 +352,7 @@ function drawTraffic(it, m, api) {
     const u = m - v.at; if (u < 0) continue;
     const x = v.dir > 0 ? -90 + 3.5 * u : 90 - 3.5 * u; if (Math.abs(x) > 92) continue;
     const pos = [x, 0, ROAD[v.dir]];
-    if (inView(api, pos)) api.sprite(B.vehicle(pos, v.kind, v.color, v.dir, v.bikes, u * 3), true);
+    if (inView(api, pos)) drawVehicle3d(api, pos, v.kind, v.color, v.dir, v.bikes, v.at); // voitures à vélos, camping-cars en 3D
   }
   if (m >= 10 && m < 10 + BUB) camSay(api, it.says[0].text);
 }
@@ -454,7 +456,7 @@ function drawColonyEve(it, m, api) {
   }
   { const x = 46 - COLO_V * m + 1.8 + it.kids / 2 + 1; if (x > JOG_TO && x < 47) person(api, 'colo-m1', {shirt:COLO_CAP, pants:'#2b3046', long:true}, [x, 0, 7.3], {walk:step(m, 3)}); }
   // le car est garé dans la rue derrière la promenade (vu du drone)
-  if (api.flying()) api.sprite(B.vehicle([BUS_X, 0, -10.2], 'car', '#2a6fb5', -1, false), true);
+  if (api.flying()) drawCoach3d(api, [BUS_X, 0, -10.2], '#2a6fb5', -1); // autocar en 3D
   const lx = 46 - COLO_V * m; // la tête du groupe passe devant le stand
   if (lx < 30 && lx > 22) say(api, mon, it.says[0].text, 'colo-m0');
   else if (lx <= 22 && lx > 14) say(api, kid, it.says[1].text, 'colo-k3');
@@ -495,7 +497,14 @@ function alongLoop(d) {
 }
 function drawRegatta(it, m, api) {
   for (const [x, z] of MARKS) { const p = [x, -2.55, z]; if (inView(api, p)) api.sprite(B.buoy(p)); }
-  const cb = [MARKS[0][0] + 16, -2.55, MARKS[0][1] - 4]; // bateau du comité, sur la ligne de départ if (inView(api, cb)) api.sprite(B.committeeBoat(cb, m < it.startAt + 4));
+  const cb = [MARKS[0][0] + 16, -2.55, MARKS[0][1] - 4]; // bateau du comité, au mouillage sur la ligne de départ (boat3d.js)
+  if (inView(api, cb)) {
+    if (!api.mesh) api.sprite(B.committeeBoat(cb, m < it.startAt + 4));
+    else drawBoat(api, 'committee', cb[0], cb[1], cb[2], -1, {swell:0.45, phase:0.4, extra:[committeeFlags(m < it.startAt + 4, performance.now() / 1000)],
+      decals:(p, sc) => [...flankText('committee', p, sc.project, sc.camF, sc.camPos, [{x:6.3, text:'COMITÉ DE COURSE', size:22, w:3.4, color:'#1f3a6e', f:0.4}]),
+        cabinPilot('committee', p, sc.project, sc.camF, sc.camPos, {xa:4.6, xb:5.5, yw0:BOATS.committee.free + 0.77, yw1:BOATS.committee.free + 1.27, z0:0.6, z1:BOATS.committee.WID - 0.6}, {coat:'#1f3a6e', hat:'#f2f2f2'}),
+        ...deckCrew('committee', p, sc.project, sc.camF, [{x:1.8, y:BOATS.committee.free + 0.02, look:{coat:'#d8312f', hat:'#f2f2f2'}}])]});
+  }
   it.boats.forEach((b, i) => {
     let q;
     if (m < it.startAt) q = {x:MARKS[0][0] - 6 + i * 3 + Math.sin(m * 0.2 + i) * 2, z:MARKS[0][1] - 4 + (i % 2) * 2, dir:i % 2 ? 1 : -1};
@@ -572,10 +581,11 @@ function drawCycling(it, m, api) {
   if (!pass) return;
   if (api.once(it, `klaxon${pass.k}`)) api.sound('plage_klaxon');
   if (api.flying()) {
-    const X = pass.x, roll = m * 9;
-    for (const [d, z] of [[0, -7.6], [6, -8.8]]) { const p = [X - d, 0, z]; if (Math.abs(p[0]) < 140) api.sprite(api.art.moto(p, '#e8e4da', {jacket:'#1f3a6e', helmet:'#ffffff'}, roll, false), true); }
-    it.riders.forEach((rd, i) => { const p = [X - rd.d, 0, rd.z]; if (Math.abs(p[0]) < 140) api.sprite(B.cyclist(p, rd.jersey, '#ffffff', 1, m * 4 + i), true); });
-    for (const [d, kind] of [[92, 'suiveuse'], [100, 'auto']]) { const p = [X - d, 0, -8.4]; if (Math.abs(p[0]) < 140) api.sprite(B.vehicle(p, kind, '#ffffff', 1, kind === 'suiveuse', roll), true); }
+    const X = pass.x;
+    // en 3D (events-beach-3d.js) : motos d'escorte, coureurs sur leurs vélos, voiture d'assistance, voiture de fin de course
+    for (const [d, z] of [[0, -7.6], [6, -8.8]]) { const x = X - d; if (Math.abs(x) < 140) drawEscort3d(api, x, z, 1, {jacket:'#1f3a6e', helmet:'#ffffff'}); }
+    drawPeloton(api, it.riders.map((rd, i) => ({x:X - rd.d, z:rd.z, dir:1, jersey:rd.jersey, helmet:'#ffffff', ph:m * 6 + i})).filter((r) => Math.abs(r.x) < 140));
+    for (const [d, kind] of [[92, 'suiveuse'], [100, 'fin']]) { const x = X - d; if (Math.abs(x) < 140) drawVehicle3d(api, [x, 0, -8.4], kind, '#ffffff', 1, kind === 'suiveuse', d); }
   }
   if (pass.x > -40 && pass.x < 0) say(api, crowd[1], TX.cycliste.cheer[0], 'crowd');
   else if (pass.x >= 0 && pass.x < 60) say(api, crowd[4], TX.cycliste.cheer[1], 'crowd2');

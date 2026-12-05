@@ -12,6 +12,24 @@ import { dateOfDay, isWeekend } from '../sim/calendar.js';
 import { registerAnimations } from './registry.js';
 import { PHRASES } from './phrases.js';
 import * as L from './catalog-life-art.js';
+import { scooterPose, scooterMeshes, pramPose, pramMeshes, babyDecal } from './small3d.js';
+import { farFrom } from './vehicle-kit.js';
+
+// trottinette et poussette en 3D (small3d.js) ; sprites de catalog-life-art.js sans le moteur 3D
+const lite3d = (api, p) => farFrom(api.scene.camPos, p) || !!api.lite?.();
+function scooter3d(api, x, z, dir = 1) {
+  const sc = api.scene;
+  if (!api.mesh || !sc?.project) { api.sprite(L.scooter([x, 0, z], dir)); return; }
+  const p = scooterPose(x, dir, z); for (const m of scooterMeshes(p, sc.sunny, lite3d(api, p))) api.mesh(m);
+}
+/** Poussette centrée en (x, z), poignée vers −x (dir 1) ou +x (dir −1) ; arms : le bébé tend les bras. */
+function pram3d(api, x, z, dir, arms) {
+  const sc = api.scene;
+  if (!api.mesh || !sc?.project) { api.sprite(L.pram([x, 0, z], arms)); return; }
+  const p = pramPose(x, dir, z), lite = lite3d(api, p);
+  for (const m of pramMeshes(p, sc.sunny, lite)) api.mesh(m);
+  if (!lite) api.sprite(babyDecal(p, sc.project, sc.camF, arms), true);
+}
 import { groupsFor, servedAt, saleStep, stepsFor, startFor } from './group-sale.js';
 
 export const LIFE_NUMBERS = [22, 23, 24, 25, 26, 27, 29, 30, 31, 32, 33, 34, 35, 37, 38, 40, 43, 44, 45, 46, 47, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60];
@@ -151,16 +169,16 @@ export function drawLife(it, m, api) {
     case 25: { // deux enfants en trottinette
       const a = actor('a', KID), b = actor('b', KID), xa = -12 + m * 1.5, xb = -12 + m * 1.35;
       const ha = put(a, xa, 4.8, false), hb = put(b, xb, 5.5, false);
-      api.sprite(L.scooter([xa, 0, 4.8])); api.sprite(L.scooter([xb, 0, 5.5]));
+      scooter3d(api, xa, 4.8); scooter3d(api, xb, 5.5);
       if (xa > -7 && xa < -1) say(ha, it.tx.cat25a); if (xb > -9 && xb < -3) say(hb, it.tx.cat25b, S + 'b');
       break;
     }
     case 26: { // glissade, chute, l'enfant se relève
       const k = actor('kid', KID), fall = 9;
       let x, s = k;
-      if (m < fall) { x = -12 + m * 1.45; api.sprite(L.scooter([x, 0, 5.1])); }
+      if (m < fall) { x = -12 + m * 1.45; scooter3d(api, x, 5.1); }
       else { x = -12 + fall * 1.45 + (m < 20 ? seg(m, fall, fall + 2) * 0.8 : 0); if (m < 14) s = L.lying(k); }
-      if (m >= 20) x = walkTo(x, 14, m, 20, 32), api.sprite(L.scooter([x - 0.4, 0, 5.1]));
+      if (m >= 20) x = walkTo(x, 14, m, 20, 32), scooter3d(api, x - 0.4, 5.1);
       const head = put(s, x, 5.1, m >= 20);
       if (at(fall, fall + BUB)) say(head, it.tx.cat26a); else if (at(14, 14 + BUB)) say(head, it.tx.cat26b);
       break;
@@ -176,7 +194,7 @@ export function drawLife(it, m, api) {
     case 29: { // poussette : le bébé tend les bras vers les citrons
       const mom = actor('mom', {...ADULT, dress:true, long:true}), stop = [14, 26];
       const x = m < stop[0] ? walkTo(-12, -1.8, m, 0, stop[0]) : m < stop[1] ? -1.8 : walkTo(-1.8, 14, m, stop[1], 46), still = at(stop[0], stop[1]);
-      const h = put(mom, x, 5, !still); api.sprite(L.pram([x + 0.9, 0, 5.05], still));
+      const h = put(mom, x, 5, !still); pram3d(api, x + 0.9, 5.05, 1, still);
       if (at(stop[0] + 2, stop[0] + 2 + BUB)) say([x + 0.9, 1.1, 5.05], it.tx.cat29a, S + 'b'); else if (at(stop[0] + 2 + BUB, stop[0] + 2 + 2 * BUB)) say(h, it.tx.cat29b);
       break;
     }
@@ -337,14 +355,13 @@ function visitScene(it, m, api, h) {
     const k = h.actor('k', S === 34 ? {...h.KID, ...twin, shirt:'#2a9d8f'} : h.KID), kx = p[0] + 0.8, kz = p[1] + 0.25;
     kh = h.put(k, kx, kz, walking); if (S === 34 || S === 24) k.o.cup = done;
   }
-  if (S === 23) api.sprite(pramOf(p, !walking));
+  if (S === 23) pram3d(api, p[0] - 0.9, p[1] + 0.05, -1, !walking);
   if (S === 32) api.sprite(A.puddle([P.SPOT[0] + 0.1, 0, P.SPOT[1] - 0.15], 6));
   if (S === 35 && stepIdx >= 0) { const n = stepIdx > 0 ? 5 : Math.floor(((m - VISIT - hold) % BUB) / BUB * 5) + 1; for (let i = 0; i < n; i++) api.sprite(A.coin([0.1 + i * 0.16, P.TABLE_Y, 3.3])); }
   if (S === 30 && stepIdx >= 0) api.sprite(L.card([P.SPOT[0] + 0.3, 0.55, P.SPOT[1] - 0.1]));
   const st = it.steps[stepIdx];
   if (st) { if (st.who === 'c') h.camSay(st.text); else if (st.who === 'k' && kh) h.say(kh, st.text, S + 'k'); else h.say(vh, st.text); }
 }
-const pramOf = (p, arms) => L.pram([p[0] - 0.9, 0, p[1] + 0.05], arms);
 
 // n° 50 : beach-volley sur le sable ; le ballon atterrit sur la digue, un joueur vient le chercher
 function beachVolley(it, m, api, h) {

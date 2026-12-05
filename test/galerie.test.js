@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync, existsSync, statSync } from 'node:fs';
-import { GALLERY, GALLERY_CODE, codeOk, typeDigit, thumbOf, itemOf, galleryDay, galleryEntry, whenOf } from '../src/galerie.js';
+import { GALLERY, GALLERY_CODE, codeOk, typeDigit, thumbOf, itemOf, galleryDay, galleryEntry, whenOf, galleryFlight } from '../src/galerie.js';
 import { openDay, planState } from '../src/flow.js';
 import { createRng } from '../src/sim/rng.js';
 
@@ -34,7 +34,7 @@ test('liste : identifiants uniques, titres courts, scène qui part avant la vign
   }
   for (const k of ['repetition', 'interview', 'reportage', 'rafale14', 'a400m', 'patrouille', 'coeur', 'photo', 'fanfare', 'flambeaux', 'feu',
     'nh90', 'porte-avions', 'drone', 'motards', 'celebre', 'cirque', 'procession', 'concert', 'rallye', 'tournage', 'maree', 'gros-plan',
-    'arrivee', 'ranvel', 'colibri']) assert.ok(galleryEntry(k), k);
+    'arrivee', 'ranvel', 'colibri', 'americains', 'voiles', 'caravane', 'peloton', 'essouffle', 'zenith', 'rues', 'foule14', 'patrouilles', 'oncle']) assert.ok(galleryEntry(k), k);
   assert.equal(whenOf(galleryEntry('feu')), '14 juillet, 22 h 30');
   assert.equal(whenOf(galleryEntry('arrivee')), '1er juillet, 9 h 00');
 });
@@ -72,6 +72,13 @@ test('chaque animation est planifiée au jour et à la minute de son entrée (co
     assert.equal(d, g.day);
     const items = planDay(d, planState(o.day, o.state), o.state.history[o.state.history.length - 1] ?? null, o.day.result.timeline, fresh(d)).items;
     const it = itemOf(items, g);
+    if (g.fly) { // vol du drone lancé dès le début de la scène (13 et 14 juillet : aucun drone)
+      assert.ok(g.day !== 13 && g.day !== 14 && g.from === g.at && g.flyAt > 0, g.id);
+      const path = galleryFlight(g, items, d);
+      assert.ok(path && path.duration > g.flyAt, `${g.id} : vol de ${path?.duration} s`);
+      if (g.fly === 'item') assert.equal(galleryFlight(g, items, d), null, `${g.id} : vol de l'item marqué filmé`);
+      if (!g.module && g.n === undefined) { assert.equal(it, null); continue; }
+    }
     assert.ok(it, `${g.id} : pas d'item ${g.module ?? g.n}/${g.kind ?? ''} à la minute ${g.at} le jour ${d}`);
     assert.ok(g.from <= it.t + it.dur && g.shot >= it.t && g.shot < it.t + it.dur, `${g.id} : vignette dans l'animation (${it.t}, ${it.dur})`);
   }
