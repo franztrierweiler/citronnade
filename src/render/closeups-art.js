@@ -3,6 +3,8 @@
 // Chaque sujet dessine dans une vignette de PW × PH ; drawCloseup place la vignette dans le repère RW × RH (entrée et sortie).
 // look : {skin, hair, shirt, pants, kid, old, long, glasses, hat} (client de la scène : lookOfClient de closeups.js).
 // env : {rain, eve (soir orangé), hot}.
+// data.gear : matériel du stand ce jour-là ({press, caisse, tpe, phone, luxe}, voir closeups.js) : le geste prend le bon outil
+// (presse achetée, caisse enregistreuse ou boîte à monnaie, terminal ou chevalet à code QR) ; verres à pied si luxe.
 
 export const PW = 600, PH = 380;
 const INK = '#1b1b1f', LW = 4;
@@ -104,9 +106,12 @@ function coin(g, x, y, r = 16, rot = 0) {
   g.restore();
 }
 // gobelet de citronnade : fill de 0 à 1 ; lemon : rondelle sur le bord ; ice : glaçons ; straw : paille enfoncée (0 à 1) ou -1 sans
-function glass(g, x, y, s, {fill = 0.8, lemon = true, ice = 2, straw = -1, tilt = 0, bend = true} = {}) {
+// stem : verre de luxe à pied (pied et jambe sous le verre ; par défaut, selon le matériel du gros plan en cours)
+let GEAR = {};
+function glass(g, x, y, s, {fill = 0.8, lemon = true, ice = 2, straw = -1, tilt = 0, bend = true, stem = !!GEAR.luxe} = {}) {
   g.save(); g.translate(x, y); g.rotate(tilt); g.scale(s, s);
   const top = -120, w0 = 46, w1 = 36;
+  if (stem) { box(g, -6, -2, 12, 34, 4, GLASS, 3); ell(g, 0, 34, 40, 8, GLASS, 3); line(g, [[-20, 32], [8, 30]], 3, 'rgba(255,255,255,0.8)'); }
   if (straw >= 0) { const sy = mix(-190, -150, straw); box(g, 6, sy, 12, 150, 3, '#ffffff', 3); for (let i = 0; i < 6; i++) flat(g, '#e23b2e', () => g.rect(7, sy + 6 + i * 22, 10, 9)); if (bend) { line(g, [[18, sy + 2], [34, sy - 16]], 12 + 6); line(g, [[18, sy + 2], [34, sy - 16]], 9, '#ffffff'); } }
   if (fill > 0) {
     const ly = mix(0, top + 10, fill), wl = mix(w1, w0, (ly - 0) / top);
@@ -129,6 +134,47 @@ function pitcher(g, x, y, s, rot, level = 0.7) {
   ink(g, null, () => { g.moveTo(-50, -130); g.bezierCurveTo(-100, -130, -100, -30, -50, -30); }, 10);
   ink(g, null, () => { g.moveTo(-50, 0); g.lineTo(50, 0); g.lineTo(56, -150); g.lineTo(78, -170); g.lineTo(-52, -165); g.closePath(); });
   g.restore();
+}
+// ---------- matériel du stand ----------
+// caisse enregistreuse posée sur la table (pied en y) : clavier, afficheur client (prix), tiroir ouvert de open (0 à 1)
+function register(g, x, y, open = 0, price = '') {
+  if (open > 0) { // tiroir sorti vers le bas : casiers à pièces
+    const dy = open * 30;
+    box(g, x + 10, y - 30 + dy, 200, 50, 4, '#41474f');
+    for (let i = 0; i < 4; i++) box(g, x + 20 + i * 46, y - 22 + dy, 40, 30, 3, '#22262b', 2.5);
+    for (let i = 0; i < 4; i++) { ell(g, x + 40 + i * 46, y - 4 + dy, 11, 5, GOLD, 2); ell(g, x + 34 + i * 46, y - 8 + dy, 9, 4, '#f3d25a', 2); }
+  }
+  box(g, x, y - 70, 220, 70, 8, '#c9ccd1');
+  poly(g, [[x + 70, y - 70], [x + 214, y - 70], [x + 200, y - 118], [x + 84, y - 118]], '#4b525b');
+  const KEYS = ['#ececec', '#ececec', '#f2c230', '#ececec', '#ececec', '#e23b2e', '#ececec', '#ececec', '#2e9d5a'];
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) box(g, x + 96 + c * 34 + r * 3, y - 112 + r * 14, 26, 10, 3, KEYS[r * 3 + c], 2);
+  box(g, x + 8, y - 112, 56, 42, 6, '#3a4048'); poly(g, [[x + 18, y - 112], [x + 52, y - 112], [x + 56, y - 150], [x + 22, y - 146]], '#fbfbf6', 2.5); // ticket
+  box(g, x + 136, y - 160, 14, 44, 2, '#2b2f33');
+  box(g, x + 92, y - 196, 104, 42, 6, '#2b2f33'); box(g, x + 100, y - 189, 88, 28, 3, '#6fdc7c', 2.5);
+  if (price) { g.fillStyle = '#1d5a2a'; g.font = `bold 20px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(price, x + 144, y - 174); }
+  box(g, x + 90, y - 40, 40, 10, 3, '#c8ccd2', 2); // poignée du tiroir
+}
+// boîte à monnaie en fer (pas de caisse enregistreuse) : couvercle relevé de open (0 à 1)
+function cashTin(g, x, y, open = 1) {
+  box(g, x, y - 60, 170, 60, 8, '#2e7d4a'); box(g, x + 10, y - 54, 150, 22, 4, '#1f5a35', 3);
+  for (let i = 0; i < 5; i++) ell(g, x + 26 + i * 30, y - 44, 11, 5, GOLD, 2);
+  const h = mix(14, 70, open); poly(g, [[x, y - 60], [x + 170, y - 60], [x + 160, y - 60 - h], [x + 10, y - 60 - h]], '#3a9a5e');
+}
+// terminal de paiement (comme sur le stand) : corps sombre, écran bleu (vert : payé), touches et rangée rouge, jaune, verte
+function terminal(g, x, y, ok) {
+  box(g, x, y, 130, 200, 18, '#30343c'); box(g, x + 16, y + 16, 98, 64, 8, ok ? '#7ee08a' : '#a8d8e8', 3);
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) box(g, x + 20 + c * 32, y + 94 + r * 26, 24, 18, 4, '#5a606c', 2.5);
+  ['#e23b2e', '#f2c230', '#2e9d5a'].forEach((col, c) => box(g, x + 20 + c * 32, y + 172, 24, 14, 4, col, 2.5));
+  if (ok) line(g, [[x + 45, y + 48], [x + 60, y + 62], [x + 88, y + 32]], 7, '#1d7a33');
+}
+// chevalet du paiement par téléphone : panneau bleu, code QR, pictogramme
+const QR = ['1110101', '1010011', '1110110', '0001010', '1101011', '0110100', '1011101'];
+function qrStand(g, x, y) {
+  poly(g, [[x + 10, y], [x + 150, y], [x + 160, y + 230], [x, y + 230]], '#1f5ab0');
+  box(g, x + 22, y + 52, 116, 116, 6, '#ffffff', 3);
+  for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) if (QR[r][c] === '1') flat(g, INK, () => g.rect(x + 30 + c * 14.3, y + 60 + r * 14.3, 14.3, 14.3));
+  box(g, x + 66, y + 12, 28, 34, 5, '#7fc4f0', 3);
+  g.fillStyle = '#ffffff'; g.font = `bold 20px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Scannez', x + 80, y + 196);
 }
 function shoulders(g, cx, y, w, shirt) { ink(g, shirt, () => { g.moveTo(cx - w, PH + 10); g.quadraticCurveTo(cx - w, y, cx, y - 6); g.quadraticCurveTo(cx + w, y, cx + w, PH + 10); g.closePath(); }); }
 // tête vue de face : eyes 'open'|'closed'|'wide'|'star'|'happy'|'squint' ; mouth 'smile'|'grin'|'o'|'frown'|'flat'|'open'|'wavy'|'sip'
@@ -220,6 +266,7 @@ export const SUBJECTS = {
   coin(g, k, look, env) {
     bgStand(g, env); speedLines(g, 300, 210);
     table(g, 300);
+    if (GEAR.caisse) register(g, 360, 330, 0, priceLabel(GEAR.price)); else cashTin(g, 400, 330, 0.3);
     const t = seg(k, 0.1, 0.55), fall = seg(k, 0.55, 0.75);
     sleeve(g, -40, 330, 150, 250, 36, CAM.shirt, CAM.skin); hand(g, 190, 250, 1.6, CAM.skin, {open:true});
     const hx = mix(680, 330, t), hy = mix(150, 160, t);
@@ -232,6 +279,8 @@ export const SUBJECTS = {
   // Camille rend la monnaie : trois pièces tombent une à une dans la paume du client
   change(g, k, look, env) {
     bgStand(g, env); table(g, 310);
+    const op = seg(k, 0.0, 0.12);
+    if (GEAR.caisse) { register(g, -30, 300, op); onoma(g, 'Ding !', 110, 230, 30, op - seg(k, 0.3, 0.4), -0.15, '#ffffff'); } else cashTin(g, 10, 330, op);
     sleeve(g, PW + 40, 340, 400, 270, 40, look.shirt, look.skin); hand(g, 360, 265, 1.7, look.skin, {open:true, flip:-1});
     const hx = mix(-60, 190, seg(k, 0.05, 0.25)), hy = 120;
     sleeve(g, hx - 260, hy + 40, hx - 40, hy + 6, 36, CAM.shirt, CAM.skin);
@@ -248,9 +297,7 @@ export const SUBJECTS = {
   // la carte bancaire approche du terminal : bip et coche verte
   card(g, k, look, env) {
     bgStand(g, env); table(g, 290);
-    box(g, 120, 150, 130, 200, 18, '#30343c'); box(g, 136, 166, 98, 64, 8, seg(k, 0.55, 0.6) ? '#7ee08a' : '#a8d8e8', 3);
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) box(g, 140 + c * 32, 244 + r * 30, 24, 20, 4, '#5a606c', 2.5);
-    if (seg(k, 0.55, 0.6)) line(g, [[165, 198], [180, 212], [208, 182]], 7, '#1d7a33');
+    terminal(g, 120, 150, seg(k, 0.55, 0.6) > 0);
     const t = seg(k, 0.1, 0.55), x = mix(620, 300, t), y = mix(120, 190, t);
     g.save(); g.translate(x, y); g.rotate(-0.25); box(g, -70, -44, 140, 88, 10, '#2a6fb5'); flat(g, '#1f4f8a', () => g.rect(-70, -26, 140, 16)); box(g, -52, 0, 30, 22, 4, '#e8c547', 2.5); g.restore();
     sleeve(g, x + 300, y + 80, x + 70, y + 20, 40, look.shirt, look.skin); hand(g, x + 48, y + 10, 1.5, look.skin, {flip:-1});
@@ -259,10 +306,12 @@ export const SUBJECTS = {
   // paiement par téléphone : le téléphone s'approche du terminal, ondes et bip
   phonepay(g, k, look, env) {
     bgStand(g, env); table(g, 290);
-    box(g, 110, 160, 130, 190, 18, '#30343c'); box(g, 126, 176, 98, 64, 8, seg(k, 0.58, 0.62) ? '#7ee08a' : '#a8d8e8', 3);
-    if (seg(k, 0.58, 0.62)) line(g, [[155, 208], [170, 222], [198, 192]], 7, '#1d7a33');
+    const ok = seg(k, 0.58, 0.62) > 0, qr = !GEAR.tpe; // sans terminal : le chevalet à code QR du paiement par téléphone
+    if (qr) qrStand(g, 100, 120); else terminal(g, 110, 160, ok);
     const t = seg(k, 0.1, 0.5), x = mix(640, 330, t), y = mix(110, 170, t);
-    g.save(); g.translate(x, y); g.rotate(0.15); box(g, -38, -72, 76, 144, 12, '#202228'); box(g, -30, -60, 60, 112, 6, '#7fc4f0', 2.5); g.restore();
+    g.save(); g.translate(x, y); g.rotate(0.15); box(g, -38, -72, 76, 144, 12, '#202228'); box(g, -30, -60, 60, 112, 6, qr && ok ? '#7ee08a' : '#7fc4f0', 2.5);
+    if (qr && ok) line(g, [[-14, -6], [-2, 6], [18, -16]], 6, '#1d7a33');
+    g.restore();
     sleeve(g, x + 300, y + 90, x + 50, y + 30, 40, look.shirt, look.skin); hand(g, x + 30, y + 30, 1.4, look.skin, {flip:-1});
     if (t >= 1) for (let i = 0; i < 3; i++) { const a = seg(k, 0.5 + i * 0.05, 0.62 + i * 0.05); if (a > 0) curve(g, 270 - i * 14, 120 - i * 10, 250 - i * 18, 170, 270 - i * 14, 220 + i * 10, 4, '#ffffff'); }
     onoma(g, 'BIP !', 360, 60, 52, seg(k, 0.6, 0.72));
@@ -485,8 +534,8 @@ export const SUBJECTS = {
   // Camille compte sa caisse : il empile les pièces une à une
   count(g, k, look, env) {
     bgStand(g, env); table(g, 260);
-    box(g, 40, 240, 180, 90, 8, '#2e7d4a'); box(g, 50, 250, 160, 60, 4, '#1f5a35', 3);
-    for (let i = 0; i < 8; i++) coin(g, 70 + (i % 4) * 36, 270 + Math.floor(i / 4) * 22, 13);
+    if (GEAR.caisse) register(g, 10, 250, 1);
+    else { box(g, 40, 240, 180, 90, 8, '#2e7d4a'); box(g, 50, 250, 160, 60, 4, '#1f5a35', 3); for (let i = 0; i < 8; i++) coin(g, 70 + (i % 4) * 36, 270 + Math.floor(i / 4) * 22, 13); }
     const n = Math.floor(seg(k, 0.1, 0.85) * 6);
     for (let p = 0; p < 3; p++) for (let i = 0; i < 4 + p; i++) { const h = p === 2 ? Math.min(n, 6) : 4 + p; if (i >= h) break; g.save(); g.translate(320 + p * 80, 330 - i * 12); g.scale(1, 0.4); ell(g, 0, 0, 28, 28, GOLD); g.restore(); }
     const f = (seg(k, 0.1, 0.85) * 6) % 1, cx = mix(130, 480, ease(f)), cy = mix(270, 330 - n * 12 - 30, ease(f)) - Math.sin(f * Math.PI) * 60;
@@ -495,20 +544,10 @@ export const SUBJECTS = {
     sleeve(g, 600, 40, cx + 30, cy - 50, 34, CAM.shirt, CAM.skin);
     bubble(g, `… ${12 + n} !`, 150, 90, [210, 160], seg(k, 0.15, 0.25), 32);
   },
-  // le citron pressé : la main appuie, le jus gicle et coule dans le verre doseur
+  // le citron pressé avec la presse du stand (data.gear.press) : à la main, à manivelle, à colonne ou électrique
   press(g, k, look, env) {
     bgStand(g, env); table(g, 300);
-    glass(g, 300, 330, 1.05, {fill:0.2 + seg(k, 0.3, 0.9) * 0.4, ice:0, lemon:false});
-    ell(g, 300, 170, 120, 18, '#e8eef2'); poly(g, [[260, 170], [300, 100], [340, 170]], '#e8eef2'); // presse-agrumes
-    const sq = Math.abs(Math.sin(seg(k, 0.15, 0.85) * Math.PI * 3));
-    g.save(); g.translate(300, 110 - sq * 18); g.scale(1 + sq * 0.12, 1 - sq * 0.22);
-    ink(g, '#f7d93a', () => { g.moveTo(-80, 0); g.bezierCurveTo(-80, -80, 80, -80, 80, 0); g.closePath(); }); // demi-citron, face coupée en bas
-    ell(g, -30, -36, 16, 9, '#fff4a8', 0); ell(g, 0, 0, 80, 10, '#fff4a8', 3);
-    g.restore();
-    hand(g, 300, 30 - sq * 18, 1.6, CAM.skin, {rot:Math.PI / 2});
-    if (sq > 0.5) for (let i = 0; i < 5; i++) drop(g, 300 + (i - 2) * 50 * sq, 130 - (i % 2) * 30 * sq, 1, LEMONADE);
-    line(g, [[300, 185], [300, 210]], 10, LEMONADE);
-    onoma(g, 'Squiiich !', 470, 230, 40, seg(k, 0.25, 0.4), 0.15);
+    (PRESS_ART[GEAR.press] || PRESS_ART.main)(g, k);
   },
   // le pourboire : une pièce tombe dans le bocal, ding, Camille sourit
   tip(g, k, look, env) {
@@ -524,6 +563,87 @@ export const SUBJECTS = {
   },
 };
 export const SUBJECT_KEYS = Object.keys(SUBJECTS);
+
+// ---------- les quatre presses ----------
+function halfLemon(g, x, y, sq = 0, s = 1) {
+  g.save(); g.translate(x, y); g.scale(s * (1 + sq * 0.12), s * (1 - sq * 0.22));
+  ink(g, '#f7d93a', () => { g.moveTo(-80, 0); g.bezierCurveTo(-80, -80, 80, -80, 80, 0); g.closePath(); }); // face coupée en bas
+  ell(g, -30, -36, 16, 9, '#fff4a8', 0); ell(g, 0, 0, 80, 10, '#fff4a8', 3);
+  g.restore();
+}
+function stream(g, pts, on = 1) { if (on > 0) { line(g, pts, 14); line(g, pts, 8, LEMONADE); } }
+/** Outil dessiné pour chaque presse du jeu (PRESSES de src/sim/catalog.js). */
+export const PRESS_TOOL = {main:'presse-agrumes en verre', manivelle:'presse à manivelle', colonne:'presse à colonne', electrique:'presse électrique'};
+/** Presse que dessine le gros plan d'un pressage pour un matériel donné. */
+export const pressToolOf = (gear) => (Object.hasOwn(PRESS_TOOL, gear?.press) ? gear.press : 'main');
+const PRESS_ART = {
+  // presse-agrumes en verre : la main écrase le demi-citron sur le cône
+  main(g, k) {
+    glass(g, 300, 330, 1.05, {fill:0.2 + seg(k, 0.3, 0.9) * 0.4, ice:0, lemon:false, stem:false});
+    ell(g, 300, 170, 120, 18, '#e8eef2'); poly(g, [[260, 170], [300, 100], [340, 170]], '#e8eef2');
+    const sq = Math.abs(Math.sin(seg(k, 0.15, 0.85) * Math.PI * 3));
+    halfLemon(g, 300, 110 - sq * 18, sq);
+    hand(g, 300, 30 - sq * 18, 1.6, CAM.skin, {rot:Math.PI / 2});
+    if (sq > 0.5) for (let i = 0; i < 5; i++) drop(g, 300 + (i - 2) * 50 * sq, 130 - (i % 2) * 30 * sq, 1, LEMONADE);
+    line(g, [[300, 185], [300, 210]], 10, LEMONADE);
+    onoma(g, 'Squiiich !', 470, 230, 40, seg(k, 0.25, 0.4), 0.15);
+  },
+  // presse à manivelle : Camille tourne la manivelle rouge, le jus sort du bec
+  manivelle(g, k) {
+    glass(g, 430, 330, 1.0, {fill:0.2 + seg(k, 0.2, 0.9) * 0.45, ice:0, lemon:false, stem:false});
+    box(g, 90, 280, 260, 24, 6, '#4a5058');
+    box(g, 130, 110, 180, 172, 24, '#2e9d5a'); box(g, 124, 196, 192, 16, 4, '#1f6e3f', 3);
+    ell(g, 220, 112, 92, 18, '#c8ccd2');
+    poly(g, [[300, 214], [392, 222], [392, 242], [300, 246]], '#c8ccd2');
+    stream(g, [[392, 236], [404, 260], [430, 300]], seg(k, 0.15, 0.25));
+    const a = seg(k, 0.05, 0.95) * Math.PI * 6, ex = 220 + Math.cos(a) * 90, ey = 74 + Math.sin(a) * 18;
+    line(g, [[220, 110], [220, 74]], 10); line(g, [[220, 74], [ex, ey]], 12); line(g, [[220, 74], [ex, ey]], 6, '#c8ccd2');
+    box(g, ex - 12, ey - 44, 24, 44, 8, '#d8312f');
+    hand(g, ex, ey - 26, 1.2, CAM.skin, {rot:-Math.PI / 2});
+    sleeve(g, -60, -40, ex - 30, ey - 50, 34, CAM.shirt, CAM.skin);
+    onoma(g, 'Cric crac !', 470, 120, 40, seg(k, 0.2, 0.35), 0.12);
+  },
+  // presse à colonne : la main abaisse le levier, la tête écrase le citron sur le cône, le jus coule dans le verre
+  colonne(g, k) {
+    const down = Math.abs(Math.sin(seg(k, 0.1, 0.9) * Math.PI * 2)), ang = mix(-0.18, 0.1, down);
+    const px = 95, py = 60, L = 300, hy = py + Math.sin(ang) * 155, kx = px + Math.cos(ang) * L, ky = py + Math.sin(ang) * L;
+    box(g, 60, 290, 340, 22, 6, '#b8261f');
+    box(g, 80, 30, 30, 262, 4, '#c8ccd2'); line(g, [[90, 40], [90, 280]], 3, '#ffffff');
+    glass(g, 250, 290, 0.75, {fill:0.2 + seg(k, 0.2, 0.9) * 0.5, ice:0, lemon:false, stem:false});
+    box(g, 110, 192, 90, 14, 3, '#9aa0a8');
+    poly(g, [[180, 186], [320, 186], [280, 214], [220, 214]], '#c8ccd2'); poly(g, [[222, 186], [250, 146], [278, 186]], '#f0f0f0');
+    stream(g, [[250, 214], [250, 238]], seg(k, 0.2, 0.3));
+    halfLemon(g, 250, 150, down * 0.8, 0.55);
+    line(g, [[250, hy], [250, hy + 32]], 12); line(g, [[250, hy], [250, hy + 32]], 6, '#9aa0a8');
+    box(g, 196, hy + 30, 108, 40, 14, '#b8261f');
+    line(g, [[px, py], [kx, ky]], 18); line(g, [[px, py], [kx, ky]], 10, '#c8ccd2');
+    ell(g, px, py, 14, 14, '#9aa0a8');
+    ell(g, kx, ky, 26, 26, '#1c1d21'); ell(g, kx - 8, ky - 8, 7, 7, 'rgba(255,255,255,0.5)', 0);
+    hand(g, kx + 6, ky - 30, 1.4, CAM.skin, {rot:Math.PI / 2});
+    sleeve(g, PW + 80, -60, kx + 30, ky - 50, 34, CAM.shirt, CAM.skin);
+    if (down > 0.7) for (let i = 0; i < 4; i++) drop(g, 250 + (i - 1.5) * 60, 150 - (i % 2) * 24, 0.8, LEMONADE);
+    onoma(g, 'Squiiich !', 470, 300, 38, seg(k, 0.25, 0.4), 0.15);
+  },
+  // presse électrique : le cône jaune tourne, la main appuie le demi-citron, le jus sort du bec chromé ; « Vrrrr ! »
+  electrique(g, k) {
+    glass(g, 450, 330, 1.0, {fill:0.2 + seg(k, 0.2, 0.9) * 0.5, ice:0, lemon:false, stem:false});
+    curve(g, 120, 290, 40, 300, -10, 340, 6); // cordon
+    box(g, 110, 160, 220, 140, 30, '#f4f4f4'); box(g, 100, 284, 240, 18, 6, '#3a3f45');
+    box(g, 130, 210, 120, 16, 4, '#f2c230', 3); ell(g, 290, 220, 9, 9, '#40d860', 3);
+    poly(g, [[320, 230], [430, 238], [430, 256], [320, 262]], '#c8ccd2');
+    stream(g, [[428, 250], [440, 272], [450, 300]], seg(k, 0.15, 0.25));
+    ink(g, 'rgba(191,224,239,0.7)', () => { g.moveTo(90, 160); g.lineTo(350, 160); g.lineTo(330, 120); g.lineTo(110, 120); g.closePath(); }); // bol
+    flat(g, LEMONADE, () => g.rect(116, 146, 210, 12));
+    ink(g, '#f2c230', () => { g.moveTo(170, 150); g.lineTo(220, 70); g.lineTo(270, 150); g.closePath(); });
+    for (let i = 0; i < 4; i++) { const f = (k * 7 + i / 4) % 1; line(g, [[220, 72], [mix(176, 264, f), 148]], 3, '#c48a10'); } // cannelures qui tournent
+    const sq = seg(k, 0.1, 0.3) * (0.85 + 0.15 * Math.sin(k * 60));
+    halfLemon(g, 220, mix(40, 92, sq), sq * 0.6, 0.75);
+    hand(g, 220, mix(-20, 32, sq), 1.4, CAM.skin, {rot:Math.PI / 2});
+    for (let i = 0; i < 3; i++) curve(g, 80 - i * 16, 70 + i * 10, 60 - i * 18, 110, 80 - i * 16, 150 - i * 10, 4, '#ffffff');
+    onoma(g, 'Vrrrrr !', 470, 120, 46, seg(k, 0.15, 0.3), 0.12);
+  },
+};
+
 const priceLabel = (p) => (Number.isFinite(p) ? p.toFixed(2).replace('.', ',') + ' €' : '?? €');
 
 // ---------- mise en place : vignette inclinée, entrée (zoom rapide) et sortie (fondu) ----------
@@ -542,7 +662,9 @@ export function drawCloseup(g, subject, t, total, look, env, data = {}, W = 960,
   g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(14, 16, PW, PH); // ombre portée
   box(g, -10, -10, PW + 20, PH + 20, 6, '#ffffff', 5); // marge blanche cernée
   g.save(); g.beginPath(); g.rect(0, 0, PW, PH); g.clip();
+  GEAR = {...(data.gear || {}), price:data.price};
   fn(g, k, look, env, data);
+  GEAR = {};
   if (env.rain && subject !== 'umbrella') rain(g, k, 28);
   if (env.eve) { g.fillStyle = 'rgba(255,140,60,0.12)'; g.fillRect(0, 0, PW, PH); }
   g.restore();
