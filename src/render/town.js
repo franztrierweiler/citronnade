@@ -1,13 +1,13 @@
-// Ville de Villers-sur-Mer, côté terre : bâtie en amphithéâtre sur une colline qui monte depuis le front de mer.
+// Ville de Villers-sur-Mer, côté terre : à plat sur PLAIN mètres depuis le front de mer, la colline au fond.
 // buildTown(M) retire de M la colline, les arbres et les villas du décor d'origine (src/engine/monde3d.js, repérés par
 // leur position derrière la rue) et pose à leur place :
-// - la colline : relief en dalles (pente douce puis plus forte, sommet boisé), rues en lacets (étroites, bordées
-//   d'arbres), jardins, prés ; à l'ouest, elle redescend en pente douce jusqu'au haut des Vaches Noires (même relief en
-//   x0) ; à l'est, elle passe derrière la cale et la pétanque et s'abaisse jusqu'à la prairie de la côte est (xEnd) ;
+// - le relief en dalles : plaine (PLAIN mètres, presque plate), puis la colline (pente douce puis plus forte, sommet
+//   boisé) ; rues en lacets (étroites, bordées d'arbres), jardins, prés ; à l'ouest, le relief rejoint en pente douce le
+//   haut des Vaches Noires (même relief en x0) ; à l'est, il s'abaisse jusqu'à la prairie de la côte est (xEnd) ;
 // - le front de mer : grandes villas normandes et Belle Époque (colombages, brique et pierre, ardoise à forte pente,
 //   lucarnes, tourelles, clochetons, balcons blancs, épis de faîtage, volets de couleur, jardinets) ;
-// - sur la pente : rangs de maisons de plus en plus petites, étagées, au milieu des jardins et des arbres
-//   (bosquets ronds, pins), et l'église et son clocher ;
+// - sur la plaine : rangs de maisons, plus petites puis plus clairsemées vers le fond, au milieu des jardins et des
+//   arbres (bosquets ronds, pins) ; au pied de la colline, l'église et sa tour carrée ;
 // - le casino d'origine est gardé ; ses fenêtres prennent la couleur des vitres pour s'allumer la nuit.
 // Vitres : couleur WIN (= V.win de monde3d.js), que scene.js allume la nuit (winFaces). Tri du peintre (une face entière
 // par profondeur moyenne) : façades découpées en carreaux coplanaires qui se touchent sans se recouvrir ; une pièce en
@@ -16,10 +16,11 @@
 // Niveaux de détail (vue drone, lodHidden de decor.js ; la vue de jeu prend toujours la version détaillée, dans M) :
 // - villas du front de mer : version détaillée par villa (lodRole 'detail') jusqu'à LOD_FAR mètres, puis, par groupe de
 //   villas, version simple (façades et vitres) jusqu'à VILLA_FAR, puis blocs (corps, bande de vitres, toit) ;
-// - colline, par îlots (BLOCK : quelques colonnes sur un tiers de la pente) : dalles détaillées jusqu'à TERRAIN_LOD,
+// - plaine et colline, par îlots (BLOCK : quelques colonnes sur une bande de rangs) : dalles détaillées jusqu'à TERRAIN_LOD,
 //   dalles regroupées au-delà ; maisons et arbres détaillés jusqu'à HOUSE_LOD, maisons simples (mur, une vitre, toit) et
 //   arbres plus rares et moins facettés jusqu'à HOUSE_FAR, puis maisons voisines en rangées et arbres encore plus rares ;
-//   arbres des jardins et des rues écartés au-delà de GARDEN_FAR.
+//   arbres des jardins et des rues écartés au-delà de GARDEN_FAR ; îlots du fond (plain : plus de 300 m de la digue, jamais
+//   vus de près) en version simple dès le maillage de la vue de jeu, puis en rangées.
 // Dalles de la colline marquées grow : agrandies d'un pixel en vol (fly-render.js), sans joint clair.
 // Les fonctions lisent T (moteur poly3d) seulement à l'appel ; hillY est pure.
 import { LOD_FAR } from './decor.js';
@@ -29,7 +30,10 @@ import { CLIFF, CAP_Z, cliffPoint } from './coast.js';
 export const WIN = '#2f4a62';
 /** Emprise : de la falaise (x0) à la fin des maisons (x1, au droit du terre-plein de la pétanque), colline jusqu'à xEnd ;
  *  la colline part du bord de la rue (front, z) sur depth mètres ; xc : milieu de l'amphithéâtre. */
-export const TOWN = {x0:-1060, x1:76, xEnd:436, front:-14, depth:306, xc:-100};
+export const TOWN = {x0:-1060, x1:76, xEnd:436, front:-14, depth:1106, xc:-100};
+/** Plaine : la ville est à plat sur PLAIN mètres depuis la rue (pente de 0,3 %) ; la colline monte au-delà, jusqu'au
+ *  sommet boisé (82 m, à TOWN.depth). */
+export const PLAIN = 800;
 /** Villas du front de mer regroupées par GROUP pour le niveau de détail. */
 export const GROUP = 4;
 /** Distances (m) à la caméra du drone : villas simples jusqu'à VILLA_FAR (blocs au-delà) ; dalles détaillées jusqu'à
@@ -45,15 +49,18 @@ const pick = (list, h) => list[Math.min(list.length - 1, Math.floor(h * list.len
 
 // ---------- relief ----------
 
-// profil de la colline selon la distance e à la rue : pente douce (6 %), puis plus forte jusqu'à 54 %, sommet arrondi à 80 m
+// profil selon la distance e à la rue : plaine (0,3 %) sur PLAIN mètres, puis la colline (pente douce de 6 %, plus forte
+// jusqu'à 54 %, sommet arrondi 80 m plus haut, 300 m plus loin)
 function profile(e) {
+  if (e <= PLAIN) return 0.003 * e;
+  return 0.003 * PLAIN + slope(e - PLAIN);
+}
+function slope(e) {
   if (e <= 30) return 0.06 * e;
   if (e <= 170) { const t = (e - 30) / 140; return 1.8 + 0.06 * (e - 30) + 41.6 * Math.pow(t, 1.6); }
   const t = Math.min(1, (e - 170) / 130), p0 = 51.8, p1 = 80, m = 69.6; // Hermite : pente continue, nulle au sommet
   return p0 * (2 * t ** 3 - 3 * t * t + 1) + m * (t ** 3 - 2 * t * t + t) + p1 * (3 * t * t - 2 * t ** 3);
 }
-// amphithéâtre : la colline s'approche de la mer sur les côtés
-const spur = (x) => 30 * smooth((Math.abs(x - TOWN.xc) - 120) / 200);
 /** Raccords : à l'ouest, la colline rejoint le haut des Vaches Noires sur WEST_W mètres ; à l'est, elle s'abaisse de
  *  EAST_T0 à TOWN.xEnd jusqu'à la prairie de la côte est (y = 0). */
 export const WEST_W = 420, EAST_T0 = 100;
@@ -70,24 +77,29 @@ function cliffY(z) {
 export function hillY(x, z) {
   const d = TOWN.front - z;
   if (d <= 0) return 0;
-  const e = d + spur(x) * smooth(d / 30);
-  let y = profile(e) + 1.2 * Math.sin(x / 41) * Math.sin(z / 29) * smooth((d - 20) / 40) * (1 - smooth((d - 200) / 60));
+  const h = d - PLAIN; // ondulations sur la pente seulement : la plaine reste à plat
+  let y = profile(d) + 1.2 * Math.sin(x / 41) * Math.sin(z / 29) * smooth((h - 20) / 40) * (1 - smooth((h - 200) / 60));
   const w = 1 - smooth((x - TOWN.x0) / WEST_W);
   if (w > 0) y = y * (1 - w) + w * cliffY(z) * smooth(d / (TOWN.front - CAP_Z));
   return y * (1 - smooth((x - EAST_T0) / (TOWN.xEnd - EAST_T0)));
 }
 
-// rangs de la colline (distance à la rue) : front de mer, puis rues et rangs de maisons de moins en moins profonds, puis bois
+// rangs de la ville (distance à la rue) : front de mer, puis rues et rangs de maisons sur la plaine (de moins en moins
+// serrés : 14 m, puis 16 m, puis 36 m jusqu'au pied de la colline, en PLAIN), puis bois sur la colline
 export const ROWS = (() => {
   const r = [{d0:0, d1:20, kind:'front'}, {d0:20, d1:24, kind:'street'}];
   let d = 24;
-  for (let k = 0; k < 9; k++) {
-    const h = 14 - k * 0.7; r.push({d0:d, d1:d + h, kind:'houses', k}); d += h;
-    if (k < 8) { const s = 3.6 - k * 0.1; r.push({d0:d, d1:d + s, kind:'street', k}); d += s; }
+  for (let k = 0; d < PLAIN - 1; k++) {
+    const h = k < 9 ? 14 - k * 0.7 : k < 17 ? 16 : PLAIN - 4 - d < 54 ? PLAIN - 4 - d : 36; // dernier rang : jusqu'au pied de la colline
+    r.push({d0:d, d1:d + h, kind:'houses', k}); d += h;
+    const s = Math.min(k < 9 ? 3.6 - k * 0.1 : 4, PLAIN - d); r.push({d0:d, d1:d + s, kind:'street', k}); d += s;
   }
-  for (const e of [175, 205, 240, 275, 306]) { r.push({d0:d, d1:e, kind:'woods'}); d = e; }
+  for (const e of [840, 880, 930, 990, 1050, TOWN.depth]) { r.push({d0:d, d1:e, kind:'woods'}); d = e; }
   return r;
 })();
+/** Rang de maisons dont la taille règle celle des maisons et des arbres : les rangs lointains de la plaine gardent la taille du
+ *  dernier rang serré. */
+const sizeK = (k) => Math.min(k, 8);
 const steps = (a, b, s) => { const r = []; for (let v = a; v < b - 1e-6; v += s) r.push(v); r.push(b); return r; };
 const TOWN_X0 = -440;
 // colonnes : larges à l'ouest et à l'est (prés et bois), 12 m dans la ville (un terrain par colonne)
@@ -99,9 +111,10 @@ function climbing(x0, k) { // k : rang de maisons (−1 : front de mer)
   return false;
 }
 const lacetCol = (x0) => LACETS.some((l) => Math.abs(x0 - l.a) < 1e-6 || Math.abs(x0 - l.b) < 1e-6);
-const CHURCH = {x0:-164, x1:-128, k:2}; // l'église occupe trois terrains du troisième rang
+const CHURCH = {x0:-164, x1:-128, d:PLAIN + 18}; // l'église Saint-Martin, au pied de la colline, sur trois colonnes
 // îlots : groupes de colonnes (4 dans la ville, 2 ailleurs) et tiers de la pente (bas de la ville, haut de la ville, bois)
-const rowGroup = (row) => (row.kind === 'woods' ? 2 : row.k >= 3 ? 1 : 0);
+const rowGroup = (row) => (row.kind === 'woods' ? 4 : row.k >= 17 ? 3 : row.k >= 9 ? 2 : row.k >= 3 ? 1 : 0);
+const GROUPS = 5, FAR_GROUP = 3; // îlots des groupes FAR_GROUP et suivants : fond de la plaine et colline
 export const BLOCK = {town:6, wide:2};
 
 // ---------- couleurs ----------
@@ -390,6 +403,7 @@ function villaBlock(b, i, xl) {
 // maison du rang k (plus petite à chaque rang) : façade en carreaux et vitres, pignons qui suivent la pente, toit simple ;
 // simple (vue de loin) : mur et une vitre au milieu, sans cheminée
 function cottage(b, i, xc, zf, k, simple = false) {
+  k = sizeK(k);
   const h = (n) => hash(i * 31 + n), s = 1 - k * 0.05;
   const w = Math.min(9.5, (8.4 - k * 0.42) * (0.85 + 0.3 * h(1))), d = (7.6 - k * 0.35) * (0.9 + 0.2 * h(2));
   const x0 = xc - w / 2, x1 = xc + w / 2, zb = zf - d, y0 = hillY(xc, zf), yBack = hillY(xc, zb);
@@ -455,25 +469,26 @@ function tree(b, seed, x, z, scale = 1, lvl = 'detail') {
   if (h(1) < 0.3) pine(b, x, y, z, (1.8 + h(2)) * scale, (7 + h(3) * 4) * scale, pick(C.pine, h(4)), far ? 4 : 5, far ? 1 : 2);
   else roundTree(b, x, y, z, (2.2 + h(2) * 1.6) * scale, (5 + h(3) * 3) * scale, pick(C.leaf, h(4)), far ? 4 : 7);
 }
-// église Saint-Martin : nef sous ardoise, clocher carré à horloge et abat-sons, flèche octogonale
+// église Saint-Martin : nef sous ardoise, tour carrée massive en pierre (horloge, abat-sons, corniche), flèche courte
 function church(b, zf) {
-  const x0 = CHURCH.x0 + 8, x1 = CHURCH.x1 - 1, zb = zf - 10, y0 = hillY((x0 + x1) / 2, zf), st = {wall:C.church}, yb = y0 + 7.5;
+  const x0 = CHURCH.x0 + 9, x1 = CHURCH.x1 - 1, zb = zf - 12, y0 = hillY((x0 + x1) / 2, zf), st = {wall:C.church}, yb = y0 + 8.5;
   const ci = box(b, [x0, y0 - 2, zb], [x1, yb, zf], C.church, {front:1, top:1, bottom:1, left:1});
   facade(b, b, front(zf), x0, x1, [{b0:y0 - 2, b1:y0 + 0.6, st:{wall:'#c4b99f'}, win:false}, {b0:y0 + 0.6, b1:yb, st, win:true, tall:true}], 4, false, ci, ci);
-  roofLong(b, null, x0, x1, zf, zb, yb, 5.5, 1, false, st, C.slate[2], false, ci);
-  const tx0 = CHURCH.x0 + 1, tx1 = x0, tzf = zf - 1.5, tzb = tzf - 7, ty = y0 + 21;
+  roofLong(b, null, x0, x1, zf, zb, yb, 6, 1, false, st, C.slate[2], false, ci);
+  const tx0 = CHURCH.x0 + 1, tx1 = x0, tzf = zf - 1, tzb = tzf - 8, ty = y0 + 26;
   const tci = box(b, [tx0, y0 - 2, tzb], [tx1, ty, tzf], C.church, {front:1, bottom:1});
   const F = front(tzf), ac = (tx0 + tx1) / 2;
-  rect(b, F, tx0, tx1, y0 - 2, y0 + 12, C.church, tci); rect(b, F, tx0, tx1, y0 + 12, y0 + 16, C.church, tci); rect(b, F, tx0, tx1, y0 + 16, ty, C.church, tci);
-  rect(b, F, ac - 0.9, ac + 0.9, y0 + 0.2, y0 + 3.6, '#5a4632', tci, 0.03);           // portail
-  rect(b, F, ac - 1.3, ac + 1.3, y0 + 12.7, y0 + 15.3, C.clock, tci, 0.04);          // horloge
-  rect(b, F, ac - 1.1, ac + 1.1, y0 + 16.8, y0 + 20.2, C.louvre, tci, 0.04);         // abat-sons
-  const o = b.verts.length, R = (tx1 - tx0) / 2 + 0.2, cz = (tzf + tzb) / 2;
-  for (let k = 0; k < 8; k++) { const a = (k + 0.5) * Math.PI / 4; b.verts.push([ac + Math.cos(a) * R, ty, cz + Math.sin(a) * R]); }
-  b.verts.push([ac, ty + 15, cz], [ac, ty + 3, cz]);
+  rect(b, F, tx0, tx1, y0 - 2, y0 + 15, C.church, tci); rect(b, F, tx0, tx1, y0 + 15, y0 + 19, C.church, tci); rect(b, F, tx0, tx1, y0 + 19, ty, C.church, tci);
+  rect(b, F, ac - 1.1, ac + 1.1, y0 + 0.2, y0 + 4.2, '#5a4632', tci, 0.03);           // portail
+  rect(b, F, ac - 1.4, ac + 1.4, y0 + 15.6, y0 + 18.4, C.clock, tci, 0.04);          // horloge
+  rect(b, F, ac - 1.3, ac + 1.3, y0 + 20.2, y0 + 24.4, C.louvre, tci, 0.04);         // abat-sons
+  box(b, [tx0 - 0.35, ty, tzb - 0.35], [tx1 + 0.35, ty + 0.6, tzf + 0.35], '#c9bd9f', {bottom:1}); // corniche
+  const o = b.verts.length, R = (tx1 - tx0) / 2 - 0.3, cz = (tzf + tzb) / 2;
+  for (let k = 0; k < 8; k++) { const a = (k + 0.5) * Math.PI / 4; b.verts.push([ac + Math.cos(a) * R, ty + 0.6, cz + Math.sin(a) * R]); }
+  b.verts.push([ac, ty + 9, cz], [ac, ty + 2.5, cz]);
   for (let k = 0; k < 8; k++) b.faces.push({i:[o + k, o + (k + 1) % 8, o + 8], c:C.slate[k % 2], ci:o + 9});
-  box(b, [ac - 0.07, ty + 15, cz - 0.07], [ac + 0.07, ty + 17.2, cz + 0.07], '#3a3f45', {bottom:1});
-  box(b, [ac - 0.6, ty + 16.2, cz - 0.07], [ac + 0.6, ty + 16.4, cz + 0.07], '#3a3f45', {bottom:1});
+  box(b, [ac - 0.08, ty + 9, cz - 0.08], [ac + 0.08, ty + 11.2, cz + 0.08], '#3a3f45', {bottom:1});
+  box(b, [ac - 0.65, ty + 10.2, cz - 0.08], [ac + 0.65, ty + 10.4, cz + 0.08], '#3a3f45', {bottom:1});
 }
 
 // ---------- colline : dalles, maisons, arbres, par îlots ----------
@@ -527,14 +542,14 @@ function terrainSimple(c0, c1, rows) {
 }
 // maisons et arbres d'un îlot : de près (D), de loin (S : maisons simples, un arbre des bois sur deux environ, moins facetté),
 // de très loin (F : maisons voisines en rangées, un arbre des bois sur trois), arbres des jardins et des rues qui montent
-// (G, de près seulement)
-function populate(c0, c1, rows, D, S, F, G) {
+// (G, de près seulement) ; far : îlot du fond de la plaine et de la colline, jamais vu de près (D en version simple)
+function populate(c0, c1, rows, D, S, F, G, far = false) {
   const rowHouses = new Map(); // rang -> [colonne, dimensions] des maisons, de l'ouest à l'est
   for (let c = c0; c < c1; c++) {
     const x0 = COLS[c], x1 = COLS[c + 1], xc = (x0 + x1) / 2, town = isTown(x0);
     const dens = town ? 0.88 * (1 - 0.5 * smooth((Math.abs(xc - TOWN.xc) - 220) / 120)) : 0.12 * (1 - smooth((-640 - xc) / 300)) * (1 - smooth((xc - TOWN.x1) / 120));
     let firstWoods = true;
-    const wood = (seed, x, z, scale) => { tree(D, seed, x, z, scale); const t = hash(seed + 0.77); if (t < 0.55) tree(S, seed, x, z, scale, 'far'); if (t < 0.3) tree(F, seed, x, z, scale, 'far'); };
+    const wood = (seed, x, z, scale) => { tree(D, seed, x, z, scale, far ? 'far' : 'detail'); const t = hash(seed + 0.77); if (t < 0.55) tree(S, seed, x, z, scale, 'far'); if (t < (far ? 0.15 : 0.3)) tree(F, seed, x, z, scale, 'far'); };
     for (const {row, j} of rows) {
       const seed = c * 101 + j, hh = hash(seed), zf = zOf(row.d0), zb = zOf(row.d1);
       const lane = town && (row.kind === 'houses' || row.kind === 'front') && climbing(x0, row.kind === 'front' ? -1 : row.k);
@@ -545,17 +560,21 @@ function populate(c0, c1, rows, D, S, F, G) {
       }
       if (row.kind === 'houses') {
         const k = row.k;
-        if (k === CHURCH.k && x0 >= CHURCH.x0 - 1e-6 && x1 <= CHURCH.x1 + 1e-6) { if (x0 === CHURCH.x0) { church(D, zf - 1.5); church(S, zf - 1.5); church(F, zf - 1.5); } continue; }
-        const house = hh < dens * (1 - k * 0.04), hx = xc + (town ? (hash(seed + 0.5) - 0.5) * 1.2 : 0);
-        if (house) { cottage(D, seed, hx, zf - 1.2, k); const dims = cottage(S, seed, hx, zf - 1.2, k, true);
+        const house = hh < dens * (k >= 17 ? 0.3 : Math.max(0.4, 1 - k * 0.04)), hx = xc + (town ? (hash(seed + 0.5) - 0.5) * 1.2 : 0);
+        if (house) { cottage(D, seed, hx, zf - 1.2, k, far); const dims = cottage(S, seed, hx, zf - 1.2, k, true);
           if (!rowHouses.has(j)) rowHouses.set(j, []); rowHouses.get(j).push([c, dims]); }
         const t = hash(seed + 0.3);
-        if (town ? (house ? t < 0.3 : t < 0.85) : t < 0.25) { // à côté de la maison, dans la moitié avant du terrain
+        if (town ? (house ? t < 0.3 : t < (k >= 17 ? 0.4 : 0.85)) : t < 0.25) { // à côté de la maison, dans la moitié avant du terrain
           const side = hash(seed + 0.1) < 0.5 ? -1 : 1, tx = house ? xc + side * ((x1 - x0) / 2 - 1.6) : x0 + (x1 - x0) * (0.25 + 0.5 * hash(seed + 0.4));
           const tz = zf - (zf - zb) * (0.2 + 0.25 * hash(seed + 0.2));
-          if (town) tree(G, seed * 3, tx, tz, 1 - k * 0.04); else wood(seed * 3, tx, tz, 1 - k * 0.04);
+          const sc = 1 - sizeK(k) * 0.04; // plaine lointaine : arbres vus de loin aussi (verdure entre les maisons)
+          if (town && k < 9) tree(G, seed * 3, tx, tz, sc); else wood(seed * 3, tx, tz, sc);
         }
       } else if (row.kind === 'woods') { // lisière, puis arbres épars ; le bois est surtout la couleur des dalles
+        if (CHURCH.d >= row.d0 && CHURCH.d < row.d1 && x0 >= CHURCH.x0 - 1e-6 && x1 <= CHURCH.x1 + 1e-6) { // l'église, sans arbre devant
+          if (Math.abs(x0 - CHURCH.x0) < 1e-6) for (const B of [D, S, F]) church(B, zOf(CHURCH.d));
+          firstWoods = false; continue;
+        }
         if (firstWoods || hh < (town ? 0.45 : 0.3)) wood(seed * 5, x0 + (x1 - x0) * (0.2 + 0.6 * hash(seed + 0.37)), zf - (zf - zb) * (0.15 + 0.3 * hash(seed + 0.53)), firstWoods ? 1.2 : 1.5);
         firstWoods = false;
       } else if (row.kind === 'front' && !town && hh < 0.2) wood(seed * 9, xc, zOf(row.d0 + 15), 1);
@@ -610,13 +629,22 @@ export function buildTown(M) {
   const made = [];
   const put = (mesh, kind, o) => { Object.assign(mesh, {town:kind}, o); made.push(mesh); return mesh; };
   // colline par îlots : dalles et maisons détaillées de près, regroupées ou simples au loin ; arbres des jardins de près
-  for (const [c0, c1] of BLOCKS) for (let g = 0; g < 3; g++) {
+  for (const [c0, c1] of BLOCKS) for (let g = 0; g < GROUPS; g++) {
     const rows = ROWS.map((row, j) => ({row, j})).filter(({row}) => rowGroup(row) === g);
-    const td = terrainDetail(c0, c1, rows), ts = terrainSimple(c0, c1, rows), lodC = center(td);
+    const far = g >= FAR_GROUP, ts = terrainSimple(c0, c1, rows);
+    const D = builder(), S = builder(), F = builder(), G = builder();
+    populate(c0, c1, rows, D, S, F, G, far);
+    if (far) { // vu de loin seulement (plus de 300 m de la digue) : dalles regroupées, maisons simples, puis en rangées
+      const lodC = center(ts);
+      put(ts, 'terrain', {lodC, lodRole:'detail', lodSimple:false, lodFar:Infinity, plain:true});
+      if (D.empty) continue;
+      const f = Object.assign(F.mesh(), {town:'houses-row', lodC, lodRole:'orig', lodFar:HOUSE_FAR, flyKeep:true});
+      put(D.mesh(), 'houses', {lod:[f].filter((m) => m.faces.length), lodC, lodRole:'detail', lodSimple:true, lodNear:HOUSE_FAR, flyKeep:true, plain:true});
+      continue;
+    }
+    const td = terrainDetail(c0, c1, rows), lodC = center(td);
     Object.assign(ts, {town:'terrain-far', lodC, lodRole:'simple', lodNear:TERRAIN_LOD, lodFar:Infinity});
     put(td, 'terrain', {lod:[ts], lodC, lodRole:'detail', lodSimple:true, lodNear:TERRAIN_LOD, lodFar:Infinity});
-    const D = builder(), S = builder(), F = builder(), G = builder();
-    populate(c0, c1, rows, D, S, F, G);
     if (!D.empty) {
       // flyKeep : même un îlot d'une seule maison reste dessiné au loin (fly-list.js)
       const s = Object.assign(S.mesh(), {town:'houses-far', lodC, lodRole:'simple', lodNear:HOUSE_LOD, lodFar:HOUSE_FAR, flyKeep:true});
