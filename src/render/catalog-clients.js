@@ -125,7 +125,9 @@ export function planCatalog(day, state, ctx) {
   const c = condOf(day, state), r = ctx.rng, out = [];
   const spans = (ctx.clients || []).map((x) => [x.arrive - 1, Math.min(CLOSE, x.end) + 1]);
   const busy = (a, b) => spans.some(([s, e]) => a < e && b > s);
-  const blocked = (a, b) => (ctx.items || []).some((it) => (it.kind === 'lunch' || it.n === 72 || it.n === 100 || it.zoom) && a < it.t + it.dur && b > it.t);
+  const inv = ctx.invite ?? null; // partie d'un jour gris (anims.js) : Camille chez les voisins, créneau déjà réservé
+  const away = (a, b) => !!inv && a < inv[1] && b > inv[0];
+  const blocked = (a, b) => away(a, b) || (ctx.items || []).some((it) => (it.kind === 'lunch' || it.n === 72 || it.n === 100 || it.zoom) && a < it.t + it.dur && b > it.t);
   const queueAt = (t) => spans.reduce((k, [s, e]) => k + (t >= s && t < e ? 1 : 0), 0);
   const dry = (a, b) => !ctx.rainAt || (!ctx.rainAt(a) && !ctx.rainAt(b));
   let visits = 0;

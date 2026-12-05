@@ -97,8 +97,9 @@ export function planLife(day, state, ctx = {}) {
   const picked = today.slice(0, MAX_PER_DAY).sort((a, b) => a - b), out = [];
   for (const n of picked) {
     const it = lifeItem(n, r, VISIT);
-    if (it.steps) it.t = reserve(it.t, it.dur);
+    if (it.steps) it.t = reserve(it.t, it.dur); // ctx.reserve : la partie d'un jour gris est réservée (anims.js, ctx.invite)
     if (it.t + it.dur > (ctx.CLOSE ?? 720)) continue;
+    if (it.steps && ctx.invite && it.t < ctx.invite[1] && it.t + it.dur > ctx.invite[0]) continue;
     if (rainAt(it.t) || rainAt(it.t + it.dur / 2)) continue;
     out.push(it);
   }

@@ -22,7 +22,7 @@ import { planFlowers, bouquetOn } from './flowers.js';
 import { drawEast, drawEastIdle } from './east-art.js';
 import { eventsOn, closingMinute } from '../sim/events.js';
 import { isSpecial, specialPrice } from '../sim/special.js';
-import { isGreyDay } from '../sim/grey.js';
+import { isGreyDay, invitationFor, MINI_MINUTES } from '../sim/grey.js';
 
 export const ANIM_NUMBERS = [1, 2, 3, 4, 5, 8, 9, 15, 20, 21, 36, 39, 42, 48, 61, 62, 65, 66, 72, 73, 76, 78, 80, 81, 100, 103, 104, 106, 109, 110, 112, 256];
 // animations d'ambiance planifiées : pas deux fois en moins de 3 jours ; forcées après 6 jours d'absence
@@ -242,7 +242,15 @@ export function planDay(day, state, report, timeline, ctx) {
   // emplacement devant le stand : un visiteur à la fois
   const busy = [];
   const reserve = (t, dur) => { for (let k = 0; k < 20; k++) { const c = busy.find(([a, b]) => t < b && t + dur > a); if (!c) break; t = c[1] + 1; } busy.push([t, t + dur]); return t; };
-  const visit = (n, kind, t, steps, extra = {}) => { const dur = dialogueDur(steps); return add({n, kind, t:reserve(t, dur), dur, steps, ...extra}); };
+  // invitation d'un jour gris (grey.js) : Camille part jouer chez les voisins (aller, partie, retour, avec une marge)
+  const inv = invitationFor(state, day);
+  const invite = inv ? [inv.at - 10, inv.at + 2 * MINI_WALK + (MINI_MINUTES[inv.game] ?? 120) + 10] : null;
+  const away = (t, dur) => !!invite && t < invite[1] && t + dur > invite[0];
+  const visit = (n, kind, t, steps, extra = {}) => {
+    const dur = dialogueDur(steps), u = reserve(t, dur);
+    if (kind !== 'lunch' && away(u, dur)) return null; // boulanger, grands-parents : pas devant le stand vide
+    return add({n, kind, t:u, dur, steps, ...extra});
+  };
   // camion de M. Ranvel (n° 72, matin et express) : il occupe le devant du stand de sa descente à sa remontée, sans se décaler
   const truckSlot = (it) => { busy.push([it.t + TRUCK.tIn, it.t + TRUCK.tIn + it.stay]); return it; };
 
@@ -423,9 +431,12 @@ export function planDay(day, state, report, timeline, ctx) {
   const annotated = timeline.map((e) => ((e.type === 'leave' || e.type === 'buy') && says.has(e.clientId) ? {...e, say:says.get(e.clientId)} : e));
   // remarques des passants et des clients (remarks.js), planifiées en dernier avec leur propre générateur
   items.push(...planRemarks(day, state, clients, new Set(used), rainAt));
+  // invitation d'un jour gris : aucun visiteur des modules ni la petite fille aux fleurs pendant la partie (créneau réservé,
+  // passé aux modules : ctx.invite)
+  if (invite) busy.push(invite);
   // modules du registre (registry.js, liste dans modules.js) : motards (n° 268)…, chacun avec son générateur
   items.push(...planRegistered(day, state, {report, timeline, clients, rainAt, reserve, visitDur:dialogueDur, items, noEast:ctx.noEast,
-    VISIT, BUB, CLOSE:close, FOLD}));
+    VISIT, BUB, CLOSE:close, FOLD, invite}));
   const fl = planFlowers(day, state); // n° 274 : la petite fille aux fleurs (flowers.js), un visiteur au stand
   if (fl) { fl.dur = dialogueDur(fl.steps); fl.t = reserve(fl.t, fl.dur); fl.give = VISIT + BUB; fl.until = close + BUB + FOLD / 2; items.push(fl); }
   if (!ctx.noEast) items.push(...planEast(day, state)); // n° 270 à 272 : bout est de la digue (east.js), générateur propre
