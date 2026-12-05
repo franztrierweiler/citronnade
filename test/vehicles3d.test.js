@@ -13,6 +13,7 @@ import { ICECART, iceCartModel, iceCartPose, iceCartMeshes, iceCartDecals } from
 import { MOTO, motoModel, motoPose, motoMeshes } from '../src/render/moto3d.js';
 import { BIKE, bikeModel, bikePose, bikeMeshes } from '../src/render/bike3d.js';
 import { marketPose, marketMeshes, marketDecals, marketBox, MARKET } from '../src/render/market-truck.js';
+import { FIRETRUCK, fireModel, firePose, fireMeshes, fireDecals, fireBox } from '../src/render/firetruck.js';
 import { drawTown } from '../src/render/events-town.js';
 import { drawBikers, planBikers, bikerDays } from '../src/render/bikers.js';
 import { drawWeather } from '../src/render/catalog-weather.js';
@@ -131,6 +132,18 @@ test('camion du marché : maillages repeints, étal ouvert une fois garé, inscr
   assert.ok(box.x0 < 18 && box.x1 > 22 && box.z0 < MARKET.z && box.z1 > MARKET.z);
   const g = fakeG(); for (const d of marketDecals(marketPose(20, true), project, 500, CAMERA.pos, false)) d.draw(g);
   assert.ok(g.texts.includes(MARKET.paint.top));
+});
+
+test('camion de pompiers : cabine vitrée, coffres, échelle, gyrophares qui clignotent, emprise', () => {
+  const K = fireModel();
+  assert.equal(K.parts.wheels, 4); assert.ok(K.parts.lockers >= 8 && K.parts.rungs >= 10 && K.parts.headlights === 2);
+  assert.ok(K.body.faces.some((f) => f.c === '#2f4a62'), 'vitres');
+  for (const dir of [-1, 1]) { const p = firePose(30, dir, 6.4), ms = fireMeshes(p, 0, true); footprint(ms, p, FIRETRUCK.LEN, FIRETRUCK.WID, 'pompiers', 0.7); assert.ok(ms.every(valid)); }
+  const lit = (flash) => fireMeshes(firePose(30, -1, 6.4), flash, false).at(-1).faces.filter((f) => f.e).length;
+  assert.equal(lit(0), 0); assert.ok(lit(1) > 0 && lit(2) > 0);
+  const box = fireBox(firePose(30, -1, 6.4)); assert.ok(box.x0 < 27 && box.x1 > 33 && box.z0 < 5.3 && box.z1 > 7.5);
+  const g = fakeG(); for (const d of fireDecals(firePose(30, -1, 6.4), project, 500, CAMERA.pos)) d.draw(g);
+  assert.ok(g.texts.includes('POMPIERS') && g.texts.includes('18'));
 });
 
 // api factice des modules : maillages, sprites, emprises

@@ -11,6 +11,8 @@ import { isGreyDay } from '../sim/grey.js';
 import { createRng } from '../sim/rng.js';
 import { seaState } from './sea.js';
 import { frameFlight } from './drone-view.js';
+import { firePose as fireTruckPose, fireMeshes, fireDecals, fireBox } from './firetruck.js';
+import { farFrom } from './vehicle-kit.js';
 import { tideAt, tideLevel, setTideSeed } from './tides.js';
 
 export const INC_N = {voilier:219, helico:204, poubelle:205, para:248, chevaux:249, sauvetage:250};
@@ -344,7 +346,12 @@ function drawIncident(it, m, api) {
     const p = firePose(it, m);
     if (p.fire > 0.02) add(flameSprite([BIN[0], 0.93, BIN[2] - 0.3], p.fire, t));
     if (p.smoke > 0.02) smokeSprites(add, BIN, p.smoke, p.white, t);
-    if (p.truck) add(fireTruckSprite([p.truck[0], 0, p.truck[1]], m < 38 ? -1 : 1, t, p.siren));
+    if (p.truck && api.mesh && api.scene?.project) { // camion de pompiers en 3D (firetruck.js), gyrophares qui clignotent
+      const sc = api.scene, pose = fireTruckPose(p.truck[0], m < 38 ? -1 : 1, p.truck[1]), flash = p.siren ? 1 + (Math.floor(t * 6) % 2) : 0;
+      for (const mesh of fireMeshes(pose, flash, sc.sunny, farFrom(sc.camPos, pose) || api.lite?.())) api.mesh(mesh);
+      for (const s of fireDecals(pose, sc.project, sc.camF, sc.camPos, true)) add(s);
+      if (m >= 14 && m < 38) api.obstacle?.(fireBox(pose));
+    } else if (p.truck) add(fireTruckSprite([p.truck[0], 0, p.truck[1]], m < 38 ? -1 : 1, t, p.siren));
     p.firemen.forEach(([x, z, spray], i) => {
       const s = api.actor(`pompier${i}`, () => A.personSprite({hat:false, glasses:false, long:false, dress:false, shirt:'#1f2a44', pants:'#1f2a44', helmet:'#e8e8e8', extra:'biker'}, `pompier${i}`));
       s.pos = [x, 0, z]; s.o.walk = !spray && Math.floor(m * 3 + i) % 2 === 0; add(s);
