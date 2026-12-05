@@ -14,7 +14,7 @@ import { drawCamille } from './camille.js';
 import { rampMeshes } from './truck.js';
 import { flightPath, landingPath, mastMeshes, flagMeshes, flagMesh, postMeshes, postFlagTop, beachLife, lifeguardFlag, FLAG_COLOR, POST } from './drone-view.js';
 import { replacePlanters, screenBox, plantersOver } from './planter.js';
-import { budgetOf, thin, clientsShown, slowStart, nextSlow, crowdBoost, walkerPool } from './density.js';
+import { budgetOf, thin, clientsShown, slowStart, nextSlow, crowdBoost, walkerPool, CROWD_DAY, FEST_BEACH } from './density.js';
 import { eastDecor } from './east.js';
 import { decorRegistered } from './registry.js';
 import './modules.js'; // modules du registre : leur décor fixe (decor) est ajouté ici
@@ -262,7 +262,7 @@ export function createScene(canvas) {
   const extern = new Set(), overlays = new Set(), tops = new Set(), said = [], camille_ = {pos:[-1.3, 0, 4.3], h:31 * PX, px:31, draw:(gg) => drawCamille(gg, 'ready')};
   const meshes = new Set(); // maillages des animations (camion de M. Ranvel)
   let quiet = false; // bulles de la scène masquées pendant une question de Camille (bulle cliquable)
-  let weather = SUNNY, level = 0, day = 1, clients = [], people = new Map(), walkers = [], stand = [], standSpr = [], standBox = null, standK = 1, phases = null, standCut = null;
+  let weather = SUNNY, level = 0, day = 1, clients = [], people = new Map(), walkers = [], festBeach = [], stand = [], standSpr = [], standBox = null, standK = 1, phases = null, standCut = null;
   let bgKey = null, paintKey = null, flight = null, shadowOn = false, rainNow = false, obstacle = null; // obstacle : boîte interdite aux passants (avoidBox)
   let shore = 73; // rivage du moment (marée, tides.js)
   const stats = {fps:0, drawMs:0, bgMs:0, bgFrame:0, slow:false, sea:seaLayer.stats, flyMs:0, flyMax:0, flyKind:null};
@@ -284,6 +284,8 @@ export function createScene(canvas) {
     const r = rng(day * 7 + 1);
     walkers = []; // jour de foule (14 juillet) : au-delà des 20 premiers, trois promeneurs sur quatre passent devant le stand, côté ville
     for (let i = 0, n = walkerPool(day); i < n; i++) walkers.push({x0:-45 + r() * 90, dir:r() < 0.5 ? -1 : 1, lane:i >= 20 && i % 4 ? FRONT_LANE[0] + r() * (FRONT_LANE[1] - FRONT_LANE[0]) : 4.9 + r() * 3.3, span:i >= 20 && i % 4 ? FRONT_SPAN : 90, v:SPEED * (0.8 + r() * 0.4), spr:personSprite_(rndPerson(r, {}), day * 100 + i)});
+    // soir du 14 juillet : plage pleine pour le feu d'artifice (sprites fixes, peints dans le décor de la nuit)
+    festBeach = day === CROWD_DAY ? Array.from({length:FEST_BEACH}, (_, i) => { const s = personSprite_(rndPerson(r, {walk:false}), day * 1000 + i); s.pos = [-80 + r() * 105, -2.5, 11.5 + r() * r() * 55]; return s; }) : [];
     people = new Map();
   }
   // stand en cours d'installation ou de rangement (setup.js) : 'open' (complet), 'build' (avancement k de 0 à 1), 'empty'
@@ -364,7 +366,7 @@ export function createScene(canvas) {
     const sea = paintDecor(L);
     const fixed = M.length + lampMeshes.length + east.length + modDecor.length, all = M.concat(lampMeshes, east, modDecor, shadowOn ? shadows(L.shadow) : []);
     // marée exceptionnelle (tides.js) : pas de vacanciers dans l'eau
-    const beach = BEACH_S.slice(0, Math.round(L.beach * BEACH_S.length)).filter((s) => s.pos[2] < shore - 1.5), o = {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, clip:false};
+    const beach = BEACH_S.slice(0, Math.round(L.beach * BEACH_S.length)).concat(L.phase === 'day' ? [] : festBeach).filter((s) => s.pos[2] < shore - 1.5), o = {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, clip:false};
     yield* pause(); // même rendu que T.render (fly-render.js), découpé : maillages, tri, puis tracés par tranches
     bgR.begin(cam, o);
     for (let i = 0; i < all.length; i++) { bgR.add(all[i], i < fixed); if (i % 300 === 299) yield* pause(); }

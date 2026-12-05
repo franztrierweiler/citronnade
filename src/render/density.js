@@ -30,6 +30,8 @@ export const budgetOf = (slow) => (slow ? DENSITY.slow : DENSITY.normal);
 export const CROWD_DAY = 14, CROWD_FROM = 120, CROWD_X = 60;
 export const crowdBoost = (day, minute) => (day === CROWD_DAY && minute >= CROWD_FROM ? CROWD_X : 1);
 /** Promeneurs préparés pour la journée : 20, assez pour la foule du 14 juillet ce jour-là (base 12 × 1,2 à 14 h × 60 ; plafonné à la pointe de 17 h). */
+/** Vacanciers sur la plage le soir du 14 juillet, pour le feu d'artifice (peints une fois dans le décor de la nuit). */
+export const FEST_BEACH = 2000;
 export const walkerPool = (day) => (day === CROWD_DAY ? 1000 : 20);
 
 // rang stable d'un client dans [0, 1) (même tirage d'une image à l'autre)

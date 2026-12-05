@@ -180,3 +180,8 @@ test('foule du 14 juillet : promeneurs ×60 dès 11 h, le 14 seulement ; assez d
   assert.ok(walkerPool(14) >= Math.round(12 * 1.2 * 60)); // 14 h ; à la pointe de 17 h, plafonné
   assert.equal(walkerPool(15), 20);
 });
+
+test('soir du 14 juillet : plage pleine pour le feu d\'artifice', async () => {
+  const { FEST_BEACH } = await import('../src/render/density.js');
+  assert.ok(FEST_BEACH >= 1000);
+});
