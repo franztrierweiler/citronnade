@@ -7,9 +7,9 @@
 // Pur : maillages au format du moteur, sans les globaux des moteurs (sauf le camion, qui lit T.box et T.prism).
 // Repère local : avant vers +x (de 0 à LEN), flancs en z = 0 et z = WID, conducteur côté z = WID (comme colibri.js).
 import { builder, box, GLASS } from './mesh-kit.js';
-import { vehiclePose, placePt, posedMeshes, sideTowards, frontTowards, prismZ, sideTiles, inner, archBottom, cylX, carWheel,
+import { vehiclePose, placePt, posedMeshes, faceArea, sideTowards, frontTowards, prismZ, sideTiles, inner, archBottom, cylX, carWheel,
   groundShadow, decal, driverSide, driverFront, ellipse } from './vehicle-kit.js';
-import { vanMeshes } from './truck.js';
+import { vanModel } from './truck.js';
 
 const BODY = 'BODY', CHROME = '#d9dde0', DARK = '#1c1f23', WELL = '#15171a', LAMP = '#fff6d2', RED = '#c0281e', CREAM = '#efe6cf';
 /** Gabarits : longueur, largeur, rayon des roues, essieux, hauteur de la ceinture (sous les vitres), voie (z des roues). */
@@ -157,14 +157,30 @@ export const oldCarWorld = (style, p, pt) => placePt(p, pivotOf(OLDCARS[style]),
 
 // camion à tôle ondulée de M. Ranvel (truck.js), volet de l'étal repeint dans le gris de la caisse
 const VAN_TINT = {'#2e9d5a':'#8f938e', '#24804a':'#7f837e'};
-function vanOf(p, sunny) {
+// maquette fondue une fois (un seul maillage teinté, au lieu de ~260 pavés placés et reteints à chaque image), posée comme les
+// autres voitures (posedMeshes : cache des poses, maquette allégée au loin)
+let vanK = null;
+function vanOf(p, sunny, lite) {
   if (typeof T === 'undefined') return [];
-  return vanMeshes({x:p.x, y:0, z:p.z, yaw:p.yaw, pitch:0, phase:'drive'}, sunny).map((m) => ({...m, faces:m.faces.map((f) => (VAN_TINT[f.c] ? {...f, c:VAN_TINT[f.c]} : f))}));
+  if (!vanK) {
+    const c = vanModel(), tint = (m) => ({...m, faces:m.faces.map((f) => (VAN_TINT[f.c] ? {...f, c:VAN_TINT[f.c]} : f))});
+    vanK = {body:T.merge(...[...c.body, ...c.shut, ...c.rearOff].map(tint)), wheels:[], shadow:c.shadow.length ? T.merge(...c.shadow) : null};
+  }
+  return lite === 2 ? posedMeshes(farModel(vanK, 0.1), {...p, roll:0}, VAN_PIVOT, sunny) : posedMeshes(vanK, {...p, roll:0}, VAN_PIVOT, sunny, lite);
 }
-/** Maillages d'une voiture à la pose p (ombre si soleil ; lite : maquette allégée du lointain). */
+const VAN_PIVOT = [2.2, 0, 1]; // centre du camion (truck.js)
+/** Au-delà de OLDCAR_FAR mètres de la caméra, maquette du très lointain (lite = 2) : grandes faces seules, roues sans jante. */
+export const OLDCAR_FAR = 36;
+const EMPTY = {verts:[], faces:[]};
+function farModel(K, min) {
+  return K.far || (K.far = {body:{verts:K.body.verts, faces:K.body.faces.filter((f) => f.e || faceArea(K.body, f) >= min)},
+    wheels:K.wheels.map((w) => { const l = w.lite ? w.lite() : w; return {tyre:l.tyre, rim:EMPTY, cx:l.cx, cy:l.cy}; }), shadow:K.shadow});
+}
+/** Maillages d'une voiture à la pose p (ombre si soleil ; lite : maquette allégée du lointain, 2 : du très lointain). */
 export function oldCarMeshes(style, color, p, sunny, lite = false) {
-  if (style === 'van') return vanOf(p, sunny);
-  return posedMeshes(oldCarModel(style, color), p, pivotOf(OLDCARS[style]), sunny, lite);
+  if (style === 'van') return vanOf(p, sunny, lite);
+  const K = oldCarModel(style, color);
+  return lite === 2 ? posedMeshes(farModel(K, 0.06), p, pivotOf(OLDCARS[style]), sunny) : posedMeshes(K, p, pivotOf(OLDCARS[style]), sunny, lite);
 }
 
 /** Peintures tournées vers la caméra : conducteur derrière la vitre de portière (ou assis dans le cabriolet) et pare-brise.

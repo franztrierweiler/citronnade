@@ -18,7 +18,7 @@ import { frameFlight } from './drone-view.js';
 import { rainGear } from './people.js';
 import { strHash } from './registry.js';
 import * as ART from './events-town-art.js';
-import { oldCarPose, oldCarMeshes, oldCarDecals } from './oldcars.js';
+import { oldCarPose, oldCarMeshes, oldCarDecals, OLDCAR_FAR } from './oldcars.js';
 import { farFrom } from './vehicle-kit.js';
 import { circusPose, circusMeshes, circusDecals } from './circus-van.js';
 import { iceCartPose, iceCartMeshes, iceCartDecals } from './icecart.js';
@@ -553,7 +553,8 @@ const VEHICLES_3D = {
   car(p, api, i) { // voitures anciennes du rallye (oldcars.js)
     if (!api.mesh || !inField(api, p.pos, 2.4)) return;
     const pose = oldCarPose(p.style, p.pos[0], p.flip ? -1 : 1, p.pos[2]), sc = api.scene, far = farFrom(sc?.camPos, pose);
-    for (const mesh of oldCarMeshes(p.style, p.color, pose, sc?.sunny, far || api.lite?.())) api.mesh(mesh);
+    const veryFar = sc?.camPos && Math.hypot(pose.x - sc.camPos[0], pose.z - sc.camPos[2]) > OLDCAR_FAR; // défilé : sept voitures, la plupart au loin
+    for (const mesh of oldCarMeshes(p.style, p.color, pose, sc?.sunny, veryFar ? 2 : far || api.lite?.())) api.mesh(mesh);
     if (sc?.project && sc.camPos && !far) for (const s of oldCarDecals(p.style, p.color, pose, sc.project, sc.camF, sc.camPos, i)) api.sprite(s, true);
   },
   circusVan(p, api) { // camionnette du cirque Ringer (circus-van.js)
