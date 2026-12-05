@@ -189,23 +189,24 @@ export const ARRIVE_X = -12;                    // départ hors champ, à gauche
 export const UNFOLD = 6;                        // ancien dépliage du stand plié : sert seulement au calcul de l'ouverture
 export const MORNING_WALK = WALK_T / 1.6;       // ancien tour de la table : idem
 export const FOOT_V = 2 * SPEED;                // sous la pluie, il presse le pas
-export const CART_V = 0.5;                      // à pied en tirant la remorque (environ 1,2 m/s à l'écran)
+export const CART_V = 0.55;                     // à pied en tirant la remorque (environ 1,3 m/s à l'écran)
 export const LANE_Z = 5.8;                      // allée derrière le stand
 export const RAIN_SKATE_POS = [-2.4, 0, 4.85];  // jours de pluie : skate posé derrière la table, à côté de Camille
 export const LEAVE_X = -16;                     // le soir, il s'en va à gauche, jusqu'ici
 export const OUT_X = -12.5;                     // remorque comprise, il est hors de l'image de jeu passé ce point
-const SKATE_IN = [[ARRIVE_X, RIDE_Z], [SKATE_POS[0] - 0.6, RIDE_Z], [SKATE_POS[0], SKATE_POS[2]]];
+const OLD_SKATE_IN = [[ARRIVE_X, RIDE_Z], [SKATE_POS[0] - 0.6, RIDE_Z], [SKATE_POS[0], SKATE_POS[2]]]; // d'avant la remorque (ouverture)
+const SKATE_IN = [[ARRIVE_X, RIDE_Z], [SKATE_POS[0], RIDE_Z]]; // il s'arrête devant son skate : la remorque ne passe pas dessus
 const OLD_FOOT_IN = [[-11, LANE_Z], [CAM_POS[0], LANE_Z], [CAM_POS[0], CAM_POS[2]]]; // trajet d'avant la remorque (ouverture)
 const DROP = [CART_PARK[0] - HITCH, CART_PARK[2]];  // Camille lâche le timon ici, la remorque garée à sa droite
 const SIDE_X = 0.85;                                // passage au bout de la table, côté file
-const TABLE_IN = [[SKATE_POS[0], SKATE_POS[2]], [SIDE_X, 2.75], [SIDE_X, CART_PARK[2]], DROP];
+const TABLE_IN = [[SKATE_POS[0], RIDE_Z], [SIDE_X + 0.1, RIDE_Z + 0.1], [SIDE_X + 0.1, CART_PARK[2]], DROP];
 const FOOT_IN = [[-11, LANE_Z], [0.7, LANE_Z], [0.7, CART_PARK[2]], DROP];
 const STEP = Math.hypot(DROP[0] - CAM_POS[0], DROP[1] - CAM_POS[2]); // de la remorque à sa place derrière la table
 const back = (pts, d) => [pts[0][0] - d, pts[0][1]];  // point d'avance : la remorque part HITCH mètres derrière Camille
 
 /** Minute d'ouverture du stand (inchangée depuis l'arrivée sans remorque : fermetures et ventes identiques). */
 export function openingOf(foot) {
-  return foot ? lenOf(OLD_FOOT_IN) / FOOT_V + HELM + UNFOLD : lenOf(SKATE_IN) / RIDE_V + HELM + MORNING_WALK + UNFOLD;
+  return foot ? lenOf(OLD_FOOT_IN) / FOOT_V + HELM + UNFOLD : lenOf(OLD_SKATE_IN) / RIDE_V + HELM + MORNING_WALK + UNFOLD;
 }
 /**
  * Arrivée du jour : {foot, start (départ, avant 9 h : minute négative), in (fin du trajet en skate ou à pied), gear (skate
