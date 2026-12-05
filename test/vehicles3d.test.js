@@ -89,7 +89,7 @@ test('voitures anciennes : carrosserie modelée, vitres, phares, quatre roues, m
   }
   // le camion à tôle ondulée du défilé (truck.js) : maillages du moteur, roues comprises
   const van = oldCarMeshes('van', '#a9ada8', oldCarPose('van', 12, -1, 7.6), true);
-  assert.ok(van.length <= 2 && faces(van) > 200, 'fondu en un maillage (et son ombre)');
+  assert.ok(van.length <= 5 && van.every((m) => m.faces.length > 0 && m.faces.length < 400) && faces(van) > 200, 'fondu en quelques maillages de moins de 400 faces');
   assert.ok(van.every((m) => m.faces.every((f) => f.c !== '#2e9d5a')), 'volet repeint');
   assert.equal(oldCarMeshes('van', '#a9ada8', oldCarPose('van', 12, -1, 7.6), true), van, 'pose en cache');
   // très lointain (défilé : la plupart des voitures au fond) : nettement moins de faces que la maquette allégée

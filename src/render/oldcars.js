@@ -157,17 +157,26 @@ export const oldCarWorld = (style, p, pt) => placePt(p, pivotOf(OLDCARS[style]),
 
 // camion à tôle ondulée de M. Ranvel (truck.js), volet de l'étal repeint dans le gris de la caisse
 const VAN_TINT = {'#2e9d5a':'#8f938e', '#24804a':'#7f837e'};
-// maquette fondue une fois (un seul maillage teinté, au lieu de ~260 pavés placés et reteints à chaque image), posée comme les
-// autres voitures (posedMeshes : cache des poses, maquette allégée au loin)
+// maquette fondue une fois en quelques maillages de moins de 380 faces (au lieu de ~260 pavés placés et reteints à chaque image),
+// allégée au loin ; poses en cache comme les autres voitures (posedMeshes)
 let vanK = null;
+const VAN_CHUNK = 380, vanThin = (m, min) => ({verts:m.verts, faces:m.faces.filter((f) => f.e || faceArea(m, f) >= min)});
 function vanOf(p, sunny, lite) {
   if (typeof T === 'undefined') return [];
   if (!vanK) {
-    const c = vanModel(), tint = (m) => ({...m, faces:m.faces.map((f) => (VAN_TINT[f.c] ? {...f, c:VAN_TINT[f.c]} : f))});
-    vanK = {body:T.merge(...[...c.body, ...c.shut, ...c.rearOff].map(tint)), wheels:[], shadow:c.shadow.length ? T.merge(...c.shadow) : null};
+    const c = vanModel(), tint = (m) => ({...m, faces:m.faces.map((f) => (VAN_TINT[f.c] ? {...f, c:VAN_TINT[f.c]} : f))}), parts = [], cur = [];
+    let n = 0;
+    for (const m of [...c.body, ...c.shut, ...c.rearOff]) { if (n + m.faces.length > VAN_CHUNK && cur.length) { parts.push(T.merge(...cur)); cur.length = 0; n = 0; } cur.push(tint(m)); n += m.faces.length; }
+    if (cur.length) parts.push(T.merge(...cur));
+    const level = (min) => ({body:{verts:[], faces:[]}, wheels:parts.map((m) => ({tyre:min ? vanThin(m, min) : m, rim:{verts:[], faces:[]}, cx:0, cy:0})), shadow:c.shadow.length ? T.merge(...c.shadow) : null});
+    vanK = [level(0), level(0.01), level(0.1)];
   }
-  return lite === 2 ? posedMeshes(farModel(vanK, 0.1), {...p, roll:0}, VAN_PIVOT, sunny) : posedMeshes(vanK, {...p, roll:0}, VAN_PIVOT, sunny, lite);
+  const posed = posedMeshes(vanK[lite === 2 ? 2 : lite ? 1 : 0], {...p, roll:0}, VAN_PIVOT, sunny);
+  let out = vanPosed.get(posed);
+  if (!out) vanPosed.set(posed, out = posed.filter((m) => m.faces.length)); // sans les maillages vides (caisse et jantes)
+  return out;
 }
+const vanPosed = new WeakMap();
 const VAN_PIVOT = [2.2, 0, 1]; // centre du camion (truck.js)
 /** Au-delà de OLDCAR_FAR mètres de la caméra, maquette du très lointain (lite = 2) : grandes faces seules, roues sans jante. */
 export const OLDCAR_FAR = 36;
