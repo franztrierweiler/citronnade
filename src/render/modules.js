@@ -12,3 +12,4 @@ import './incidents.js';
 import './events-beach.js';
 import './navy.js';
 import './horses.js';
+import './town-sign.js';
