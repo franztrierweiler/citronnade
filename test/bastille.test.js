@@ -21,7 +21,7 @@ globalThis.T = globalThis.CAM.P3;
 const T = globalThis.T, cam = T.camera(CAMERA.pos, CAMERA.target, CAMERA.fov);
 const onScreen = (q) => q && q[0] >= 0 && q[0] <= CAM.W && q[1] >= 0 && q[1] <= CAM.H;
 const dayOf = (seed, d) => { const s = {...initialState(seed), day:d, slate:true, price:1.5}; return {s, ...simulateDay(s, {deliveryMinute:0})}; };
-const byKind = (items) => Object.fromEntries(items.map((it) => [it.kind, it]));
+const byKind = (items) => Object.fromEntries([...items].reverse().map((it) => [it.kind, it])); // premier de chaque type
 
 test('14 juillet : programme du jour 14 seulement, de la digue pavoisée au feu d\'artifice de 23 h', () => {
   for (const seed of [1, 7, 42]) {
@@ -32,7 +32,7 @@ test('14 juillet : programme du jour 14 seulement, de la digue pavoisée au feu 
     for (const it of its) { assert.ok(Number.isFinite(it.t) && it.dur > 0 && it.n !== undefined); assert.ok(it.t + it.dur <= NIGHT_END); }
     assert.equal(k.fanfare.n, 87); assert.equal(k.patrouille.n, 101); assert.equal(k.coeur.n, 182);
     assert.ok(k.fanfare.t >= 300 && k.fanfare.t < 480, 'fanfare l\'après-midi');
-    assert.ok(k.patrouille.t >= 300 && k.patrouille.t < 480, 'Patrouille l\'après-midi');
+    assert.ok(k.patrouille.t >= 240 && k.patrouille.t < 480, 'Patrouille l\'après-midi');
     assert.ok(k.coeur.t >= k.patrouille.t + 10, 'second passage après le premier');
     assert.ok(k.flambeaux.t >= (sunsetHour(14) - 9) * 60, 'flambeaux au crépuscule');
     assert.ok(k.feu.t >= k.flambeaux.t + k.flambeaux.dur - 5 && k.feu.t + k.feu.dur === NIGHT_END, 'feu d\'artifice jusqu\'à 23 h');

@@ -249,11 +249,11 @@ function windshieldPaint(driver) {
 
 /** Peintures de la camionnette tournées vers la caméra (sprites triés avec les faces) : logo et vitre du flanc, pare-brise.
  *  driver : chauffeur au volant. project(point) → [x, y, profondeur] ; camF : focale ; camPos : position de la caméra. */
-export function colibriDecals(p, project, camF, camPos, driver = true) {
+export function colibriDecals(p, project, camF, camPos, driver = true, logo = null) { // logo(sgn) : autre peinture du flanc (camion régie de tv13.js)
   const side = visibleSide(p, camPos), zz = side === 'W' ? WID + 0.014 : -0.014;
   // sens de lecture : +x local sur le flanc z = 0, −x sur le flanc z = WID (comme l'inscription du camion de M. Ranvel)
   const sgn = side === 'W' ? -1 : 1, D = [0, -1, 0];
-  const out = [decal(p, [1.75, 1.75, zz], [sgn, 0, 0], D, [[-175, -75], [175, -75], [-175, 125], [175, 125]], project, camF, logoPaint(sgn)),
+  const out = [decal(p, [1.75, 1.75, zz], [sgn, 0, 0], D, [[-175, -75], [175, -75], [-175, 125], [175, 125]], project, camF, (logo || logoPaint)(sgn)),
     decal(p, [4.1, 1.9, zz], [1, 0, 0], D, [[-60, -60], [90, -60], [-60, 100], [90, 100]], project, camF, cabPaint(driver))];
   out[0].text = COLIBRI.text; out[0].sgn = sgn;
   // pare-brise, si l'avant regarde la caméra

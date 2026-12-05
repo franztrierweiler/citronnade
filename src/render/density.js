@@ -5,7 +5,7 @@
 /** Priorités : 0 événement, 1 visiteur du stand (ou animation du cœur), 2 ambiance. */
 export const PRIO = {event:0, visitor:1, ambient:2};
 // modules du registre dont les items sont des événements (les autres : ambiance, sauf leurs visiteurs du stand)
-const EVENT_MODULES = new Set(['bastille', 'paf13', 'navy', 'events-beach', 'events-town', 'incidents', 'delivery-drone']);
+const EVENT_MODULES = new Set(['bastille', 'paf13', 'tv13', 'navy', 'events-beach', 'events-town', 'incidents', 'delivery-drone']);
 // animations du cœur (anims.js) qui ne sont que de l'ambiance : joggeur, enfant, chien, goélands, averse, chaleur, coucher de soleil
 const AMBIENT_N = new Set([21, 36, 39, 42, 48, 73, 76, 80]);
 
