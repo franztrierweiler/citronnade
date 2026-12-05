@@ -57,7 +57,7 @@ test('affluence : événement fort avant 11 h', () => {
   const ev = [{ id: 'colonie', demand: 1.15 }];
   const s = nextSuggestion(mk({ events: ev }));
   assert.equal(s.id, 'affluence');
-  assert.deepEqual(s.action, { type: 'none' });
+  assert.deepEqual(s.action, { type: 'price', delta: 0.2 });
   assert.equal(nextSuggestion(mk({ events: ev, minute: 660 })), null);
   assert.equal(nextSuggestion(mk({ events: [{ id: 'x', demand: 0.9 }] })), null);
 });
@@ -94,4 +94,13 @@ test('textes courts : 2 bulles de 42 caractères au plus', () => {
     }
     assert.ok(lines <= 2, s.text);
   }
+});
+
+test('questions de Camille : boutons de réponse, « Non » en dernier, citrons et gobelets en express ou ce soir', () => {
+  const lem = nextSuggestion(mk({ view: withStock({ lemons: [{ kg: 0.4, day: 1 }] }) }));
+  assert.deepEqual(lem.choices.map((c) => c.action.type), ['express', 'express', 'evening', 'none']);
+  assert.equal(lem.choices.at(-1).label, 'Non');
+  assert.ok(lem.text.endsWith('?'));
+  const ev = nextSuggestion(mk({ events: [{ id: 'colonie', demand: 1.15 }] }));
+  assert.ok(ev.choices.length >= 2 && ev.choices.at(-1).action.type === 'none');
 });

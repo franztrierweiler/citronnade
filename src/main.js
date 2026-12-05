@@ -325,7 +325,8 @@ function frame(now) {
   // départ du soir (n° 100) : temps normal pendant que Camille range et s'en va avec sa remorque (gestes doux)
   const slowNight = game && (night || clock.minute >= TIMES.close) ? slowest(nightSpeedRegistered(game.day, clock.minute), anims.departSpeed(clock.minute)) : null;
   clock.speed = clockSpeed({ night, slowNight, fast, mini: !!mini, eventFlight: eventFlight && scene.flying }); // ×4 hors mini-jeu et vol d'événement
-  clock.paused = userPause || zoomWait || panelOpen || modHold || tour.active || portrait.matches || asking || mini?.phase === 'play' || phone.expressOpen;
+  clock.paused = userPause || zoomWait || panelOpen || modHold || tour.active || portrait.matches || asking || mini?.phase === 'play' || phone.expressOpen
+    || !!suggestion; // Camille pose une question : l'horloge attend la réponse (Oui, variante, Non)
   const prev = clock.minute;
   clock = step(clock, dt);
   stepMini(dt);
@@ -651,8 +652,8 @@ function announceSpecial(on) {
 // Actions suggérées : bulle de Camille au plus une fois par heure de jeu (chacune une fois par jour) ;
 // un toucher fait l'action (prix sur l'ardoise, commande du soir), sinon elle disparaît après 30 minutes de jeu.
 const SUGGEST_MIN = 30;
-const suggestEl = document.createElement('button');
-suggestEl.type = 'button'; suggestEl.className = 'suggest'; suggestEl.hidden = true;
+const suggestEl = document.createElement('div'); // question de Camille : texte et boutons de réponse (Oui, variante, Non)
+suggestEl.className = 'suggest'; suggestEl.hidden = true;
 ui.appendChild(suggestEl);
 let suggestion = null, lastSuggest = null, suggestMinute = -1;
 const suggested = new Set();
@@ -679,27 +680,43 @@ function stepSuggest() {
   if (!s || suggested.has(s.id) || (s.action.type === 'price' && !slateReady())) return;
   suggested.add(s.id); lastSuggest = m;
   suggestion = { ...s, until: m + SUGGEST_MIN };
-  suggestEl.textContent = s.text;
+  suggestEl.innerHTML = '';
+  const q = document.createElement('span'); q.className = 'sq'; q.textContent = s.text;
+  const row = document.createElement('span'); row.className = 'choices';
+  for (const c of s.choices ?? [{ label: 'Oui', action: s.action }, { label: 'Non', action: { type: 'none' } }]) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = c.label;
+    if (c.action.type === 'none') b.className = 'no';
+    b.addEventListener('click', (e) => { e.stopPropagation(); answerSuggest(c.action); });
+    row.appendChild(b);
+  }
+  suggestEl.append(q, row);
   suggestEl.hidden = !placeSuggest();
 }
-suggestEl.addEventListener('click', () => {
+/** Réponse à la question de Camille : action du bouton choisi (prix, livraison express, commande du soir, ou rien). */
+function answerSuggest(action) {
   const s = suggestion;
   suggestion = null; suggestEl.hidden = true;
-  if (!s || !today || parcoursOn) return;
-  if (s.action.type === 'price') {
+  if (!s || !today || parcoursOn || action.type === 'none') return;
+  if (action.type === 'express') {
+    if (expressOffer() && !miniBusy()) phone.openExpress(action.preset);
+    else P.notice(ui, 'Plus de livraison express aujourd’hui : commande ce soir, avant 18 h.');
+    return;
+  }
+  if (action.type === 'evening') {
+    if (!panelOpen && clock.minute >= TIMES.evening && clock.minute < TIMES.orderClose && game.day < DAYS) evening();
+    else P.notice(ui, 'D’accord : je commanderai plus ce soir, avant 18 h.');
+    return;
+  }
+  if (action.type === 'price') {
     if (!slateReady() || clock.minute >= closeMin()) return;
-    for (const d of suggestionSteps(s.action.delta)) {
+    for (const d of suggestionSteps(action.delta)) {
       const r = priceStep(today, game, d, clock.minute, slateZoom);
       if (r.day !== today) { today = r.day; game = r.state; }
     }
     replan();
     refreshHud(true);
-  } else if (s.action.type === 'order') {
-    if (expressOffer() && !miniBusy()) phone.openExpress(s.id === 'gobelets' ? { cups100: 1 } : { lemonsKg: 2 }); // livraison express, de 9 h 30 à 18 h
-    else if (!panelOpen && clock.minute >= TIMES.evening && clock.minute < TIMES.orderClose && game.day < DAYS) evening();
-    else P.notice(ui, 'Ce soir, avant 18 h : commander plus pour demain.');
   }
-});
+}
 
 // ---------- livraison express : M. Ranvel repasse en journée (10 € de plus), une fois par jour, de 9 h 30 à 18 h ----------
 // Formulaire dans le téléphone (horloge arrêtée tant qu'il est ouvert) ; argent débité à la commande ;

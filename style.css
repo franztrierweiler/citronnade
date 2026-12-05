@@ -645,3 +645,9 @@ body { hyphens: manual; -webkit-hyphens: manual; word-break: normal; overflow-wr
 .order-status.todo span { color: #ffb347; }
 .order-status.none span { color: #b8c0c8; }
 .order-status[hidden], .bar.open ~ .order-status { display: none; }
+/* question de Camille : boutons de réponse */
+.suggest { pointer-events: auto; }
+.suggest .sq { display: block; }
+.suggest .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35em; margin-top: 0.4em; }
+.suggest .choices button { padding: 0.25em 0.7em; border: 0; border-radius: 1em; background: var(--green); color: #fff; font: inherit; font-size: 0.85em; cursor: pointer; }
+.suggest .choices button.no { background: #8a949c; }
