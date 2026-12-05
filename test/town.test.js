@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { buildTown, hillY, isOldTown, colStrips, WIN, TOWN, PLAIN, GROUP, VILLA_LOTS, TOWN_LOD, LACETS, LACET_W, WEST_W,
-  VILLA_FAR, TERRAIN_LOD, HOUSE_LOD, HOUSE_FAR, GARDEN_FAR } from '../src/render/town.js';
+  VILLA_FAR, TERRAIN_LOD, HOUSE_LOD, HOUSE_FAR, GARDEN_FAR, STREET_E, MANOR_LOT } from '../src/render/town.js';
+import { CASINO, isOldCasino } from '../src/render/casino.js';
 import { lodHidden, LOD_FAR } from '../src/render/decor.js';
 import { cliffSegment, cliffPoint, CLIFF, CAP_Z } from '../src/render/coast.js';
 import { eastDecor } from '../src/render/east.js';
@@ -28,22 +29,29 @@ const covers = (m, f, x, z) => { let c = false; const P = f.i.map((k) => m.verts
 
 test('ville : la colline, les arbres et les villas d\'origine sont remplacés, le reste du décor est gardé', () => {
   const {M, V} = world(), before = M.slice();
-  const old = M.filter(isOldTown);
+  const old = M.filter(isOldTown), oldCasino = M.filter(isOldCasino);
+  assert.equal(oldCasino.length, 10, 'casino d\'origine repéré (boîte, toit, 7 fenêtres, enseigne)');
   assert.ok(old.some((m) => single(m) === '#5f8a4a' && bounds(m).lo[2] === -90), 'colline d\'origine repérée');
   assert.ok(old.filter((m) => m.faces.some((f) => f.c === V.slate)).length > 100, 'villas d\'origine repérées');
   assert.ok(old.some((m) => ['#4f7a3a', '#456c34'].includes(single(m))), 'arbres d\'origine repérés');
   const made = buildTown(M);
-  for (const m of old) assert.ok(!M.includes(m));
+  for (const m of [...old, ...oldCasino]) assert.ok(!M.includes(m));
   assert.deepEqual(M.filter(isOldTown), []);
-  assert.equal(M.length, before.length - old.length + made.length);
-  for (const m of before) if (!old.includes(m)) assert.ok(M.includes(m), 'maillage hors de la ville gardé');
-  // casino gardé, fenêtres aux couleurs des vitres (allumées la nuit)
-  assert.ok(M.some((m) => single(m) === '#f2f0ea' && bounds(m).lo[0] === 8), 'casino');
-  assert.ok(M.filter((m) => single(m) === V.win && bounds(m).lo[2] >= -3.6 && bounds(m).hi[2] <= -3.4).length === 7, 'fenêtres du casino');
+  assert.deepEqual(M.filter(isOldCasino), []);
+  assert.equal(M.length, before.length - old.length - oldCasino.length + made.length);
+  for (const m of before) if (!old.includes(m) && !oldCasino.includes(m)) assert.ok(M.includes(m), 'maillage hors de la ville gardé');
+  // le casino n'est plus sur la rue (z de −14 à −2,4) mais de l'autre côté de l'avenue, ses vitres allumées la nuit (WIN)
+  for (const k of ['casino', 'manor']) {
+    const m = made.find((q) => q.town === k), {lo, hi} = bounds(m);
+    assert.ok(hi[2] <= -13.8 && lo[2] >= -34.5, `${k} derrière l'avenue (z de ${lo[2]} à ${hi[2]})`);
+    assert.ok(m.faces.filter((f) => f.c === WIN).length > 40, `vitres du ${k}`);
+    assert.deepEqual(m.lod.map((q) => q.town), [k + '-far', k + '-block']);
+  }
   // une villa détaillée par lot, des vitres de la couleur V.win (winFaces de scene.js)
   assert.equal(WIN, V.win);
   assert.equal(made.filter((m) => m.town === 'villa').length, VILLA_LOTS.length);
-  assert.ok(VILLA_LOTS.length > 60 && VILLA_LOTS[VILLA_LOTS.length - 1] + 14 > 56, 'villas jusqu\'au terre-plein de la pétanque');
+  // villas jusqu'au casino ; ni sur le casino, ni sur la rue à l'est, ni sur le lot du manoir
+  assert.ok(VILLA_LOTS.length > 60 && VILLA_LOTS.every((x) => x + 14 <= CASINO.x0 || x >= MANOR_LOT.x1), 'lots hors du casino et du manoir');
   const panes = made.flatMap((m) => m.faces.filter((f) => f.c === WIN));
   assert.ok(panes.length > 1000, `${panes.length} vitres`);
   for (const k of ['houses', 'gardens', 'terrain', 'glass']) assert.ok(made.some((m) => m.town === k), k);
@@ -138,8 +146,9 @@ test('ville : plafond de faces (décor de la vue de jeu, vue drone au loin)', ()
   const {M} = world(), f0 = faces(M), made = buildTown(M);
   const game = faces(M) - f0;
   // 15 000 avant la plaine (colline à 30 m de la rue) ; la plaine de 800 m ajoute des rangs de maisons (versions simples
-  // au fond : îlots plain), d'où 17 000
-  assert.ok(game <= 17000, `${game} faces de plus dans le décor de la vue de jeu`);
+  // au fond : îlots plain), d'où 17 000 ; casino et manoir détaillés (3 700 faces, derrière la caméra de jeu, écartés par leur
+  // sphère englobante) : 21 000
+  assert.ok(game <= 21000, `${game} faces de plus dans le décor de la vue de jeu`);
   // vu de très loin : dalles regroupées, maisons en rangées, villas en blocs, sans vitres ni arbres des jardins
   // (3 500 avant la plaine ; les rangs de la plaine jusqu'à 800 m et la colline au fond en ajoutent : 5 500)
   const far = faces(all(made).filter((m) => ['terrain-far', 'houses-row', 'villas-block'].includes(m.town) || (m.plain && m.town === 'terrain')));

@@ -8,7 +8,9 @@
 //   lucarnes, tourelles, clochetons, balcons blancs, épis de faîtage, volets de couleur, jardinets) ;
 // - sur la plaine : rangs de maisons, plus petites puis plus clairsemées vers le fond, au milieu des jardins et des
 //   arbres (bosquets ronds, pins) ; au pied de la colline, l'église et sa tour carrée ;
-// - le casino d'origine est gardé ; ses fenêtres prennent la couleur des vitres pour s'allumer la nuit.
+// - le casino (casino.js) remplace la boîte d'origine posée sur la rue : de l'autre côté de l'avenue, en face du stand,
+//   au bord du front de mer (x de CASINO.x0 à CASINO.x1) ; à sa gauche vue de la mer (à l'est), une rue (colonne 40),
+//   puis le lot du manoir (STREET_E, MANOR_LOT).
 // Vitres : couleur WIN (= V.win de monde3d.js), que scene.js allume la nuit (winFaces). Tri du peintre (une face entière
 // par profondeur moyenne) : façades découpées en carreaux coplanaires qui se touchent sans se recouvrir ; une pièce en
 // saillie (vitre, lucarne) est centrée sur le carreau qu'elle recouvre ; chaque objet posé sur une dalle de la colline
@@ -25,6 +27,8 @@
 // Les fonctions lisent T (moteur poly3d) seulement à l'appel ; hillY est pure.
 import { LOD_FAR } from './decor.js';
 import { CLIFF, CAP_Z, cliffPoint } from './coast.js';
+import { CASINO, casinoMesh, isOldCasino } from './casino.js';
+import { MANOR, manorMesh } from './manoir.js';
 
 /** Couleur des vitres : V.win de monde3d.js (allumées la nuit par scene.js). */
 export const WIN = '#2f4a62';
@@ -105,7 +109,9 @@ const TOWN_X0 = -440;
 // colonnes : larges à l'ouest et à l'est (prés et bois), 12 m dans la ville (un terrain par colonne)
 export const COLS = [TOWN.x0, ...steps(-1040, TOWN_X0, 40), ...steps(TOWN_X0 + 12, TOWN.x1, 12), ...steps(TOWN.x1 + 40, TOWN.xEnd, 40)];
 // rues qui montent depuis la rue du front de mer, droites puis en lacets (colonnes a et b en alternance)
-export const LACETS = [{a:-392, b:-344, from:0}, {a:-224, b:-296, from:2}, {a:-8, b:40, from:4}];
+export const LACETS = [{a:-392, b:-344, from:0}, {a:-224, b:-296, from:2}, {a:-8, b:40, from:4}, {a:40, b:40, from:0}];
+/** Rue à l'est du casino (colonne 40, chaussée au milieu), droite depuis l'avenue ; lot du manoir normand, au-delà. */
+export const STREET_E = 40, MANOR_LOT = {x0:52, x1:TOWN.x1};
 function climbing(x0, k) { // k : rang de maisons (−1 : front de mer)
   for (const l of LACETS) { const c = k < l.from ? l.a : (k - l.from) % 2 === 0 ? l.a : l.b; if (Math.abs(x0 - c) < 1e-6) return true; }
   return false;
@@ -128,7 +134,7 @@ const C = {
   garden:['#7aa35a', '#73a055', '#80a95f', '#6f9a50'], road:['#8e8b85', '#96938c'], woods:['#3f6c37', '#44733b', '#3a6534'],
   meadow:['#86ad5e', '#8fb466', '#7ea457', '#9bb86a'], hedge:['#4c7a3e', '#557f43'],
   leaf:[['#6a9a4c', '#557f40'], ['#5c8a45', '#4a7338'], ['#78a552', '#5f8a44']], pine:['#2f5a35', '#36633a', '#2b5230'],
-  church:'#d6cbb1', clock:'#f4f1e8', louvre:'#3a3530',
+  church:'#d6cbb1', pave:'#d9d2c3', clock:'#f4f1e8', louvre:'#3a3530',
 };
 
 // ---------- constructeur de maillage ----------
@@ -498,6 +504,7 @@ const isTown = (x0) => x0 >= TOWN_X0 - 1e-6 && x0 < TOWN.x1 - 1e-6;
 // couleur d'une dalle de la colonne x0 ; road : chaussée possible (bande du milieu d'une rue qui monte)
 function cellColor(x0, row, ci, road = true) {
   const town = isTown(x0), hh = hash(ci * 7.3 + row.d0 * 1.7), west = smooth((-640 - x0) / 400);
+  if (row.kind === 'front' && x0 >= CASINO.x0 - 1 && x0 < CASINO.x1 - 1e-6) return C.pave; // parvis et emprise du casino
   if (row.kind === 'front') return town && road && climbing(x0, -1) ? pick(C.road, hh) : pick(C.garden, hh);
   if (row.kind === 'street') return town ? pick(C.road, hh) : pick(C.meadow, hh);
   if (row.kind === 'houses' && town) return road && climbing(x0, row.k) ? pick(C.road, hh) : pick(C.garden, hh);
@@ -599,7 +606,7 @@ export function isOldTown(m) {
 export const VILLA_LOTS = (() => {
   const out = [];
   for (let x = -990; x + 14 <= TOWN.x1 - 4; x += 14) {
-    const blocked = LACETS.some((l) => x < l.a + 12 + 1 && x + 14 > l.a - 1);
+    const blocked = LACETS.some((l) => x < l.a + 12 + 1 && x + 14 > l.a - 1) || (x + 14 > CASINO.x0 - 1 && x < MANOR_LOT.x1); // casino, rue, manoir
     if (!blocked) out.push(x);
   }
   return out;
@@ -623,11 +630,19 @@ const built = new WeakMap(); // M -> maillages posés (la scène peut être cré
  *  (première villa de chaque groupe). */
 export function buildTown(M) {
   if (built.has(M)) return built.get(M);
-  let j = 0; for (const m of M) if (!isOldTown(m)) M[j++] = m; M.length = j;
-  // casino : fenêtres aux couleurs des vitres, allumées la nuit
-  for (const m of M) if (m.faces.every((f) => f.c === '#4a6a88')) { const {lo, hi} = bounds(m); if (lo[0] >= 8 && hi[0] <= 40 && lo[2] >= -3.6 && hi[2] <= -3.4) for (const f of m.faces) { f.c = WIN; f._rgb = undefined; } }
+  let j = 0; for (const m of M) if (!isOldTown(m) && !isOldCasino(m)) M[j++] = m; M.length = j;
   const made = [];
   const put = (mesh, kind, o) => { Object.assign(mesh, {town:kind}, o); made.push(mesh); return mesh; };
+  // casino : détaillé, simple, en blocs ; gardé au loin en vol (flyKeep)
+  { const [d, s, f] = [2, 1, 0].map(casinoMesh), lodC = [CASINO.cx, 8, CASINO.cz + 4];
+    Object.assign(s, {town:'casino-far', lodC, lodRole:'simple', lodNear:CASINO.near, lodFar:CASINO.far, flyKeep:true});
+    Object.assign(f, {town:'casino-block', lodC, lodRole:'orig', lodFar:CASINO.far, flyKeep:true});
+    put(d, 'casino', {lod:[s, f], lodC, lodRole:'detail', lodSimple:true, lodNear:CASINO.near, flyKeep:true}); }
+  // manoir normand, après la rue à l'est du casino : mêmes trois versions
+  { const [d, s, f] = [2, 1, 0].map(manorMesh), lodC = [64, 7, -24];
+    Object.assign(s, {town:'manor-far', lodC, lodRole:'simple', lodNear:MANOR.near, lodFar:MANOR.far, flyKeep:true});
+    Object.assign(f, {town:'manor-block', lodC, lodRole:'orig', lodFar:MANOR.far, flyKeep:true});
+    put(d, 'manor', {lod:[s, f], lodC, lodRole:'detail', lodSimple:true, lodNear:MANOR.near, flyKeep:true}); }
   // colline par îlots : dalles et maisons détaillées de près, regroupées ou simples au loin ; arbres des jardins de près
   for (const [c0, c1] of BLOCKS) for (let g = 0; g < GROUPS; g++) {
     const rows = ROWS.map((row, j) => ({row, j})).filter(({row}) => rowGroup(row) === g);
