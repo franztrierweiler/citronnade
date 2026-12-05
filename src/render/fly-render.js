@@ -139,7 +139,7 @@ export function createRenderer(W, H) {
       if (fc.ci !== undefined) { if (s <= 0) continue; } else if (s < 0) { nx = -nx; ny = -ny; nz = -nz; }
       depth /= nv;
       let k = fc.e ? 1 : Math.min(1.25, amb + Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]) * (1 - amb) + flash);
-      if (fc.sky && k < 1) k += (1 - k) * fc.sky * amb; // surface blanche : ombre éclaircie par le ciel (cabines), selon la lumière ambiante
+      if (fc.sky && k < 1) k += (1 - k) * fc.sky * Math.min(1, amb / 0.5); // surface blanche : ombre éclaircie par le ciel (cabines), pleine en journée, moindre au crépuscule
       const base = fc._rgb || (fc._rgb = rgb(fc.c));
       let r = base[0] * k, gg = base[1] * k, b = base[2] * k;
       if (fog && !fc.e) { const q = Math.min(1, depth / fogFar); r = r * (1 - q) + fog[0] * q; gg = gg * (1 - q) + fog[1] * q; b = b * (1 - q) + fog[2] * q; }
