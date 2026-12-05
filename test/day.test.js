@@ -116,7 +116,8 @@ test('réputation pondérée par le nombre de clients : petite journée, petite 
 test('chaque client arrivé est servi ou perdu', () => {
   for (const price of [0.5, 1.5, 3]) {
     const r = simulateDay(base({ weather: Array(62).fill(hot), price }), { deliveryMinute: 0 });
-    const n = (type) => r.timeline.filter((e) => e.type === type).length;
+    // ventes aux passants (les visites de groupe, src/sim/groups.js, ont leur propre événement 'group')
+    const n = (type) => r.timeline.filter((e) => e.type === type && !e.who?.startsWith('g:')).length;
     assert.equal(n('arrive'), n('buy') + n('leave'));
     assert.equal(n('buy') + r.report.clientsLost, n('arrive'));
   }

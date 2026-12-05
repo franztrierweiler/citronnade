@@ -10,6 +10,7 @@ import { rainGear } from './people.js';
 import { pickPhrase, langOf } from './phrases.js';
 import { planRemarks, remarkWalker, REMARK_BUB } from './remarks.js';
 import { planRegistered, drawRegistered, idleRegistered, flightsAhead } from './registry.js';
+import { groupsOf } from '../sim/groups.js';
 import { itemPriority, capFrame, budgetOf } from './density.js';
 import { spriteOff } from './fly-render.js';
 import './modules.js'; // modules d'animation du registre (motards…)
@@ -207,6 +208,8 @@ const sunsetMinute = (day) => Math.round((sunsetHour(day) - 9) * 60);
 
 // Dialogue d'un visiteur : arrivée à pied (VISIT minutes), répliques de BUB minutes, départ.
 export const VISIT = 12; // environ 0,8 m/s : on marche sans se presser
+// place réservée au stand autour de la commande d'une visite de groupe (minutes avant et après)
+export const GROUP_BEFORE = 36, GROUP_AFTER = 40;
 // n° 72 : M. Ranvel descend du camion garé, porte les cagettes jusqu'au stand, parle, puis remonte (minutes de jeu)
 export const RANVEL_WALK = 3;
 export const ranvelStay = (lines) => 2 * RANVEL_WALK + BUB * (lines + 1) + 1;
@@ -244,6 +247,9 @@ export function planDay(day, state, report, timeline, ctx) {
   const busy = [];
   const peek = (t, dur) => { for (let k = 0; k < 20; k++) { const c = busy.find(([a, b]) => t < b && t + dur > a); if (!c) break; t = c[1] + 1; } return t; };
   const reserve = (t, dur) => { t = peek(t, dur); busy.push([t, t + dur]); return t; };
+  // visites de groupe (src/sim/groups.js) : leur minute vient de la simulation, le devant du stand leur est réservé
+  // d'abord ; les autres visiteurs (boulanger, Papi, visiteurs des modules) se décalent, elles ne bougent pas
+  for (const g of groupsOf(timeline)) busy.push([g.t - GROUP_BEFORE, g.t + GROUP_AFTER]);
   // invitation d'un jour gris (grey.js) : Camille part jouer chez les voisins (aller, partie, retour, avec une marge)
   const inv = invitationFor(state, day);
   const invite = inv ? [inv.at - 10, inv.at + 2 * MINI_WALK + (MINI_MINUTES[inv.game] ?? 120) + 10] : null;
@@ -459,10 +465,12 @@ const frontSpan = (it) => (it.n === 72 && !it.steps ? [it.t + TRUCK.tIn, it.t + 
 export function rideAdjust(items, rides) {
   if (!rides.length) return items;
   const during = (a, b) => rides.find((r) => a < r.back && b > r.out);
-  const waits = (it) => it.steps && it.kind !== 'lunch' && it.kind !== 'bikers' && it.n !== 72; // motards : jamais pendant un tour (skate.js)
+  // motards : jamais pendant un tour (skate.js) ; visite de groupe (it.g) : minute de la simulation, jamais pendant un tour
+  const waits = (it) => it.steps && !it.g && it.kind !== 'lunch' && it.kind !== 'bikers' && it.n !== 72;
   const holdAt = (t) => { const ts = t + VISIT, r = rides.find((x) => ts >= x.out && ts < x.back); return r ? Math.ceil(r.back - ts) + 1 : 0; };
   // camion, repas, passages devant le stand (front : marée basse, tides.js) : ne bougent pas
   const fixed = items.filter((it) => (it.steps || it.n === 72 || it.front) && !waits(it)).map(frontSpan);
+  const groups = items.filter((it) => it.g && it.steps).map(frontSpan);
   const placed = [], moved = []; // créneaux des visiteurs déjà vus ; créneaux allongés ou décalés
   const hit = (a, b, list) => list.find(([x, y]) => a < y && b > x);
   const out = [];
@@ -485,6 +493,7 @@ export function rideAdjust(items, rides) {
       }
       const hold = holdAt(v.t);
       if (hold) { v = {...v, hold, dur:v.dur + hold}; b += hold; }
+      if (hold && hit(a, b, groups)) continue; // l'attente déborderait sur une visite de groupe (minute fixée par la simulation) : il ne vient pas
       if (v !== it) moved.push([a, b]);
       placed.push([a, b]);
       out.push(v);

@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
-import { LIFE, LIFE_NUMBERS, COOLDOWN, MAX_PER_DAY, FIRST_DAY, lifeDays, planLife, drawLife, dayFacts } from '../src/render/catalog-life.js';
+import { LIFE, LIFE_NUMBERS, COOLDOWN, MAX_PER_DAY, FIRST_DAY, lifeDays, planLife, drawLife, dayFacts, SOLD } from '../src/render/catalog-life.js';
+import { groupPlan } from '../src/sim/groups.js';
 import { registered, unregisterAnimations, registerAnimations } from '../src/render/registry.js';
 import * as A from '../src/render/anims-art.js';
 import { PHRASES } from '../src/render/phrases.js';
@@ -69,7 +70,9 @@ test('chaque animation arrive dans l\'été, au plus 4 par jour, dans la journé
       assert.deepEqual(planLife(d, {...s, day:d, price:1}, ctx()), its);
     }
   }
-  for (const n of LIFE_NUMBERS) if (n !== 45) assert.ok(seen.has(n), `n°${n} jamais planifié sur 12 étés`);
+  // n° 23, 24, 32, 34, 35 : clients qui achètent, planifiés par la simulation (src/sim/groups.js, test/groups.test.js)
+  for (const n of LIFE_NUMBERS) if (n !== 45 && !SOLD.has(n)) assert.ok(seen.has(n), `n°${n} jamais planifié sur 12 étés`);
+  for (const n of SOLD) assert.ok(!seen.has(n), `n°${n} planifié sans la simulation`);
 });
 
 test('prix bas (35) et stand sans auvent (38) dépendent de l\'état', () => {
@@ -78,7 +81,8 @@ test('prix bas (35) et stand sans auvent (38) dépendent de l\'état', () => {
     const s = initialState(seed);
     for (let d = 1; d <= 62; d++) {
       const run = (st) => planLife(d, {...s, day:d, ...st}, {rng:createRng(1)}).map((it) => it.n);
-      low += run({price:1.0}).includes(35) ? 1 : 0; high += run({price:2}).includes(35) ? 1 : 0;
+      const kid = (price) => groupPlan({...s, day:d, price}).some((g) => g.n === 35); // n° 35 : vente planifiée par la simulation
+      low += kid(1.0) ? 1 : 0; high += kid(2) ? 1 : 0;
       awn += run({equipment:{stand:2}}).includes(38) ? 1 : 0; bare += run({equipment:{stand:0}}).includes(38) ? 1 : 0;
     }
   }
@@ -95,7 +99,8 @@ test('dessin : chaque animation se dessine sans erreur sur toute sa durée', () 
   const drawn = new Set();
   for (let seed = 1; seed <= 12; seed++) {
     const s = initialState(seed);
-    for (let d = 1; d <= 62; d++) for (const it of planLife(d, {...s, day:d}, {VISIT:12, rng:createRng(d)})) {
+    for (let d = 1; d <= 62; d++) for (const it of planLife(d, {...s, day:d}, {VISIT:12, rng:createRng(d),
+      timeline:simulateDay({...s, day:d, slate:true, price:1}, {deliveryMinute:0}).timeline})) { // clients qui achètent (n° 23, 24, 32, 34, 35)
       const people = new Map(), out = {sprites:0, bubbles:[]};
       const api = {art:A, day:() => d, camHead:() => [-1.3, 1.5, 4.3], rng:() => createRng(1),
         pos:{LEFT:-12, LANE:5.8, SPOT:[0.55, 3.15], TABLE_Y:0.9},

@@ -69,7 +69,7 @@ function busyWindows(items, lunch, visit) {
   const hard = [], talks = [];
   for (const it of items) {
     if (it.kind === 'ride') continue;
-    if (HARD(it)) hard.push([it.t, it.t + it.dur]);
+    if (HARD(it) || it.g) hard.push([it.t, it.t + it.dur]); // visite de groupe (src/sim/groups.js) : Camille sert, pas de tour
     else if (it.steps) talks.push([it.t + visit, it.t + it.dur - visit]);
   }
   if (lunch) hard.push([lunch.t - 2, lunch.t + 20]); // repas de midi (gestures.js : 2 × 8 minutes de bouchées)
