@@ -4,12 +4,13 @@
 // - le relief en dalles : plaine (PLAIN mètres, presque plate), puis la colline (pente douce puis plus forte, sommet
 //   boisé) ; jardins, prés ; à l'ouest, le relief rejoint en pente douce le
 //   haut des Vaches Noires (même relief en x0) ; à l'est, il s'abaisse jusqu'à la prairie de la côte est (xEnd) ;
-// - le front de mer : grandes villas normandes et Belle Époque (colombages, brique et pierre, ardoise à forte pente,
-//   lucarnes, tourelles, clochetons, balcons blancs, épis de faîtage, volets de couleur, jardinets) ;
+// - le front de mer : villas anglo-normandes, de brique, à damier, Belle Époque (houses.js), face à la mer, chacune dans
+//   son jardinet (muret et grille, portail, haies, hortensias) ;
 // - les rues réelles de Villers (streets.js, d'après OpenStreetMap) : chaussées, trottoirs, marquages ;
-// - sur la plaine : rangs de maisons, plus petites puis plus clairsemées vers le fond, au milieu des jardins et des
-//   arbres (bosquets ronds, pins), jamais sur une rue, plus serrées le long des rues ; l'église Saint-Martin et sa tour
-//   carrée à sa place réelle ;
+// - sur la plaine : parcelles le long des rues (lots.js), chacune avec sa maison tournée vers la rue (six modèles de
+//   houses.js, villas près de la mer, maisons de ville et normandes au fond), pelouse, allée, terrasse, haies ou muret et
+//   grille, portail, hortensias, arbres, parfois potager ou piscine ; quelques places et parkings ; arbres des terrains
+//   sans maison ; l'église Saint-Martin et sa tour carrée à sa place réelle ;
 // - le casino (casino.js) remplace la boîte d'origine posée sur la rue : de l'autre côté de l'avenue, en face du stand,
 //   au bord du front de mer (x de CASINO.x0 à CASINO.x1) ; à sa gauche vue de la mer (à l'est), une rue (colonne 40),
 //   puis le lot du manoir (STREET_E, MANOR_LOT) ; villas du front de mer hors des rues qui débouchent sur l'avenue.
@@ -18,13 +19,12 @@
 // saillie (vitre, lucarne) est centrée sur le carreau qu'elle recouvre ; chaque objet posé sur une dalle de la colline
 // est dans la moitié avant de sa dalle.
 // Niveaux de détail (vue drone, lodHidden de decor.js ; la vue de jeu prend toujours la version détaillée, dans M) :
-// - villas du front de mer : version détaillée par villa (lodRole 'detail') jusqu'à LOD_FAR mètres, puis, par groupe de
-//   villas, version simple (façades et vitres) jusqu'à VILLA_FAR, puis blocs (corps, bande de vitres, toit) ;
+// - villas du front de mer : version détaillée par villa (lodRole 'detail') jusqu'à VILLA_NEAR mètres, puis, par groupe
+//   de villas, version simple (une vitre par travée, toit, lucarnes) jusqu'à VILLA_FAR, puis murs et toits ;
 // - plaine et colline, par îlots (BLOCK : quelques colonnes sur une bande de rangs) : dalles détaillées jusqu'à TERRAIN_LOD,
-//   dalles regroupées au-delà ; maisons et arbres détaillés jusqu'à HOUSE_LOD, maisons simples (mur, une vitre, toit) et
-//   arbres plus rares et moins facettés jusqu'à HOUSE_FAR, puis maisons voisines en rangées et arbres encore plus rares ;
-//   arbres des jardins et des rues écartés au-delà de GARDEN_FAR ; îlots du fond (plain : plus de 300 m de la digue, jamais
-//   vus de près) en version simple dès le maillage de la vue de jeu, puis en rangées.
+//   dalles regroupées au-delà ; maisons et parcelles détaillées jusqu'à HOUSE_LOD (rangs jusqu'au groupe FULL_GROUP),
+//   simples (pelouse et haie au sol, un arbre sur deux) jusqu'à HOUSE_FAR, puis murs et toits ; arbres des terrains sans
+//   maison écartés au-delà de GARDEN_FAR ; îlots plus lointains en version simple dès le maillage de la vue de jeu.
 // Dalles de la colline marquées grow : agrandies d'un pixel en vol (fly-render.js), sans joint clair ; et under : dessinées
 // avec le sol, avant tout ce qui est posé dessus (relief sans surplomb vu du drone).
 // Les fonctions lisent T (moteur poly3d) seulement à l'appel ; hillY est pure.
@@ -33,6 +33,8 @@ import { CLIFF, CAP_Z, cliffPoint, cliffTop, EAST_COAST } from './coast.js';
 import { CASINO, casinoMesh, isOldCasino } from './casino.js';
 import { MANOR, manorMesh } from './manoir.js';
 import { roadHit, roadDist, streetMeshes } from './streets.js';
+import { house, spec, palette, stamp, doorOf, toWorld, lotMeshes, VARIANTS } from './houses.js';
+import { layoutLots, fillLots, lotIndex, corners, overlaps } from './lots.js';
 
 /** Couleur des vitres : V.win de monde3d.js (allumées la nuit par scene.js). */
 export const WIN = '#2f4a62';
@@ -44,10 +46,14 @@ export const TOWN = {x0:-1060, x1:76, xEnd:436, front:-14, depth:1106, xc:-100};
 export const PLAIN = 800;
 /** Villas du front de mer regroupées par GROUP pour le niveau de détail. */
 export const GROUP = 4;
-/** Distances (m) à la caméra du drone : villas simples jusqu'à VILLA_FAR (blocs au-delà) ; dalles détaillées jusqu'à
- *  TERRAIN_LOD ; maisons et arbres détaillés jusqu'à HOUSE_LOD, simples jusqu'à HOUSE_FAR, en rangées au-delà ; arbres des
- *  jardins jusqu'à GARDEN_FAR. */
-export const VILLA_FAR = 150, TERRAIN_LOD = 120, HOUSE_LOD = 110, HOUSE_FAR = 260, GARDEN_FAR = 80;
+/** Distances (m) à la caméra du drone : villas détaillées jusqu'à VILLA_NEAR, simples jusqu'à VILLA_FAR (murs et toits
+ *  au-delà) ; dalles détaillées jusqu'à TERRAIN_LOD ; maisons et arbres détaillés jusqu'à HOUSE_LOD, simples jusqu'à
+ *  HOUSE_FAR, murs et toits au-delà ; arbres des terrains sans maison jusqu'à GARDEN_FAR. */
+export const VILLA_NEAR = 70, VILLA_FAR = 220, TERRAIN_LOD = 120, HOUSE_LOD = 70, HOUSE_FAR = 240, GARDEN_FAR = 60;
+/** Maisons détaillées dans les groupes de rangs 0 à FULL_GROUP (jusqu'à 290 m de l'avenue environ), simples au-delà. */
+export const FULL_GROUP = 1;
+/** Maisons regroupées par cases de CHUNK mètres (un maillage par case et par niveau de détail). */
+export const CHUNK = 40;
 /** Rue qui monte : largeur de la chaussée (m), au milieu de sa colonne de 12 m, bordée de jardins et d'arbres. */
 export const LACET_W = 4;
 
@@ -160,8 +166,6 @@ function builder() {
 // plan vertical : origine o, axe horizontal u, normale n ; point (a, b, saillie)
 const P = (F, a, b, off = 0) => [F.o[0] + F.u[0] * a + F.n[0] * off, b, F.o[2] + F.u[2] * a + F.n[2] * off];
 const front = (z) => ({o:[0, 0, z], u:[1, 0, 0], n:[0, 0, 1]});           // façade vers la mer : a = x
-const sideR = (x) => ({o:[x, 0, 0], u:[0, 0, -1], n:[1, 0, 0]});          // pignon est : a = −z
-const sideL = (x) => ({o:[x, 0, 0], u:[0, 0, 1], n:[-1, 0, 0]});          // pignon ouest : a = z
 function rect(b, F, a0, a1, b0, b1, c, ci, off = 0) {
   if (a1 - a0 < 1e-3 || b1 - b0 < 1e-3) return;
   b.f([P(F, a0, b0, off), P(F, a1, b0, off), P(F, a1, b1, off), P(F, a0, b1, off)], c, ci);
@@ -189,12 +193,6 @@ function finial(b, x, y, z, s = 1) {
 }
 
 // ---------- façades ----------
-
-// styles : mur, bandeau d'étage, chaînes d'angle ou poteaux (post 'edges' ou 'all'), écharpes de colombage, volets, linteau
-const brickStyle = (h) => ({wall:pick(C.brick, h), band:pick(C.stone, h * 7 % 1), post:'edges', postC:pick(C.stone, h * 7 % 1), lintel:pick(C.stone, h * 7 % 1)});
-const renderStyle = (h) => ({wall:pick(C.render, h), shutter:pick(C.shutter, h * 13 % 1)});
-const timberStyle = (h) => ({wall:C.plaster, band:pick(C.timber, h), post:'all', postC:pick(C.timber, h), brace:pick(C.timber, h)});
-const stoneStyle = (h) => ({wall:pick(C.stone, h), band:pick(C.brick, h * 5 % 1), post:'edges', postC:pick(C.brick, h * 5 % 1), shutter:pick(C.shutter, h * 11 % 1)});
 
 // bande de mur à côté d'une fenêtre ; colombage : écharpe en diagonale (dir +1 : monte vers la droite)
 function strip(b, F, a0, a1, b0, b1, st, ci, dir) {
@@ -239,41 +237,8 @@ function facade(b, g, F, a0, a1, floors, bays, detail, ci, gci, skip) {
     }
   });
 }
-// pignon (triangle) : rives blanches, remplissage ; colombage : poinçon au milieu ; sinon fenêtre de comble (vitre centrée)
-function gableFace(b, g, F, a0, a1, yb, r, st, detail, ci, gci) {
-  const ac = (a0 + a1) / 2, k = r / ((a1 - a0) / 2), tb = Math.min(0.45, (a1 - a0) * 0.06), top = yb + r - tb * k;
-  poly(b, F, [[a0, yb], [a0 + tb, yb], [ac, top], [ac, yb + r]], C.white, ci);
-  poly(b, F, [[a1 - tb, yb], [a1, yb], [ac, yb + r], [ac, top]], C.white, ci);
-  const inner = [[a0 + tb, yb], [a1 - tb, yb], [ac, top]], yAt = (a) => yb + (top - yb) * (1 - Math.abs(a - ac) / (ac - a0 - tb));
-  if (st.brace && detail) { // poinçon et entrait retroussé
-    // remplissage en dessous et au-dessus de l'entrait, entrait, poinçon : carreaux coplanaires qui se touchent
-    const p = 0.13, ym = yb + (top - yb) * 0.45, yn = ym + 0.2, yp = yAt(ac - p);
-    const xl = (y) => a0 + tb + (y - yb) / k, xr = (y) => a1 - tb - (y - yb) / k;
-    poly(b, F, [[a0 + tb, yb], [ac - p, yb], [ac - p, ym], [xl(ym), ym]], st.wall, ci);
-    poly(b, F, [[xr(ym), ym], [ac + p, ym], [ac + p, yb], [a1 - tb, yb]], st.wall, ci);
-    poly(b, F, [[xl(ym), ym], [ac - p, ym], [ac - p, yn], [xl(yn), yn]], st.brace, ci);
-    poly(b, F, [[ac + p, ym], [xr(ym), ym], [xr(yn), yn], [ac + p, yn]], st.brace, ci);
-    poly(b, F, [[ac - p, yn], [ac - p, yp], [xl(yn), yn]], st.wall, ci);
-    poly(b, F, [[xr(yn), yn], [ac + p, yp], [ac + p, yn]], st.wall, ci);
-    poly(b, F, [[ac - p, yb], [ac + p, yb], [ac + p, yp], [ac, top], [ac - p, yp]], st.brace, ci);
-    return;
-  }
-  poly(b, F, inner, st.wall, ci);
-  const cy = yb + (top - yb) / 3, s = Math.min(0.5, r * 0.12);
-  if (r > 2.5 && !st.brace) { if (g) rect(g, F, ac - s + 0.1, ac + s - 0.1, cy - s + 0.1, cy + s - 0.1, WIN, gci, 0.05); if (detail) rect(b, F, ac - s, ac + s, cy - s, cy + s, C.frame, ci, 0.02); }
-}
-
 // ---------- toits ----------
 
-// toit à deux pans, faîtage perpendiculaire à la mer (pignon sur mer) ; pignon arrière plein
-function roofFrontGable(b, g, x0, x1, zf, zb, yb, r, st, roofC, detail, ci, gci, plain) {
-  const ac = (x0 + x1) / 2, k = r / ((x1 - x0) / 2), E = 0.45, zf1 = zf + 0.5, zb1 = zb - 0.3;
-  b.f([[x0 - E, yb - E * k, zf1], [ac, yb + r, zf1], [ac, yb + r, zb1], [x0 - E, yb - E * k, zb1]], roofC, ci);
-  b.f([[x1 + E, yb - E * k, zf1], [ac, yb + r, zf1], [ac, yb + r, zb1], [x1 + E, yb - E * k, zb1]], roofC, ci);
-  if (plain) b.f([[x0, yb, zf], [x1, yb, zf], [ac, yb + r, zf]], st.wall, ci); else gableFace(b, g, front(zf), x0, x1, yb, r, st, detail, ci, gci);
-  b.f([[x0, yb, zb], [ac, yb + r, zb], [x1, yb, zb]], st.wall, ci);
-  if (detail) finial(b, ac, yb + r, zf + 0.35);
-}
 // toit à deux pans, faîtage parallèle à la mer ; pan avant en bandes (une par travée) qui portent les lucarnes
 function roofLong(b, g, x0, x1, zf, zb, yb, r, bays, dormers, st, roofC, detail, ci, gci) {
   const zm = (zf + zb) / 2, kz = r / (zf - zm), E = 0.45, ys = (z) => yb + (zf - z) * kz;
@@ -296,164 +261,8 @@ function roofLong(b, g, x0, x1, zf, zb, yb, r, bays, dormers, st, roofC, detail,
     if (detail) finial(b, cx, yd + dh + rr, zd + 0.15, 0.6);
   }
 }
-// toit en pavillon (quatre pans) ; une lucarne au milieu du pan avant
-function roofHip(b, g, x0, x1, zf, zb, yb, r, roofC, detail, wallC, ci, dormer = true) {
-  const E = 0.45, zm = (zf + zb) / 2, q = Math.min((x1 - x0) / 2, (zf - zb) / 2 * 0.95), kz = r / (zf - zm), ye = yb - E * kz;
-  const A = [x0 - E, ye, zf + E], B = [x1 + E, ye, zf + E], Cc = [x1 + E, ye, zb - E], D = [x0 - E, ye, zb - E], R0 = [x0 + q, yb + r, zm], R1 = [x1 - q, yb + r, zm];
-  b.f([A, B, R1, R0], roofC, ci); b.f([Cc, D, R0, R1], roofC, ci);
-  b.f([B, Cc, R1], roofC, ci); b.f([D, A, R0], roofC, ci);
-  if (!dormer) return;
-  const cx = (x0 + x1) / 2, dw = 1.3, dh = Math.min(1.4, r * 0.42), zd = zf - (zf - zm) * 0.25, yd = yb + (zf - zd) * kz, zt = zf - (yd + dh - yb) / kz, rr = 0.7;
-  const zr = Math.max(zm, zf - (yd + dh + rr - yb) / kz), Fd = front(zd), dc = detail ? C.white : wallC;
-  rect(b, Fd, cx - dw / 2, cx + dw / 2, yd, yd + dh, dc);
-  if (g) rect(g, Fd, cx - dw / 2 + 0.18, cx + dw / 2 - 0.18, yd + 0.15, yd + dh - 0.15, WIN, undefined, 0.04);
-  if (detail) for (const sx of [-1, 1]) b.f([[cx + sx * dw / 2, yd, zd], [cx + sx * dw / 2, yd + dh, zd], [cx + sx * dw / 2, yd + dh, zt]], wallC);
-  b.f([[cx - dw / 2, yd + dh, zd + 0.01], [cx + dw / 2, yd + dh, zd + 0.01], [cx, yd + dh + rr, zd + 0.01]], dc);
-  for (const sx of [-1, 1]) b.f([[cx + sx * (dw / 2 + 0.15), yd + dh - 0.1, zd + 0.2], [cx, yd + dh + rr, zd + 0.2], [cx, yd + dh + rr, zr], [cx + sx * (dw / 2 + 0.15), yd + dh - 0.1, zt + 0.1]], roofC);
-  if (detail) finial(b, (R0[0] + R1[0]) / 2, yb + r, zm);
-}
-// cheminée en brique à travers le toit ; en détail, chapeau et mitrons
-function chimney(b, x, z, y0, y1, c, detail) {
-  box(b, [x - 0.45, y0, z - 0.35], [x + 0.45, y1, z + 0.35], c, {bottom:1});
-  if (!detail) return;
-  box(b, [x - 0.55, y1, z - 0.45], [x + 0.55, y1 + 0.18, z + 0.45], C.cornice, {bottom:1});
-  for (const dx of [-0.22, 0.22]) box(b, [x + dx - 0.09, y1 + 0.18, z - 0.09], [x + dx + 0.09, y1 + 0.55, z + 0.09], '#b0603a', {bottom:1});
-}
-// balcon blanc : dalle et garde-corps à balustres (carreaux coplanaires dans le plan du garde-corps)
-function balcony(b, x0, x1, zf, y, depth = 0.9) {
-  box(b, [x0, y - 0.14, zf], [x1, y, zf + depth], C.white, {back:1});
-  const F = front(zf + depth - 0.04), n = Math.max(3, Math.round((x1 - x0) / 0.42));
-  rect(b, F, x0, x1, y + 0.85, y + 0.97, C.white);
-  for (let i = 0; i <= n; i++) { const a = x0 + (x1 - x0 - 0.07) * i / n; rect(b, F, a, a + 0.07, y, y + 0.85, C.white); }
-}
-
-// ---------- villas du front de mer ----------
-
-/** Villa du lot n° i (x : bord ouest du lot de 14 m) ; detail : version détaillée, sinon simple ; g : vitres (une seule fois). */
-function villa(b, g, i, xl, detail) {
-  const h = (k) => hash(i * 17 + k);
-  const type = Math.floor(h(1) * 4), W = 9.6 + h(2) * 1.8, x0 = xl + (14 - W) / 2 + (h(3) - 0.5) * 0.8, x1 = x0 + W;
-  const zf = -16.2 - h(4) * 1.2, D = 8.6 + h(5) * 1.4, zb = zf - D, y0 = hillY((x0 + x1) / 2, zf);
-  const slate = pick(C.slate, h(6)), socle = {wall:pick(C.socle, h(7))};
-  const ground = h(8) < 0.5 ? brickStyle(h(9)) : stoneStyle(h(9));
-  const upper = type === 0 ? timberStyle(h(10)) : type === 1 ? brickStyle(h(9)) : h(10) < 0.5 ? renderStyle(h(11)) : timberStyle(h(10));
-  const floorsOf = (n, st0, st1) => {
-    const f = [{b0:y0 - 1, b1:y0 + 0.8, st:socle, win:false}, {b0:y0 + 0.8, b1:y0 + 4.1, st:st0, win:true}];
-    for (let k = 1; k < n; k++) f.push({b0:y0 + 4.1 + (k - 1) * 3, b1:y0 + 7.1 + (k - 1) * 3, st:st1, win:true});
-    return f;
-  };
-  const top = (f) => f[f.length - 1].b1;
-  // jardinet sur rue : muret, grille blanche, haies
-  if (detail) {
-    box(b, [xl + 0.4, 0, -14.45], [xl + 13.6, 0.55, -14.15], '#d9d0bf', {bottom:1});
-    const F = front(-14.28), n = 16;
-    rect(b, F, xl + 0.4, xl + 13.6, 1.08, 1.16, C.white);
-    for (let k = 0; k <= n; k++) { const a = xl + 0.45 + 13.05 * k / n; rect(b, F, a, a + 0.05, 0.55, 1.08, C.white); }
-    box(b, [xl + 0.5, 0, -15.6], [xl + 2.6, 1.3, -14.6], pick(C.hedge, h(12)), {bottom:1});
-    box(b, [xl + 11.4, 0, -15.6], [xl + 13.5, 1.2, -14.6], pick(C.hedge, h(13)), {bottom:1});
-  }
-  if (type === 2) { // tourelle d'angle, corps sous un pignon sur mer
-    const left = h(14) < 0.5, tw = 3.4, tx0 = left ? x0 : x1 - tw, tx1 = tx0 + tw, bx0 = left ? tx1 : x0, bx1 = left ? x1 : tx0;
-    const fl = floorsOf(2, ground, upper), yb = top(fl), r = (bx1 - bx0) * 0.6;
-    const ci = box(b, [bx0, y0 - 1, zb], [bx1, yb, zf], ground.wall, {front:1, top:1, bottom:1, [left ? 'left' : 'right']:1});
-    const gci = g && g.v([(bx0 + bx1) / 2, y0 + 3, zf - 2]);
-    facade(b, g, front(zf), bx0, bx1, fl, 2, detail, ci, gci);
-    roofFrontGable(b, g, bx0, bx1, zf, zb, yb, r, upper, slate, detail, ci, gci);
-    const tst = h(15) < 0.5 ? brickStyle(h(16)) : stoneStyle(h(16)), tfl = floorsOf(3, tst, tst), ty = top(tfl), tzf = zf + 1.2, tzb = zb + 1.5;
-    const tci = box(b, [tx0, y0 - 1, tzb], [tx1, ty, tzf], tst.wall, {front:1, top:1, bottom:1});
-    facade(b, g, front(tzf), tx0, tx1, tfl, 1, detail, tci, g && g.v([(tx0 + tx1) / 2, y0 + 4, tzf - 1.5]));
-    if (detail) box(b, [tx0 - 0.2, ty, tzb - 0.2], [tx1 + 0.2, ty + 0.3, tzf + 0.2], C.cornice, {bottom:1});
-    pyramid(b, tx0 - 0.25, tzb - 0.25, tx1 + 0.25, tzf + 0.25, ty + (detail ? 0.3 : 0), ty + 6.2, slate);
-    if (detail) finial(b, (tx0 + tx1) / 2, ty + 6.2, (tzb + tzf) / 2, 1.3);
-    chimney(b, (bx0 + bx1) / 2, zb + 1.2, yb + r - 1.5, yb + r + 1.3, pick(C.brick, h(17)), detail);
-    if (detail) balcony(b, bx0 + 0.6, bx1 - 0.6, zf, y0 + 4.1, 0.8);
-    return;
-  }
-  const n = type === 1 ? 3 : 2, fl = floorsOf(n, ground, type === 1 ? ground : upper), yb = top(fl), bays = 3;
-  const ci = box(b, [x0, y0 - 1, zb], [x1, yb, zf], ground.wall, {front:1, top:1, bottom:1});
-  const gci = g && g.v([(x0 + x1) / 2, y0 + 3, zf - 2]);
-  const bow = type !== 1; // bow-window au rez-de-chaussée, balcon au-dessus
-  facade(b, g, front(zf), x0, x1, fl, bays, detail, ci, gci);
-  if (bow) {
-    const bw = (x1 - x0) / bays, bx0 = x0 + bw + 0.15, bx1 = x0 + 2 * bw - 0.15, by1 = y0 + 4.1, bz = zf + 1.0;
-    box(b, [bx0, y0 + 0.8, zf], [bx1, by1, bz], ground.wall, {back:1, top:1, bottom:1});
-    if (g) rect(g, front(bz), bx0 + 0.3, bx1 - 0.3, y0 + 1.5, by1 - 0.6, WIN, g.v([(bx0 + bx1) / 2, (y0 + by1) / 2, zf + 0.5]), 0.04);
-    if (detail) balcony(b, bx0 - 0.1, bx1 + 0.1, zf, by1 + 0.14, 1.1);
-    else box(b, [bx0 - 0.1, by1, zf], [bx1 + 0.1, by1 + 0.14, bz + 0.1], C.white, {back:1, bottom:1});
-  }
-  if (type === 0) {
-    roofFrontGable(b, g, x0, x1, zf, zb, yb, W * 0.58, upper, slate, detail, ci, gci);
-    chimney(b, (x0 + x1) / 2, zb + 1.2, yb + W * 0.58 - 1.5, yb + W * 0.58 + 1.3, pick(C.brick, h(17)), detail);
-  } else if (type === 1) {
-    const r = 4.2;
-    roofLong(b, g, x0, x1, zf, zb, yb, r, bays, true, ground, slate, detail, ci, gci);
-    for (const cx of [x0 + 0.7, x1 - 0.7]) chimney(b, cx, (zf + zb) / 2 - 0.6, yb + r - 1.2, yb + r + 1.4, ground.wall, detail);
-    // clocheton au milieu du faîtage
-    const cx = (x0 + x1) / 2, cz = (zf + zb) / 2;
-    box(b, [cx - 0.6, yb + r - 0.3, cz - 0.6], [cx + 0.6, yb + r + 1.0, cz + 0.6], C.white, {bottom:1});
-    pyramid(b, cx - 0.8, cz - 0.8, cx + 0.8, cz + 0.8, yb + r + 1.0, yb + r + 3.2, slate);
-    if (detail) { finial(b, cx, yb + r + 3.2, cz, 1.1); balcony(b, x0 + W / 3 + 0.1, x1 - W / 3 - 0.1, zf, y0 + 4.32, 0.7); }
-  } else {
-    roofHip(b, g, x0, x1, zf, zb, yb, 4.0, slate, detail, ground.wall, ci);
-    chimney(b, x1 - 1.6, (zf + zb) / 2 - 1, yb + 2, yb + 5.2, pick(C.brick, h(17)), detail);
-  }
-}
-
-// villa en bloc (vue de loin) : corps, une bande de vitres, toit sans lucarne
-function villaBlock(b, i, xl) {
-  const h = (k) => hash(i * 17 + k);
-  const type = Math.floor(h(1) * 4), W = 9.6 + h(2) * 1.8, x0 = xl + (14 - W) / 2 + (h(3) - 0.5) * 0.8, x1 = x0 + W;
-  const zf = -16.2 - h(4) * 1.2, D = 8.6 + h(5) * 1.4, zb = zf - D, y0 = hillY((x0 + x1) / 2, zf);
-  const slate = pick(C.slate, h(6)), ground = h(8) < 0.5 ? brickStyle(h(9)) : stoneStyle(h(9)), st = {wall:ground.wall};
-  const n = type === 1 ? 3 : 2, yb = y0 + 4.1 + (n - 1) * 3, F = front(zf), cy = (y0 + 0.8 + yb) / 2, hw = 0.55;
-  const ci = box(b, [x0, y0 - 1, zb], [x1, yb, zf], ground.wall, {front:1, top:1, bottom:1});
-  rect(b, F, x0, x1, y0 - 1, yb, ground.wall, ci); rect(b, F, x0 + W * 0.25, x1 - W * 0.25, cy - hw, cy + hw, WIN, ci, 0.04); // vitres en bande
-  if (type === 1) roofLong(b, null, x0, x1, zf, zb, yb, 4.2, 1, false, st, slate, false, ci);
-  else if (type === 3) roofHip(b, null, x0, x1, zf, zb, yb, 4.0, slate, false, ground.wall, ci, false);
-  else roofFrontGable(b, null, x0, x1, zf, zb, yb, W * 0.58, st, slate, false, ci, undefined, true);
-}
-
 // ---------- maisons de la pente, arbres, église ----------
 
-// maison du rang k (plus petite à chaque rang) : façade en carreaux et vitres, pignons qui suivent la pente, toit simple ;
-// simple (vue de loin) : mur et une vitre au milieu, sans cheminée
-function cottage(b, i, xc, zf, k, simple = false) {
-  k = sizeK(k);
-  const h = (n) => hash(i * 31 + n), s = 1 - k * 0.05;
-  const w = Math.min(9.5, (8.4 - k * 0.42) * (0.85 + 0.3 * h(1))), d = (7.6 - k * 0.35) * (0.9 + 0.2 * h(2));
-  const x0 = xc - w / 2, x1 = xc + w / 2, zb = zf - d, y0 = hillY(xc, zf), yBack = hillY(xc, zb);
-  const floors = h(3) < (k < 3 ? 0.6 : k < 6 ? 0.35 : 0.1) ? 2 : 1;
-  const u = h(4), st = u < 0.45 ? renderStyle(h(5)) : u < 0.65 ? brickStyle(h(5)) : u < 0.85 ? {...timberStyle(h(5)), brace:null} : stoneStyle(h(5));
-  const yt = y0 + 0.5 + floors * 2.8 * (0.9 + 0.1 * s), roofC = h(6) < 0.65 ? pick(C.slate, h(7)) : pick(C.tile, h(7));
-  const ci = b.v([xc, (y0 + yt) / 2, zf - d / 2]);
-  if (simple) {
-    const cy = (y0 - 0.4 + yt) / 2;
-    rect(b, front(zf), x0, x1, y0 - 0.4, yt, st.wall, ci); rect(b, front(zf), xc - w * 0.18, xc + w * 0.18, cy - 0.7, cy + 0.7, WIN, ci, 0.04);
-  } else {
-    const fl = []; for (let f = 0; f < floors; f++) fl.push({b0:y0 - 0.4 + (yt - y0 + 0.4) * f / floors, b1:y0 - 0.4 + (yt - y0 + 0.4) * (f + 1) / floors, st:{...st, band:f ? st.band : null}, win:true});
-    facade(b, b, front(zf), x0, x1, fl, k < 3 && w >= 6.5 ? 2 : 1, false, ci, ci);
-  }
-  const yb = Math.min(yBack - 0.4, yt - 0.3);
-  b.f([[x1, y0 - 0.4, zf], [x1, yb, zb], [x1, yt, zb], [x1, yt, zf]], st.wall, ci);
-  b.f([[x0, y0 - 0.4, zf], [x0, yb, zb], [x0, yt, zb], [x0, yt, zf]], st.wall, ci);
-  const roof = h(9), r = Math.min(w, d) * (0.42 + 0.15 * h(10));
-  if (roof < 0.55) roofLong(b, null, x0, x1, zf, zb, yt, r, 1, false, st, roofC, false, ci);
-  else if (roof < 0.8) roofFrontGable(b, null, x0, x1, zf, zb, yt, w * 0.5, st, roofC, false, ci, undefined, true);
-  else roofHip(b, null, x0, x1, zf, zb, yt, r, roofC, false, st.wall, ci, false);
-  if (!simple && k < 2 && h(11) < 0.6) box(b, [x1 - 1.6, yt + r * 0.4, zb + d * 0.3], [x1 - 0.9, yt + r + 0.9, zb + d * 0.3 + 0.6], pick(C.brick, h(12)), {bottom:1});
-  return {x0, x1, zf, d, y0, yt, wall:st.wall, roofC};
-}
-// rangée de maisons voisines vue de très loin : un seul corps (mur, pignons) sous un toit à deux pans
-function terrace(b, hs) {
-  const a = hs[0], x0 = a.x0, x1 = hs[hs.length - 1].x1, zf = a.zf, d = Math.min(...hs.map((h) => h.d)), zb = zf - d;
-  const y0 = Math.min(...hs.map((h) => h.y0)), yt = Math.max(...hs.map((h) => h.y0)) + hs.reduce((s, h) => s + h.yt - h.y0, 0) / hs.length;
-  const xc = (x0 + x1) / 2, yb = Math.min(hillY(xc, zb) - 0.4, yt - 0.3), st = {wall:a.wall};
-  const ci = b.v([xc, (y0 + yt) / 2, zf - d / 2]);
-  rect(b, front(zf), x0, x1, y0 - 0.4, yt, a.wall, ci);
-  b.f([[x1, y0 - 0.4, zf], [x1, yb, zb], [x1, yt, zb], [x1, yt, zf]], a.wall, ci);
-  b.f([[x0, y0 - 0.4, zf], [x0, yb, zb], [x0, yt, zb], [x0, yt, zf]], a.wall, ci);
-  roofLong(b, null, x0, x1, zf, zb, yt, d * 0.5, 1, false, st, a.roofC, false, ci);
-}
 // bosquet rond (dessus clair, dessous foncé) : n pans ; 6 pans et plus : couronne arrondie en trois bandes (de près)
 function roundTree(b, x, y, z, r, hgt, cols, n = 5) {
   const o = b.verts.length, ym = y + hgt * 0.5, a0 = x;
@@ -558,52 +367,28 @@ function terrainSimple(c0, c1, rows) {
   const xs = [...xi.map((c) => COLS[c]), COLS[c1]], ds = [...merged.map((r) => r.d0), merged[merged.length - 1].d1];
   return grid(xs, ds, (c, j) => cellColor(COLS[xi[c]], merged[j].row, colSeed(COLS[xi[c]]), false));
 }
-// emprise au sol [x0, x1, zb, zf] de la maison cottage(b, i, xc, zf, k) (mêmes tirages)
-function cottageBox(i, xc, zf, k) {
-  k = sizeK(k);
-  const h = (n) => hash(i * 31 + n), w = Math.min(9.5, (8.4 - k * 0.42) * (0.85 + 0.3 * h(1))), d = (7.6 - k * 0.35) * (0.9 + 0.2 * h(2));
-  return [xc - w / 2, xc + w / 2, zf - d, zf];
-}
 const overlap = (a, b, m = 0) => a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m; // [x0, z0, x1, z1]
 /** Vrai si une maison d'emprise [x0, x1, zb, zf] touche une rue (à 0,6 m près) ou l'église. */
 export const houseBlocked = ([x0, x1, zb, zf]) => roadHit(x0, zb, x1, zf, 0.6) || overlap([x0, zb, x1, zf], CHURCH_BOX, 1);
 // arbre en (x, z) de taille scale : feuillage (3,8 m de rayon au plus à la taille 1) hors des rues et de l'église
 const treeOk = (x, z, scale = 1) => roadDist(x, z, 3.8 * scale + 1) > 3.8 * scale && !overlap([x, z, x, z], CHURCH_BOX, 3.8 * scale);
-// maisons et arbres d'un îlot : de près (D), de loin (S : maisons simples, un arbre des bois sur deux environ, moins facetté),
-// de très loin (F : maisons voisines en rangées, un arbre des bois sur trois), arbres des jardins (G, de près seulement) ;
-// far : îlot du fond de la plaine et de la colline, jamais vu de près (D en version simple). Maisons hors des rues réelles
-// (décalées dans leur terrain au besoin, sinon jardin), plus nombreuses à moins de NEAR_ROAD mètres d'une rue.
-const NEAR_ROAD = 20;
+// arbres d'un îlot : de près (D), de loin (S : un arbre des bois sur deux environ, moins facetté), de très loin (F : un
+// arbre des bois sur trois), arbres des terrains sans maison (G, de près seulement) ; far : îlot du fond de la plaine et
+// de la colline, jamais vu de près (D en version de loin). Aucun arbre sur une parcelle (ses arbres sont posés avec elle).
 function populate(c0, c1, rows, D, S, F, G, far = false) {
-  const rowHouses = new Map(); // rang -> [colonne, dimensions] des maisons, de l'ouest à l'est
+  const idx = townLots().index;
   for (let c = c0; c < c1; c++) {
     const x0 = COLS[c], x1 = COLS[c + 1], xc = (x0 + x1) / 2, town = isTown(x0);
-    const dens = town ? 0.88 * (1 - 0.5 * smooth((Math.abs(xc - TOWN.xc) - 220) / 120)) : 0.12 * (1 - smooth((-640 - xc) / 300)) * (1 - smooth((xc - TOWN.x1) / 120));
     let firstWoods = true;
-    const wood = (seed, x, z, scale) => { if (!treeOk(x, z, scale)) return; tree(D, seed, x, z, scale, far ? 'far' : 'detail'); const t = hash(seed + 0.77); if (t < 0.55) tree(S, seed, x, z, scale, 'far'); if (t < (far ? 0.15 : 0.3)) tree(F, seed, x, z, scale, 'far'); };
+    const free = (x, z, scale) => treeOk(x, z, scale) && !idx.at(x, z, 3.8 * scale);
+    const wood = (seed, x, z, scale) => { if (!free(x, z, scale)) return; tree(D, seed, x, z, scale, far ? 'far' : 'detail'); const t = hash(seed + 0.77); if (t < 0.55) tree(S, seed, x, z, scale, 'far'); if (t < (far ? 0.15 : 0.3)) tree(F, seed, x, z, scale, 'far'); };
     for (const {row, j} of rows) {
       const seed = c * 101 + j, hh = hash(seed), zf = zOf(row.d0), zb = zOf(row.d1);
       if (row.kind === 'houses') {
-        const k = row.k, hx0 = xc + (town ? (hash(seed + 0.5) - 0.5) * 1.2 : 0);
-        let house = null;
-        if (hh < dens * (k >= 17 ? 0.3 : Math.max(0.4, 1 - k * 0.04)) * (town ? 1.15 : 1)) {
-          // place libre dans le terrain : au milieu, décalée de côté, ou reculée ; près d'une rue de préférence
-          const w0 = cottageBox(seed, hx0, zf - 1.2, k), slack = Math.max(0, (x1 - x0 - (w0[1] - w0[0])) / 2 - 0.4), back = Math.max(0, zf - zb - (w0[3] - w0[2]) - 2.4);
-          for (const [dx, dz] of [[0, 0], [-slack, 0], [slack, 0], [0, -back / 2], [-slack, -back / 2], [slack, -back / 2], [0, -back]]) {
-            const hx = Math.max(x0 + 0.3 + (w0[1] - w0[0]) / 2, Math.min(x1 - 0.3 - (w0[1] - w0[0]) / 2, hx0 + dx)), hz = zf - 1.2 + dz, bx = cottageBox(seed, hx, hz, k);
-            if (!houseBlocked(bx)) { house = [hx, hz, bx]; break; }
-          }
-          if (house && town && roadDist(house[0], (house[2][2] + house[2][3]) / 2, NEAR_ROAD + 20) > NEAR_ROAD && hash(seed + 0.83) < 0.3) house = null; // cœur d'îlot : jardins
-        }
-        if (house) { const [hx, hz] = house; cottage(D, seed, hx, hz, k, far); const dims = cottage(S, seed, hx, hz, k, true);
-          if (!rowHouses.has(j)) rowHouses.set(j, []); rowHouses.get(j).push([c, dims]); }
-        const t = hash(seed + 0.3);
-        if (town ? (house ? t < 0.3 : t < (k >= 17 ? 0.4 : 0.85)) : t < 0.25) { // à côté de la maison, dans la moitié avant du terrain
-          const side = hash(seed + 0.1) < 0.5 ? -1 : 1, tx = house ? xc + side * ((x1 - x0) / 2 - 1.6) : x0 + (x1 - x0) * (0.25 + 0.5 * hash(seed + 0.4));
-          const tz = zf - (zf - zb) * (0.2 + 0.25 * hash(seed + 0.2));
-          const sc = 1 - sizeK(k) * 0.04; // plaine lointaine : arbres vus de loin aussi (verdure entre les maisons)
-          if (town && k < 9) { if (treeOk(tx, tz, sc) && !(house && overlap([tx, tz, tx, tz], [house[2][0], house[2][2], house[2][1], house[2][3]], 1.2))) tree(G, seed * 3, tx, tz, sc); }
-          else if (!(house && overlap([tx, tz, tx, tz], [house[2][0], house[2][2], house[2][1], house[2][3]], 1.2))) wood(seed * 3, tx, tz, sc);
+        const k = row.k, t = hash(seed + 0.3);
+        if (town ? t < (k >= 17 ? 0.4 : 0.6) : t < 0.25) { // arbres des terrains sans maison
+          const tx = x0 + (x1 - x0) * (0.25 + 0.5 * hash(seed + 0.4)), tz = zf - (zf - zb) * (0.2 + 0.6 * hash(seed + 0.2)), sc = 1 - sizeK(k) * 0.04;
+          if (town && k < 9) { if (free(tx, tz, sc)) tree(G, seed * 3, tx, tz, sc); } else wood(seed * 3, tx, tz, sc);
         }
       } else if (row.kind === 'woods') { // lisière, puis arbres épars ; le bois est surtout la couleur des dalles
         if (firstWoods || hh < (town ? 0.45 : 0.3)) wood(seed * 5, x0 + (x1 - x0) * (0.2 + 0.6 * hash(seed + 0.37)), zf - (zf - zb) * (0.15 + 0.3 * hash(seed + 0.53)), firstWoods ? 1.2 : 1.5);
@@ -613,13 +398,82 @@ function populate(c0, c1, rows, D, S, F, G, far = false) {
         wood(seed * 9, x0 + (x1 - x0) * (0.25 + 0.5 * hash(seed + 0.61)), zOf(row.d0 + 17.5), 0.95);
     }
   }
-  for (const hs of rowHouses.values()) // maisons de colonnes voisines, alignées et sans rue entre elles : une rangée
-    for (let i = 0; i < hs.length;) {
-      let e = i + 1;
-      while (e < hs.length && hs[e][0] === hs[e - 1][0] + 1 && hs[e][1].zf === hs[i][1].zf
-        && !roadHit(hs[e - 1][1].x1, hs[i][1].zf - Math.min(hs[e - 1][1].d, hs[e][1].d), hs[e][1].x0, hs[i][1].zf, 0.3)) e++;
-      terrace(F, hs.slice(i, e).map((h) => h[1])); i = e;
-    }
+}
+
+// ---------- parcelles et maisons (lots.js, houses.js) ----------
+
+/** Modèles de la plaine selon la distance d (m) à l'avenue : villas près de la mer, maisons de ville et normandes au fond. */
+const MIX = [[160, {anglo:0.2, brique:0.2, damier:0.12, belle:0.1, ville:0.22, normande:0.16}],
+  [400, {anglo:0.12, brique:0.12, damier:0.06, belle:0.05, ville:0.35, normande:0.3}], [Infinity, {brique:0.1, ville:0.45, normande:0.45}]];
+const kindAt = (d, h) => { const mix = MIX.find(([lim]) => d < lim)[1]; let s = 0; for (const [k, p] of Object.entries(mix)) { s += p; if (h < s) return k; } return 'ville'; };
+// maison du modèle kind posée sur la parcelle L (façade à front mètres du bord côté rue, tournée vers la rue) : position,
+// échelle (ajustée au terrain), porte, entrée, fond de la maison ; false si le terrain est trop petit
+function seat(L, kind, v, front, scMax, villa = false) {
+  const sp = spec(kind, v, villa), bx = house(kind, v, 'full', villa).box;
+  const sc = Math.min(scMax, (L.w - 3) / (bx[2] - bx[0]), (L.d - front - 2.5) / (bx[3] - bx[1]));
+  if (sc < 0.7) return false;
+  const fx = -L.n[0], fz = -L.n[1], slack = Math.max(0, (L.w - 3 - (bx[2] - bx[0]) * sc) / 2), a = (hash(L.seed + 0.61) - 0.5) * slack;
+  const e0 = front + bx[3] * sc, X = L.c[0] + L.u[0] * a + L.n[0] * (e0 - L.d / 2), Z = L.c[1] + L.u[1] * a + L.n[1] * (e0 - L.d / 2);
+  const door = toWorld(...doorOf(sp), X, Z, fx, fz, sc);
+  const gate = Math.max(-L.w / 2 + 1.5, Math.min(L.w / 2 - 1.5, (door[0] - L.c[0]) * L.u[0] + (door[1] - L.c[1]) * L.u[1]));
+  return Object.assign(L, {kind, v, sc, X, Z, fx, fz, front, back:e0 - bx[1] * sc, gate, door, villa});
+}
+/** Parcelles de la plaine et leurs maisons (calculées une fois) : {lots [{c, u, n, w, d, seed, kind, v, sc, X, Z, fx, fz,
+ *  front, back, gate, door, plaza}], index (recherche par point, lots.js)}. */
+let LOTS = null;
+export function townLots() {
+  if (LOTS) return LOTS;
+  const church = {c:[(CHURCH_BOX[0] + CHURCH_BOX[2]) / 2, (CHURCH_BOX[1] + CHURCH_BOX[3]) / 2], u:[1, 0], n:[0, 1], w:CHURCH_BOX[2] - CHURCH_BOX[0], d:CHURCH_BOX[3] - CHURCH_BOX[1]};
+  const ok = (L) => {
+    const cs = corners(L), d = TOWN.front - L.c[1];
+    if (cs.some(([x, z]) => x < TOWN.x0 + 60 || x > TOWN.x1 - 1 || z > TOWN.front - VILLA_D - 3 || TOWN.front - z > PLAIN - 4)) return false;
+    if (cs.some(([x, z]) => z > -40 && x > CASINO.x0 - 2 && x < MANOR_LOT.x1 + 2)) return false; // casino, manoir
+    if (overlaps(L, church, 4)) return false;
+    const x = L.c[0], keep = x < -640 ? 0.25 : x < TOWN_X0 ? 0.5 : d > 450 ? 0.75 : 1; // moins de maisons à l'ouest et au fond
+    return hash(L.seed + 0.91) < keep;
+  };
+  const size = (L, h1, h2) => { const d = TOWN.front - L.c[1]; return d < 200 ? [14 + h1 * 4, 22 + h2 * 8] : [12 + h1 * 4, 19 + h2 * 7]; };
+  const lots = layoutLots(ok, size);
+  // cœurs d'îlots : quelques maisons de plus, plus rares au fond (jardins entre elles)
+  lots.push(...fillLots(lots, (L) => ok(L) && hash(L.seed + 0.37) < (TOWN.front - L.c[1] < 300 ? 0.8 : 0.5), size, [TOWN.x0 + 60, TOWN.front - PLAIN, TOWN.x1, TOWN.front - VILLA_D - 3]));
+  let plazas = 0;
+  for (const L of lots) {
+    const d = TOWN.front - L.c[1], h = (k) => hash(L.seed * 1.31 + k);
+    if (plazas < 6 && d > 40 && d < 360 && L.w >= 14 && L.d >= 18 && h(1) < 0.035) { L.plaza = plazas++ % 2 ? 'parking' : 'place'; continue; }
+    const front = 3.5 + h(4) * 2.5, scMax = 1.02 - 0.15 * h(5);
+    if (!seat(L, kindAt(d, h(2)), Math.floor(h(3) * VARIANTS), front, scMax)) seat(L, 'ville', 0, front, scMax); // terrain trop petit : jardin
+  }
+  LOTS = {lots, index:lotIndex(lots)};
+  return LOTS;
+}
+/** Villa du front de mer sur le lot de 14 m d'abscisse xl : jardinet de l'avenue (z = −14) au fond du lot, face à la mer. */
+export function villaLot(xl) {
+  const i = Math.round((xl + 990) / 14), h = (k) => hash(i * 17 + k);
+  const L = {c:[xl + 7, TOWN.front - VILLA_D / 2 - 0.2], u:[1, 0], n:[0, -1], w:13.6, d:VILLA_D - 0.4, seed:i * 7 + 3, wall:true};
+  const kind = pick(['anglo', 'brique', 'damier', 'belle'], h(1));
+  return seat(L, kind, Math.floor(h(2) * VARIANTS), 2.6 + h(3) * 0.8, 1, true) || seat(L, 'ville', 0, 2.6, 1);
+}
+// arbre d'une parcelle : hors des rues et de l'église
+const lotClear = (x, z, r) => roadDist(x, z, r + 1) > r && !overlap([x, z, x, z], CHURCH_BOX, r);
+let WG = 0; // numéros des fenêtres (carreaux d'une fenêtre allumés ensemble la nuit)
+// maison et parcelle L : de près (D, version lvl0 du modèle), de loin (S, version lvl1), de très loin (F : murs et toit)
+function putLot(L, D, S, F, lvl0, lvl1) {
+  const near = lvl0 === 'full', trash = builder(), lot = L.kind || L.plaza ? L : {...L, door:L.c, gate:0, front:4, back:4}, pal = palette(L.kind || 'ville', L.seed);
+  if (L.kind) {
+    const Y = hillY(L.X, L.Z), wg = WG; WG += 64;
+    stamp(D, house(L.kind, L.v, lvl0, L.villa), L.X, Y, L.Z, L.fx, L.fz, L.sc, pal, wg);
+    if (S) stamp(S, house(L.kind, L.v, lvl1, L.villa), L.X, Y, L.Z, L.fx, L.fz, L.sc, pal, wg);
+    stamp(F, house(L.kind, L.v, 'block', L.villa), L.X, Y, L.Z, L.fx, L.fz, L.sc, pal, wg);
+  }
+  lotMeshes(lot, hillY, near ? D : trash, near ? S : D, lotClear, pal);
+}
+/** Clé 'îlot|groupe de rangs' (BLOCKS, rowGroup) d'un point. */
+function blockOf(x, z) {
+  let c = 0; while (c < COLS.length - 2 && COLS[c + 1] <= x) c++;
+  const bi = BLOCKS.findIndex(([c0, c1]) => c >= c0 && c < c1), d = TOWN.front - z;
+  let g = 0;
+  for (const row of ROWS) if (d < row.d1) { g = row.kind === 'street' ? (row.k === undefined ? 0 : rowGroup({kind:'houses', k:row.k})) : rowGroup(row); break; }
+  return bi + '|' + g;
 }
 
 // ---------- remplacement dans M ----------
@@ -658,8 +512,8 @@ export const BLOCKS = (() => {
 const built = new WeakMap(); // M -> maillages posés (la scène peut être créée plusieurs fois)
 
 /** Remplace dans M la ville d'origine par la ville sur sa colline (voir l'en-tête) ; sans effet si c'est déjà fait.
- *  Renvoie les maillages posés dans M ; m.town : 'terrain', 'houses', 'gardens' (par îlot), 'villa' (détaillée) ou
- *  'glass' ; versions de loin dans m.lod : 'terrain-far', 'houses-far' et 'houses-row' (îlot), 'villas-far' et 'villas-block'
+ *  Renvoie les maillages posés dans M ; m.town : 'terrain', 'houses', 'gardens' (par îlot), 'villa' (détaillée) ;
+ *  versions de loin dans m.lod : 'terrain-far', 'houses-far' et 'houses-row' (îlot), 'villas-far' et 'villas-block'
  *  (première villa de chaque groupe). */
 export function buildTown(M) {
   if (built.has(M)) return built.get(M);
@@ -680,45 +534,53 @@ export function buildTown(M) {
   for (const m of streetMeshes(hillY)) { made.push(m); }
   // église Saint-Martin, à sa place réelle sur la plaine
   { const b = builder(); church(b, zOf(CHURCH.d)); put(b.mesh(), 'church', {flyKeep:true}); }
-  // colline par îlots : dalles et maisons détaillées de près, regroupées ou simples au loin ; arbres des jardins de près
-  for (const [c0, c1] of BLOCKS) for (let g = 0; g < GROUPS; g++) {
+  // plaine par îlots : dalles détaillées de près, regroupées au loin ; parcelles et maisons détaillées (groupes de rangs
+  // jusqu'à FULL_GROUP), simples, puis murs et toits ; arbres des terrains sans maison de près
+  const byBlock = new Map();
+  for (const L of townLots().lots) { const k = blockOf(L.c[0], L.c[1]); if (!byBlock.has(k)) byBlock.set(k, []); byBlock.get(k).push(L); }
+  BLOCKS.forEach(([c0, c1], bi) => { for (let g = 0; g < GROUPS; g++) {
     const rows = ROWS.map((row, j) => ({row, j})).filter(({row}) => rowGroup(row) === g);
-    const far = g >= FAR_GROUP, ts = terrainSimple(c0, c1, rows);
+    const far = g >= FAR_GROUP, ts = terrainSimple(c0, c1, rows), lots = byBlock.get(bi + '|' + g) || [];
     const D = builder(), S = builder(), F = builder(), G = builder();
     populate(c0, c1, rows, D, S, F, G, far);
-    if (far) { // vu de loin seulement (plus de 300 m de la digue) : dalles regroupées, maisons simples, puis en rangées
-      const lodC = center(ts);
-      put(ts, 'terrain', {lodC, lodRole:'detail', lodSimple:false, lodFar:Infinity, plain:true});
-      if (D.empty) continue;
-      const f = Object.assign(F.mesh(), {town:'houses-row', lodC, lodRole:'orig', lodFar:HOUSE_FAR, flyKeep:true});
-      put(D.mesh(), 'houses', {lod:[f].filter((m) => m.faces.length), lodC, lodRole:'detail', lodSimple:true, lodNear:HOUSE_FAR, flyKeep:true, plain:true});
-      continue;
+    let lodC;
+    if (far) { lodC = center(ts); put(ts, 'terrain', {lodC, lodRole:'detail', lodSimple:false, lodFar:Infinity, plain:true}); }
+    else { const td = terrainDetail(c0, c1, rows); lodC = center(td);
+      Object.assign(ts, {town:'terrain-far', lodC, lodRole:'simple', lodNear:TERRAIN_LOD, lodFar:Infinity});
+      put(td, 'terrain', {lod:[ts], lodC, lodRole:'detail', lodSimple:true, lodNear:TERRAIN_LOD, lodFar:Infinity}); }
+    // maisons par paquets de parcelles voisines (cases de CHUNK mètres) : niveau de détail et sphère englobante serrés ;
+    // arbres de l'îlot à part
+    const emit = (D, S, F, c, simpleOnly) => {
+      if (D.empty) return;
+      if (simpleOnly) { // vu de loin seulement : version simple, puis murs et toits
+        const f = Object.assign(F.mesh(), {town:'houses-row', lodC:c, lodRole:'orig', lodFar:HOUSE_FAR, flyKeep:true});
+        put(D.mesh(), 'houses', {lod:[f].filter((m) => m.faces.length), lodC:c, lodRole:'detail', lodSimple:true, lodNear:HOUSE_FAR, flyKeep:true, plain:far});
+        return;
+      } // flyKeep : même un paquet d'une seule maison reste dessiné au loin (fly-list.js)
+      const s = Object.assign(S.mesh(), {town:'houses-far', lodC:c, lodRole:'simple', lodNear:HOUSE_LOD, lodFar:HOUSE_FAR, flyKeep:true});
+      const f = Object.assign(F.mesh(), {town:'houses-row', lodC:c, lodRole:'orig', lodFar:HOUSE_FAR, flyKeep:true});
+      put(D.mesh(), 'houses', {lod:[s, f].filter((m) => m.faces.length), lodC:c, lodRole:'detail', lodSimple:true, lodNear:HOUSE_LOD, flyKeep:true});
+    };
+    emit(D, S, F, lodC, far);
+    const chunks = new Map();
+    for (const L of lots) { const k = Math.floor(L.c[0] / CHUNK) + ',' + Math.floor(L.c[1] / CHUNK); if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(L); }
+    for (const ch of chunks.values()) {
+      const D2 = builder(), S2 = builder(), F2 = builder(), simpleOnly = g > FULL_GROUP;
+      for (const L of ch) if (simpleOnly) putLot(L, D2, null, F2, 'simple'); else putLot(L, D2, S2, F2, 'full', 'simple');
+      const cx = ch.reduce((s, L) => s + L.c[0], 0) / ch.length, cz = ch.reduce((s, L) => s + L.c[1], 0) / ch.length;
+      emit(D2, S2, F2, [cx, hillY(cx, cz) + 4, cz], simpleOnly);
     }
-    const td = terrainDetail(c0, c1, rows), lodC = center(td);
-    Object.assign(ts, {town:'terrain-far', lodC, lodRole:'simple', lodNear:TERRAIN_LOD, lodFar:Infinity});
-    put(td, 'terrain', {lod:[ts], lodC, lodRole:'detail', lodSimple:true, lodNear:TERRAIN_LOD, lodFar:Infinity});
-    if (!D.empty) {
-      // flyKeep : même un îlot d'une seule maison reste dessiné au loin (fly-list.js)
-      const s = Object.assign(S.mesh(), {town:'houses-far', lodC, lodRole:'simple', lodNear:HOUSE_LOD, lodFar:HOUSE_FAR, flyKeep:true});
-      const f = Object.assign(F.mesh(), {town:'houses-row', lodC, lodRole:'orig', lodFar:HOUSE_FAR, flyKeep:true});
-      put(D.mesh(), 'houses', {lod:[s, f].filter((m) => m.faces.length), lodC, lodRole:'detail', lodSimple:true, lodNear:HOUSE_LOD, flyKeep:true});
-    }
-    if (!G.empty) put(G.mesh(), 'gardens', {lodC, lodRole:'detail', lodSimple:false, lodFar:GARDEN_FAR});
-  }
-  // villas du front de mer, par groupes : détaillées (une par villa), simples, en blocs et vitres (une par groupe)
+    if (!far && !G.empty) put(G.mesh(), 'gardens', {lodC, lodRole:'detail', lodSimple:false, lodFar:GARDEN_FAR});
+  } });
+  // villas du front de mer, face à la mer, par groupes : détaillées (une par villa, jardinet compris), simples, murs et toits
   for (let a = 0; a < VILLA_LOTS.length; a += GROUP) {
-    const lots = VILLA_LOTS.slice(a, a + GROUP), far = builder(), glass = builder(), block = builder(), dets = [];
-    for (const xl of lots) {
-      const i = Math.round((xl + 990) / 14), d = builder();
-      villa(d, null, i, xl, true); villa(far, glass, i, xl, false); villaBlock(block, i, xl);
-      dets.push(put(d.mesh(), 'villa'));
-    }
+    const far = builder(), block = builder(), dets = [];
+    for (const xl of VILLA_LOTS.slice(a, a + GROUP)) { const d = builder(); putLot(villaLot(xl), d, far, block, 'full', 'simple'); dets.push(put(d.mesh(), 'villa')); }
     const farM = far.mesh(), lodC = center(farM);
-    Object.assign(farM, {town:'villas-far', lodC, lodRole:'simple', lodNear:LOD_FAR, lodFar:VILLA_FAR});
+    Object.assign(farM, {town:'villas-far', lodC, lodRole:'simple', lodNear:VILLA_NEAR, lodFar:VILLA_FAR});
     const blockM = Object.assign(block.mesh(), {town:'villas-block', lodC, lodRole:'orig', lodFar:VILLA_FAR});
-    for (const d of dets) Object.assign(d, {lodC, lodRole:'detail', lodSimple:true, lodNear:LOD_FAR});
+    for (const d of dets) Object.assign(d, {lodC, lodRole:'detail', lodSimple:true, lodNear:VILLA_NEAR});
     dets[0].lod = [farM, blockM];
-    put(glass.mesh(), 'glass', {lodC, lodRole:'simple', lodNear:-1, lodFar:VILLA_FAR});
   }
   M.push(...made);
   built.set(M, made);
