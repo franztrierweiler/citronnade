@@ -62,7 +62,7 @@ function shots(keys) {
   }};
 }
 
-export const SURVOL_S = 12, CAMILLE_S = 5;
+export const SURVOL_S = 12, CAMILLE_S = 8; // plan rapproché : le temps de voir Camille servir un client
 export const CAMILLE_AT = [-1.3, 0, 4.3]; // Camille derrière sa table
 /** Trajet de la caméra en secondes réelles : 'survol' (du large, vers l'ouest puis vers l'est, puis le stand et la vue de jeu)
  *  'est' (du large vers la cale et le terrain de pétanque, puis le stand) ou 'camille' (plan rapproché sur Camille au travail). at(duration) rend la caméra de jeu.
@@ -75,13 +75,13 @@ export function flightPath(kind, day, opts = {}) {
     const side = hash(day) < 0.5 ? -1 : 1;
     const close = {pos:[0.6, 2.6, 0.4], target:[-1.4, 1.0, 4.2], fov:55};
     const drift = {pos:[0.6 + 0.9 * side, 2.4, 0.7], target:[-1.3, 1.0, 4.2], fov:52};
-    const fixed = shots([{t:0, ...g}, {t:1.4, ...close}, {t:3.6, ...drift}, {t:CAMILLE_S, ...g}]);
+    const fixed = shots([{t:0, ...g}, {t:1.4, ...close}, {t:CAMILLE_S - 1.6, ...drift}, {t:CAMILLE_S, ...g}]);
     if (!opts.focus) return {kind, ...fixed};
     // tour en skate : poses du plan rapproché décalées de l'écart de Camille à sa place derrière la table
     const shift = (k, d) => ({...k, pos:k.pos.map((v, i) => v + d[i]), target:k.target.map((v, i) => v + d[i])});
     return {kind, follow:true, bubbles:!!opts.bubbles, duration:CAMILLE_S, at(t) {
       const p = opts.focus() || CAMILLE_AT, d = [p[0] - CAMILLE_AT[0], 0, p[2] - CAMILLE_AT[2]];
-      return shots([{t:0, ...g}, {t:1.4, ...shift(close, d)}, {t:3.6, ...shift(drift, d)}, {t:CAMILLE_S, ...g}]).at(t);
+      return shots([{t:0, ...g}, {t:1.4, ...shift(close, d)}, {t:CAMILLE_S - 1.6, ...shift(drift, d)}, {t:CAMILLE_S, ...g}]).at(t);
     }};
   }
   if (kind === 'est') // survol de l'est : depuis le large, la cale de mise à l'eau et le terrain de pétanque, puis le stand
@@ -132,6 +132,18 @@ export function autoFlightDue(ctx) {
   if (ctx.zooming || ctx.panelOpen || ctx.paused || ctx.tourActive || ctx.miniGame || ctx.parcours || ctx.night || ctx.flying) return false;
   if (ctx.nextEvent !== null && ctx.nextEvent !== undefined && ctx.nextEvent - ctx.minute < EVENT_QUIET) return false;
   return ctx.minute - (ctx.lastFlight ?? 0) >= AUTO_EVERY;
+}
+export const SERVE_MAX = 2, SERVE_GAP = 60; // plans rapprochés « Camille au service » : au plus 2 par jour, 1 h de jeu après un autre vol
+/** Plan rapproché sur Camille au service dû : de 10 h à 30 min de la fermeture, au moins deux ventes dans les 12 minutes de jeu
+ *  à venir (ctx.timeline, événements buy), au plus SERVE_MAX par jour (ctx.served), SERVE_GAP minutes après le dernier vol ;
+ *  mêmes empêchements que le vol automatique (ctx.blocked : plan rapproché, panneau, pause, mini-jeu, parcours…, ctx.riding). */
+export function serveFlightDue(ctx) {
+  if (ctx.blocked || ctx.flying || ctx.night || ctx.riding || (ctx.served ?? 0) >= SERVE_MAX) return false;
+  const m = ctx.minute, close = ctx.close ?? 720;
+  if (m < 60 || m > close - 30 || m - (ctx.lastFlight ?? 0) < SERVE_GAP) return false;
+  let n = 0;
+  for (const e of ctx.timeline || []) if (e.type === 'buy' && e.t > m && e.t <= m + 12 && ++n >= 2) return true;
+  return false;
 }
 /** Vol automatique en cours à effacer : un vol d'événement veut partir maintenant (eventNow), le vol en cours n'en est pas un. */
 export const yieldToEvent = ({ flying, eventFlight, eventNow }) => !!flying && !eventFlight && !!eventNow;

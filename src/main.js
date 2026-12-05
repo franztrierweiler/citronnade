@@ -24,7 +24,7 @@ import { franzEveningNotes } from './ui/franz.js';
 import { eventsOn, closingMinute } from './sim/events.js';
 import { resolutionQuery } from './render/dpr.js';
 import { createTour, tourDue, slateTourDue } from './ui/tour.js';
-import { flightPath, autoFlightDue, flightKind, yieldToEvent, EVENT_QUIET } from './render/drone-view.js';
+import { flightPath, autoFlightDue, flightKind, yieldToEvent, EVENT_QUIET, serveFlightDue } from './render/drone-view.js';
 import { soundRegistered, flightRegistered, nextFlightAt, uiRegistered, nightEndRegistered, nightSpeedRegistered } from './render/registry.js';
 import { eveningNews, suggestionContext, suggestionSteps } from './flow.js';
 import { nextSuggestion } from './sim/suggest.js';
@@ -179,7 +179,7 @@ ctrl.addEventListener('click', (e) => {
 // ---------- vue drone : bouton, vol automatique au plus une fois par 2 heures de jeu ; un toucher l'abrège ----------
 // vol d'événement (module du registre) : horloge à ×1 pendant le vol (clockSpeed) ; il efface un vol automatique en cours,
 // et aucun vol automatique ne part dans les EVENT_QUIET minutes qui le précèdent
-let lastFlight = 0, flights = 0, eventFlight = false, flewBefore = false; // lastFlight : minute du départ, puis de la fin du dernier vol
+let lastFlight = 0, flights = 0, served = 0, eventFlight = false, flewBefore = false; // lastFlight : minute du départ, puis de la fin du dernier vol
 const flightBlocked = () => !today || parcoursOn || zoomWait || anims.zooming || panelOpen || userPause || tour.active || portrait.matches || miniBusy();
 function startFlight(kind) {
   lastFlight = clock.minute; flights++;
@@ -207,6 +207,8 @@ function stepFlight() {
     paused: userPause || portrait.matches, tourActive: tour.active, miniGame: miniBusy(), parcours: parcoursOn, night: night || clock.minute >= TIMES.close }))
     startFlight(rideNow() ? 'camille' : flightKind(flights)); // pendant un tour en skate : plan rapproché sur Camille
   else if (rideFlightDue()) startFlight('camille');
+  else if (today && serveFlightDue({ minute: clock.minute, lastFlight, served, timeline: today.result.timeline, close: TIMES.close, riding: !!rideNow(), night,
+    blocked: flightBlocked() || phone.isOpen || nextFlightAt(anims.items, clock.minute, game.day, EVENT_QUIET) !== null })) { served++; startFlight('camille'); } // Camille au service, vu de près
 }
 canvas.addEventListener('pointerdown', () => scene.land());
 
@@ -540,7 +542,7 @@ function beginDay(state) {
   prevReport = game.history[game.history.length - 1] ?? null;
   scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day);
   clock = { ...clock, minute: 0, target: null };
-  lastFlight = 0; flights = 0; flewBefore = false; eventFlight = false;
+  lastFlight = 0; flights = 0; served = 0; flewBefore = false; eventFlight = false;
   resetDayB1();
   invite = parcoursOn ? null : invitationFor(game, game.day); mini = null; anims.mini(null); miniBar.hidden = true;
   setupRides(); // animations du jour et tours en skate (replan compris)
