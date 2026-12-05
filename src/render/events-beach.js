@@ -24,6 +24,7 @@ import { isGreyDay } from '../sim/grey.js';
 import { frameFlight, flagMesh } from './drone-view.js';
 import * as B from './events-beach-art.js';
 import { groupsFor, cupsAt, stepsFor, startFor } from './group-sale.js';
+import { drawBoat, flankText, cabinPilot, deckCrew, committeeFlags, BOATS } from './boat3d.js';
 
 // visiteur qui commande (src/sim/groups.js) : la réponse de Camille (réplique 1) tombe à la minute de la vente ;
 // sans visite de groupe ce jour-là (stand fermé, jour gris), il ne vient pas
@@ -495,7 +496,14 @@ function alongLoop(d) {
 }
 function drawRegatta(it, m, api) {
   for (const [x, z] of MARKS) { const p = [x, -2.55, z]; if (inView(api, p)) api.sprite(B.buoy(p)); }
-  const cb = [MARKS[0][0] + 16, -2.55, MARKS[0][1] - 4]; // bateau du comité, sur la ligne de départ if (inView(api, cb)) api.sprite(B.committeeBoat(cb, m < it.startAt + 4));
+  const cb = [MARKS[0][0] + 16, -2.55, MARKS[0][1] - 4]; // bateau du comité, au mouillage sur la ligne de départ (boat3d.js)
+  if (inView(api, cb)) {
+    if (!api.mesh) api.sprite(B.committeeBoat(cb, m < it.startAt + 4));
+    else drawBoat(api, 'committee', cb[0], cb[1], cb[2], -1, {swell:0.45, phase:0.4, extra:[committeeFlags(m < it.startAt + 4, performance.now() / 1000)],
+      decals:(p, sc) => [...flankText('committee', p, sc.project, sc.camF, sc.camPos, [{x:6.3, text:'COMITÉ DE COURSE', size:22, w:3.4, color:'#1f3a6e', f:0.4}]),
+        cabinPilot('committee', p, sc.project, sc.camF, sc.camPos, {xa:4.6, xb:5.5, yw0:BOATS.committee.free + 0.77, yw1:BOATS.committee.free + 1.27, z0:0.6, z1:BOATS.committee.WID - 0.6}, {coat:'#1f3a6e', hat:'#f2f2f2'}),
+        ...deckCrew('committee', p, sc.project, sc.camF, [{x:1.8, y:BOATS.committee.free + 0.02, look:{coat:'#d8312f', hat:'#f2f2f2'}}])]});
+  }
   it.boats.forEach((b, i) => {
     let q;
     if (m < it.startAt) q = {x:MARKS[0][0] - 6 + i * 3 + Math.sin(m * 0.2 + i) * 2, z:MARKS[0][1] - 4 + (i % 2) * 2, dir:i % 2 ? 1 : -1};
