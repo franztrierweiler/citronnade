@@ -20,6 +20,7 @@ import { decorRegistered } from './registry.js';
 import './modules.js'; // modules du registre : leur décor fixe (decor) est ajouté ici
 import { detailDecor, lampMesh, lodHidden } from './decor.js';
 import { buildTown, backLand } from './town.js';
+import { avenueMeshes } from './streets.js';
 import { phraseAt } from './phrases.js';
 import { replaceCliffs, farCoast } from './coast.js';
 import { havreSprites } from './havre.js';
@@ -612,6 +613,7 @@ export function createScene(canvas) {
       if (faces.length) list.push({verts:m.verts, faces}); }
     for (let i = 0; i < src.length; i++) { const m = src[i]; for (const p of m.lod ? [m, ...m.lod] : sliceX(m)) list.push(tree(p)); if (i % 400 === 399) yield; }
     list.push(flyGround(), backLand(), ...lampMeshes, ...ramp, ...east, ...mastMeshes(T), ...post); // backLand : arrière-pays (vue à 100 m)
+    list.push(...avenueMeshes()); // avenue du front de mer vue du drone : trottoir clair, ligne médiane, passages piétons
     for (const m of modDecor) list.push(...(m.lod ? [m, ...m.lod] : [m])); // modules : niveaux de détail comme decor.js (lodHidden)
     const items = [];
     for (let i = 0; i < list.length; i += 500) { items.push(...flyItems(list.slice(i, i + 500))); yield; }

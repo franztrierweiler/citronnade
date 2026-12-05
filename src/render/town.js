@@ -2,15 +2,17 @@
 // buildTown(M) retire de M la colline, les arbres et les villas du décor d'origine (src/engine/monde3d.js, repérés par
 // leur position derrière la rue) et pose à leur place :
 // - le relief en dalles : plaine (PLAIN mètres, presque plate), puis la colline (pente douce puis plus forte, sommet
-//   boisé) ; rues en lacets (étroites, bordées d'arbres), jardins, prés ; à l'ouest, le relief rejoint en pente douce le
+//   boisé) ; jardins, prés ; à l'ouest, le relief rejoint en pente douce le
 //   haut des Vaches Noires (même relief en x0) ; à l'est, il s'abaisse jusqu'à la prairie de la côte est (xEnd) ;
 // - le front de mer : grandes villas normandes et Belle Époque (colombages, brique et pierre, ardoise à forte pente,
 //   lucarnes, tourelles, clochetons, balcons blancs, épis de faîtage, volets de couleur, jardinets) ;
+// - les rues réelles de Villers (streets.js, d'après OpenStreetMap) : chaussées, trottoirs, marquages ;
 // - sur la plaine : rangs de maisons, plus petites puis plus clairsemées vers le fond, au milieu des jardins et des
-//   arbres (bosquets ronds, pins) ; au pied de la colline, l'église et sa tour carrée ;
+//   arbres (bosquets ronds, pins), jamais sur une rue, plus serrées le long des rues ; l'église Saint-Martin et sa tour
+//   carrée à sa place réelle ;
 // - le casino (casino.js) remplace la boîte d'origine posée sur la rue : de l'autre côté de l'avenue, en face du stand,
 //   au bord du front de mer (x de CASINO.x0 à CASINO.x1) ; à sa gauche vue de la mer (à l'est), une rue (colonne 40),
-//   puis le lot du manoir (STREET_E, MANOR_LOT).
+//   puis le lot du manoir (STREET_E, MANOR_LOT) ; villas du front de mer hors des rues qui débouchent sur l'avenue.
 // Vitres : couleur WIN (= V.win de monde3d.js), que scene.js allume la nuit (winFaces). Tri du peintre (une face entière
 // par profondeur moyenne) : façades découpées en carreaux coplanaires qui se touchent sans se recouvrir ; une pièce en
 // saillie (vitre, lucarne) est centrée sur le carreau qu'elle recouvre ; chaque objet posé sur une dalle de la colline
@@ -30,6 +32,7 @@ import { LOD_FAR } from './decor.js';
 import { CLIFF, CAP_Z, cliffPoint, cliffTop, EAST_COAST } from './coast.js';
 import { CASINO, casinoMesh, isOldCasino } from './casino.js';
 import { MANOR, manorMesh } from './manoir.js';
+import { roadHit, roadDist, streetMeshes } from './streets.js';
 
 /** Couleur des vitres : V.win de monde3d.js (allumées la nuit par scene.js). */
 export const WIN = '#2f4a62';
@@ -109,16 +112,21 @@ const steps = (a, b, s) => { const r = []; for (let v = a; v < b - 1e-6; v += s)
 const TOWN_X0 = -440;
 // colonnes : larges à l'ouest et à l'est (prés et bois), 12 m dans la ville (un terrain par colonne)
 export const COLS = [TOWN.x0, ...steps(-1040, TOWN_X0, 40), ...steps(TOWN_X0 + 12, TOWN.x1, 12), ...steps(TOWN.x1 + 40, TOWN.xEnd, 40)];
-// rues qui montent depuis la rue du front de mer, droites puis en lacets (colonnes a et b en alternance)
-export const LACETS = [{a:-392, b:-344, from:0}, {a:-224, b:-296, from:2}, {a:-8, b:40, from:4}, {a:40, b:40, from:0}];
-/** Rue à l'est du casino (colonne 40, chaussée au milieu), droite depuis l'avenue ; lot du manoir normand, au-delà. */
+// rues en lacets de la grille d'origine (colonnes a et b en alternance) : aucune depuis le plan réel des rues (streets.js)
+export const LACETS = [];
+/** Rue à l'est du casino (colonne 40 ; rue réelle : place du Lieutenant Fernand Fanneau, streets.js) ; lot du manoir
+ *  normand, au-delà. */
 export const STREET_E = 40, MANOR_LOT = {x0:52, x1:TOWN.x1};
 function climbing(x0, k) { // k : rang de maisons (−1 : front de mer)
   for (const l of LACETS) { const c = k < l.from ? l.a : (k - l.from) % 2 === 0 ? l.a : l.b; if (Math.abs(x0 - c) < 1e-6) return true; }
   return false;
 }
 const lacetCol = (x0) => LACETS.some((l) => Math.abs(x0 - l.a) < 1e-6 || Math.abs(x0 - l.b) < 1e-6);
-const CHURCH = {x0:-164, x1:-128, d:PLAIN + 18}; // l'église Saint-Martin, au pied de la colline, sur trois colonnes
+/** Église Saint-Martin à sa place réelle (OpenStreetMap, centre en x −480, z −270), décalée hors des rues : emprise
+ *  de x0 à x1, façade en z = front − d. */
+export const CHURCH = {x0:-498, x1:-462, d:250};
+/** Emprise au sol de l'église [x0, z0, x1, z1] (nef et tour, avec le parvis). */
+export const CHURCH_BOX = [CHURCH.x0 + 1, TOWN.front - CHURCH.d - 13, CHURCH.x1 - 1, TOWN.front - CHURCH.d + 2];
 // îlots : groupes de colonnes (4 dans la ville, 2 ailleurs) et tiers de la pente (bas de la ville, haut de la ville, bois)
 const rowGroup = (row) => (row.kind === 'woods' ? 4 : row.k >= 17 ? 3 : row.k >= 9 ? 2 : row.k >= 3 ? 1 : 0);
 const GROUPS = 5, FAR_GROUP = 3; // îlots des groupes FAR_GROUP et suivants : fond de la plaine et colline
@@ -507,7 +515,7 @@ function cellColor(x0, row, ci, road = true) {
   const town = isTown(x0), hh = hash(ci * 7.3 + row.d0 * 1.7), west = smooth((-640 - x0) / 400);
   if (row.kind === 'front' && x0 >= CASINO.x0 - 1 && x0 < CASINO.x1 - 1e-6) return C.pave; // parvis et emprise du casino
   if (row.kind === 'front') return town && road && climbing(x0, -1) ? pick(C.road, hh) : pick(C.garden, hh);
-  if (row.kind === 'street') return town ? pick(C.road, hh) : pick(C.meadow, hh);
+  if (row.kind === 'street') return town ? pick(C.garden, hh) : pick(C.meadow, hh); // rues : tracés réels (streets.js)
   if (row.kind === 'houses' && town) return road && climbing(x0, row.k) ? pick(C.road, hh) : pick(C.garden, hh);
   if (row.kind === 'woods' || hh < 0.3 + 0.4 * west) return pick(C.woods, hh * 3 % 1);
   return pick(C.meadow, hh);
@@ -550,41 +558,54 @@ function terrainSimple(c0, c1, rows) {
   const xs = [...xi.map((c) => COLS[c]), COLS[c1]], ds = [...merged.map((r) => r.d0), merged[merged.length - 1].d1];
   return grid(xs, ds, (c, j) => cellColor(COLS[xi[c]], merged[j].row, colSeed(COLS[xi[c]]), false));
 }
+// emprise au sol [x0, x1, zb, zf] de la maison cottage(b, i, xc, zf, k) (mêmes tirages)
+function cottageBox(i, xc, zf, k) {
+  k = sizeK(k);
+  const h = (n) => hash(i * 31 + n), w = Math.min(9.5, (8.4 - k * 0.42) * (0.85 + 0.3 * h(1))), d = (7.6 - k * 0.35) * (0.9 + 0.2 * h(2));
+  return [xc - w / 2, xc + w / 2, zf - d, zf];
+}
+const overlap = (a, b, m = 0) => a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m; // [x0, z0, x1, z1]
+/** Vrai si une maison d'emprise [x0, x1, zb, zf] touche une rue (à 0,6 m près) ou l'église. */
+export const houseBlocked = ([x0, x1, zb, zf]) => roadHit(x0, zb, x1, zf, 0.6) || overlap([x0, zb, x1, zf], CHURCH_BOX, 1);
+// arbre en (x, z) de taille scale : feuillage (3,8 m de rayon au plus à la taille 1) hors des rues et de l'église
+const treeOk = (x, z, scale = 1) => roadDist(x, z, 3.8 * scale + 1) > 3.8 * scale && !overlap([x, z, x, z], CHURCH_BOX, 3.8 * scale);
 // maisons et arbres d'un îlot : de près (D), de loin (S : maisons simples, un arbre des bois sur deux environ, moins facetté),
-// de très loin (F : maisons voisines en rangées, un arbre des bois sur trois), arbres des jardins et des rues qui montent
-// (G, de près seulement) ; far : îlot du fond de la plaine et de la colline, jamais vu de près (D en version simple)
+// de très loin (F : maisons voisines en rangées, un arbre des bois sur trois), arbres des jardins (G, de près seulement) ;
+// far : îlot du fond de la plaine et de la colline, jamais vu de près (D en version simple). Maisons hors des rues réelles
+// (décalées dans leur terrain au besoin, sinon jardin), plus nombreuses à moins de NEAR_ROAD mètres d'une rue.
+const NEAR_ROAD = 20;
 function populate(c0, c1, rows, D, S, F, G, far = false) {
   const rowHouses = new Map(); // rang -> [colonne, dimensions] des maisons, de l'ouest à l'est
   for (let c = c0; c < c1; c++) {
     const x0 = COLS[c], x1 = COLS[c + 1], xc = (x0 + x1) / 2, town = isTown(x0);
     const dens = town ? 0.88 * (1 - 0.5 * smooth((Math.abs(xc - TOWN.xc) - 220) / 120)) : 0.12 * (1 - smooth((-640 - xc) / 300)) * (1 - smooth((xc - TOWN.x1) / 120));
     let firstWoods = true;
-    const wood = (seed, x, z, scale) => { tree(D, seed, x, z, scale, far ? 'far' : 'detail'); const t = hash(seed + 0.77); if (t < 0.55) tree(S, seed, x, z, scale, 'far'); if (t < (far ? 0.15 : 0.3)) tree(F, seed, x, z, scale, 'far'); };
+    const wood = (seed, x, z, scale) => { if (!treeOk(x, z, scale)) return; tree(D, seed, x, z, scale, far ? 'far' : 'detail'); const t = hash(seed + 0.77); if (t < 0.55) tree(S, seed, x, z, scale, 'far'); if (t < (far ? 0.15 : 0.3)) tree(F, seed, x, z, scale, 'far'); };
     for (const {row, j} of rows) {
       const seed = c * 101 + j, hh = hash(seed), zf = zOf(row.d0), zb = zOf(row.d1);
-      const lane = town && (row.kind === 'houses' || row.kind === 'front') && climbing(x0, row.kind === 'front' ? -1 : row.k);
-      if (lane) { // rue qui monte : un arbre de chaque côté de la chaussée, dans la moitié avant du terrain
-        const side = (x1 - x0 - LACET_W) / 4, z = zf - (zf - zb) * (0.2 + 0.2 * hash(seed + 0.9));
-        for (const x of [x0 + side, x1 - side]) tree(G, seed * 13 + x, x, z, 0.5);
-        continue;
-      }
       if (row.kind === 'houses') {
-        const k = row.k;
-        const house = hh < dens * (k >= 17 ? 0.3 : Math.max(0.4, 1 - k * 0.04)), hx = xc + (town ? (hash(seed + 0.5) - 0.5) * 1.2 : 0);
-        if (house) { cottage(D, seed, hx, zf - 1.2, k, far); const dims = cottage(S, seed, hx, zf - 1.2, k, true);
+        const k = row.k, hx0 = xc + (town ? (hash(seed + 0.5) - 0.5) * 1.2 : 0);
+        let house = null;
+        if (hh < dens * (k >= 17 ? 0.3 : Math.max(0.4, 1 - k * 0.04)) * (town ? 1.15 : 1)) {
+          // place libre dans le terrain : au milieu, décalée de côté, ou reculée ; près d'une rue de préférence
+          const w0 = cottageBox(seed, hx0, zf - 1.2, k), slack = Math.max(0, (x1 - x0 - (w0[1] - w0[0])) / 2 - 0.4), back = Math.max(0, zf - zb - (w0[3] - w0[2]) - 2.4);
+          for (const [dx, dz] of [[0, 0], [-slack, 0], [slack, 0], [0, -back / 2], [-slack, -back / 2], [slack, -back / 2], [0, -back]]) {
+            const hx = Math.max(x0 + 0.3 + (w0[1] - w0[0]) / 2, Math.min(x1 - 0.3 - (w0[1] - w0[0]) / 2, hx0 + dx)), hz = zf - 1.2 + dz, bx = cottageBox(seed, hx, hz, k);
+            if (!houseBlocked(bx)) { house = [hx, hz, bx]; break; }
+          }
+          if (house && town && roadDist(house[0], (house[2][2] + house[2][3]) / 2, NEAR_ROAD + 20) > NEAR_ROAD && hash(seed + 0.83) < 0.3) house = null; // cœur d'îlot : jardins
+        }
+        if (house) { const [hx, hz] = house; cottage(D, seed, hx, hz, k, far); const dims = cottage(S, seed, hx, hz, k, true);
           if (!rowHouses.has(j)) rowHouses.set(j, []); rowHouses.get(j).push([c, dims]); }
         const t = hash(seed + 0.3);
         if (town ? (house ? t < 0.3 : t < (k >= 17 ? 0.4 : 0.85)) : t < 0.25) { // à côté de la maison, dans la moitié avant du terrain
           const side = hash(seed + 0.1) < 0.5 ? -1 : 1, tx = house ? xc + side * ((x1 - x0) / 2 - 1.6) : x0 + (x1 - x0) * (0.25 + 0.5 * hash(seed + 0.4));
           const tz = zf - (zf - zb) * (0.2 + 0.25 * hash(seed + 0.2));
           const sc = 1 - sizeK(k) * 0.04; // plaine lointaine : arbres vus de loin aussi (verdure entre les maisons)
-          if (town && k < 9) tree(G, seed * 3, tx, tz, sc); else wood(seed * 3, tx, tz, sc);
+          if (town && k < 9) { if (treeOk(tx, tz, sc) && !(house && overlap([tx, tz, tx, tz], [house[2][0], house[2][2], house[2][1], house[2][3]], 1.2))) tree(G, seed * 3, tx, tz, sc); }
+          else if (!(house && overlap([tx, tz, tx, tz], [house[2][0], house[2][2], house[2][1], house[2][3]], 1.2))) wood(seed * 3, tx, tz, sc);
         }
       } else if (row.kind === 'woods') { // lisière, puis arbres épars ; le bois est surtout la couleur des dalles
-        if (CHURCH.d >= row.d0 && CHURCH.d < row.d1 && x0 >= CHURCH.x0 - 1e-6 && x1 <= CHURCH.x1 + 1e-6) { // l'église, sans arbre devant
-          if (Math.abs(x0 - CHURCH.x0) < 1e-6) for (const B of [D, S, F]) church(B, zOf(CHURCH.d));
-          firstWoods = false; continue;
-        }
         if (firstWoods || hh < (town ? 0.45 : 0.3)) wood(seed * 5, x0 + (x1 - x0) * (0.2 + 0.6 * hash(seed + 0.37)), zf - (zf - zb) * (0.15 + 0.3 * hash(seed + 0.53)), firstWoods ? 1.2 : 1.5);
         firstWoods = false;
       } else if (row.kind === 'front' && !town && hh < 0.2) wood(seed * 9, xc, zOf(row.d0 + 15), 1);
@@ -592,8 +613,13 @@ function populate(c0, c1, rows, D, S, F, G, far = false) {
         wood(seed * 9, x0 + (x1 - x0) * (0.25 + 0.5 * hash(seed + 0.61)), zOf(row.d0 + 17.5), 0.95);
     }
   }
-  for (const hs of rowHouses.values()) // maisons de colonnes voisines : une rangée
-    for (let i = 0; i < hs.length;) { let e = i + 1; while (e < hs.length && hs[e][0] === hs[e - 1][0] + 1) e++; terrace(F, hs.slice(i, e).map((h) => h[1])); i = e; }
+  for (const hs of rowHouses.values()) // maisons de colonnes voisines, alignées et sans rue entre elles : une rangée
+    for (let i = 0; i < hs.length;) {
+      let e = i + 1;
+      while (e < hs.length && hs[e][0] === hs[e - 1][0] + 1 && hs[e][1].zf === hs[i][1].zf
+        && !roadHit(hs[e - 1][1].x1, hs[i][1].zf - Math.min(hs[e - 1][1].d, hs[e][1].d), hs[e][1].x0, hs[i][1].zf, 0.3)) e++;
+      terrace(F, hs.slice(i, e).map((h) => h[1])); i = e;
+    }
 }
 
 // ---------- remplacement dans M ----------
@@ -607,11 +633,13 @@ export function isOldTown(m) {
   const {lo, hi} = bounds(m);
   return lo[0] >= -1000.5 && hi[0] <= 60.5 && hi[2] <= -13.3;
 }
-// lots de villas du front de mer (bord ouest, 14 m), hors des rues qui montent
+/** Profondeur (m) du front de mer occupée par une villa et son jardinet, depuis le bord de l'avenue. */
+export const VILLA_D = 16;
+// lots de villas du front de mer (bord ouest, 14 m), hors des rues qui débouchent sur l'avenue (streets.js)
 export const VILLA_LOTS = (() => {
   const out = [];
   for (let x = -990; x + 14 <= TOWN.x1 - 4; x += 14) {
-    const blocked = LACETS.some((l) => x < l.a + 12 + 1 && x + 14 > l.a - 1) || (x + 14 > CASINO.x0 - 1 && x < MANOR_LOT.x1); // casino, rue, manoir
+    const blocked = roadHit(x, TOWN.front - VILLA_D, x + 14, TOWN.front, 0.2) || (x + 14 > CASINO.x0 - 1 && x < MANOR_LOT.x1); // rue, casino, manoir
     if (!blocked) out.push(x);
   }
   return out;
@@ -648,6 +676,10 @@ export function buildTown(M) {
     Object.assign(s, {town:'manor-far', lodC, lodRole:'simple', lodNear:MANOR.near, lodFar:MANOR.far, flyKeep:true});
     Object.assign(f, {town:'manor-block', lodC, lodRole:'orig', lodFar:MANOR.far, flyKeep:true});
     put(d, 'manor', {lod:[s, f], lodC, lodRole:'detail', lodSimple:true, lodNear:MANOR.near, flyKeep:true}); }
+  // rues réelles (streets.js) : chaussées, trottoirs et marquages, version de loin dans m.lod
+  for (const m of streetMeshes(hillY)) { made.push(m); }
+  // église Saint-Martin, à sa place réelle sur la plaine
+  { const b = builder(); church(b, zOf(CHURCH.d)); put(b.mesh(), 'church', {flyKeep:true}); }
   // colline par îlots : dalles et maisons détaillées de près, regroupées ou simples au loin ; arbres des jardins de près
   for (const [c0, c1] of BLOCKS) for (let g = 0; g < GROUPS; g++) {
     const rows = ROWS.map((row, j) => ({row, j})).filter(({row}) => rowGroup(row) === g);
