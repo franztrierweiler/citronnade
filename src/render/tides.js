@@ -10,7 +10,7 @@
 import { readTime } from '../lecture.js';
 import { registerAnimations } from './registry.js';
 import { summerEvents } from '../sim/events.js';
-import { truthOf } from '../sim/weather.js';
+import { truthOf, asDrawn, NEAR_BASTILLE } from '../sim/weather.js';
 import { createRng } from '../sim/rng.js';
 import { frameFlight } from './drone-view.js';
 import { dropShadow, vgrad, roundRect, waves, label as labelText } from './sign-art.js';
@@ -255,8 +255,8 @@ const CHANCE = {217:0.6, 216:0.5, 218:0.6, 150:0.55, 28:0.35, 55:0.35, 41:0.35};
 
 /** Animations d'estran retenues le jour day : tirages rejoués depuis le jour 1 (générateur propre à chaque jour), pour que
  *  la règle des 3 jours tienne d'un jour à l'autre. */
-function estranHistory(seed, weather, day, rngOf) {
-  const last = new Map(), plans = new Map();
+function estranHistory(seed, real, day, rngOf) {
+  const last = new Map(), plans = new Map(), weather = asDrawn(real); // météo tirée (14 juillet fixé) : écarts d'avant
   for (let d = 1; d <= day; d++) {
     const r = rngOf(d), got = [];
     for (const c of estranCandidates(seed, d, weather[d - 1])) {
@@ -267,7 +267,11 @@ function estranHistory(seed, weather, day, rngOf) {
     }
     plans.set(d, got);
   }
-  return plans.get(day) || [];
+  const got = plans.get(day) || [];
+  if (!NEAR_BASTILLE.includes(day) || weather === real) return got;
+  // autour du 14 juillet : seulement les animations encore possibles avec la vraie météo, à leurs minutes réelles
+  const ok = estranCandidates(seed, day, real[day - 1]);
+  return got.map((c) => ok.find((x) => x.n === c.n)).filter(Boolean);
 }
 const dayRng = (seed, d) => createRng(((seed | 0) * 7907 + d * 4241 + 2160) >>> 0);
 
@@ -295,7 +299,7 @@ export function planTides(day, state, ctx = {}) {
     items.push(it);
   }
   if (big) { // n° 244 : spectateurs sur la digue à la pleine mer de l'après-midi
-    const hi = tideTimes(day, 0.5, 60, 780)[0];
+    const hi = tideTimes(day, 0.5, 30, 810).at(-1); // la dernière pleine mer du jour (certains jours, aucune entre 10 h et 22 h)
     if (hi !== undefined) items.push({n:244, kind:'surge', t:Math.max(0, hi - 30), dur:60});
   }
   return items;

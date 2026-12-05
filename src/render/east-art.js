@@ -4,6 +4,10 @@
 import * as A from './anims-art.js';
 import { dropShadow, vgrad, roundRect, label as labelText } from './sign-art.js';
 import { eastPose, eastIdle, ZONE, SIGN, TRACTOR_PARK, BOAT_SPOT, COURT, SAND_Y } from './east.js';
+import { carModel, trailerModel, zForward, CARS, TRAILER } from './car3d.js';
+import { farFrom } from './vehicle-kit.js';
+import { eastBoatMesh } from './boat3d.js';
+import { tractorPose, tractorMeshes } from './tractor3d.js';
 
 const FAR = 420; // m : au-delà, la zone n'est pas dessinée (vue drone au-dessus des Vaches Noires)
 let base = null;
@@ -38,15 +42,9 @@ function meshes() {
   const trailer = M(B([-0.06, 0.36, 0.6], [0.06, 0.46, 2.3], '#6b7078'), B([-0.62, 0.36, -2.3], [-0.5, 0.46, 0.8], '#6b7078'), B([0.5, 0.36, -2.3], [0.62, 0.46, 0.8], '#6b7078'),
     B([-0.62, 0.36, 0.68], [0.62, 0.46, 0.8], '#6b7078'), ...wheels([-0.76, 0.76], [-0.35], 0.28, 0.2, {rim:'#9aa0a8'}), B([-0.9, 0.56, -0.75], [-0.62, 0.62, 0.05], '#9aa0a8'),
     B([0.62, 0.56, -0.75], [0.9, 0.62, 0.05], '#9aa0a8'), B([-0.05, 0.46, 1.35], [0.05, 0.9, 1.45], '#3a3d42'));
-  // coque : tableau arrière, flancs, étrave en pointe, fond ; faces sans centre (dessinées des deux côtés)
-  const hull = (c, inner, s = 1) => {
-    const v = [[-0.8, 0.7, -2.1], [0.8, 0.7, -2.1], [-0.35, 0, -2.1], [0.35, 0, -2.1], [-0.85, 0.72, 0.3], [0.85, 0.72, 0.3], [-0.25, 0, 0.3], [0.25, 0, 0.3], [0, 0.86, 2.1], [0, 0.22, 1.6]]
-      .map(([x, y, z]) => [x * s, y * s, z * s]);
-    return {verts:v, faces:[{i:[0, 1, 5, 8, 4], c:inner}, {i:[0, 2, 3, 1], c}, {i:[0, 4, 6, 2], c}, {i:[4, 8, 9, 6], c}, {i:[1, 3, 7, 5], c}, {i:[5, 7, 9, 8], c}, {i:[2, 6, 7, 3], c:'#7a2a22'}, {i:[6, 9, 7], c:'#7a2a22'}]};
-  };
-  const dinghy = (c) => M(hull(c, '#b89a6a'), B([-0.15, 0.3, -2.45], [0.15, 1.0, -2.08], '#2a2a2a'), B([-0.75, 0.42, -0.6], [0.75, 0.5, -0.3], '#a07850'));
-  const fishing = M(hull('#2a5f9e', '#e4ddcc', 1.25), B([-0.5, 0.85, -1.0], [0.5, 1.85, 0.1], '#f2f2ee'), B([-0.42, 1.35, 0.1], [0.42, 1.65, 0.13], '#3d5163'),
-    B([-0.55, 1.85, -1.1], [0.55, 1.93, 0.2], '#c0392b'), B([-0.04, 1.9, -0.5], [0.04, 3.1, -0.42], '#e8e8e8'));
+  // canot à moteur et petit bateau de pêche : coques à bouchain de boat3d.js (repère d'ici : étrave vers +z, quille en y = 0)
+  const dinghy = (c) => eastBoatMesh('dinghy', c);
+  const fishing = eastBoatMesh('smallFishing');
   const cart = M(...wheels([-0.7, 0.7], [-0.4], 0.22, 0.16, {tire:'#2a2a2a'}), B([-0.7, 0.2, -1.6], [0.7, 0.28, 1.2], '#8a8f96'));
   const red = '#c0392b', {rear:Rr, front:F} = TRACTOR_WHEELS;
   const tractor = M(B([-0.42, 0.42, -1.2], [0.42, 0.78, 1.8], '#3a3d42'), B([-0.46, 0.75, 0.15], [0.46, 1.38, 1.8], red), B([-0.3, 1.0, -0.9], [0.3, 1.4, -0.5], '#1a1a1a'),
@@ -62,6 +60,22 @@ function meshes() {
 /** Maillages des véhicules et bateaux dans leur repère (vérifications, captures). */
 export const eastMeshes = () => meshes();
 const place = (m, p) => T.transform(m, {rx:p.pitch || 0, ry:p.yaw || 0, t:[p.x, p.y, p.z]});
+
+// voiture (break à attelage) et remorque à bateau de car3d.js, dans le repère « avant vers +z » d'east.js : roues qui tournent
+// selon l'avancée le long du cap, maquette allégée au loin. La voiture est avancée de 0,1 m (arrière en z = −2,15, attelage
+// sous la tête de la remorque), comme l'ancien pavé.
+const EAST_CAR = 'break', CAR_SHIFT = 0.1;
+const along = (p) => p.x * Math.sin(p.yaw || 0) + p.z * Math.cos(p.yaw || 0);
+const shifted = (ms, dz) => ms.map((m) => ({faces:m.faces, verts:m.verts.map(([x, y, z]) => [x, y, z + dz])}));
+/** Maillages de la voiture d'une pose d'east.js ({x, y, z, yaw, pitch, color}). */
+export function eastCar(c, scene) {
+  const S = CARS[EAST_CAR], lite = farFrom(scene?.camPos, c);
+  return shifted(zForward(carModel(EAST_CAR, c.color, {hitch:true}), S.LEN, S.WID, -along(c) / S.wr, lite), CAR_SHIFT).map((m) => place(m, c));
+}
+/** Maillages de la remorque à bateau d'une pose d'east.js. */
+export function eastTrailer(t, scene) {
+  return zForward(trailerModel(), TRAILER.LEN, TRAILER.WID, -along(t) / TRAILER.wr, farFrom(scene?.camPos, t)).map((m) => place(m, t));
+}
 
 /** Zone de l'est dans le champ de la caméra courante (et assez près) ? */
 export function eastVisible(scene) {
@@ -109,17 +123,23 @@ function personOf(api, key, look) {
 }
 const LOOKS = {owner:{shirt:'#2a6fb5', pants:'#2b3046', hat:false}, driver:{shirt:'#3a5a3a', pants:'#2b3046', hat:true}, fisher:{shirt:'#f2c230', pants:'#2b3046', hair:'#cfcfcf', hat:false}};
 
+/** Tracteur de tractor3d.js à une pose d'east.js (avant vers +z local, pitch < 0 : nez levé) ; roues tournées d'après la
+ *  position le long du cap. */
+function eastTractor(api, t) {
+  const yaw = t.yaw - Math.PI / 2, s = t.x * Math.cos(yaw) - t.z * Math.sin(yaw), p = tractorPose(t.x, t.y, t.z, yaw, s, -(t.pitch || 0));
+  for (const m of tractorMeshes(p, api.scene?.sunny, farFrom(api.scene?.camPos, p) || !!api.lite?.())) api.mesh(m);
+}
 /** Une animation de l'est à la minute m : maillages et sprites ajoutés par api {scene, mesh, sprite, actor, say}. */
 export function drawEast(it, m, api) {
   if (!eastVisible(api.scene)) return;
   const p = eastPose(it, m), K = meshes(), heads = new Map();
-  for (const c of p.cars) api.mesh(place(K.carOf(c.color), c));
-  for (const t of p.trailers) api.mesh(place(K.trailer, t));
+  for (const c of p.cars) for (const m of eastCar(c, api.scene)) api.mesh(m);          // break en 3D (car3d.js)
+  for (const t of p.trailers) for (const m of eastTrailer(t, api.scene)) api.mesh(m);  // remorque à bateau en 3D
   for (const b of p.boats) {
     api.mesh(place(b.kind === 'fishing' ? K.fishing : K.dinghyOf(b.color), b));
     if (b.on === 'sand') api.mesh(place(K.cart, {...b, y:b.y - 0.25}));
   }
-  for (const t of p.tractors) api.mesh(place(K.tractor, t));
+  for (const t of p.tractors) eastTractor(api, t);
   for (const r of p.rakes) api.mesh(place(K.rake, r));
   for (const b of p.boules) api.sprite(ballSprite(b));
   for (const q of p.people) {
@@ -137,7 +157,7 @@ export function drawEastIdle(items, minute, api) {
   if (!eastVisible(api.scene)) return;
   const K = meshes(), idle = eastIdle(items, minute);
   api.sprite(signSprite);
-  if (idle.tractor) api.mesh(place(K.tractor, {x:TRACTOR_PARK[0], y:0, z:TRACTOR_PARK[1], yaw:-Math.PI / 2, pitch:0}));
+  if (idle.tractor) eastTractor(api, {x:TRACTOR_PARK[0], y:0, z:TRACTOR_PARK[1], yaw:-Math.PI / 2, pitch:0});
   if (idle.fishingBoat) { const b = {x:BOAT_SPOT[0], y:SAND_Y + 0.25, z:BOAT_SPOT[1], yaw:Math.PI, pitch:0}; api.mesh(place(K.fishing, b)); api.mesh(place(K.cart, {...b, y:SAND_Y})); }
   if (idle.boules) for (const [x, z, jack] of IDLE_BOULES) if (x > COURT.x0) api.sprite(ballSprite({x, y:0.05, z, jack:!!jack}));
 }

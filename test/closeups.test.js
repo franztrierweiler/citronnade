@@ -86,7 +86,7 @@ test('gros plans : sujets cohérents avec la chronologie', () => {
       if (it.subject === 'cheers') assert.ok(e.qty >= 2);
       if (it.subject === 'kidspill' || it.subject === 'kidwow') assert.ok(lookOfClient(it.client, d).kid);
       if (it.subject === 'granny') assert.ok(lookOfClient(it.client, d).old);
-      if (['wipe', 'count', 'press'].includes(it.subject)) assert.equal(it.look, CAMILLE);
+      if (['wipe', 'count', 'press', 'puff'].includes(it.subject)) assert.equal(it.look, CAMILLE);
       else assert.equal(it.look.skin, lookOfClient(it.client, d).skin, 'couleurs du client de la scène');
     }
   }, 16, 1);

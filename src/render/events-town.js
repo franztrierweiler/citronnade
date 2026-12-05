@@ -18,6 +18,11 @@ import { frameFlight } from './drone-view.js';
 import { rainGear } from './people.js';
 import { strHash } from './registry.js';
 import * as ART from './events-town-art.js';
+import { oldCarPose, oldCarMeshes, oldCarDecals, OLDCAR_FAR } from './oldcars.js';
+import { farFrom } from './vehicle-kit.js';
+import { circusPose, circusMeshes, circusDecals } from './circus-van.js';
+import { drawBoat, festoonMesh, flankText, cabinPilot, deckCrew, BOATS } from './boat3d.js';
+import { iceCartPose, iceCartMeshes, iceCartDecals } from './icecart.js';
 
 export const TOWN_N = {glacier:68, rappeur:210, rallye:239, trampolines:214, dickey:267, tournage:240, braderie:171, concert:232, cirque:211,
   procession:181, nettoyage:242, benevoles:242, oncle:71, celebre:92, fans:141, maire:241, reportage:246, journal:246, magazine:200, adieu:201};
@@ -52,6 +57,9 @@ export const TOWN_TX = {
   benevoles:[{who:'v', text:'Six citronnades pour les bénévoles !'}, {who:'c', text:'Merci d\'avoir nettoyé la plage !'},
     {who:'b1', text:'Ça donne soif, le ramassage !'}],
   oncle:[{who:'v', text:'Surprise ! Je suis venu de Paris te voir !'}, {who:'c', text:'Oncle Franz ! Une citronnade pour toi ?'},
+    {who:'w0', text:'C’est Franz ! Un autographe, s’il vous plaît !'}, {who:'w1', text:'Moi aussi ! Signez ma casquette !'},
+    {who:'w2', text:'Dites, Franz… vous êtes marié ?'}, {who:'v', text:'Mesdames, je suis venu voir mon neveu !'},
+    {who:'c', text:'Tonton, tu as plein d’admiratrices !'},
     {who:'v', text:'Délicieuse ! Tu tiens bien ton commerce.'}, {who:'v', text:'Un gros pourboire pour ta cagnotte !'}, {who:'c', text:'Merci, tonton !'}],
   celebre:[{who:'v', text:'Une citronnade, s\'il vous plaît. Chut !'}, {who:'c', text:'Mais… vous êtes… ?'},
     {who:'v', text:'Incognito ! Tenez, un autographe.'}, {who:'c', text:'Merci ! Je le garde précieusement !'}],
@@ -100,6 +108,9 @@ const L = {
   dickey:{kind:'dickey', h:56},
 };
 const kidLook = (i) => ({...(i % 2 ? L.kidG : L.kid), shirt:['#3a7bd5', '#e87ab0', '#2e9d5a', '#f2c230', '#d8312f', '#8a5ad8'][i % 6]});
+// admiratrices de l'oncle Franz (robes, cheveux longs)
+const FANS_F = [['#e87ab0', '#5a3a1a'], ['#f2c230', '#2a1a10'], ['#8a5ad8', '#d8a050'], ['#2e9d5a', '#8a3a1a'], ['#ffffff', '#1a1a1a'], ['#d8312f', '#c08040']]
+  .map(([shirt, hair]) => ({h:44, shirt, hair, dress:true, long:true}));
 const crowdLook = (i) => ({shirt:['#3a7bd5', '#e87ab0', '#2e9d5a', '#f2c230', '#d8312f', '#8a5ad8', '#f28c28', '#ffffff'][i % 8]});
 
 // ---------- scénarios : acteurs à images clés [t, x, y, z] (t relatif au début de l'item) ----------
@@ -311,9 +322,11 @@ const S = {
     return visitorScript(it, {...L.volunteer, shirt:'#3a7bd5'}, [1, 2, 3, 4, 5].map((i) => ({id:'b' + i, look:{...L.volunteer, shirt:crowdLook(i).shirt},
       spot:[0.4 + ((i - 1) % 3) * 1.15, 4.6 + Math.floor((i - 1) / 3) * 0.75]})));
   },
-  oncle(it) {
-    const sc = visitorScript(it, L.oncle);
-    const tip = sc.talk0 + 3 * it.bub; // le pourboire tombe dans le bocal
+  oncle(it) { // l'oncle Franz, entouré d'admiratrices qui veulent un autographe (et savoir s'il est marié)
+    const sc = visitorScript(it, L.oncle, FANS_F.map((look, i) => ({id:'w' + i, look, spot:[0.9 + (i % 3) * 0.9, 4.7 + Math.floor(i / 3) * 0.75]})));
+    const sign = sc.talk0 + 2 * it.bub; // il signe les autographes
+    sc.props.push({kind:'autograph', from:sign, to:sign + 2 * it.bub, pos:[0.5, 1.05, 4.2]});
+    const tip = sc.talk0 + it.steps.findIndex((s) => /pourboire/.test(s.text)) * it.bub; // le pourboire tombe dans le bocal
     sc.props.push({kind:'jar', from:tip, to:tip + 2 * it.bub, pos:[-0.75, 0.9, 3.35]}, {kind:'coin', from:tip, to:tip + 2.5, kf:[[tip, 0.4, 1.4, 3.3], [tip + 2.5, -0.75, 1.05, 3.35]]});
     sc.sounds.push({t:tip + 2.4, name:'till'});
     return sc;
@@ -411,7 +424,7 @@ export function townPose(it, m) {
     if (pr.fall) pos = [pos[0], pos[1] - 3.6 * k, pos[2] + 1.6 * k];
     const out = {kind:pr.kind, pos, k, m};
     for (const key of ['style', 'color', 'cloth', 'c', 'build', 'show', 'spread', 'roll']) if (pr[key] !== undefined) out[key] = pr[key];
-    if (pr.kf) out.flip = (keyAt(pr.kf, m + 0.1)?.x ?? pos[0]) < pos[0];
+    if (pr.kf) { const nx = keyAt(pr.kf, m + 0.1); out.flip = (nx?.x ?? pos[0]) < pos[0]; out.moving = !!nx && Math.hypot(nx.x - pos[0], nx.z - pos[2]) > 1e-3; }
     props.push(out);
   }
   for (const l of sc.lines) if (m >= l.t && m < l.t + l.dur && !(l.dry && wet) && (l.who === 'c' || actors.some((a) => a.id === l.who))) says.push({who:l.who, text:l.text});
@@ -535,9 +548,46 @@ function onScreen(api, s) {
   const h = f * s.h / q[2];
   return q[0] > -2.8 * h - 20 && q[0] < RW + 2.8 * h + 20 && q[1] > -20 && q[1] - 1.2 * h < RH + 20;
 }
+// véhicules en 3D (maillages et peintures dans le plan des faces), dessinés seulement dans le champ
+const inField = (api, pos, r) => onScreen(api, {pos, h:r});
+const sheerAt10 = () => BOATS.fishing.free + 0.1; // pont avant du bateau de pêche (le prêtre y bénit la mer)
+const PROC_TEXT = [{x:10.2, text:'CN 815', size:42, w:1.8}, {x:2.4, text:'STELLA MARIS', size:26, w:2.6, f:0.35}];
+const VEHICLES_3D = {
+  boat(p, api) { // bateau de la procession du 15 août (boat3d.js) : bateau de pêche pavoisé, couronne de fleurs à l'avant
+    if (!api.mesh) { const s = ART.prop(p); if (s && onScreen(api, s)) api.sprite(s, true); return; }
+    const S = BOATS.fishing, y0 = S.free + 0.02;
+    drawBoat(api, 'fishing', p.pos[0], -2.55, p.pos[2], -1, {speed:p.moving ? 0.25 : 0, swell:0.35, phase:2.1, extra:[festoonMesh()],
+      o:{hull:'#f4f2ec', sheer:'#1f5ab0', boot:'#c0392b'}, decals:(q, sc) => [...flankText('fishing', q, sc.project, sc.camF, sc.camPos, PROC_TEXT),
+        cabinPilot('fishing', q, sc.project, sc.camF, sc.camPos, {xa:7.5, xb:8.2, yw0:y0 + 1.15, yw1:y0 + 1.75, z0:1.15, z1:S.WID - 1.15}, {coat:'#2a3b4f', hat:'#1f2a44'}),
+        ...deckCrew('fishing', q, sc.project, sc.camF, [{x:10.0, y:sheerAt10(), look:{coat:'#1a1a1a', hat:'#1a1a1a', skin:'#e0ac85'}}])]});
+  },
+  car(p, api, i) { // voitures anciennes du rallye (oldcars.js)
+    if (!api.mesh || !inField(api, p.pos, 2.4)) return;
+    const pose = oldCarPose(p.style, p.pos[0], p.flip ? -1 : 1, p.pos[2]), sc = api.scene, far = farFrom(sc?.camPos, pose);
+    const veryFar = sc?.camPos && Math.hypot(pose.x - sc.camPos[0], pose.z - sc.camPos[2]) > OLDCAR_FAR; // défilé : sept voitures, la plupart au loin
+    for (const mesh of oldCarMeshes(p.style, p.color, pose, sc?.sunny, veryFar ? 2 : far || api.lite?.())) api.mesh(mesh);
+    if (sc?.project && sc.camPos && !far) for (const s of oldCarDecals(p.style, p.color, pose, sc.project, sc.camF, sc.camPos, i)) api.sprite(s, true);
+  },
+  circusVan(p, api) { // camionnette du cirque Ringer (circus-van.js)
+    if (!api.mesh || !inField(api, p.pos, 3)) return;
+    const pose = circusPose(p.pos[0], p.flip ? -1 : 1, p.pos[2]), sc = api.scene;
+    for (const mesh of circusMeshes(pose, sc?.sunny, farFrom(sc?.camPos, pose) || api.lite?.())) api.mesh(mesh);
+    if (sc?.project && sc.camPos) for (const s of circusDecals(pose, sc.project, sc.camF, sc.camPos)) api.sprite(s, true);
+  },
+  iceCart(p, api) { // chariot du glacier (icecart.js) : guidon vers l'est, côté du marchand (à l'aller comme au retour)
+    if (!api.mesh || !inField(api, p.pos, 2.5)) return;
+    const pose = iceCartPose(p.pos[0], -1, p.pos[2]), sc = api.scene;
+    for (const mesh of iceCartMeshes(pose, sc?.sunny, farFrom(sc?.camPos, pose) || api.lite?.())) api.mesh(mesh);
+    api.obstacle?.({x0:p.pos[0] - 0.9, x1:p.pos[0] + 1.3, z0:p.pos[2] - 0.55, z1:p.pos[2] + 0.55}); // garé ou poussé : contourné par les passants
+    if (sc?.project && sc.camPos) for (const s of iceCartDecals(pose, sc.project, sc.camF, sc.camPos)) api.sprite(s, true);
+  },
+};
 export function drawTown(it, m, api) {
   const f = townPose(it, m), heads = new Map(), day = api.day?.() ?? 0;
-  for (const p of f.props) { const s = ART.prop(p); if (s && onScreen(api, s)) api.sprite(s, true); }
+  f.props.forEach((p, i) => {
+    if (VEHICLES_3D[p.kind]) { VEHICLES_3D[p.kind](p, api, i); return; }
+    const s = ART.prop(p); if (s && onScreen(api, s)) api.sprite(s, true);
+  });
   for (const a of f.actors) {
     const key = `town${day}-${it.kind}-${Math.round(it.t)}-${a.id}${f.wet ? '-w' : ''}`; // sous la pluie : ciré, capuche ou parapluie
     const spr = api.actor(key, () => ART.townPerson(api.art, f.wet && !a.look.kind ? {...a.look, gear:rainGear(strHash(key))} : a.look, key));

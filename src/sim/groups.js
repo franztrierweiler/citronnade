@@ -15,7 +15,7 @@ import { createRng } from './rng.js';
 import { dateOfDay, isWeekend } from './calendar.js';
 import { eventsOn, summerEvents, closingMinute } from './events.js';
 import { isGreyDay, invitationFor, MINI_MINUTES } from './grey.js';
-import { truthOf } from './weather.js';
+import { truthOf, asDrawn, keepReal } from './weather.js';
 
 export const GROUP_RATE = 2;   // verres servis par minute au plus (Camille enchaîne le service)
 export const GROUP_WAIT = 20;  // minutes d'attente au plus après la commande
@@ -23,7 +23,7 @@ export const GROUP_CROWD = 1; // passants en moins par verre de groupe dans l'he
 export const GROUP_GAP = 80;   // minutes au moins entre deux commandes de groupe (une visite au stand à la fois)
 export const CAT_MAX = 1;      // visites vendeuses du catalogue des clients par jour, au plus (2 : expert « roi » 73 % au lieu de 60 %)
 export const LIFE_MAX = 1;     // clients du catalogue des passants (familles, enfants) par jour, au plus
-export const NEWS_CLEAR = 135;  // à partir du jour 5 : visites libres (catalogues) pas avant 11 h 15 : camion du matin puis marchand de journaux d'abord
+export const NEWS_CLEAR = 135;  // à partir du jour 3 : visites libres (catalogues) pas avant 11 h 15 : camion du matin puis marchand de journaux d'abord
 export const EXPRESS_CLEAR = 75; // minutes autour de l'arrivée d'un camion express sans visite de groupe (devant du stand)
 export const FIRST_DAY = 2;    // jamais le jour 1 (le maire, le policier, M. Ranvel à pied)
 
@@ -47,7 +47,8 @@ export const fires = (seed, def, day) => def.period === 1 || (day + phaseOf(seed
 /** Beau jour des motards : sans pluie, pas gris, au moins 24 °C l'après-midi. */
 export const fineDay = (w) => !!w && !isGreyDay(w) && w.slots.every((s) => !s.rain) && w.slots[1].temp >= 24;
 /** Jours des motards : une ou deux fois dans l'été, de beaux jours, à 7 jours d'écart au moins et pas la même semaine. */
-export function bikerDays(seed, weather) {
+export function bikerDays(seed, real) {
+  const weather = asDrawn(real); // météo tirée (14 juillet fixé) : mêmes jours qu'avant ailleurs
   const r = createRng(((seed | 0) * 2654435 + 268) >>> 0);
   const fine = [];
   for (let d = 3; d <= weather.length; d++) if (fineDay(weather[d - 1])) fine.push(d); // pas pendant les premiers jours
@@ -58,7 +59,7 @@ export function bikerDays(seed, weather) {
     const far = fine.filter((d) => Math.abs(d - first) >= 7 && week(d) !== week(first));
     if (far.length) days.push(far[Math.floor(r() * far.length)]);
   }
-  return days.sort((a, b) => a - b);
+  return keepReal(days, (d) => fineDay(real[d - 1])).sort((a, b) => a - b);
 }
 /** Jour de la mascotte Dickey (n° 267) pendant les trampolines ; null sans trampolines. */
 export function mascotDay(seed) {
@@ -89,9 +90,11 @@ export const GROUPS = [
   {kind:'town', module:'events-town', n:92, id:'celebre', event:'celebre', win:[210, 440], qty:1},
   {kind:'town', module:'events-town', n:141, id:'fans', after:'celebre', qty:6},
   {kind:'town', module:'events-town', n:241, id:'maire', event:'maire', win:[275, 440], qty:1},
-  {kind:'event', module:'events-beach', n:213, id:'joggeurs', event:'joggeurs', win:[152, 166], qty:2},
+  {kind:'event', module:'events-beach', n:213, id:'joggeurs', event:'joggeurs', win:[124, 138], qty:8},
   {kind:'event', module:'events-beach', n:231, id:'colonie', event:'colonie', win:[152, 166], qty:10},
   {kind:'event', module:'events-beach', n:234, id:'coureur', event:'course', win:[72, 88], qty:1},
+  // 4 juillet : touristes américains de la fête de l'Indépendance, six verres (n° 289)
+  {kind:'event', module:'events-beach', n:289, id:'americains', event:'independance', win:[200, 330], qty:6},
   // motards (bikers.js) : un sur deux des jours de motards, le dernier du groupe prend une citronnade
   {kind:'bikers', module:'bikers', n:268, id:'motard', p:0.5, win:[330, 480], qty:1},
   // catalogue des clients (catalog-clients.js), conditions et périodes de l'ancien plan
@@ -131,9 +134,10 @@ export const groupDef = (id) => GROUPS.find((g) => g.id === id);
 
 // jours d'une animation tirée avec une probabilité (catalogue des passants et de la plage), 3 jours d'écart au moins
 const daysMemo = new WeakMap();
-function drawnDays(seed, weather, g) {
-  let m = daysMemo.get(weather);
-  if (!m) daysMemo.set(weather, m = new Map());
+function drawnDays(seed, real, g) {
+  let m = daysMemo.get(real);
+  if (!m) daysMemo.set(real, m = new Map());
+  const weather = asDrawn(real); // météo tirée (14 juillet fixé) : l'écart de 3 jours reste celui d'avant
   const key = `${seed}:${g.id}`;
   if (m.has(key)) return m.get(key);
   const r = rngOf('groups', seed | 0, g.id), out = new Set();
@@ -143,6 +147,7 @@ function drawnDays(seed, weather, g) {
     if (d - last < 3 || !g.when(facts(weather[d - 1], d)) || roll >= g.p) continue;
     out.add(d); last = d;
   }
+  for (const d of [...out]) if (!keepReal([d], (x) => g.when(facts(real[x - 1], x))).length) out.delete(d);
   m.set(key, out);
   return out;
 }
@@ -174,7 +179,7 @@ function computePlan(state, deliveryMinute) {
   const blocked = [[deliveryMinute - 30, deliveryMinute + 60]]; // camion de M. Ranvel au stand
   if (inv) blocked.push([inv.at - 30, inv.at + 2 * 6 + (MINI_MINUTES[inv.game] ?? 120) + 30]);
   const out = [];
-  const free = (t, wet = false, fixed = false) => (fixed || day < 5 || t >= NEWS_CLEAR) && (wet || !slots[slotOf(t)]?.rain) && t + 30 < close && !blocked.some(([a, b]) => t > a - 20 && t < b + 20)
+  const free = (t, wet = false, fixed = false) => (fixed || day < 3 || t >= NEWS_CLEAR) && (wet || !slots[slotOf(t)]?.rain) && t + 30 < close && !blocked.some(([a, b]) => t > a - 20 && t < b + 20)
     && out.every((v) => Math.abs(v.t - t) >= GROUP_GAP);
   const qtyOf = (g) => (Array.isArray(g.qty) ? g.qty[0] + Math.floor(r() * (g.qty[1] - g.qty[0] + 1)) : g.qty);
   const place = (g, t0 = null) => {

@@ -71,10 +71,10 @@ test('arrivée : avec la remorque, avant 9 h, il installe le stand ; skate et ca
 });
 
 test('arrivée : stand fermé jusqu\'à l\'ouverture, passants arrivés avant servis ensuite, sans perte de réputation', () => {
-  const s = {...initialState(11), day:6, slate:true, price:1.5, reputation:50, prepareTarget:6,
-    stock:{lemons:[{kg:20, day:6}], sugarKg:10, iceKg:10, cups:500, luxe:0}};
+  const s = {...initialState(12), day:7, slate:true, price:1.5, reputation:50, prepareTarget:6,
+    stock:{lemons:[{kg:20, day:7}], sugarKg:10, iceKg:10, cups:500, luxe:0}};
   s.weather = s.weather.map(() => ({slots:[sunny(30), sunny(31), sunny(29)]}));
-  const c = arrivalClosure(s.weather[5]), opening = c.until;
+  const c = arrivalClosure(s.weather[6]), opening = c.until;
   assert.deepEqual(c, {from:0, to:opening, hold:true, until:opening});
   const shut = simulateDay(s, {deliveryMinute:0, closed:[c]}), open = simulateDay(s, {deliveryMinute:0});
   const tl = shut.timeline;

@@ -5,6 +5,8 @@
 // réponse de Camille tombe à la minute de la commande et ne montre que les verres servis. Les autres visites restent de l'ambiance.
 // Une animation d'ambiance ne revient pas avant 3 jours : chacune a une période fixe (4 à 12 jours) et une phase
 // tirée de la graine, donc deux passages sont toujours espacés d'au moins 4 jours.
+import { bikeMeshes, bikePose } from './bike3d.js';
+import { farFrom } from './vehicle-kit.js';
 import { BUB as READ_BUB, readTime } from '../lecture.js';
 import { registerAnimations } from './registry.js';
 import { condOf as simCondOf, fires } from '../sim/groups.js';
@@ -15,6 +17,7 @@ import { PRESS_POSES } from './gestures.js';
 import * as CA from './catalog-clients-art.js';
 
 export const BUB = READ_BUB, VISIT = 12, STAG = 0.6, CLOSE = 720, MAX_VISITS = 3;
+const PART_BACK_MAX = 120; // n° 135 : premier passage au plus 2 h avant le retour
 
 // ---------- textes (2 lignes de 42 caractères au plus) ----------
 export const TX = {
@@ -142,7 +145,12 @@ export function planCatalog(day, state, ctx) {
     const steps = stepsFor(g, raw, sale).map((s) => ({who:s[0], text:s[1]}));
     const t = startFor(g, VISIT + STAG * (n - 1), sale, BUB), dur = visitDur(n, steps0);
     if (def.type === 'part') { // d'abord le passage où il repart à cause du prix
-      const d1 = visitDur(1, def.steps), t1 = t - d1 - pickIn(r, def.gap);
+      // place devant le stand réservée (anims.js) : en reculant de 5 en 5 minutes à partir de l'écart tiré, la première
+      // libre (un visiteur déjà planifié, la grand-mère d'un jour de chaleur, garde la sienne)
+      const d1 = visitDur(1, def.steps), g0 = pickIn(r, def.gap);
+      let t1 = -1;
+      for (let k = g0; k <= PART_BACK_MAX && t1 < 0; k += 5) { const u = t - d1 - k; if (u < 30) break; if (!ctx.peek || ctx.peek(u, d1) === u) t1 = u; }
+      if (t1 >= 30 && ctx.reserve) ctx.reserve(t1, d1);
       if (t1 >= 30) out.push({n:def.n, kind:'cat', def:def.id, t:t1, dur:d1, steps:def.steps.map((s) => ({who:s[0], text:s[1]})), people:def.people, press:c.press});
       out.push({n:def.n, kind:'cat', def:def.id, t, dur, steps, people:def.people, press:c.press, again:true, g});
     } else out.push({n:def.n, kind:'cat', def:def.id, t, dur, steps, people:def.people, press:c.press, g});
@@ -241,8 +249,11 @@ function drawVisit(it, m, api) {
       : !!def.cup && (def.id !== 'part' || !!it.again) && (def.cup.all || i === 0) && (idx >= def.cup.from || m >= T1) && m >= T0;
     api.sprite(spr); heads.push([p.x, spr.h + 0.35, p.z]);
     if (def.bike && (kind === 'cyclist' || i === 0)) {
-      const bp = p.phase === 'wait' ? [p.x - 0.9, 0, p.z + 0.5] : p.phase === 'out' ? [p.x - 0.6, 0, p.z + 0.1] : [p.x + 0.6, 0, p.z + 0.1];
-      api.sprite(CA.bike(bp, BIKE_COLORS[i % BIKE_COLORS.length], p.phase === 'out'));
+      // vélo poussé à côté du cycliste, côté mer, ou posé derrière lui pendant la visite (bike3d.js ; sprite sans le moteur 3D)
+      const bp = p.phase === 'wait' ? [p.x - 0.9, 0, p.z + 0.5] : p.phase === 'out' ? [p.x - 0.5, 0, p.z + 0.35] : [p.x + 0.5, 0, p.z + 0.35];
+      const color = BIKE_COLORS[i % BIKE_COLORS.length], flip = p.phase === 'out';
+      if (api.mesh) { const pose = bikePose(bp[0], flip ? -1 : 1, bp[2]); for (const mesh of bikeMeshes(color, pose, api.scene?.sunny, farFrom(api.scene?.camPos, pose) || api.lite?.())) api.mesh(mesh); }
+      else api.sprite(CA.bike(bp, color, flip));
     }
   });
   const st = idx >= 0 ? it.steps[idx] : null;
@@ -271,7 +282,8 @@ function drawVisit(it, m, api) {
       break;
     }
     case 'tract': if (idx >= 0 || m >= T1) api.sprite(idx < 1 && m < T0 + BUB ? CA.paper(hand(p0, h0), '#fff7c2') : CA.paper([-0.3, TB, 3.35], '#fff7c2')); break;
-    case 'avion': { const u = Math.min(1, m / it.dur); api.sprite(CA.plane([-30 + 80 * u, 11, 30], 'CITRONNADE')); break; }
+    case 'avion': { const u = Math.min(1, m / it.dur), pos = [-30 + 80 * u, 11, 30]; // avion en 3D (plane3d.js), dessin à plat en repli
+      if (api.mesh && api.scene?.project) CA.drawAdPlane(api, pos, performance.now() / 1000); else api.sprite(CA.plane(pos, 'CITRONNADE')); break; }
     case 'paille': if (after(1)) api.sprite(CA.strawGlass([-0.3, TB, 3.4])); break;
     case 'piece': if (idx === 0 || idx === 1) { const a = [p0.x + 0.3, 0.05, p0.z + 0.3], b = [p0.x - 3, 0.05, 9.9], u = idx === 0 ? k * 0.5 : 0.5 + k * 0.5;
       api.sprite(CA.rollingCoin(a.map((v, j) => v + (b[j] - v) * u), m)); } break;

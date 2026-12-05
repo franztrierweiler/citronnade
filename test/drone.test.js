@@ -172,3 +172,13 @@ test('vols : aucun ne se pose après until (base rangée), ni les suivants', () 
   for (const f of cut) assert.ok(f.end <= 727);
   assert.deepEqual(cut, all.slice(0, cut.length));
 });
+
+test('13 et 14 juillet : aucun drone (ciel réservé à la Patrouille de France)', async () => {
+  const { droneGrounded, noFly } = await import('../src/sim/drone.js');
+  const { initialState } = await import('../src/sim/game.js');
+  const b = initialState(3);
+  const st = (day) => ({...b, day, equipment:{...b.equipment, drone:true, phone:true}});
+  assert.equal(droneGrounded(st(13)), 'fete');
+  assert.equal(droneGrounded(st(14)), 'fete');
+  assert.ok(noFly(13) && noFly(14) && !noFly(12) && !noFly(15));
+});

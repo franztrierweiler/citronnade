@@ -2,6 +2,7 @@
 // et horloge d'une partie (minutes de jeu par tour, attente de la soirée, fermeture à 21 h). Pur, testé sous Node.
 import { createRng } from './rng.js';
 import { DAYS } from './calendar.js';
+import { asDrawn, NEAR_BASTILLE } from './weather.js';
 
 export const GREY_TEMP = 18;
 const SLOT = 240;
@@ -35,7 +36,8 @@ function inviteMinutes(w, ok) {
 }
 
 /** Invitations de l'été, selon la graine et la météo : Map(jour -> {game, at}). */
-export function invitePlan(seed, weather) {
+export function invitePlan(seed, real) {
+  const weather = asDrawn(real); // météo tirée : 14 juillet fixé sans changer les invitations des autres jours
   const r = createRng((seed * 31 + 977) >>> 0), plan = new Map();
   const days = [];
   for (let d = FIRST_DAY; d <= Math.min(DAYS, weather.length); d++) {
@@ -54,6 +56,10 @@ export function invitePlan(seed, weather) {
     game = game === 'scrooble' ? 'familles' : 'scrooble';
   }
   for (const { d, wet } of days) if (!plan.has(d) && wet !== null && r() < MORPION_CHANCE) plan.set(d, { game: 'morpion', at: wet });
+  for (const d of NEAR_BASTILLE) {
+    const p = plan.get(d), s = real[d - 1]?.slots[Math.floor((p?.at ?? 0) / SLOT)];
+    if (p && !(p.game === 'morpion' ? s?.rain : greySlot(s))) plan.delete(d); // le 14 juillet n'est jamais gris
+  }
   return plan;
 }
 

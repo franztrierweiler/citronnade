@@ -101,7 +101,7 @@ export const PHRASES = {
     'Merci, jeune homme, tu es poli !', 'Quel gentil vendeur !', 'Tu es courageux, mon grand !',
     'Bravo, tu travailles bien !', 'Un vendeur avec le sourire !', 'Tu feras un grand commerçant !',
     'Tu es très sérieux, bravo !', 'Ton service est rapide, merci !', 'Quel garçon aimable !',
-    'Tu travailles tout l\'été ?',
+    'Tu travailles tout l\'été ?', 'Ce gamin est un sacré homme d\'affaires !',
   ],
   // remarques d'ambiance : chaleur, vent, nuages
   hot: [
@@ -293,7 +293,7 @@ export const PHRASES = {
     'Regarde ! Une dent de crocodile fossile !',
     'Elle a des millions d\'années, non ?',
     'C\'est quoi, la ligne par terre ?', 'C\'est le méridien de Greenwich !', 'Il passe aussi sous mon lit !',
-    'Un sourire devant le panneau !',
+    'Un sourire, la mer derrière !',
     'Villers-sur-Mer, on y est enfin !',
     'Ici, c\'est le méridien zéro, tu sais.',
     'Arrête, tu inventes encore !',

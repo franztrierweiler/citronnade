@@ -2,13 +2,15 @@
 // events.js (eventsOn), et la veille pour ceux qui s'annoncent par une animation (n° 223, 224, 231, section N).
 // - 255 : concours de châteaux de sable du 4 juillet, drapeau américain hissé près du mât français, jury, remise des prix ;
 // - 223 : la veille, camping-cars et voitures chargées de vélos dans la rue derrière la promenade ; le jour, plage pleine ;
-// - 213 : groupe de joggeurs à l'ouverture, deux reviennent en fin de matinée acheter une citronnade ;
+// - 213 : club de huit joggeurs à l'ouverture ; vers 11 h 15, deux reviennent commander huit verres pour tout le club ;
 // - 224 : la veille, affiches du tournoi collées sur un réverbère ; le jour, tournoi de beach-volley sur la plage ;
 // - 231 : la veille, la colonie arrive (car dans la rue, enfants sur la promenade) ; le jour, jeux sur la plage et dix verres ;
 // - 170, 234 : course à pied sur la digue, spectateurs, un coureur assoiffé au stand ;
 // - 236 : régates devant la plage ; 237 : festival de cerfs-volants (presque rien sans vent) ;
-// - 238 : concours de pêche en surfcasting, pesée à midi ; 245 : course cycliste dans la rue derrière la promenade.
-// La demande de ces jours est chiffrée dans events.js ; les visiteurs du stand qui commandent (deux joggeurs, la colonie
+// - 238 : concours de pêche en surfcasting, pesée à midi ; 245 : course cycliste dans la rue derrière la promenade ;
+// - 289 : 4 juillet, fête de l'Indépendance : des touristes américains (casquettes, drapeaux étoilés, appareils photo) commandent
+//   six verres (vente réelle, src/sim/groups.js) ; deux drapeaux américains à côté des drapeaux français sur les réverbères.
+// La demande de ces jours est chiffrée dans events.js ; les visiteurs du stand qui commandent (huit verres du club de joggeurs, la colonie
 // et ses dix verres, le coureur) sont des ventes réelles planifiées par la simulation (src/sim/groups.js) : minute et
 // quantité lues dans la chronologie, place au stand réservée d'avance (anims.js), verres servis seulement.
 // Générateur propre (ctx.rng du registre). Pur et testé sous Node (registry.js).
@@ -21,22 +23,24 @@ import { rainGear } from './people.js';
 import { isGreyDay } from '../sim/grey.js';
 import { frameFlight, flagMesh } from './drone-view.js';
 import * as B from './events-beach-art.js';
+import { drawVehicle3d, drawCoach3d, drawPeloton, drawEscort3d } from './events-beach-3d.js';
 import { groupsFor, cupsAt, stepsFor, startFor } from './group-sale.js';
+import { drawBoat, flankText, cabinPilot, deckCrew, committeeFlags, BOATS } from './boat3d.js';
 
 // visiteur qui commande (src/sim/groups.js) : la réponse de Camille (réplique 1) tombe à la minute de la vente ;
 // sans visite de groupe ce jour-là (stand fermé, jour gris), il ne vient pas
-function buyerVisit(ctx, id, steps0, item) {
+function buyerVisit(ctx, id, steps0, item, sale = 1) { // sale : indice de la réplique de Camille qui tombe à la minute de la vente
   const g = groupsFor(ctx.timeline, 'events-beach').find((x) => x.id === id);
   if (!g) return null;
-  const steps = stepsFor(g, steps0, 1);
-  return {...item, kind:'visit', t:startFor(g, VISIT, 1, BUB), dur:ctx.visitDur(steps), steps, g};
+  const steps = stepsFor(g, steps0, sale);
+  return {...item, kind:'visit', t:startFor(g, VISIT, sale, BUB), dur:ctx.visitDur(steps), steps, g};
 }
 
 const CLOSE = 720, BUB = READ_BUB, VISIT = 12; // BUB : src/lecture.js
 
 /** Événements animés ici -> numéros du catalogue (ceux de events.js). */
 export const BEACH_IDS = {chateaux:[255], departs:[223], joggeurs:[213], volley:[224], colonie:[231], course:[170, 234],
-  regates:[236], cerfs:[237], peche:[238], cycliste:[245]};
+  regates:[236], cerfs:[237], peche:[238], cycliste:[245], independance:[289]};
 /** Événements annoncés aussi par une animation la veille (section N du catalogue). */
 export const EVE_IDS = new Set(['departs', 'volley', 'colonie']);
 
@@ -47,7 +51,7 @@ export const TX = {
     prize:(name) => `Premier prix : la famille ${name} !`, cheer:'Hourra ! On a gagné !'},
   departs:{eve:'Que de camping-cars ce soir ! Demain, la plage sera pleine.', day:'La plage est pleine, quel monde !'},
   joggers:{coach:['Un, deux ! Un, deux !', 'On garde le rythme !', 'On respire, les amis !'],
-    visit:['Deux citronnades bien fraîches !', 'Voilà ! Bonne fin de course !', 'On repassera demain matin !']},
+    visit:['Huit citronnades, une pour tout le club !', 'Huit ? Je presse ! Bravo pour la course !', 'Après dix kilomètres, ça fait du bien !']},
   volley:{worker:'Un tournoi de beach-volley demain !', camille:'Super, un tournoi demain sur la plage !',
     play:['Point !', 'Bien joué !', 'Quel smash !', 'Allez, on y croit !'], match:'Balle de match !', win:'Victoire !'},
   colonie:{monitor:'On reste groupés, les enfants !', kid:'On va à la plage demain ?', camille:'Une colonie ! Demain, il y aura des enfants.',
@@ -59,6 +63,7 @@ export const TX = {
   cerfs:{ok:['Regarde le dragon !', 'Le poisson vole tout seul !', 'Quelle pieuvre géante !'], calm:'Pas de vent… ils ne décollent pas !'},
   peche:{bite:['Ça mord !', 'Encore un petit !', 'Un bar, peut-être !'], weigh:'3,2 kilos ! Le bar l\'emporte !'},
   cycliste:{cheer:['Voilà le peloton !', 'Allez, allez !'], camille:'Ils roulent drôlement vite !'},
+  americains:['Happy Fourth of July!', 'Six lemonades, please!', 'Happy Independence Day ! Six citronnades !', 'Merci beaucoup, young man!'],
 };
 const FAMILIES = ['Miller', 'Martin', 'Johnson', 'Lefèvre', 'Smith', 'Durand'];
 
@@ -122,12 +127,23 @@ function planJoggers(r, ctx) {
   const group = {n:213, kind:'joggers', event:'joggeurs', t, dur:Math.ceil((JOG_FROM - JOG_TO + count / 2 * 1.2) / JOG_V) + 2, count, shirts, says:TX.joggers.coach.map((text) => ({who:'coach', text}))};
   const out = [group];
   const steps = [{who:0, text:TX.joggers.visit[0]}, {who:'c', text:TX.joggers.visit[1]}, {who:1, text:TX.joggers.visit[2]}];
-  // fin de matinée, entre deux vols automatiques du drone (11 h, 13 h) : fenêtre de src/sim/groups.js
+  // après la course et le vol automatique du drone de 11 h, vers 11 h 15 : fenêtre de src/sim/groups.js
   const v = buyerVisit(ctx, 'joggeurs', steps, {n:213, event:'joggeurs', who:[{...JOGGER, shirt:shirts[0]}, {...JOGGER, shirt:shirts[1], long:true}]});
   if (v) out.push(v);
   return out;
 }
 const JOGGER = {hat:false, glasses:false, dress:false, pants:'#1a1a1a', extra:'band'};
+
+// --- 289 : touristes américains du 4 juillet : ils commandent six verres (vente réelle), puis drapeaux sur les réverbères ---
+const USA = [{shirt:'#ffffff', pants:'#2b3a6b', extra:'usa'}, {shirt:'#c8202f', pants:'#e8d3a0', extra:'usa', long:true},
+  {shirt:'#1f3a8a', pants:'#e8d3a0', extra:'usa'}, {shirt:'#ffffff', pants:'#c8202f', extra:'usa', h:30}];
+export const USA_STEPS = TX.americains.map((text, i) => ({who:i === 2 ? 'c' : i === 3 ? 1 : 0, text}));
+function planAmericans(ctx) {
+  const out = [{n:289, kind:'usflags', event:'independance', t:0, dur:CLOSE}];
+  const v = buyerVisit(ctx, 'americains', USA_STEPS, {n:289, event:'independance', who:USA}, 2);
+  if (v) out.push(v);
+  return out;
+}
 
 function planPosters(r, eventDay, eve) {
   const date = longDate(eventDay).toUpperCase();
@@ -241,6 +257,7 @@ export function planBeach(day, state, ctx) {
       case 'cerfs': out.push(planKites(r, wind)); break;
       case 'peche': out.push(planFishing(r)); break;
       case 'cycliste': out.push(planCycling(r)); break;
+      case 'independance': out.push(...planAmericans(c)); break;
       default: break;
     }
   }
@@ -335,7 +352,7 @@ function drawTraffic(it, m, api) {
     const u = m - v.at; if (u < 0) continue;
     const x = v.dir > 0 ? -90 + 3.5 * u : 90 - 3.5 * u; if (Math.abs(x) > 92) continue;
     const pos = [x, 0, ROAD[v.dir]];
-    if (inView(api, pos)) api.sprite(B.vehicle(pos, v.kind, v.color, v.dir, v.bikes, u * 3), true);
+    if (inView(api, pos)) drawVehicle3d(api, pos, v.kind, v.color, v.dir, v.bikes, v.at); // voitures à vélos, camping-cars en 3D
   }
   if (m >= 10 && m < 10 + BUB) camSay(api, it.says[0].text);
 }
@@ -439,7 +456,7 @@ function drawColonyEve(it, m, api) {
   }
   { const x = 46 - COLO_V * m + 1.8 + it.kids / 2 + 1; if (x > JOG_TO && x < 47) person(api, 'colo-m1', {shirt:COLO_CAP, pants:'#2b3046', long:true}, [x, 0, 7.3], {walk:step(m, 3)}); }
   // le car est garé dans la rue derrière la promenade (vu du drone)
-  if (api.flying()) api.sprite(B.vehicle([BUS_X, 0, -10.2], 'car', '#2a6fb5', -1, false), true);
+  if (api.flying()) drawCoach3d(api, [BUS_X, 0, -10.2], '#2a6fb5', -1); // autocar en 3D
   const lx = 46 - COLO_V * m; // la tête du groupe passe devant le stand
   if (lx < 30 && lx > 22) say(api, mon, it.says[0].text, 'colo-m0');
   else if (lx <= 22 && lx > 14) say(api, kid, it.says[1].text, 'colo-k3');
@@ -480,7 +497,14 @@ function alongLoop(d) {
 }
 function drawRegatta(it, m, api) {
   for (const [x, z] of MARKS) { const p = [x, -2.55, z]; if (inView(api, p)) api.sprite(B.buoy(p)); }
-  const cb = [MARKS[0][0] + 16, -2.55, MARKS[0][1] - 4]; // bateau du comité, sur la ligne de départ if (inView(api, cb)) api.sprite(B.committeeBoat(cb, m < it.startAt + 4));
+  const cb = [MARKS[0][0] + 16, -2.55, MARKS[0][1] - 4]; // bateau du comité, au mouillage sur la ligne de départ (boat3d.js)
+  if (inView(api, cb)) {
+    if (!api.mesh) api.sprite(B.committeeBoat(cb, m < it.startAt + 4));
+    else drawBoat(api, 'committee', cb[0], cb[1], cb[2], -1, {swell:0.45, phase:0.4, extra:[committeeFlags(m < it.startAt + 4, performance.now() / 1000)],
+      decals:(p, sc) => [...flankText('committee', p, sc.project, sc.camF, sc.camPos, [{x:6.3, text:'COMITÉ DE COURSE', size:22, w:3.4, color:'#1f3a6e', f:0.4}]),
+        cabinPilot('committee', p, sc.project, sc.camF, sc.camPos, {xa:4.6, xb:5.5, yw0:BOATS.committee.free + 0.77, yw1:BOATS.committee.free + 1.27, z0:0.6, z1:BOATS.committee.WID - 0.6}, {coat:'#1f3a6e', hat:'#f2f2f2'}),
+        ...deckCrew('committee', p, sc.project, sc.camF, [{x:1.8, y:BOATS.committee.free + 0.02, look:{coat:'#d8312f', hat:'#f2f2f2'}}])]});
+  }
   it.boats.forEach((b, i) => {
     let q;
     if (m < it.startAt) q = {x:MARKS[0][0] - 6 + i * 3 + Math.sin(m * 0.2 + i) * 2, z:MARKS[0][1] - 4 + (i % 2) * 2, dir:i % 2 ? 1 : -1};
@@ -541,6 +565,15 @@ function drawFishing(it, m, api) {
   }
 }
 
+// --- 289 : drapeaux américains à côté des drapeaux français, sur deux réverbères de la digue (le 4 juillet) ---
+function drawUsFlags(it, m, api) {
+  const P = api.pos;
+  for (const x of P.LAMPS_X) {
+    const pos = [x + 0.02, 0, P.LAMP_Z];
+    if (inView(api, pos)) api.sprite(B.lampFlags(pos, (it.t + m) * 0.9 + x), true);
+  }
+}
+
 // --- 245 : course cycliste (rue derrière la promenade : vue du drone ; spectateurs sur la promenade) ---
 function drawCycling(it, m, api) {
   const crowd = it.crowd.map((c, i) => person(api, `ccrowd${i}`, {shirt:c.shirt}, [c.x, 0, 0.3], {back:true}));
@@ -548,10 +581,11 @@ function drawCycling(it, m, api) {
   if (!pass) return;
   if (api.once(it, `klaxon${pass.k}`)) api.sound('plage_klaxon');
   if (api.flying()) {
-    const X = pass.x, roll = m * 9;
-    for (const [d, z] of [[0, -7.6], [6, -8.8]]) { const p = [X - d, 0, z]; if (Math.abs(p[0]) < 140) api.sprite(api.art.moto(p, '#e8e4da', {jacket:'#1f3a6e', helmet:'#ffffff'}, roll, false), true); }
-    it.riders.forEach((rd, i) => { const p = [X - rd.d, 0, rd.z]; if (Math.abs(p[0]) < 140) api.sprite(B.cyclist(p, rd.jersey, '#ffffff', 1, m * 4 + i), true); });
-    for (const [d, kind] of [[92, 'suiveuse'], [100, 'auto']]) { const p = [X - d, 0, -8.4]; if (Math.abs(p[0]) < 140) api.sprite(B.vehicle(p, kind, '#ffffff', 1, kind === 'suiveuse', roll), true); }
+    const X = pass.x;
+    // en 3D (events-beach-3d.js) : motos d'escorte, coureurs sur leurs vélos, voiture d'assistance, voiture de fin de course
+    for (const [d, z] of [[0, -7.6], [6, -8.8]]) { const x = X - d; if (Math.abs(x) < 140) drawEscort3d(api, x, z, 1, {jacket:'#1f3a6e', helmet:'#ffffff'}); }
+    drawPeloton(api, it.riders.map((rd, i) => ({x:X - rd.d, z:rd.z, dir:1, jersey:rd.jersey, helmet:'#ffffff', ph:m * 6 + i})).filter((r) => Math.abs(r.x) < 140));
+    for (const [d, kind] of [[92, 'suiveuse'], [100, 'fin']]) { const x = X - d; if (Math.abs(x) < 140) drawVehicle3d(api, [x, 0, -8.4], kind, '#ffffff', 1, kind === 'suiveuse', d); }
   }
   if (pass.x > -40 && pass.x < 0) say(api, crowd[1], TX.cycliste.cheer[0], 'crowd');
   else if (pass.x >= 0 && pass.x < 60) say(api, crowd[4], TX.cycliste.cheer[1], 'crowd2');
@@ -560,7 +594,7 @@ function drawCycling(it, m, api) {
 
 const DRAW = {castles:drawCastles, usflag:drawUsFlag, tourists:drawTourists, traffic:drawTraffic, beachfull:drawBeachFull, joggers:drawJoggers,
   visit:drawVisit, posters:drawPosters, volley:drawVolley, colonyEve:drawColonyEve, colonyBeach:drawColonyBeach, race:drawRace,
-  regatta:drawRegatta, kites:drawKites, fishing:drawFishing, cycling:drawCycling};
+  regatta:drawRegatta, kites:drawKites, fishing:drawFishing, cycling:drawCycling, usflags:drawUsFlags};
 /** Une image d'un item du module (m : minutes depuis son début). */
 export function drawBeach(it, m, api) { DRAW[it.kind]?.(it, m, api); }
 

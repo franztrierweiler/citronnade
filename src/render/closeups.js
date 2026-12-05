@@ -6,6 +6,7 @@
 // (stand ouvert). Plan pur et testé sous Node, générateur propre (ctx.rng) : ventes et autres animations inchangées.
 import { registerAnimations } from './registry.js';
 import { drawCloseup, SUBJECT_KEYS, CAMILLE } from './closeups-art.js';
+import { eventsOn } from '../sim/events.js';
 
 export const CLOSEUP_N = 279;
 export const FIRST_DAY = 2;   // jour 1 : explications, policier et maire
@@ -103,7 +104,23 @@ export function planCloseups(day, state, ctx) {
     out.push({n:CLOSEUP_N, kind:'closeup', t:c.e.t, dur:DUR, subject, client:c.e.clientId, look, // client : pas clientId (ce n’est pas une animation du client dans la scène)
       env:{rain, eve:c.e.t >= eve, hot:w.slots[slotOf(c.e.t)].temp >= 27}, data:{price:c.e.type === 'leave' ? state.price : c.e.price, side:r() < 0.5 ? -1 : 1}});
   }
-  return out.sort((a, b) => a.t - b.t);
+  out.sort((a, b) => a.t - b.t);
+  // jour du Tour de France : le deuxième gros plan sur un achat (le premier sinon) montre Camille essoufflé qui tient le coup (n° 290)
+  if (out.length && eventsOn(state.seed, day).some((e) => e.id === 'tour')) {
+    // sur un achat de la chronologie : celui du gros plan choisi, ou l'achat le plus proche (une demi-heure au plus, écart gardé)
+    const onBuy = (x) => x.client !== undefined && x.subject !== 'pricey' && x.subject !== 'tip';
+    for (const i of [1, 0, 2, 3].filter((k) => k < out.length)) {
+      const it = out[i], others = out.filter((x) => x !== it);
+      const ok = (e) => e.type === 'buy' && !e.who && e.t >= EARLY && e.t <= last && Math.abs(e.t - it.t) <= GAP / 2 && others.every((x) => Math.abs(x.t - e.t) >= GAP);
+      const e = onBuy(it) ? null : tl.filter(ok).sort((a, b) => Math.abs(a.t - it.t) - Math.abs(b.t - it.t))[0];
+      if (!onBuy(it) && !e) continue;
+      if (e) Object.assign(it, {t:e.t, client:e.clientId});
+      Object.assign(it, {subject:'puff', look:CAMILLE});
+      break;
+    }
+    out.sort((a, b) => a.t - b.t);
+  }
+  return out;
 }
 
 // ---------- affichage (navigateur) ----------

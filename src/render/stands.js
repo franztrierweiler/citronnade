@@ -121,9 +121,28 @@ function textSprite(pos, h, s, col, bg) {
     g.fillStyle = col; g.fillText(s, 0, -3);
   }};
 }
-export function standSprites(level) {
-  if (level === 3) return [textSprite([-1.3, 2.29, 2.55], 0.24, 'CAMILLE', '#6b4423')];
-  if (level === 4) return [textSprite([-1.3, 2.51, 2.25], 0.24, 'CAMILLE', '#b8271c'), textSprite([0.95, 2.85, 3.7], 0.3, 'CAMILLE', '#ffffff')];
-  if (level === 5) return [textSprite([-1.65, 2.23, 2.55], 0.24, 'CAMILLE', '#6b4423'), textSprite([-1.65, 0.65, 2.95], 0.2, 'CITRONNADE', '#c08a10')];
+/** Texte peint dans le plan vertical z = cte (face vers −z, côté caméra) : centre c, hauteur h (m), largeur max w (m) ;
+ *  view = {project(pt), camF} lu à chaque image (vue de jeu ou drone) : le mot suit la perspective de la planche. */
+function boardText(c, h, w, s, col, view) {
+  const o = [c[0], c[1], c[2]], u1 = [c[0] + 0.01, c[1], c[2]], v1 = [c[0], c[1] - 0.01, c[2]]; // 1 unité de dessin = 1 cm
+  return {pos:o, h:1, px:1, bias:0.3, draw:(g) => { // même repère que decal (vehicle-kit.js) : pied en o, 1 m = 1 unité
+    const P = view.project, q = P(o), b = P(u1), d = P(v1);
+    if (!q || !b || !d) return;
+    const k = view.camF / q[2];
+    g.save(); g.scale(1 / k, 1 / k); g.translate(-q[0], -q[1]); // repère du sprite → pixels de l'écran
+    g.transform(b[0] - q[0], b[1] - q[1], d[0] - q[0], d[1] - q[1], q[0], q[1]);
+    let size = h * 100 * 0.82; g.font = `800 ${size}px "Segoe UI", "Trebuchet MS", Arial, sans-serif`;
+    const tw = g.measureText(s).width; if (tw > w * 92) { size *= w * 92 / tw; g.font = `800 ${size}px "Segoe UI", "Trebuchet MS", Arial, sans-serif`; }
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = col; g.fillText(s, 0, 1);
+    g.restore();
+  }};
+}
+/** Sprites de texte du stand (nom de Camille, enseigne) ; view = {project, camF} de la scène (texte en perspective),
+ *  sinon sprites plats face à la caméra (tests sous Node). */
+export function standSprites(level, view = null) {
+  const T = view ? (c, h, w, s, col) => boardText(c, h, w, s, col, view) : (c, h, w, s, col) => textSprite([c[0], c[1] - h / 2, c[2]], h, s, col);
+  if (level === 3) return [T([-1.3, 2.41, 2.595], 0.24, 1.25, 'CAMILLE', '#6b4423')];
+  if (level === 4) return [T([-1.3, 2.63, 2.295], 0.24, 1.35, 'CAMILLE', '#b8271c'), T([0.95, 3.05, 3.77], 0.3, 0.9, 'CAMILLE', '#ffffff')];
+  if (level === 5) return [T([-1.65, 2.35, 2.595], 0.24, 1.15, 'CAMILLE', '#6b4423'), T([-1.65, 0.75, 2.945], 0.2, 1.6, 'CITRONNADE', '#c08a10')];
   return [];
 }

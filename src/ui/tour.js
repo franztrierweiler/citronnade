@@ -24,7 +24,7 @@ export const SERIES = {
     {target:'.status .temp', text:'La température : plus il fait chaud, plus on a soif !'},
     {target:'.status .money', text:'En jaune : tout l\'argent de ta caisse.'},
     {target:'.it-ca', text:'La pièce : l\'argent gagné aujourd\'hui.'},
-    {target:'.it-v', text:'Verres vendus aujourd\'hui · dans l\'heure.'},
+    {target:'.it-v', text:'Verres vendus aujourd\'hui · par heure de travail.'},
     {target:'.it-l', text:'Le nombre de citrons qui te restent.'},
     {target:'.it-s', text:'Le sucre qui te reste, en kilos.'},
     {target:'.it-c', text:'Les gobelets qui te restent.'},
@@ -34,7 +34,7 @@ export const SERIES = {
     {target:'.bar .fold', text:'Touche la barre pour ouvrir le tableau de bord.'},
     {target:'.dash-tools [data-tool="carnet"]', text:'Carnet : les bulletins, les conseils et les défis.', open:'dash'},
     {target:'.dash-tools [data-tool="bi"]', text:'Business Intelligence : des graphiques de ton été.', open:'dash'},
-    {target:'.slate-ctl .slate', text:'L\'ardoise : touche-la pour changer ton prix.'},
+    {target:'.status .price', text:'Ton prix : touche le bandeau pour le changer.'},
     {target:'.slate-ctl .plus', text:'+ et − : le prix d\'un verre, par pas de 10 cents.', open:'slate'},
     {target:'.ctrl .pause', text:'Pause : le jeu s\'arrête, tu peux recommencer l\'été.'},
     {target:'.ctrl .fast', text:'×4 : la journée passe quatre fois plus vite.'},
@@ -48,7 +48,7 @@ export const SERIES = {
   ],
   // jour 1 : l'ardoise n'apparaît qu'après le plan rapproché du maire, vers 14 h ; ses étapes du matin sont sautées
   slate: [
-    {target:'.slate-ctl .slate', text:"L'ardoise : touche-la pour changer ton prix."},
+    {target:'.status .price', text:'Ton prix : touche le bandeau pour le changer.'},
     {target:'.slate-ctl .plus', text:"+ et − : le prix d'un verre, par pas de 10 cents.", open:'slate'},
   ],
   evening: [

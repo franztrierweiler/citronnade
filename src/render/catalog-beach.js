@@ -8,13 +8,17 @@ import { BUB as READ_BUB } from '../lecture.js';
 import { createRng } from '../sim/rng.js';
 import { registerAnimations, strHash } from './registry.js';
 import { groupsFor, servedAt, stepsFor, startFor } from './group-sale.js';
-import { truthOf } from '../sim/weather.js';
+import { truthOf, asDrawn, keepReal } from '../sim/weather.js';
 import { dateOfDay } from '../sim/calendar.js';
 import { isGreyDay } from '../sim/grey.js';
 import { hillY } from './town.js';
 import { frameFlight } from './drone-view.js';
 import { groundY, RAMP, SWEEP, SWEEP_V, sweepDur } from './east.js';
 import { eastMeshes } from './east-art.js';
+import { drawBoat, flankText, cabinPilot, BOATS } from './boat3d.js';
+import { WEDDING_CARS, weddingPose, weddingMeshes, weddingDecals } from './wedding.js';
+import { sweeperPose as sweeper3dPose, sweeperMeshes, sweeperDecals } from './sweeper3d.js';
+import { farFrom } from './vehicle-kit.js';
 
 export const SAND = -2.5;
 export const MIN_GAP = 3, MAX_PER_DAY = 4, BUB = READ_BUB; // BUB : src/lecture.js
@@ -29,7 +33,7 @@ export const TX = {
   swimmer:['Brrr… Elle est glacée, cette eau !', 'Vite, une citronnade bien fraîche !', 'Tiens, enroule-toi dans ta serviette !'],
   tooth:['Regarde ! Une dent de crocodile fossile !', 'Elle a des millions d\'années, non ?'],
   line:['C\'est quoi, la ligne par terre ?', 'C\'est le méridien de Greenwich !', 'Il passe aussi sous mon lit !'],
-  tourists:['Un sourire devant le panneau !', 'Villers-sur-Mer, on y est enfin !'],
+  tourists:['Un sourire, la mer derrière !', 'Villers-sur-Mer, on y est enfin !'],
   meridian:['Ici, c\'est le méridien zéro, tu sais.', 'Arrête, tu inventes encore !', 'Si, regarde la ligne par terre !',
     'Hop ! Je saute à l\'hémisphère ouest !', 'Et hop, retour à l\'est !'],
   market:['Un panier de tomates, deux melons…', 'Les cerises du marché sont superbes !'],
@@ -175,13 +179,14 @@ export function dayInfo(state, day) {
 /** Jours d'une animation : tirés une fois par partie (graine), au moins MIN_GAP jours entre deux, sauf pour celles qui reviennent chaque jour convenable. */
 export function catalogDays(def, state) {
   const r = createRng((Math.imul(state.seed | 0, 0x9e3779b1) ^ strHash('catalog-beach') ^ Math.imul(def.n, 0x85ebca77)) >>> 0), out = [];
+  const drawn = {...state, weather:asDrawn(state.weather)}; // météo tirée (14 juillet fixé) : l'écart entre deux jours reste celui d'avant
   for (let d = 1; d <= state.weather.length; d++) {
     const roll = r(); // tirage consommé chaque jour : indépendant des conditions des autres jours
-    if (!def.ok(dayInfo(state, d)) || roll >= def.p) continue;
+    if (!def.ok(dayInfo(drawn, d)) || roll >= def.p) continue;
     if (def.p < 1 && out.length && d - out[out.length - 1] < MIN_GAP) continue;
     out.push(d);
   }
-  return out;
+  return keepReal(out, (d) => def.ok(dayInfo(state, d)));
 }
 const daysCache = new WeakMap();
 function daysOf(def, state) {
@@ -267,13 +272,21 @@ DRAW[151] = (it, m, api) => { // club de natation, bonnets rouges : on court dan
   }
   if (m > 20) for (let i = 0; i < 6; i++) person(api, `151-${i}`, {}, it.x + i * 1.1 + Math.sin(m + i) * 0.3, -2.7 + Math.sin(m * 2 + i) * 0.05, 72 + (i % 2) * 2, false);
 };
-DRAW[153] = (it, m, api) => { // ferry vers Le Havre, à l'horizon
+const SEA_Y = -2.55;
+// ferry : nom peint vers la poupe ; bateau de pêche : immatriculation à l'étrave, nom à la poupe, patron dans la timonerie
+const FERRY_TEXT = [{x:118, text:'BAIE DE SEINE', size:300, w:34, f:0.3}, {x:24, text:'LE HAVRE', size:160, w:12, f:0.3}];
+const FISH_TEXT = [{x:10.2, text:'CN 154', size:42, w:1.8}, {x:2.4, text:'MARIE-LOUISE', size:26, w:2.6, f:0.35}];
+const FISH_WIN = (S) => ({xa:7.5, xb:8.2, yw0:S.free + 1.17, yw1:S.free + 1.77, z0:1.15, z1:S.WID - 1.15});
+DRAW[153] = (it, m, api) => { // ferry vers Le Havre, à l'horizon (3D, boat3d.js)
   const k = m / it.dur, x = it.dir > 0 ? lerp(-90, 130, k) : lerp(130, -90, k);
-  api.sprite(ferrySpr([x, -2.8, it.z]));
+  if (!api.mesh) { api.sprite(ferrySpr([x, -2.8, it.z])); return; }
+  drawBoat(api, 'ferry', x, SEA_Y, it.z, it.dir, {speed:0.5, swell:0.1, decals:(p, sc) => flankText('ferry', p, sc.project, sc.camF, sc.camPos, FERRY_TEXT)});
 };
-DRAW[154] = (it, m, api) => { // bateau de pêche qui rentre, goélands à sa suite
+DRAW[154] = (it, m, api) => { // bateau de pêche qui rentre, goélands à sa suite (3D, boat3d.js)
   const k = m / it.dur, x = lerp(it.x + 60, it.x - 20, k);
-  api.sprite(fishingBoatSpr([x, -2.8, it.z + Math.sin(m * 0.3) * 0.4]));
+  if (!api.mesh) api.sprite(fishingBoatSpr([x, -2.8, it.z + Math.sin(m * 0.3) * 0.4]));
+  else drawBoat(api, 'fishing', x, SEA_Y, it.z, -1, {speed:0.35, swell:0.5, phase:1.3, decals:(p, sc) => [
+    ...flankText('fishing', p, sc.project, sc.camF, sc.camPos, FISH_TEXT), cabinPilot('fishing', p, sc.project, sc.camF, sc.camPos, FISH_WIN(BOATS.fishing), {coat:'#f2c230', hat:'#2a3b4f'})]});
   for (let i = 0; i < 4; i++) api.sprite(api.art.gull([x + 4 + i * 2.2 + Math.sin(m * 1.3 + i) * 1.5, 3 + (i % 2) * 1.4 + Math.sin(m * 2 + i), it.z - 3 + i * 1.5], Math.floor(m * 3 + i) % 2));
 };
 DRAW[155] = (it, m, api) => { // cerf-volant géant en forme de poisson
@@ -393,12 +406,18 @@ DRAW[169] = (it, m, api) => { // cortège de mariage derrière la digue, en klax
   const cols = ['#f4f2ec', '#cfd3d8', '#7a1f2b'];
   for (let i = 0; i < 3; i++) {
     const kk = clamp01((m - i * 1.6) / 20); if (kk <= 0 || kk >= 1) continue;
-    const x = it.dir > 0 ? lerp(-70, 70, kk) : lerp(70, -70, kk);
-    api.sprite(carSpr([x, 0, -6.5 + (it.dir > 0 ? 0 : 2.2)], it.dir < 0, cols[i], true));
+    const x = it.dir > 0 ? lerp(-70, 70, kk) : lerp(70, -70, kk), z = -6.5 + (it.dir > 0 ? 0 : 2.2);
+    if (!api.mesh) { api.sprite(carSpr([x, 0, z], it.dir < 0, cols[i], true)); continue; }
+    // voitures anciennes en 3D (wedding.js) : rubans, boîtes de conserve, « Just married », mariés derrière la vitre
+    if (api.project?.([x, 0.8, z]) === null) continue;
+    const pose = weddingPose(i, x, it.dir, z), sc = api.scene, far = farFrom(sc?.camPos, pose);
+    for (const mesh of weddingMeshes(i, pose, sc?.sunny, far || api.lite?.(), performance.now() / 1000)) api.mesh(mesh);
+    if (sc?.project && sc.camPos && !far) for (const s of weddingDecals(i, pose, sc.project, sc.camF, sc.camPos)) api.sprite(s, true);
   }
+  void WEDDING_CARS;
   if (api.once(it, 'horn')) api.sound('klaxon');
 };
-DRAW[175] = (it, m, api) => { // touristes qui posent devant le panneau « Villers-sur-Mer »
+DRAW[175] = (it, m, api) => { // touristes qui posent pour une photo, la mer derrière eux
   const [sx, sz] = SIGN_AT, cam = person(api, '175-ph', {h:44, shirt:'#7a8a30'}, sx + 0.4, 0, sz - 4.4, false);
   for (let i = 0; i < 4; i++) person(api, `175-${i}`, i === 3 ? KID : ADULT, sx - 1.3 + i * 0.85, 0, sz - 0.9 + (i % 2) * 0.3);
   if (m > 3 && m < 3 + BUB) say(api, cam, TX.tourists[0], '175p'); else if (m > 15 && m < 15 + BUB) say(api, cam, TX.tourists[1], '175p');
@@ -423,7 +442,13 @@ DRAW[179] = (it, m, api) => { // jardinier municipal qui arrose les jardinières
 };
 DRAW[180] = (it, m, api) => { // la balayeuse de la ville passe ; Camille soulève ses sacs
   const k = clamp01(m / 24), x = lerp(-60, 70, k);
-  api.sprite(sweeperSpr([x, 0, -5.2], true));
+  if (!api.mesh) api.sprite(sweeperSpr([x, 0, -5.2], true));
+  else if (api.project?.([x, 1, -5.2]) !== null) { // balayeuse en 3D (sweeper3d.js) : brosses qui tournent, gyrophare qui clignote
+    const pose = sweeper3dPose(x, 1, -5.2), sc = api.scene, far = farFrom(sc?.camPos, pose), t = performance.now() / 1000;
+    for (const mesh of sweeperMeshes(pose, t * 7, Math.floor(t * 3) % 2 === 0, sc?.sunny, far || api.lite?.())) api.mesh(mesh);
+    if (sc?.project && sc.camPos && !far) for (const s of sweeperDecals(pose, sc.project, sc.camF, sc.camPos)) api.sprite(s, true);
+    if (!far) for (let i = 0; i < 5; i++) api.sprite(spr([x + 2.2 + i * 0.18, 0.05, -5.2 + (i % 2 ? -1.05 : 1.05)], 4, 0.08, (g) => { ell(g, 0, -1, 2, 1, '#9ad2f0'); }, 0.2)); // eau des brosses
+  }
   if (m > 8 && m < 8 + BUB) api.bubble(api.camHead(), TX.sweeper[0], 'camille');
 };
 DRAW[215] = (it, m, api) => { // le plagiste installe les parasols de la zone de location, un à un, et les transats
@@ -553,10 +578,9 @@ export function drawCatalog(it, m, api) {
 
 // ---------- repères de Villers : décor fixe ----------
 const col = {white:'#f4f2ec', brass:'#c9a227', blue:'#2a4a7a', red:'#c0392b', stone:'#d8cfb8', slate:'#3a4250', wood:'#8a6a4a', glass:'#4a6a88'};
-/** Maillages fixes : ligne du méridien de Greenwich, kiosque à musique, Paléospace (panneau d'entrée de ville : town-sign.js). */
+/** Maillages fixes : ligne du méridien de Greenwich, kiosque à musique, Paléospace. */
 export function catalogDecor(T) {
   const out = [];
-  // panneau « Villers-sur-Mer » en SIGN_AT : sprite de town-sign.js (vrai texte)
   // méridien de Greenwich : bande en laiton en travers de la promenade, stèle, bornes
   out.push(T.box([MERIDIAN_X - 0.1, 0, -2], [MERIDIAN_X + 0.1, 0.035, 10], col.brass));
   out.push(T.box([MERIDIAN_X - 0.45, 0, 9.0], [MERIDIAN_X + 0.45, 1.1, 9.5], col.stone), T.box([MERIDIAN_X - 0.4, 1.1, 9.05], [MERIDIAN_X + 0.4, 1.2, 9.45], '#b8ad94'), T.box([MERIDIAN_X - 0.05, 1.2, 9.05], [MERIDIAN_X + 0.05, 1.6, 9.45], col.brass));

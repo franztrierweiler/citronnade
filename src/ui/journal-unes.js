@@ -15,11 +15,8 @@ export const UNES = {
     'La Patrouille de France attendue dans le ciel normand|Les avions tracent leurs fumées tricolores. Sur la plage, on lève la tête et on a soif.',
     'Le 14 Juillet, grand jour du commerce de plage|Fête, musique et feu d\'artifice : une journée à ne pas manquer pour les marchands de la côte.',
   ],
-  veille14: [
-    'Demain, la fête nationale|Fanfare, Patrouille de France et feu d\'artifice sont au programme. Les commerçants préparent leurs réserves.',
-    'Villers se prépare pour le 14 Juillet|Les drapeaux sont sortis. Demain, la digue restera animée jusqu\'à 23 heures.',
-    'Veille de fête : les stocks font le plein|Avant le grand jour, les marchands prévoient large. Une journée de fête donne soif.',
-    'J-1 avant le feu d\'artifice|La ville installe les barrières et la scène. Demain, la foule est attendue dès le matin.',
+  veille14: [ // une seule une : celle du 13 juillet est toujours la répétition de la Patrouille (bastille.js)
+    'La Patrouille de France s\'entraîne à Villers pour demain, 14 Juillet|Les Alpha Jet répètent au-dessus de la plage. Levez les yeux : ils passeront tout près de la digue.',
   ],
   aout15: [
     'Le 15 août, jour de procession en mer|Les bateaux déposeront des fleurs sur l\'eau. Beaucoup de familles viendront sur la digue.',
@@ -34,7 +31,15 @@ export const UNES = {
     'Veille du 15 août : la côte affiche complet|Les locations sont presque toutes prises. Demain, la digue sera noire de monde.',
   ],
 
+  usa4: [ // 4 juillet : fête de l'Indépendance des touristes américains ; le Tour de France passe demain (jour 5, date fixe)
+    'Les Américains fêtent l\'Indépendance sur la Côte Fleurie|Casquettes, petits drapeaux étoilés et appareils photo sur la digue. Et demain, le Tour de France passe à Villers !',
+  ],
+
   // ---------- événements du jour (annoncés la veille) ----------
+  ev_tour: [
+    'Le Tour de France passe à Villers aujourd\'hui|Caravane en fin de matinée, puis le peloton et le maillot jaune sur la promenade. Cinq fois plus de monde que d\'habitude !',
+    'Jour de Tour de France sur la Côte Fleurie|Toute la ville sera sur la digue pour voir passer les coureurs. Les marchands de boissons fraîches vont être débordés.',
+  ],
   ev_departs: [
     'Grands départs : la côte se remplit|Des milliers de voitures arrivent vers la Normandie. La plage de Villers va être pleine.',
     'Les vacanciers déferlent sur la plage|C\'est le premier grand week-end des départs. Les commerces de la digue se frottent les mains.',
@@ -104,7 +109,7 @@ export const UNES = {
     'Silence, on tourne à Villers !|Caméras et projecteurs sur la digue aujourd\'hui. Les curieux viendront voir les acteurs.',
   ],
   ev_porteavions: [
-    'Le porte-avions au large de la Normandie|L\'aéronavale s\'entraîne pendant deux jours. Beau spectacle en vue depuis la plage.',
+    'Le porte-avions Charles de Gaulle au large de Villers|Il reste quatre jours. Les Rafale passeront plusieurs fois par jour au-dessus de la plage : beaucoup de monde attendu.',
     'Les Rafale au-dessus de la mer|Le Charles de Gaulle croise au large. Les vacanciers ne quittent plus la digue des yeux.',
   ],
   ev_braderie: [
@@ -323,6 +328,15 @@ export const UNES = {
 
   // ---------- ambiance (aucune donnée ne domine) ----------
   ambiance: [
+    // citron de Menton : vrai produit (IGP), cher, réputé dans le monde entier
+    'Le citron de Menton, star mondiale|Cultivé au pied des Alpes, au bord de la Méditerranée, il est connu dans le monde entier. Les grands chefs se l’arrachent.',
+    'Citron de Menton : cher, mais quel goût !|Peu acide, très parfumé, sa peau se mange. Il coûte plusieurs fois le prix d’un citron ordinaire.',
+    'Qualité : le citron de Menton fait vendre plus cher|Une citronnade « au citron de Menton » se vend plus cher. Les clients paient volontiers pour un produit réputé.',
+    'Fête du Citron à Menton : des chars en agrumes|Chaque hiver, la ville décore ses chars avec des tonnes de citrons et d’oranges. Les touristes viennent du monde entier.',
+    'Le citron de Menton protégé par un label|Seuls les citrons cueillis autour de Menton ont le droit de porter ce nom. Une garantie de qualité pour les acheteurs.',
+    'Citrons de luxe : une affaire de marge|Acheter plus cher pour vendre plus cher : avec un produit de qualité, chaque verre peut rapporter davantage.',
+    'Menton, la ville où il fait doux toute l’année|Ses citronniers donnent des fruits presque toute l’année. Leur parfum fait la fierté de la Côte d’Azur.',
+    'Pourquoi le citron de Menton coûte si cher|Les vergers sont petits et la cueillette se fait à la main. Peu de fruits, beaucoup de soin : le prix suit.',
     'Le tourisme normand en pleine forme|Les hôtels de la côte affichent de bons chiffres cet été.',
     'La Côte Fleurie séduit les familles|Plages de sable, villas fleuries et petites villes : la recette du succès.',
     'Les campings font le plein|Tentes et caravanes se serrent près de la mer.',

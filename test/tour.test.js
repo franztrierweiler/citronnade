@@ -15,7 +15,7 @@ test('explications : le but du jeu, puis le bandeau d\'état et chaque symbole d
 });
 
 test('chaque commande présentée : série du matin', () => {
-  for (const sel of ['.tier-mini', '.bar .fold', 'data-tool="carnet"', 'data-tool="bi"', '.slate-ctl .slate', '.slate-ctl .plus',
+  for (const sel of ['.tier-mini', '.bar .fold', 'data-tool="carnet"', 'data-tool="bi"', '.status .price', '.slate-ctl .plus',
     '.ctrl .pause', '.ctrl .fast', '.ctrl .mute', '.ctrl .drone', '.phone-btn', '.express-btn', '.suggest', '.reorder', '.help-btn']) {
     assert.ok(has('day', sel), sel);
   }
@@ -65,7 +65,7 @@ test('température : une seule espace (insécable) avant °C', () => {
 
 test('série de l\'ardoise : l\'ardoise puis + et −, lancée le jour 1 une fois l\'ardoise ouverte', async () => {
   const { slateTourDue } = await import('../src/ui/tour.js');
-  assert.deepEqual(targets('slate'), ['.slate-ctl .slate', '.slate-ctl .plus']);
+  assert.deepEqual(targets('slate'), ['.status .price', '.slate-ctl .plus']);
   assert.equal(SERIES.slate[1].open, 'slate', "+ et − montrés pendant l'étape");
   assert.equal(slateTourDue(1, false, true, false), true);
   assert.equal(slateTourDue(1, false, false, false), false, 'ardoise encore cachée');

@@ -11,6 +11,8 @@
 // - draw(item, m, api) : une image, m = minutes depuis item.t, appelé seulement pour 0 <= m < item.dur.
 //   api (créé par anims.js) : sprite(s, fixed?), mesh(m), bubble(pos, text, who), overlay((g, project) => …), actor(key, make),
 //   art (anims-art.js), camHead(), project(pt), scene, day(), sound(name), once(item, key), rng(item, salt), flying(), pos (repères),
+//   obstacle(box) : emprise au sol {x0, x1, z0, z1} d'un véhicule garé, que promeneurs et clients contournent (avoidBox de scene.js ;
+//   le camion de M. Ranvel garde la priorité),
 //   lite() : appareil lent (moins de particules : thin(n, particles) de density.js, particles()).
 // - idle(items, minute, api) : à chaque image, avec les items du module (objets garés, décor qui change dans la journée).
 // - decor(T) -> maillages fixes de toute la partie, ajoutés au décor de la scène et du vol (m.lod, m.lodC… comme decor.js).
@@ -22,7 +24,7 @@
 // - nightEnd(day) -> minute | null : fin de la soirée affichée prolongée (14 juillet : 23 h) ; main.js garde la plus tardive.
 // - nightSpeed(day, minute) -> vitesse | null : horloge de la nuit ralentie (6 sinon) ; main.js garde la plus lente.
 // - ui(hooks) : une fois au démarrage (main.js) ; hooks = {root (#ui), ctrl (barre des boutons), scene, audio, anims, phone,
-//   game(), today(), minute(), fly(path) -> false si un vol n'est pas permis (panneau, pause, parcours rapide…)}.
+//   game(), today(), minute(), parcours(), gallery() (scène de la galerie en cours), fly(path) -> false si un vol n'est pas permis (panneau, pause, parcours rapide…)}.
 //   busy() -> true quand une image plein écran du dessus n'est pas permise (panneau, pause, plan rapproché, mini-jeu, explications,
 //   parcours rapide, téléphone, nuit) ; un module y dessine par hooks.scene.overlays.add(f, true) (gros plans : closeups.js).
 // Les items avec steps ou HARD (skate.js) écartent les tours en skate ; ctx.reserve décale les visiteurs suivants (fleurs) :

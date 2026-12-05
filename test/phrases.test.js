@@ -65,7 +65,7 @@ test('phraseAt et langOf : fixes pour un numéro', () => {
 
 // valeurs relevées avant le branchement des répliques (commit 3a6925e) : ventes inchangées
 test('simulation : mêmes ventes qu\'avant à graine égale', () => {
-  const before = [[1, 1, 12, 18], [7, 5, 7, 10.5], [42, 12, 1, 1.5], [123, 30, 13, 19.5], [2024, 45, 5, 7.5]]; // ventes de référence (V2 recalée : 2,25 clients par heure)
+  const before = [[1, 1, 12, 18], [7, 5, 39, 58.5], [42, 12, 1, 1.5], [123, 30, 13, 19.5], [2024, 45, 5, 7.5]]; // ventes de référence (V2 recalée : 2,25 clients par heure ; graine 7, jour 5 : Tour de France, demande ×5, 6 verres avant)
   for (const [seed, day, glasses, revenue] of before) {
     // ventes des passants : sans les visites de groupe des animations (src/sim/groups.js, test/groups.test.js)
     unregisterDayEffect('groups');

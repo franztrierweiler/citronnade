@@ -1,6 +1,8 @@
 // Dessins des animations de clients et de Camille au travail (catalog-clients.js) : sprites 2D placés dans la scène 3D.
 // Même repère que anims-art.js : pieds en 0, tête vers y négatif, px en pixels du sprite ; les globaux des moteurs
 // (P, ell, poly, rrect) ne sont lus qu'à l'appel, le module se charge sous Node.
+import { planePose, planeMeshes, planeDecals, bannerDecal } from './plane3d.js';
+import { CAMERA } from './camera.js';
 const S = 0.04;
 const spr = (pos, px, draw, h, bias) => ({pos, px, h:h || px * S, draw, bias});
 const wheel = (g, x, y, r, c) => { g.strokeStyle = c; g.lineWidth = 0.9; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke(); };
@@ -84,6 +86,18 @@ export function rollingCoin(pos, m = 0) { return spr(pos, 3, (g) => { ell(g, 0, 
 /** Petite pile de pièces de 10 centimes sur la table. */
 export function smallCoins(pos, n) {
   return spr(pos, 8, (g) => { for (let i = 0; i < n; i++) ell(g, -3 + (i % 5) * 1.5, -0.6 - Math.floor(i / 5) * 0.7, 0.7, 0.45, i % 2 ? '#b8862b' : '#d4af37'); }, 0.12, 0.5);
+}
+/** Avion publicitaire en 3D (plane3d.js) : la trajectoire du dessin à plat (pos, à 50 m de la caméra) repoussée AD_FAR fois
+ *  plus loin dans la même direction, à l'échelle d'un vrai avion ; hélice qui tourne, banderole tirée au bout d'un câble. */
+export const AD_FAR = 6;
+export const adPlaneAt = (pos) => pos.map((v, k) => CAMERA.pos[k] + (v - CAMERA.pos[k]) * AD_FAR);
+export function drawAdPlane(api, pos, t, text = 'CITRONNADE') {
+  const sc = api.scene, w = adPlaneAt(pos), p = planePose(w[0], w[1], w[2], 0, 0, 0);
+  for (const m of planeMeshes(p, t)) api.mesh(m);
+  for (const d of planeDecals(p, sc.project, sc.camF, sc.camPos, 'F-HCIT')) api.sprite(d, true);
+  const b = bannerDecal(p, sc.project, sc.camF, text, 16, 3);
+  api.sprite(b.decal, true);
+  api.overlay((g, project) => { const a = project(b.line[0]), c = project(b.line[1]); if (a && c) { g.strokeStyle = '#555555'; g.lineWidth = 1; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.stroke(); } });
 }
 /** Avion à banderole : le texte défile derrière lui. */
 export function plane(pos, text = 'CITRONNADE') {

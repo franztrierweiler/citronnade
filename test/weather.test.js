@@ -39,3 +39,27 @@ test('isBalanced : cas positif et négatifs', () => {
   const trop = base(); [30,31,32,33,34,35].forEach(i => { trop[i] = jour(28); });
   assert.equal(isBalanced(trop), false, '63 tranches importantes');
 });
+
+test('14 juillet : très beau, 30 °C, bulletin juste, dans toutes les parties', async () => {
+  const { generateSummer, truthOf } = await import('../src/sim/weather.js');
+  for (let seed = 1; seed <= 40; seed++) {
+    const d = generateSummer(seed)[13];
+    assert.ok(d.slots.every((s) => !s.rain));
+    assert.equal(Math.max(...d.slots.map((s) => s.temp)), 30);
+    assert.deepEqual(d.bulletin, truthOf(d));
+  }
+});
+
+test('14 juillet fixé après le tirage : invitations et motards des autres jours inchangés', async () => {
+  const { generateSummer, asDrawn, NEAR_BASTILLE } = await import('../src/sim/weather.js');
+  const { invitePlan } = await import('../src/sim/grey.js');
+  const { bikerDays } = await import('../src/sim/groups.js');
+  const away = (d) => !NEAR_BASTILLE.includes(d);
+  for (let seed = 1; seed <= 40; seed++) {
+    const real = generateSummer(seed), drawn = asDrawn(real).map(({ drawn: _, ...w }) => w); // été tel que tiré, sans le 14 fixé
+    assert.ok(real[13].drawn && drawn[13].slots === real[13].drawn);
+    assert.deepEqual([...invitePlan(seed, real)].filter(([d]) => away(d)), [...invitePlan(seed, drawn)].filter(([d]) => away(d)));
+    assert.deepEqual(bikerDays(seed, real).filter(away), bikerDays(seed, drawn).filter(away));
+    assert.ok(!invitePlan(seed, real).has(14), 'pas d\'invitation un jour de beau temps');
+  }
+});

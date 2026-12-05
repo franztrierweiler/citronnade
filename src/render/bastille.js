@@ -2,9 +2,17 @@
 // Patrouille de France (n° 101 : 8 Alpha Jet arrivés de la mer, fumées bleu-blanc-rouge, vue depuis la digue), second passage
 // avec un cœur de fumée et sa flèche (n° 182), retraite aux flambeaux au crépuscule, feu d'artifice au-dessus de la mer jusqu'à
 // 23 h (vue drone de nuit, n° 96). D'après cdc/maquettes/quatorze-juillet.html et alphajet.html.
+// La Patrouille vole de 13 h à 16 h 30 (PASSES : trois passages en flèche et deux cœurs) ; des touristes lèvent leur
+// téléphone ou leur appareil, et la photo prise s'affiche en plein écran 2 s (fete-art.js) ; une dame crie « Vive l'armée ! ».
+// Six Rafale passent côte à côte, sans fumée (n° 283, modèle de navy-art.js), vers 10 h (deux garçons en parlent) puis trois
+// fois hors des passages de la Patrouille ; peu après le premier, trois avions de transport A400M survolent lentement la mer
+// devant la plage, hélices qui tournent, grondement sourd (n° 285, a400m-art.js).
 // Positions pures (testées sous Node) ; module du registre (registry.js) ; ambiance seule : ventes inchangées.
 // Soirée : nightEnd prolonge la nuit jusqu'à 23 h ; nightSpeed ralentit l'horloge pour les flambeaux et le feu (main.js).
 import { BUB } from '../lecture.js';
+import { rafaleMesh, rafaleFar } from './navy-art.js';
+import { a400Body, a400Props, a400Far, PROP_STEPS } from './a400m-art.js';
+import { drawPhoto, PHOTO_SHOW } from './fete-art.js';
 import { registerAnimations } from './registry.js';
 import { CAMERA } from './camera.js';
 import { frameFlight } from './drone-view.js';
@@ -16,12 +24,19 @@ export const BASTILLE_DAY = 14;
 export const NIGHT_END = 840;            // 23 h : fin de la soirée du 14 juillet
 export const SMOKE_LIFE = 10;            // minutes de jeu avant qu'une fumée ne soit dissipée
 export const SPARK_CAP = 240;            // étincelles du feu d'artifice dessinées au plus par image
-const TIMES = {flags:45, fanfare:300, patrouille:360, coeur:392, flambeaux:765, feu:810};
-const DURS = {flags:200, fanfare:150, patrouille:28, coeur:30, flambeaux:45, feu:NIGHT_END - TIMES.feu};
+const TIMES = {flags:45, rafales:60, transport:72, fanfare:300, patrouille:250, coeur:290, flambeaux:765, feu:810};
+/** Passages de la Patrouille, de 13 h à 16 h 30 (minutes 240 à 450) : [type, minute]. */
+export const PASSES = [['patrouille', 250], ['coeur', 290], ['patrouille', 335], ['coeur', 375], ['patrouille', 418]];
+export const PAF_FROM = 240, PAF_TO = 450;
+export const RAFALE_N = 283, TRANSPORT_N = 285;
+/** Passages des six Rafale : vers 10 h, puis hors de la Patrouille (13 h – 16 h 30) et de la fanfare. */
+export const RAFALE_TIMES = [60, 160, 485, 585];
+const DURS = {flags:200, rafales:34, transport:44, fanfare:150, patrouille:28, coeur:30, flambeaux:45, feu:NIGHT_END - TIMES.feu};
 // BUB : durée d'une bulle, facteur de lecture compris (src/lecture.js)
 
 export const B14_TX = {
-  vive:'Vive le 14 juillet !', paf:'La Patrouille de France !', bravo:'Bravo la patrouille !', heart:'Un cœur dans le ciel !',
+  vive:'Vive le 14 juillet !', paf:'La Patrouille de France !', armee:'Vive l’armée !', photo:'Clic ! Je la prends en photo !',
+  boy1:'On dirait que c’est l’armée de l’air !', boy2a:'Oui, c’est la fête nationale.', boy2b:'Cet après-midi, il y a la Patrouille de France !', bravo:'Bravo la patrouille !', heart:'Un cœur dans le ciel !',
   lampion:'Regarde mon lampion !', bleue:'Oh, la belle bleue !', rouge:'Ah, la belle rouge !', clap:'Bravo ! Bravo !',
 };
 export const bastilleTexts = () => Object.values(B14_TX);
@@ -47,9 +62,11 @@ export function planBastille(day, state, ctx) {
   return [
     {n:1401, kind:'pavois', t:0, dur:NIGHT_END},
     it('flags', 1402, {kind:'drapeaux', walkers:flags}),
+    ...RAFALE_TIMES.map((t, k) => ({n:RAFALE_N, kind:'rafales', t, dur:DURS.rafales, pass:k, ...(k === 0 ? {kids:[{x:4.2, z:9.0}, {x:5.4, z:9.1}]} : {})})),
+    it('transport', TRANSPORT_N),
     it('fanfare', 87),
-    it('patrouille', 101, {spect:crowd(r, 6, -3, 13, 8.7, 9.3)}),
-    it('coeur', 182, {spect:crowd(r, 6, -3, 13, 8.7, 9.3)}),
+    ...PASSES.map(([kind, t], k) => ({n:kind === 'coeur' ? 182 : 101, kind, t, dur:DURS[kind], pass:k, first:k === PASSES.findIndex((x) => x[0] === kind),
+      spect:crowd(r, 6, -3, 13, 8.7, 9.3), lady:k === 2, photo:k % 2 === 0 || k === 1})),
     it('flambeaux', 1403, {colors:Array.from({length:TORCHES}, () => ['#ff6b4a', '#ffd34e', '#5ab0ff', '#ff8ad0'][Math.floor(r() * 4)])}),
     it('feu', 1404, {spect:crowd(r, 12, -5, 16, 8.6, 9.35), shells:planShells(r)}),
   ];
@@ -177,22 +194,36 @@ const withExtra = (spr, extra) => { if (!spr._b14) { const base = spr.draw; spr.
 const atStand = (api) => { const c = api.scene?.camille?.pos, p = api.pos?.CAMILLE; return !!c && !!p && Math.hypot(c[0] - p[0], c[2] - p[2]) < 0.6; };
 const camilleSays = (api, text) => { if (atStand(api)) api.bubble(api.camHead(), text, 'camille'); };
 
+// touriste qui photographie : bras levé, téléphone ou appareil tourné vers le ciel (vu de dos)
+function drawCamera(g, o, cam) {
+  const sx = 1, top = -o.h + 6;
+  g.strokeStyle = o.skin || '#f2c7a5'; g.lineWidth = 2; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-1 * sx, top + 8); g.lineTo(1 * sx, top - 3); g.moveTo(-7 * sx, top + 8); g.lineTo(-3 * sx, top - 3); g.stroke();
+  g.fillStyle = cam ? '#22262c' : '#30343a'; g.fillRect(-4.5, top - 8, cam ? 7 : 5, cam ? 5 : 7);
+  g.fillStyle = cam ? '#8a9098' : '#9fd4ff'; g.fillRect(-3.8, top - 7.3, cam ? 2 : 3.6, cam ? 2 : 5.4);
+}
 function spectators(it, api, tag) {
   const heads = [];
   it.spect.forEach((s, i) => {
-    const spr = api.actor(`b14-${tag}${i}`, () => api.art.personSprite({back:true, walk:false}, `b14-${tag}-${i}`));
+    const look = it.lady && i === 2 ? {back:true, walk:false, long:true, shirt:'#d8487a', pants:'#d8487a', h:40} : {back:true, walk:false};
+    const shooter = it.photo !== undefined && (i === 0 || i === 4);
+    const make = () => { const sp = api.art.personSprite(look, `b14-${tag}-${i}`); return shooter ? withExtra(sp, (g, o) => drawCamera(g, o, i === 4)) : sp; };
+    const spr = api.actor(`b14-${tag}${i}${shooter ? 'p' : ''}${it.lady && i === 2 ? 'd' : ''}`, make);
     spr.pos = [s.x, 0, s.z]; api.sprite(spr, true);
     heads.push([s.x, spr.h + 0.35, s.z]);
   });
   return heads;
 }
-function drawJets(it, m, api) {
+const drawJets = (it, m, api) => drawJetList(jetsOf(it), m, api);
+/** Avions d'une liste {color, fly, smoke, pos(m)} et leurs fumées à la minute m (répétition du 13 juillet : paf13.js) ;
+ *  near : distance (m) en deçà de laquelle l'avion détaillé remplace le modèle de loin. */
+export function drawJetList(jets, m, api, near = 110) {
   const T = T3(), cp = api.scene?.camPos || CAMERA.pos, trails = [];
-  for (const j of jetsOf(it)) {
+  for (const j of jets) {
     const p = jetAt(j, m);
     if (p) {
       const dist = Math.hypot(p.pos[0] - cp[0], p.pos[1] - cp[1], p.pos[2] - cp[2]);
-      if (dist < 1500) api.mesh(placeJet(T, dist < 110 ? jetMesh(T) : lowJetMesh(T), p.pos, p.dir, 0, [R[0], 0, R[1]]));
+      if (dist < 1500) api.mesh(placeJet(T, dist < near ? jetMesh(T) : lowJetMesh(T), p.pos, p.dir, 0, [R[0], 0, R[1]]));
     }
     const pts = trailOf(j, m);
     if (pts.length) trails.push({color:j.color, pts});
@@ -223,18 +254,48 @@ const DRAW = {
     const lead = pose[0].x, block = Math.floor(m / 9);
     if (lead > -10 && lead < 34 && m - block * 9 < 1 && api.once(it, 'f' + block)) api.sound('fanfare');
   },
+  rafales(it, m, api) { // six Rafale côte à côte, sans fumée ; deux garçons au parapet
+    const T = T3(), cp = api.scene?.camPos || CAMERA.pos;
+    for (const p of rafalesAt(m)) {
+      const dist = Math.hypot(p.pos[0] - cp[0], p.pos[1] - cp[1], p.pos[2] - cp[2]);
+      if (dist < 2500) api.mesh(placeJet(T, dist < 400 ? (rafNear ??= rafaleMesh(T, false, false)) : (rafFar ??= rafaleFar(T, false)), p.pos, p.dir, 0, [R[0], 0, R[1]]));
+    }
+    if (m >= 7 && api.once(it, 'raf')) api.sound('rafale');
+    if (!it.kids) return;
+    const heads = it.kids.map((k, i) => {
+      const spr = api.actor(`b14-raf${i}`, () => api.art.personSprite({back:true, walk:false, h:27 + i * 2, shirt:i ? '#2e9d5a' : '#e23b2e'}, `b14-raf-${i}`));
+      spr.pos = [k.x, 0, k.z]; api.sprite(spr, true);
+      return [k.x, spr.h + 0.35, k.z];
+    });
+    for (const [k, i, text] of rafaleTalk()) if (m >= k && m < k + BUB) api.bubble(heads[i], text, `b14-raf${i}`);
+  },
+  transport(it, m, api) { // trois A400M, lents, au-dessus de la mer devant la plage
+    const T = T3(), cp = api.scene?.camPos || CAMERA.pos, step = Math.floor(((api.clockS?.() ?? (globalThis.performance?.now() ?? 0) / 1000)) * 24) % PROP_STEPS;
+    for (const p of transportAt(m)) {
+      const dist = Math.hypot(p.pos[0] - cp[0], p.pos[1] - cp[1], p.pos[2] - cp[2]);
+      if (dist > 3000) continue;
+      if (dist < 700) { api.mesh(placeJet(T, a400Body(T), p.pos, p.dir)); api.mesh(placeJet(T, a400Props(T, step + p.i), p.pos, p.dir)); }
+      else api.mesh(placeJet(T, a400Far(T), p.pos, p.dir));
+    }
+    if (m >= 3 && api.once(it, 'a400')) api.sound('a400m');
+    if (m >= 16 && api.once(it, 'a400b')) api.sound('a400m');
+  },
   patrouille(it, m, api) {
     const heads = spectators(it, api, 'paf');
     drawJets(it, m, api);
     if (m >= 2 && m < 2 + BUB) api.bubble(heads[0], B14_TX.paf, 'b14-paf0');
+    if (it.lady && m >= 9 && m < 9 + BUB) api.bubble(heads[2], B14_TX.armee, 'b14-paf2');
     if (m >= 12 && m < 12 + BUB) camilleSays(api, B14_TX.bravo);
+    if (it.photo && m >= 16 && m < 16 + BUB) api.bubble(heads[4], B14_TX.photo, 'b14-paf4');
     if (m >= 8 && api.once(it, 'jets')) api.sound('jets');
+    if (it.photo) photoAt(it, m, api, 9.5);
   },
   coeur(it, m, api) {
     const heads = spectators(it, api, 'coeur');
     drawJets(it, m, api);
     if (m >= 10 && m < 10 + BUB) api.bubble(heads[1], B14_TX.heart, 'b14-coeur1');
     if (m >= 2 && api.once(it, 'jets')) api.sound('jets');
+    if (it.photo) photoAt(it, m, api, 13.5);
   },
   flambeaux(it, m, api) {
     const glows = [], day = api.day();
@@ -260,6 +321,48 @@ const DRAW = {
 };
 export function drawBastille(it, m, api) { DRAW[it.kind]?.(it, m, api); }
 
+// ---------- Rafale du matin ----------
+let rafNear = null, rafFar = null;
+const RAF6 = {start:1700, end:-500, v:110, y:40, gap:30};
+/** Six Rafale en ligne de front à la minute m (depuis le début de l'item) : [{pos, dir}] ; vides hors du passage. */
+export function rafalesAt(m) {
+  const d = RAF6.start - RAF6.v * m;
+  if (d < RAF6.end) return [];
+  const p0 = at(d, 0, 0), p1 = at(d - 1, 0, 0), dir = [p1[0] - p0[0], 0, p1[2] - p0[2]];
+  return Array.from({length:6}, (_, i) => ({i, pos:at(d, (i - 2.5) * RAF6.gap, RAF6.y), dir}));
+}
+const TRANSPORT = {x0:-420, v:24, y:17, z:190};
+/** Trois A400M à la minute m : de gauche à droite, parallèles à la plage, au-dessus de la mer ; [{i, pos, dir}]. */
+export function transportAt(m) {
+  return [0, 1, 2].map((i) => ({i, pos:[TRANSPORT.x0 - i * 70 + TRANSPORT.v * m, TRANSPORT.y + i * 2, TRANSPORT.z + i * 45], dir:[1, 0, 0]}))
+    .filter((p) => p.pos[0] < 900);
+}
+export const TRANSPORT_SPEED = TRANSPORT.v, RAFALE_SPEED = RAF6.v;
+/** Répliques des deux garçons : [minute, garçon (0 ou 1), texte], dans l'ordre. */
+export const rafaleTalk = () => [[5, 0, B14_TX.boy1], [5 + BUB, 1, B14_TX.boy2a], [5 + 2 * BUB, 1, B14_TX.boy2b]];
+
+// ---------- photo plein écran (2 s) ----------
+let hooks = null, shot = null;
+const photoShown = new WeakSet();
+const nowS = () => (globalThis.performance?.now() ?? Date.now()) / 1000;
+/** Photo en cours ({kind, t}) ou null. */
+export const photoNow = () => (shot ? {kind:shot.kind, t:nowS() - shot.start} : null);
+/** Montre la photo tout de suite (banc, essais). */
+export function showPhoto(kind) { shot = {kind, start:nowS()}; }
+function photoAt(it, m, api, at0) {
+  if (!hooks || shot || photoShown.has(it) || m < at0 || m > at0 + 4 || api.flying() || hooks.busy?.()) return;
+  photoShown.add(it); showPhoto(it.kind === 'coeur' ? 'heart' : 'formation'); api.sound('click');
+}
+function bastilleUi(h) {
+  hooks = h;
+  h.scene.overlays.add((g) => {
+    if (!shot) return;
+    const t = nowS() - shot.start;
+    if (t >= PHOTO_SHOW || h.scene.flying) { shot = null; return; }
+    drawPhoto(g, shot.kind, t, globalThis.RW || 960, globalThis.RH || 540);
+  }, true);
+}
+
 // ---------- bruitages (ponctuels, audio.custom) ----------
 
 function noiseBurst({ctx, out, noise}, t, dur, type, freq, vol, f1) {
@@ -270,6 +373,16 @@ function noiseBurst({ctx, out, noise}, t, dur, type, freq, vol, f1) {
   src.connect(f).connect(g).connect(out); src.start(t, Math.random() * 1.5); src.stop(t + dur + 0.05);
 }
 const SOUNDS = {
+  // A400M : grondement sourd des quatre turbopropulseurs, battement lent des hélices (6 s)
+  a400m(a) {
+    const t = a.ctx.currentTime + 0.02, o = a.ctx.createOscillator(), lp = a.ctx.createBiquadFilter(), g = a.ctx.createGain(), lfo = a.ctx.createOscillator(), d = a.ctx.createGain();
+    o.type = 'sawtooth'; o.frequency.value = 58; lp.type = 'lowpass'; lp.frequency.value = 240; lfo.frequency.value = 7; d.gain.value = 0.04; lfo.connect(d).connect(g.gain);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.1, t + 2); g.gain.setValueAtTime(0.1, t + 4); g.gain.exponentialRampToValueAtTime(0.0001, t + 6);
+    o.connect(lp).connect(g).connect(a.out); o.start(t); lfo.start(t); o.stop(t + 6.1); lfo.stop(t + 6.1);
+    noiseBurst(a, t, 6, 'lowpass', 300, 0.05);
+  },
+  // déclencheur d'appareil photo
+  click(a) { const t = a.ctx.currentTime + 0.01; noiseBurst(a, t, 0.05, 'highpass', 3000, 0.12); noiseBurst(a, t + 0.09, 0.04, 'highpass', 2400, 0.09); },
   // fanfare : début de La Marseillaise (cuivres et tambour), 3,4 s
   fanfare(a) {
     const t = a.ctx.currentTime + 0.02, q = 0.42;
@@ -299,8 +412,8 @@ const SOUNDS = {
 // ---------- vols du drone ----------
 
 function flight(it, m) {
-  if (it.kind === 'patrouille') { // vue depuis la digue : les Alpha Jet arrivent de face, au-dessus de la plage
-    if (m > 8) return null;
+  if (it.kind === 'patrouille') { // vue depuis la digue : les Alpha Jet arrivent de face, au-dessus de la plage (premier passage)
+    if (m > 8 || !it.first) return null;
     const from = [1, 2.0, 1.5];
     return frameFlight([from[0] + D[0] * 100, 40, from[2] + D[1] * 100], {from, fov:74, hold:6, dist:4, height:2, kind:'patrouille'});
   }
@@ -311,6 +424,6 @@ function flight(it, m) {
   return null;
 }
 
-registerAnimations({id:'bastille', plan:planBastille, draw:drawBastille, sounds:SOUNDS, flight,
+registerAnimations({id:'bastille', plan:planBastille, draw:drawBastille, sounds:SOUNDS, flight, ui:bastilleUi,
   nightEnd:(day) => (day === BASTILLE_DAY ? NIGHT_END : null),
   nightSpeed:(day, minute) => (day === BASTILLE_DAY && minute >= TIMES.flambeaux && minute < NIGHT_END ? (minute >= TIMES.feu ? 0.6 : 1) : null)});

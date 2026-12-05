@@ -24,6 +24,7 @@ import { franzEveningNotes } from './ui/franz.js';
 import { eventsOn, closingMinute } from './sim/events.js';
 import { resolutionQuery } from './render/dpr.js';
 import { createTour, tourDue, slateTourDue } from './ui/tour.js';
+import { noFly } from './sim/drone.js';
 import { flightPath, autoFlightDue, flightKind, yieldToEvent, EVENT_QUIET, serveFlightDue } from './render/drone-view.js';
 import { soundRegistered, flightRegistered, nextFlightAt, uiRegistered, nightEndRegistered, nightSpeedRegistered } from './render/registry.js';
 import { eveningNews, suggestionContext, suggestionSteps } from './flow.js';
@@ -34,6 +35,9 @@ import { invitationFor, miniSession, BIG_GAMES, MINI_MINUTES, INVITES } from './
 import { showScrooble } from './games/scrooble-ui.js';
 import { showFamilles } from './games/familles-ui.js';
 import { showMorpion } from './games/morpion-ui.js';
+import { galleryDay, galleryFlight } from './galerie.js';
+import { createGalleryButton, askCode, showGallery, createSceneBar } from './ui/galerie.js';
+import { planDay } from './render/anims.js';
 
 const q = new URLSearchParams(location.search), ui = document.getElementById('ui');
 frenchSpacesLive(document.body); // espaces insécables avant ! ? : ; » et après « dans tous les textes de l'interface
@@ -86,7 +90,7 @@ toastEl.addEventListener('click', () => { toasts.dismiss(); toastEl.hidden = tru
 // Tout message attend la fermeture des panneaux ; téléphone ouvert au moment de l'afficher : bip et geste sans bandeau.
 phone.onMessage((from, lines) => toasts.push({ from, text: toastText(lines), lines: toastLines(lines) }));
 function stepToasts(now) {
-  const s = toasts.step(now, panelOpen || modHold || zoomWait || tour.active || userPause || mini?.phase === 'play');
+  const s = toasts.step(now, panelOpen || modHold || zoomWait || tour.active || userPause || mini?.phase === 'play' || galleryOn);
   if (s.started) {
     if (!phone.isOpen) {
       toastEl.innerHTML = notifHtml(s.started); // notification de téléphone (messagerie Papote), texte échappé
@@ -110,12 +114,12 @@ const helpBtn = document.createElement('button');
 helpBtn.type = 'button'; helpBtn.className = 'help-btn'; helpBtn.textContent = '?'; helpBtn.setAttribute('aria-label', 'Explications');
 helpBtn.hidden = true; // seulement pendant une journée du joueur (ni écran titre, ni parcours rapide)
 hud.el.appendChild(helpBtn);
-helpBtn.addEventListener('click', () => { if (today) { refreshHud(true); tour.start('day'); } });
+helpBtn.addEventListener('click', () => { if (today && !galleryOn) { refreshHud(true); tour.start('day'); } });
 
 // ---------- B2 : carnet et Business Intelligence (barre dépliée), horloge arrêtée pendant ces panneaux ;
 // bruitages de la journée ; messages du soir de l'oncle Franz (défis réussis, commentaire d'un graphe) ----------
 hud.onTool(async (kind) => {
-  if (!game || !today || parcoursOn || panelOpen || modHold || tour.active || userPause) return;
+  if (!game || !today || parcoursOn || galleryOn || panelOpen || modHold || tour.active || userPause) return;
   panelOpen = true;
   try {
     if (kind === 'carnet') await showCarnet(ui, liveView(today, game, clock.minute).state);
@@ -170,7 +174,7 @@ ctrl.addEventListener('click', (e) => {
   if (b.matches('.pause')) {
     if (ui.querySelector('.ov.pause')) return; // menu déjà ouvert (Espace ou Entrée sur le bouton caché)
     setPause(!userPause);
-    if (userPause && today && !parcoursOn) P.showPause(ui).then((c) => (c === 'restart' ? restartSummer() : setPause(false)));
+    if (userPause && today && !parcoursOn && !galleryOn) P.showPause(ui).then((c) => (c === 'restart' ? restartSummer() : setPause(false)));
   }
   if (b.matches('.fast')) { fast = !fast; b.classList.toggle('on', fast); }
   if (b.matches('.mute')) { audio.setMuted(!audio.muted); drawMute(); }
@@ -189,7 +193,9 @@ function startFlight(kind) {
 function startEventFlight(path) { lastFlight = clock.minute; flights++; eventFlight = true; scene.fly(path); }
 const droneBtn = ctrl.querySelector('.drone');
 function stepFlight() {
-  droneBtn.hidden = !today || parcoursOn;
+  const grounded = !!game && noFly(game.day); // écran titre : pas encore de partie ; 13 et 14 juillet : aucun drone, ni vue drone ni vol automatique (src/sim/drone.js)
+  droneBtn.hidden = !today || parcoursOn || grounded;
+  if (grounded) { if (scene.flying) scene.land(); audio.drone(false); return; }
   droneBtn.classList.toggle('on', scene.flying);
   audio.drone(scene.flying);
   const canEvent = today && !flightBlocked() && !phone.isOpen;
@@ -218,7 +224,7 @@ let game = null;          // GameState de la partie en cours (ou du parcours rap
 let today = null;         // journée simulée : {morning, deliveryMinute, schedule, result}
 let prevReport = null;    // bilan de la veille (animations)
 let clock = { minute: 180, target: null, speed: 1, paused: false };
-let resolveClock = null, zoomWait = false, panelOpen = false, modHold = false, night = false, parcoursOn = false, hudKey = null;
+let resolveClock = null, zoomWait = false, panelOpen = false, modHold = false, night = false, parcoursOn = false, galleryOn = false, hudKey = null;
 let flags = {}, panelSetOrder = null, warned = false;
 /** Fermeture du stand du jour : 21 h, 23 h le 14 juillet (vente pendant la retraite aux flambeaux et le feu d'artifice). */
 const closeMin = () => (game ? closingMinute(game.seed, game.day) : TIMES.close);
@@ -228,7 +234,7 @@ const closeMin = () => (game ? closingMinute(game.seed, game.day) : TIMES.close)
 // hold(on) : horloge arrêtée pendant un panneau de module (journal du matin, src/ui/journal-view.js)
 uiRegistered({ root: ui, ctrl, scene, audio, anims, phone, game: () => game, today: () => today, minute: () => clock.minute,
   fly: (path) => { if (!today || flightBlocked() || phone.isOpen || scene.flying) return false; startEventFlight(path); return true; },
-  parcours: () => parcoursOn, flying: () => scene.flying, hold: (on) => { modHold = !!on; },
+  parcours: () => parcoursOn, gallery: () => galleryOn, flying: () => scene.flying, hold: (on) => { modHold = !!on; },
   busy: () => !today || flightBlocked() || panelOpen || modHold || zoomWait || anims.zooming || tour.active || userPause || asking || mini?.phase === 'play' || night
     || portrait.matches || phone.isOpen || phone.expressOpen || !!ui.querySelector('.ov:not(.journal)') }); // busy : pas d'image plein écran (une du journal, gros plans de closeups.js)
 
@@ -266,7 +272,7 @@ const slateReady = () => (slateOn ||= slateOpen(game, anims.items, clock.minute,
 let slateTourShown = false;
 function stepSlateTour() {
   if (!today || tour.active || zoomWait || anims.zooming || panelOpen || modHold || asking || mini?.phase === 'play' || userPause || night) return;
-  if (!slateTourDue(game.day, parcoursOn, slateReady(), slateTourShown)) return;
+  if (!slateTourDue(game.day, parcoursOn || galleryOn, slateReady(), slateTourShown)) return;
   slateTourShown = true;
   refreshHud(true); // ardoise visible avant la bulle
   tour.start('slate');
@@ -277,7 +283,7 @@ const orderStatus = document.createElement('div');
 orderStatus.className = 'order-status'; orderStatus.hidden = true;
 hud.el.appendChild(orderStatus);
 function refreshOrderStatus() {
-  const show = !!today && !!game && !parcoursOn && game.day < DAYS;
+  const show = !!today && !!game && !parcoursOn && !galleryOn && game.day < DAYS;
   let text = '', cls = '';
   if (show) {
     const d = dateOfDay(game.day + 1), dd = String(d.date).padStart(2, '0'), mm = String(d.month).padStart(2, '0');
@@ -303,15 +309,15 @@ function refreshHud(force) {
 // l'horloge s'arrête pendant le plan rapproché (frame).
 const slateZoom = slateZoomer(() => { if (today && !parcoursOn) anims.zoom('slate', slateNow()); });
 hud.onPriceStep((delta) => {
-  if (!today || parcoursOn || !slateReady() || clock.minute >= closeMin()) return;
+  if (!today || parcoursOn || galleryOn || !slateReady() || clock.minute >= closeMin()) return;
   const r = priceStep(today, game, delta, clock.minute, slateZoom);
   if (r.day === today) return;
   today = r.day; game = r.state;
   replan();
   refreshHud(true);
 });
-const slateBtn = hud.el.querySelector('.slate-ctl .slate');
-slateBtn.addEventListener('click', () => { if (!slateBtn.parentElement.classList.contains('open')) slateZoom.flush(); });
+const slateCtl = hud.el.querySelector('.slate-ctl'); // fermeture du réglage du prix : plan rapproché de l'ardoise sans attendre
+for (const b of [slateCtl.querySelector('.slate'), hud.el.querySelector('.status')]) b.addEventListener('click', () => { if (!slateCtl.hidden && !slateCtl.classList.contains('open')) slateZoom.flush(); });
 hud.el.querySelector('.bar').addEventListener('click', () => { flags.checkedStock = true; });
 
 // ---------- image ----------
@@ -343,6 +349,7 @@ function frame(now) {
   stepSuggest();
   stepExpress();
   stepFlight();
+  stepGalleryBtn();
   scene.draw(clock.minute);
   if (clock.reached && resolveClock) { const r = resolveClock; resolveClock = null; clock = { ...clock, target: null }; r(); }
   requestAnimationFrame(frame);
@@ -565,18 +572,18 @@ function beginDay(state) {
   const o = openDay(state);
   today = o.day; game = o.state;
   prevReport = game.history[game.history.length - 1] ?? null;
-  scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day);
+  scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day, game.seed);
   clock = { ...clock, minute: 0, target: null };
   lastFlight = 0; flights = 0; served = 0; flewBefore = false; eventFlight = false;
   resetDayB1();
-  invite = parcoursOn ? null : invitationFor(game, game.day); mini = null; anims.mini(null); miniBar.hidden = true;
+  invite = parcoursOn || galleryOn ? null : invitationFor(game, game.day); mini = null; anims.mini(null); miniBar.hidden = true;
   setupRides(); // animations du jour et tours en skate (replan compris)
   refreshHud(true);
-  helpBtn.hidden = parcoursOn;
+  helpBtn.hidden = parcoursOn || galleryOn;
   audio.jingle();
   audio.ambience(true);
   soundDay = true;
-  if (prevReport?.bought?.includes('stand5') && !parcoursOn) setTimeout(() => audio.horn(), 2200); // arrivée du triporteur
+  if (prevReport?.bought?.includes('stand5') && !parcoursOn && !galleryOn) setTimeout(() => audio.horn(), 2200); // arrivée du triporteur
 }
 
 async function playDay() {
@@ -669,7 +676,7 @@ function placeSuggest() {
   return true;
 }
 function stepSuggest() {
-  const blocked = !today || parcoursOn || panelOpen || userPause || tour.active || zoomWait || anims.zooming || scene.flying
+  const blocked = !today || parcoursOn || galleryOn || panelOpen || userPause || tour.active || zoomWait || anims.zooming || scene.flying
     || !!rideNow() || night || portrait.matches || clock.minute >= TIMES.close;
   if (suggestion && (blocked || clock.minute >= suggestion.until)) { suggestion = null; suggestEl.hidden = true; }
   if (blocked || suggestion) return;
@@ -724,7 +731,7 @@ function answerSuggest(action) {
 import { orderExpress, expressInfo, expressOnRoad, EXPRESS_FROM, EXPRESS_UNTIL } from './flow.js';
 import { euros } from './ui/hud.js';
 // pendant un mini-jeu : formulaire ouvert, commande refusée avec un message (EXPRESS_BUSY)
-const expressHours = () => !!today && !parcoursOn && !night && clock.minute >= EXPRESS_FROM && clock.minute < EXPRESS_UNTIL;
+const expressHours = () => !!today && !parcoursOn && !galleryOn && !night && clock.minute >= EXPRESS_FROM && clock.minute < EXPRESS_UNTIL;
 const expressOffer = () => expressHours() && !(today.deliveries ?? []).length;
 phone.express(() => (expressOffer() ? expressInfo(today, game, clock.minute, { busy: miniBusy() }) : null), (order) => { // bouton caché une fois commandée
   if (!expressHours()) return { ok: false, why: 'Pas de livraison express maintenant.' };
@@ -757,15 +764,15 @@ let rides = [], rideFlown = new Set();
 const EXPRESS_AWAY = ranvelStay(1) + TRUCK.tOut + 5;
 /** Matin : tours planifiés avec les animations du jour (aucun dans le parcours rapide), fixés, stand fermé pendant chacun. */
 function setupRides() {
-  anims.setRides(parcoursOn ? [] : undefined);
+  anims.setRides(parcoursOn || galleryOn ? [] : undefined);
   replan();
-  rides = parcoursOn ? [] : anims.rides.map(({ n, kind, t, dur, out, back, x1, kid, steps }) => ({ n, kind, t, dur, out, back, x1, kid, steps }));
+  rides = parcoursOn || galleryOn ? [] : anims.rides.map(({ n, kind, t, dur, out, back, x1, kid, steps }) => ({ n, kind, t, dur, out, back, x1, kid, steps }));
   rideFlown = new Set();
   anims.setRides(rides);
   if (rides.length) changeDay({ closed: rideClosures(rides) });
 }
 /** Tour en cours (Camille parti du stand), ou null. */
-function rideNow() { return today && !parcoursOn ? rideAt(rides, clock.minute) : null; }
+function rideNow() { return today && !parcoursOn && !galleryOn ? rideAt(rides, clock.minute) : null; }
 /** Position de Camille, suivie par le plan rapproché du drone. */
 function rideFocus() { return scene.camille.pos; }
 /** Vol du drone avancé juste avant la discussion d'un tour, s'il était dû dans l'heure : plan rapproché qui suit Camille, bulles comprises. */
@@ -814,6 +821,80 @@ async function parcours(seed, from) {
   soundDay = false; audio.rain(false);
   await P.showEnd(ui, finalScore(s), null, false); // pas de record dans le parcours rapide
   today = null; game = null; parcoursOn = false; helpBtn.hidden = true;
+}
+
+
+// ---------- galerie des grosses animations : bouton « F », code 0109, vignettes (src/galerie.js, src/ui/galerie.js) ----------
+// Scène choisie : partie à part (profil expert jusqu'au matin du jour, jamais sauvegardée), quelques minutes de jeu avant
+// l'animation ; la journée du joueur est mise de côté (état, horloge, promesse de playDay) et reprise telle quelle.
+let galleryRun = 0, kept = null;
+const galleryBtn = createGalleryButton(ui, () => openGallery());
+const zoomBusy = () => zoomWait || anims.zooming; // un plan rapproché en cours finit avant tout changement de scène
+const sceneBar = createSceneBar(ui, { onGallery: () => { if (!zoomBusy()) openGallery(); }, onResume: () => { if (!zoomBusy()) resumePlayer(); } });
+const galleryAllowed = () => !!today && !parcoursOn && !panelOpen && !modHold && !tour.active && !zoomBusy() && !miniBusy() && !phone.isOpen
+  && !phone.expressOpen && !suggestion && !introAdvice && !portrait.matches && !ui.querySelector('.ov');
+function stepGalleryBtn() { galleryBtn.hidden = galleryOn || !galleryAllowed(); }
+async function openGallery() {
+  if (panelOpen || (!galleryOn && !galleryAllowed())) return;
+  panelOpen = true; scene.land();
+  try {
+    if (!galleryOn && !await askCode(ui)) return; // mauvais code ou annulé : la partie reprend
+    sceneBar.hide();
+    const entry = await showGallery(ui);
+    if (entry) playGallery(entry); else resumePlayer();
+  } finally { panelOpen = false; }
+}
+function keepPlayer() {
+  kept = { game, today, prevReport, clock, resolveClock, slateOn, slateTourShown, lastFlight, flights, served, flewBefore, eventFlight, invite,
+    rides, rideFlown, flags, lastSuggest, suggestMinute, suggested: [...suggested], eveShown, night, soundDay, memo: anims.memo() };
+  resolveClock = null;
+}
+function playGallery(entry) {
+  if (!galleryOn) { keepPlayer(); galleryOn = true; }
+  const run = ++galleryRun;
+  resolveClock = null; night = false; slateZoom.cancel();
+  const { state, prime } = galleryDay(entry.seed, entry.day);
+  anims.memo(null); // animations d'ambiance tirées comme au premier jour joué
+  if (prime) planDay(prime.day, prime.state, prime.report, prime.timeline, { rand: createRng(entry.seed * 13 + prime.day), last: new Map(), rides: [] }); // la veille (achats d'équipement)
+  beginDay(state);
+  clock = { ...clock, minute: entry.from, target: null };
+  lastFlight = entry.from;
+  replan(); // plans rapprochés déjà passés
+  refreshHud(true);
+  sceneBar.show(entry);
+  const path = galleryFlight(entry, anims.items, game.day); // vol du drone de l'entrée (voiliers et Le Havre, vue à 100 m) : tout de suite
+  if (path) { // un vol encore en cours (retour en douceur de la scène précédente) finit d'abord
+    if (scene.flying) scene.fly(path).then(() => { if (run === galleryRun) startEventFlight(path); }); else startEventFlight(path);
+  }
+  galleryDayRun(run);
+}
+async function galleryDayRun(run) {
+  await runTo(closeMin());
+  if (run !== galleryRun) return;
+  night = true;
+  await runTo(nightEndRegistered(game.day, nightEnd(game.day, closeMin())));
+  if (run !== galleryRun) return;
+  night = false;
+  audio.ambience(false); soundDay = false; audio.rain(false);
+  openGallery(); // fin de la journée : retour à la galerie
+}
+function resumePlayer() {
+  if (!kept) return;
+  galleryRun++; galleryOn = false;
+  sceneBar.hide(); scene.land(); slateZoom.cancel();
+  const k = kept; kept = null;
+  ({ game, today, prevReport, clock, resolveClock, slateOn, slateTourShown, lastFlight, flights, served, flewBefore, eventFlight, invite,
+    rides, rideFlown, flags, lastSuggest, suggestMinute, eveShown, night, soundDay } = k);
+  suggested.clear(); for (const id of k.suggested) suggested.add(id);
+  suggestion = null; suggestEl.hidden = true;
+  anims.memo(k.memo);
+  scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day);
+  anims.mini(null); anims.setRides(rides);
+  replan();
+  anims.setEve(eveShown);
+  hudKey = null; refreshHud(true);
+  helpBtn.hidden = false;
+  audio.ambience(soundDay); audio.rain(false);
 }
 
 // ---------- démarrage ----------
@@ -884,7 +965,7 @@ async function start() {
 
 // accès en lecture pour les vérifications (console, navigateur piloté)
 globalThis.citronnade = { get state() { return game; }, get today() { return today; }, get minute() { return clock.minute; }, get stats() { return scene.stats; },
-  get mini() { return mini && { kind: mini.kind, phase: mini.phase }; }, get invitation() { return invite; }, get rides() { return rides; },
+  get mini() { return mini && { kind: mini.kind, phase: mini.phase }; }, get gallery() { return galleryOn; }, get invitation() { return invite; }, get rides() { return rides; },
   // vérification : invitation tout de suite (jeu 'scrooble', 'familles' ou 'morpion')
   invite(kind) { if (today && !parcoursOn && !mini && !asking) offer({ game: kind, at: clock.minute, ...INVITES[kind], sent: true }); } };
 start();

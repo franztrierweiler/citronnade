@@ -3,9 +3,11 @@
 // moins de passants, moins d'ambiance, moins de particules, file plus courte, vol moins fin. Pur : testable sous Node.
 
 /** Priorités : 0 événement, 1 visiteur du stand (ou animation du cœur), 2 ambiance. */
+import { eventsOn, EVENTS } from '../sim/events.js';
+
 export const PRIO = {event:0, visitor:1, ambient:2};
 // modules du registre dont les items sont des événements (les autres : ambiance, sauf leurs visiteurs du stand)
-const EVENT_MODULES = new Set(['bastille', 'navy', 'events-beach', 'events-town', 'incidents', 'delivery-drone']);
+const EVENT_MODULES = new Set(['bastille', 'paf13', 'tv13', 'navy', 'events-beach', 'events-town', 'incidents', 'delivery-drone', 'tdf']);
 // animations du cœur (anims.js) qui ne sont que de l'ambiance : joggeur, enfant, chien, goélands, averse, chaleur, coucher de soleil
 const AMBIENT_N = new Set([21, 36, 39, 42, 48, 73, 76, 80]);
 
@@ -25,6 +27,26 @@ export const DENSITY = {
   slow:{total:36, ambient:12, walkers:1 / 3, particles:0.4, queue:8, clients:24, beach:0.5, flyRes:0.6},
 };
 export const budgetOf = (slow) => (slow ? DENSITY.slow : DENSITY.normal);
+
+/** Foule des grands jours : promeneurs de la digue multipliés selon les événements du jour (crowd et crowdFrom de
+ *  src/sim/events.js) : 14 juillet ×60 dès 11 h (minute 120), au point de cacher le stand, jusqu'au feu d'artifice ;
+ *  Tour de France (5 juillet) ×5 ; porte-avions Charles de Gaulle ×3 pendant ses 4 jours (jours placés selon la graine).
+ *  Sans graine, seuls les événements à date fixe comptent. */
+export const CROWD_DAY = 14, CROWD_FROM = 120, CROWD_X = 60;
+const crowdEvents = (day, seed) => (Number.isFinite(seed) ? eventsOn(seed, day) : EVENTS.filter((e) => e.fixed && day >= e.day && day < e.day + e.span)).filter((e) => e.crowd);
+export function crowdBoost(day, minute, seed) {
+  let f = 1;
+  for (const e of crowdEvents(day, seed)) if (minute >= (e.crowdFrom ?? 0)) f = Math.max(f, e.crowd);
+  return f;
+}
+/** Vacanciers sur la plage le soir du 14 juillet, pour le feu d'artifice (peints une fois dans le décor de la nuit). */
+export const FEST_BEACH = 2000;
+/** Promeneurs préparés pour la journée : 20, et 20 × la foule du jour (Tour : 100, porte-avions : 60) ; 1000 le 14 juillet
+ *  (base 12 × 1,2 à 14 h × 60 ; plafonné à la pointe de 17 h). */
+export function walkerPool(day, seed) {
+  const x = Math.max(1, ...crowdEvents(day, seed).map((e) => e.crowd));
+  return x >= CROWD_X ? 1000 : Math.round(20 * x);
+}
 
 // rang stable d'un client dans [0, 1) (même tirage d'une image à l'autre)
 const hash01 = (id) => (((id * 2654435761) >>> 0) % 1000) / 1000;

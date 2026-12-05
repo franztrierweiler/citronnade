@@ -7,7 +7,7 @@ import { CAMERA } from '../src/render/scene.js';
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const T = globalThis.CAM.P3;
 
-for (const kind of ['survol', 'est', 'camille']) {
+for (const kind of ['survol', 'est', 'camille', 'zenith']) {
   test(`trajet continu (${kind}) : pas de saut de plus de 5 m entre deux pas de 1/30 s`, () => {
     for (const day of [1, 17, 62]) {
       const p = flightPath(kind, day);
@@ -78,8 +78,38 @@ test('pas de vol interdit : jamais pendant un plan rapproché, un panneau, la pa
   assert.equal(autoFlightDue({minute:120}), true, 'premier vol à 11 h');
 });
 
-test('vols automatiques : survol depuis le large, survol de l’est, puis plan rapproché sur Camille', () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5].map(flightKind), ['survol', 'est', 'camille', 'survol', 'est', 'camille']);
+test('vols automatiques : survol depuis le large, survol de l’est, plan rapproché sur Camille, puis vue à 100 m (un sur quatre)', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map(flightKind), ['survol', 'est', 'camille', 'zenith', 'survol', 'est', 'camille', 'zenith']);
+});
+
+test('vue à 100 m : montée à l’aplomb du stand, Camille au centre et petite, regard relevé, durée comparable aux survols', () => {
+  const p = flightPath('zenith', 9), stand = [-1, 0, 5];
+  assert.ok(p.duration >= 12 && p.duration <= 18, `durée ${p.duration}`);
+  const W = 960, H = 540, view = (q) => T.camera(q.pos, q.target, q.fov); // yaw et pitch (f dépend de l'écran)
+  // pause d'aplomb : à 100 m au-dessus du stand, regard vers le bas, le stand au centre de l'image
+  let top = 0, turn = [];
+  for (let t = 0; t < p.duration; t += 0.1) {
+    const q = p.at(t), d = q.target.map((v, i) => v - q.pos[i]), pitch = Math.atan2(d[1], Math.hypot(d[0], d[2])) * 180 / Math.PI;
+    if (Math.abs(q.pos[1] - 100) < 0.5 && Math.hypot(q.pos[0] - stand[0], q.pos[2] - stand[2]) < 1 && pitch < -88) { top += 0.1; turn.push(Math.atan2(d[0], d[2])); }
+  }
+  assert.ok(top >= 2.5, `vue d’aplomb pendant ${top.toFixed(1)} s`);
+  const swept = Math.abs(turn[turn.length - 1] - turn[0]) * 180 / Math.PI;
+  assert.ok(swept > 10 && swept < 60, `lente rotation pendant la vue d’aplomb (${swept.toFixed(0)}°)`);
+  const q = p.at(6.5), v = view(q), f = (W / 2) / Math.tan(q.fov * Math.PI / 360);
+  const dx = stand[0] - q.pos[0], dy = stand[1] - q.pos[1], dz = stand[2] - q.pos[2];
+  const cy = Math.cos(v.yaw), sy = Math.sin(v.yaw), cp = Math.cos(v.pitch), sp = Math.sin(v.pitch);
+  const x1 = dx * cy - dz * sy, z1 = dx * sy + dz * cy, cam = [x1, dy * cp - z1 * sp, dy * sp + z1 * cp]; // repère de poly3d.js (toCam)
+  assert.ok(cam[2] > 99, 'stand devant la caméra, à 100 m');
+  assert.ok(Math.abs(f * cam[0] / cam[2]) < W * 0.05 && Math.abs(f * cam[1] / cam[2]) < H * 0.05, 'stand au centre de l’image');
+  assert.ok(f * 3 / cam[2] < 40, 'stand petit (3 m : moins de 40 pixels)');
+  // puis regard relevé vers l'horizon, toujours à 100 m ; jamais sous la promenade ni au-dessus de 101 m
+  const h = p.at(12), dh = h.target.map((x, i) => x - h.pos[i]);
+  assert.ok(h.pos[1] > 99 && Math.atan2(dh[1], Math.hypot(dh[0], dh[2])) * 180 / Math.PI > -35, 'vue vers l’horizon depuis 100 m');
+  for (let t = 0; t <= p.duration; t += 0.05) { const y = p.at(t).pos[1]; assert.ok(y >= 5.2 - 1e-9 && y <= 100 + 1e-9); }
+  // un tour complet du cap : vue de la ville, des Vaches Noires et de la mer
+  const dirs = new Set();
+  for (let t = 0; t < p.duration; t += 0.1) { const r = p.at(t), d = r.target.map((x, i) => x - r.pos[i]); dirs.add(Math.round(((Math.atan2(d[0], d[2]) * 180 / Math.PI) + 360) % 360 / 90) % 4); }
+  assert.equal(dirs.size, 4, 'mer, est, ville et ouest');
 });
 
 test('drapeaux : 27 mâts, avec le drapeau européen et le drapeau français au centre', () => {

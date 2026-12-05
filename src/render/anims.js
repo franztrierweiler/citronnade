@@ -308,8 +308,8 @@ export function planDay(day, state, report, timeline, ctx) {
   if (ambient(78)) add({n:78, t:open, dur:24});
   if (ambient(106)) add({n:106, t:open + 14, dur:20});
   // matin : boulanger (65), joggeur (48)
-  // à partir du jour 5, le marchand de journaux (newspaper.js) passe le premier après le camion : le boulanger vient ensuite
-  if (!rainAt(30) && ambient(65)) visit(65, 'baker', day >= 5 ? pick(170, 260) : pick(30, 150), [{who:'v', text:TX.baker[pick(0, 1)]}]);
+  // à partir du jour 3, le marchand de journaux (newspaper.js) passe le premier après le camion : le boulanger vient ensuite
+  if (!rainAt(30) && ambient(65)) visit(65, 'baker', day >= 3 ? pick(170, 260) : pick(30, 150), [{who:'v', text:TX.baker[pick(0, 1)]}]);
   if (!rainAt(20) && ambient(48)) add({n:48, t:pick(20, 140), dur:22});
   // grand-père : le 1er juillet, puis de temps en temps
   const papi = [{who:'v', text:TX.papi}, {who:'c', text:TX.thxPapi}];
@@ -461,7 +461,7 @@ export function planDay(day, state, report, timeline, ctx) {
 // les remarques des passants et les petits gestes de Camille au stand sautent. L'attente allonge la visite : les visiteurs
 // suivants qui la croisent sont décalés après elle (et attendent à leur tour s'ils tombent dans un autre tour).
 // slot : minutes d'un item devant le stand, quand dur couvre aussi une suite ailleurs (journal du n° 246).
-const RIDE_SKIP = new Set([48, 103, 104, 106, 243, 263]);
+const RIDE_SKIP = new Set([48, 103, 104, 106, 263]);
 const frontSpan = (it) => (it.n === 72 && !it.steps ? [it.t + TRUCK.tIn, it.t + TRUCK.tIn + it.stay] : [it.t, it.t + (it.slot ?? it.dur)]);
 export function rideAdjust(items, rides) {
   if (!rides.length) return items;
@@ -478,6 +478,7 @@ export function rideAdjust(items, rides) {
   for (const it of [...items].sort((x, y) => x.t - y.t)) {
     if (it.kind === 'remark') { const w = it.walker ? (it.dur - REMARK_BUB) / 2 : 0; if (during(it.t + w, it.t + w + REMARK_BUB)) continue; }
     else if (RIDE_SKIP.has(it.n) && during(it.t, it.t + it.dur)) continue;
+    else if (it.n === 243 && during(it.t, it.t + it.dur)) { out.push({...it, t:Math.ceil(during(it.t, it.t + it.dur).back) + 1}); continue; } // coupure : Camille prévient à son retour
     else if (waits(it)) {
       let v = it, [a, b] = frontSpan(v);
       if (hit(a, b, moved)) { // croise une visite allongée : après elle, et après tout ce qui occupe déjà le stand
@@ -549,9 +550,10 @@ export function createAnims(scene, rng) {
     clients = buildClients(r.timeline);
     scene.setTimeline(r.timeline);
     // gestes de Camille d'après la chronologie, ses animations (103, 104, 106) et son repas
-    const POSES = {103:'wipe', 104:'count', 106:'align', 263:'count'};
+    // 290 : Camille s'essuie le front, jour du Tour de France (tdf.js) : geste bref, devant le service
+    const POSES = {103:'wipe', 104:'count', 106:'align', 263:'count', 290:'brow'};
     gestures = planGestures(r.timeline, {rand:createRng(d * 7919 + 13), lunch:r.lunch, equipment:state.equipment, close:closingMinute(state.seed, d),
-      actions:items.filter((it) => POSES[it.n]).map((it) => ({t0:it.t, t1:it.t + it.dur, pose:POSES[it.n]}))});
+      actions:items.filter((it) => POSES[it.n] && (it.n !== 290 || it.kind === 'brow')).map((it) => ({t0:it.t, t1:it.t + it.dur, pose:POSES[it.n], top:it.n === 290}))});
     slateOn = !!state.slate || d > 1;
     people.clear();
     return items;
@@ -568,6 +570,7 @@ export function createAnims(scene, rng) {
   const onceDone = new WeakMap();
   const modApi = {scene, art:A, actor, camHead, project:(pt) => scene.project(pt), day:() => day, flying:() => scene.flying,
     sprite:(s, keep) => { if (keep) fixed.add(s); extras.push(s); }, mesh:(m) => meshes.push(m), bubble:say, overlay:(f) => modOverlays.push(f),
+    obstacle:(box) => { if (!obstacle && box) obstacle = box; }, // emprise d'un véhicule garé (camion du marché…), contournée comme le camion
     sound:(k) => soundHook?.(k), lite:() => !!scene.stats?.slow, particles:() => budgetOf(scene.stats?.slow).particles,
     once:(it, key) => { let s = onceDone.get(it); if (!s) onceDone.set(it, s = new Set()); if (s.has(key)) return false; s.add(key); return true; },
     rng:(it, salt = 0) => createRng(((day * 7919) ^ Math.imul(Math.round(it.t * 4) + 1, 2654435761) ^ (it.n | 0) * 97 ^ salt) >>> 0),
@@ -940,6 +943,7 @@ export function createAnims(scene, rng) {
     else if (slateOn && ctx.slateText) extras.push(A.slate(SLATE_POS, eve && !zoomState ? slateText(0, 'eve') : ctx.slateText));
     // une seule bulle à la fois par personnage : la plus récente
     const byWho = new Map(); for (const b of bubbles) byWho.set(b.who, b); bubbles = [...byWho.values()];
+    scene.setObstacle?.(obstacle); // un module a pu poser l'emprise d'un véhicule garé
     if (obstacle) for (const s of extras) if (!fixed.has(s) && s.pos) s.pos = [s.pos[0], s.pos[1], avoidBox(s.pos[0], s.pos[2], obstacle, s.pos[2] < 7 ? -1 : 1)];
     for (const s of extras) { scene.sprites.add(s); sprites.push(s); }
     for (const m of meshes) scene.meshes.add(m);
@@ -982,6 +986,13 @@ export function createAnims(scene, rng) {
   /** Vitesse de l'horloge pendant le départ du soir à la minute donnée (skate.js departSpeed), ou null. */
   function departSpeedAt(minute) { const it = items.find((x) => x.n === 100); return it ? departSpeed(departure(), minute - it.t) : null; }
 
-  return {plan, update, zoom, phone, setEve, mini, setRides, departSpeed:departSpeedAt, set onSound(f) { soundHook = f; }, get items() { return items; },
+  /** Mémoire des jours déjà joués (délais des animations d'ambiance, niveau du stand) : copie, puis remise (galerie de main.js) ;
+   *  memo(null) la vide (partie à part). */
+  function memo(m) {
+    if (m === undefined) return {last:new Map(ctx.last), stands:new Map(ctx.stands ?? [])};
+    ctx.last = new Map(m?.last ?? []); ctx.stands = new Map(m?.stands ?? []);
+  }
+
+  return {plan, update, zoom, phone, setEve, mini, setRides, memo, departSpeed:departSpeedAt, set onSound(f) { soundHook = f; }, get items() { return items; },
     get rides() { return items.filter((it) => it.kind === 'ride'); }, get zooming() { return !!zoomState; }, get gestures() { return gestures; }};
 }

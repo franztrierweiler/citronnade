@@ -14,14 +14,16 @@ import { drawCamille } from './camille.js';
 import { rampMeshes } from './truck.js';
 import { flightPath, landingPath, mastMeshes, flagMeshes, flagMesh, postMeshes, postFlagTop, beachLife, lifeguardFlag, FLAG_COLOR, POST } from './drone-view.js';
 import { replacePlanters, screenBox, plantersOver } from './planter.js';
-import { budgetOf, thin, clientsShown, slowStart, nextSlow } from './density.js';
+import { budgetOf, thin, clientsShown, slowStart, nextSlow, crowdBoost, walkerPool, CROWD_DAY, FEST_BEACH } from './density.js';
 import { eastDecor } from './east.js';
 import { decorRegistered } from './registry.js';
 import './modules.js'; // modules du registre : leur décor fixe (decor) est ajouté ici
 import { detailDecor, lampMesh, lodHidden } from './decor.js';
-import { buildTown } from './town.js';
+import { buildTown, backLand } from './town.js';
+import { avenueMeshes } from './streets.js';
 import { phraseAt } from './phrases.js';
 import { replaceCliffs, farCoast } from './coast.js';
+import { havreSprites } from './havre.js';
 import { createRenderer, prepared } from './fly-render.js';
 import { flyItems, flyCandidates, flySelect, samplePoses, pathKey, candidateJob, stepJob } from './fly-list.js';
 
@@ -205,6 +207,26 @@ export function clientPos(cs, c, m) {
 
 // ---------- obstacle (camion de M. Ranvel) ----------
 
+const FRONT_LANE = [-1.8, 2.4], FRONT_SPAN = 36, FRONT_SHIFT = -4; // couloir des promeneurs devant le stand (côté ville), les jours de foule : 36 m autour du stand
+// ---------- vacanciers qui bronzent : serviette et corps allongé (sprites fixes peints dans le décor de jour) ----------
+export const SUNBATHERS = 1100;
+const TOWELS = ['#e23b2e', '#3a7bd5', '#f2b21a', '#2e9d5a', '#e87ab0', '#ffffff', '#8a5ad8', '#f28c28', '#1fb5b5'];
+const SUITS = ['#1a2a6a', '#d8312f', '#111111', '#2e9d5a', '#e87ab0', '#f2c230', '#3a7bd5'];
+const BRONZE = ['#f2c7a5', '#e0ac85', '#c68a5e', '#8d5a3b', '#f6d3b8'];
+/** Bronzeur allongé sur sa serviette (dessin en pixels natifs, pieds de l'origine au ras du sable), stable par r. */
+function sunbather(r, x, z) {
+  const towel = TOWELS[Math.floor(r() * TOWELS.length)], suit = SUITS[Math.floor(r() * SUITS.length)], skin = BRONZE[Math.floor(r() * BRONZE.length)];
+  const dir = r() < 0.5 ? 1 : -1, belly = r() < 0.5, hair = ['#2a1a10', '#8a5a2a', '#d8b060', '#1a1a1a'][Math.floor(r() * 4)];
+  return {pos:[x, -2.5, z], h:5 * PX, px:5, draw:(g) => {
+    g.fillStyle = towel; g.fillRect(-24, -2.2, 48, 2.6); g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(-24, -2.2, 48, 0.6);
+    const hx = dir * 17; // tête, buste, maillot, jambes
+    g.fillStyle = skin; g.beginPath(); g.ellipse(hx, -3.4, 3.2, 2.4, 0, 0, 7); g.fill();
+    g.fillStyle = hair; g.beginPath(); g.ellipse(hx + dir * 1.2, -3.9, 2.6, 1.8, 0, 0, 7); g.fill();
+    g.fillStyle = skin; g.fillRect(Math.min(dir * 13, dir * 2), -4.2, 11, 3.2); g.fillRect(Math.min(dir * 2, dir * -18), -3.4, 20, 2.4);
+    g.fillStyle = suit; g.fillRect(Math.min(dir * 4, dir * -2), belly ? -4.4 : -4.0, 6, belly ? 3.4 : 3);
+  }};
+}
+
 const AV_M = 0.45, AV_RAMP = 2, BENCH_Z = [8.3, 9.2], WALL_Z = 9.9, CURB_Z = -2;
 /** Profondeur z d'une personne en x qui contourne la boîte interdite box {x0, x1, z0, z1} (null : aucune) :
  *  par le côté ville (side < 0) ou mer (side > 0 ; derrière les bancs, et côté ville si la boîte touche le muret) ;
@@ -261,7 +283,7 @@ export function createScene(canvas) {
   const extern = new Set(), overlays = new Set(), tops = new Set(), said = [], camille_ = {pos:[-1.3, 0, 4.3], h:31 * PX, px:31, draw:(gg) => drawCamille(gg, 'ready')};
   const meshes = new Set(); // maillages des animations (camion de M. Ranvel)
   let quiet = false; // bulles de la scène masquées pendant une question de Camille (bulle cliquable)
-  let weather = SUNNY, level = 0, day = 1, clients = [], people = new Map(), walkers = [], stand = [], standSpr = [], standBox = null, standK = 1, phases = null, standCut = null;
+  let weather = SUNNY, level = 0, day = 1, seed, clients = [], people = new Map(), walkers = [], festBeach = [], sunBeach = [], stand = [], standSpr = [], standBox = null, standK = 1, phases = null, standCut = null;
   let bgKey = null, paintKey = null, flight = null, shadowOn = false, rainNow = false, obstacle = null; // obstacle : boîte interdite aux passants (avoidBox)
   let shore = 73; // rivage du moment (marée, tides.js)
   const stats = {fps:0, drawMs:0, bgMs:0, bgFrame:0, slow:false, sea:seaLayer.stats, flyMs:0, flyMax:0, flyKind:null};
@@ -274,15 +296,19 @@ export function createScene(canvas) {
     drawPerson(gg, o, rainNow ? gear : null);
   }}; };
 
-  function setDay(w, standLevel, d) {
-    weather = w || SUNNY; level = standLevel | 0; day = d || 1; bgKey = null; bgJobKey = null;
-    stand = standMeshes(level); standSpr = standSprites(level); standK = 1; phases = null; standCut = null;
+  const standView = {project:(pt) => T.project(pt, view), get camF() { return view.f; }}; // texte du stand en perspective (stands.js)
+  function setDay(w, standLevel, d, sd) {
+    weather = w || SUNNY; level = standLevel | 0; day = d || 1; seed = sd; bgKey = null; bgJobKey = null;
+    stand = standMeshes(level); standSpr = standSprites(level, standView); standK = 1; phases = null; standCut = null;
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (const m of stand) for (const v of m.verts) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); }
     standBox = {lo, hi};
     const r = rng(day * 7 + 1);
-    walkers = [];
-    for (let i = 0; i < 20; i++) walkers.push({x0:-45 + r() * 90, dir:r() < 0.5 ? -1 : 1, lane:4.9 + r() * 3.3, v:SPEED * (0.8 + r() * 0.4), spr:personSprite_(rndPerson(r, {}), day * 100 + i)});
+    walkers = []; // jour de foule (14 juillet, Tour de France, porte-avions) : au-delà des 20 premiers, trois promeneurs sur quatre passent devant le stand, côté ville
+    for (let i = 0, n = walkerPool(day, seed); i < n; i++) walkers.push({x0:-45 + r() * 90, dir:r() < 0.5 ? -1 : 1, lane:i >= 20 && i % 4 ? FRONT_LANE[0] + r() * (FRONT_LANE[1] - FRONT_LANE[0]) : 4.9 + r() * 3.3, span:i >= 20 && i % 4 ? FRONT_SPAN : 90, v:SPEED * (0.8 + r() * 0.4), spr:personSprite_(rndPerson(r, {}), day * 100 + i)});
+    // soir du 14 juillet : plage pleine pour le feu d'artifice (sprites fixes, peints dans le décor de la nuit)
+    festBeach = day === CROWD_DAY ? Array.from({length:FEST_BEACH}, (_, i) => { const s = personSprite_(rndPerson(r, {walk:false}), day * 1000 + i); s.pos = [-80 + r() * 105, -2.5, 11.5 + r() * r() * 55]; return s; }) : [];
+    if (!sunBeach.length) { const rs = rng(4242); sunBeach = Array.from({length:SUNBATHERS}, () => sunbather(rs, -85 + rs() * 110, 13 + rs() * rs() * 40)); }
     people = new Map();
   }
   // stand en cours d'installation ou de rangement (setup.js) : 'open' (complet), 'build' (avancement k de 0 à 1), 'empty'
@@ -327,7 +353,12 @@ export function createScene(canvas) {
   // couleurs du décor selon la lumière : fenêtres et réverbères allumés, mer du jour (sea.js), grise sous la pluie
   function paintDecor(L) {
     const rw = rng(day * 13 + 3);
-    for (const f of winFaces) { const lit = L.windows && rw() < 0.75; f.c = lit ? (rw() < 0.5 ? '#ffd77a' : '#ffc65a') : V.win; f.e = lit || undefined; f._rgb = undefined; }
+    const groups = new Map(); // carreaux d'une même fenêtre (f.wg, houses.js) : allumés ensemble
+    for (const f of winFaces) {
+      let c = f.wg === undefined ? undefined : groups.get(f.wg);
+      if (c === undefined) { c = L.windows && rw() < 0.75 ? (rw() < 0.5 ? '#ffd77a' : '#ffc65a') : V.win; if (f.wg !== undefined) groups.set(f.wg, c); }
+      f.c = c; f.e = c !== V.win || undefined; f._rgb = undefined;
+    }
     for (const h of lampHeads) for (const f of h.mesh.faces) { f.c = L.lamps ? '#fff3c0' : '#ffffff'; f.e = L.lamps || undefined; f._rgb = undefined; }
     shadowOn = L.shadow !== 0;
     const sea = seaState(weather, L.kind === 'rain');
@@ -363,11 +394,12 @@ export function createScene(canvas) {
     const sea = paintDecor(L);
     const fixed = M.length + lampMeshes.length + east.length + modDecor.length, all = M.concat(lampMeshes, east, modDecor, shadowOn ? shadows(L.shadow) : []);
     // marée exceptionnelle (tides.js) : pas de vacanciers dans l'eau
-    const beach = BEACH_S.slice(0, Math.round(L.beach * BEACH_S.length)).filter((s) => s.pos[2] < shore - 1.5), o = {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, clip:false};
+    // de jour : bronzeurs selon l'affluence de la plage (rien sous la pluie) ; le soir du 14 juillet : plage pleine
+    const beach = BEACH_S.slice(0, Math.round(L.beach * BEACH_S.length)).concat(L.phase === 'day' ? sunBeach.slice(0, Math.round(L.beach * SUNBATHERS)) : festBeach).filter((s) => s.pos[2] < shore - 1.5), o = {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, clip:false};
     yield* pause(); // même rendu que T.render (fly-render.js), découpé : maillages, tri, puis tracés par tranches
     bgR.begin(cam, o);
     for (let i = 0; i < all.length; i++) { bgR.add(all[i], i < fixed); if (i % 300 === 299) yield* pause(); }
-    bgR.sprites(beach); bgR.sort(); yield* pause();
+    bgR.sprites(beach); bgR.sprites(havreSprites(L)); bgR.sort(); yield* pause(); // Le Havre à l'horizon (havre.js)
     for (let i = 0; i < bgR.count;) { i = bgR.draw(c, i, Math.min(i + 600, bgR.count)); yield* pause(); }
     bgR.render(c, ramp, cam, o, () => true);
     ms += performance.now() - t;
@@ -412,13 +444,13 @@ export function createScene(canvas) {
 
   // Camille, stand, promeneurs, clients et sprites des animations à la minute de jeu ; bulles des clients
   function people_(minute, L) {
-    // la plaque SIGN du moteur (coupée au bord bas gauche de l'image) n'est plus dessinée : panneau d'entrée de town-sign.js
+    // la plaque SIGN du moteur (coupée au bord bas gauche de l'image) n'est plus dessinée (plaque du réverbère : town-sign.js)
     const spr = [camille_, ...(standK >= 1 ? standSpr : [])];
     // promeneurs d'ambiance (un tiers sur un appareil lent : density.js)
-    const wanted = L.phase === 'day' ? Math.round(L.walkers * crowdAt(minute)) : L.walkers; // affluence de l'heure (crowdAt)
+    const boost = crowdBoost(day, minute, seed), wanted = day === CROWD_DAY && boost > 1 && L.phase !== 'day' ? walkers.length : Math.round((L.phase === 'day' ? L.walkers * crowdAt(minute) : L.walkers) * boost); // affluence de l'heure (crowdAt), foule des grands jours (14 juillet, Tour de France, porte-avions) ; soir du 14 juillet : tous les promeneurs
     const b = budgetOf(stats.slow), nW = Math.min(walkers.length, thin(wanted, b.walkers));
     for (let i = 0; i < nW; i++) {
-      const w = walkers[i], d = w.v * minute, x = ((w.x0 + w.dir * d + 45) % 90 + 90) % 90 - 45;
+      const w = walkers[i], d = w.v * minute, h = w.span / 2, x = ((w.x0 * w.span / 90 + w.dir * d + h) % w.span + w.span) % w.span - h + (w.span < 90 ? FRONT_SHIFT : 0);
       w.spr.pos = [x, 0, avoidBox(x, w.lane, obstacle, w.lane < 7 ? -1 : 1)]; w.spr.o.walk = Math.floor(d / 0.6) % 2 === 0; spr.push(w.spr);
     }
     stats.walkersDrawn = nW;
@@ -586,13 +618,14 @@ export function createScene(canvas) {
     for (const m of M) if (isPavement(m)) { const faces = m.faces.filter((f) => f.i.every((k) => m.verts[k][0] >= -40 - 1e-6)).map((f) => ({...f, seam:true}));
       if (faces.length) list.push({verts:m.verts, faces}); }
     for (let i = 0; i < src.length; i++) { const m = src[i]; for (const p of m.lod ? [m, ...m.lod] : sliceX(m)) list.push(tree(p)); if (i % 400 === 399) yield; }
-    list.push(flyGround(), ...lampMeshes, ...ramp, ...east, ...mastMeshes(T), ...post);
+    list.push(flyGround(), backLand(), ...lampMeshes, ...ramp, ...east, ...mastMeshes(T), ...post); // backLand : arrière-pays (vue à 100 m)
+    list.push(...avenueMeshes()); // avenue du front de mer vue du drone : trottoir clair, ligne médiane, passages piétons
     for (const m of modDecor) list.push(...(m.lod ? [m, ...m.lod] : [m])); // modules : niveaux de détail comme decor.js (lodHidden)
     const items = [];
     for (let i = 0; i < list.length; i += 500) { items.push(...flyItems(list.slice(i, i + 500))); yield; }
     for (let i = 0; i < items.length; i++) { prepared(items[i].m); if (i % 300 === 299) yield; }
     flyStatic = items;
-    for (const kind of ['survol', 'est', 'camille']) {
+    for (const kind of ['survol', 'est', 'camille', 'zenith']) {
       const ps = samplePoses(flightPath(kind, day), focal), c = [];
       for (let i = 0; i < items.length; i += 1500) { c.push(...flyCandidates(items.slice(i, i + 1500), ps)); yield; }
       candCache.set(kind, c);
@@ -693,6 +726,7 @@ export function createScene(canvas) {
     g.restore();
   }
   // image du vol ; false quand le vol est fini (l'image de jeu est dessinée normalement)
+  const havreFly = {key:null, list:[]};
   function drawFlight(minute, L, now) {
     const t = (now - flight.t0) / 1000;
     if (t >= flight.path.duration) { const r = flight.resolve; flight = null; view = cam; r(); return false; }
@@ -717,6 +751,8 @@ export function createScene(canvas) {
     const {spr} = people_(minute, L), nb = Math.round(L.beach * BEACH_S.length * budgetOf(stats.slow).beach); // appareil lent : moins de vacanciers
     for (let i = 0; i < nb; i++) if (BEACH_S[i].pos[2] < shore - 1.5) spr.push(BEACH_S[i]);
     for (const s of beachSprites(L, sea, ts)) spr.push(s);
+    if (havreFly.key !== L.key) { havreFly.key = L.key; havreFly.list = havreSprites(L); }
+    for (const s of havreFly.list) { const q = T.project(s.pos, view); if (q && q[0] > -300 && q[0] < RW + 300) spr.push(s); } // Le Havre à l'horizon (havre.js), s'il est dans le champ
     fr.sprites(spr); fr.sort(); fr.draw(flg);
     stats.flyFaces = fr.count; stats.flyFills = fr.fills; stats.flySprites = fr.spriteCount;
     g.imageSmoothingEnabled = true; g.drawImage(fl, 0, 0, RW, RH);

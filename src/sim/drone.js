@@ -29,11 +29,16 @@ const BEACH = [0, 0.5, 0.8, 1, 1, 1, 1, 1, 1, 0.6, 0, 0];
 const beachAt = (t) => BEACH[Math.floor(t / 60)] ?? 0;
 const round2 = (x) => Math.round(x * 100) / 100;
 
-/** Raison pour laquelle le drone reste au sol toute la journée : 'phone', 'wind' ou null (null aussi sans drone). */
+/** Jours sans aucun drone : 13 et 14 juillet, ciel réservé à la Patrouille de France et à l'armée de l'air. */
+export const NO_FLY_DAYS = [13, 14];
+export const noFly = (day) => NO_FLY_DAYS.includes(day);
+
+/** Raison pour laquelle le drone reste au sol toute la journée : 'phone', 'fete' (13 et 14 juillet), 'wind' ou null (null aussi sans drone). */
 export function droneGrounded(state) {
   const eq = state.equipment;
   if (!eq?.drone) return null;
   if (!eq.phone) return 'phone';
+  if (noFly(state.day)) return 'fete';
   if ((state.weather[state.day - 1]?.bulletin?.wind ?? 0) >= DRONE.windy) return 'wind';
   return null;
 }

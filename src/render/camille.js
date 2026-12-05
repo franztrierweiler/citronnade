@@ -138,6 +138,10 @@ function rawTargets(pose, k, m, o = {}) {
       return {L:[0.6, T - 2.4], R, props:[onTable('pitcherStand', 2.4, T, {fill:0.25 + 0.6 * k}), inR('jug', 0, 0, {a:-0.8 * tilt, pour:tilt > 0.6})]}; }
     // ---------- entre deux clients, et pauses ----------
     case 'wipe': { const R = [3 + 2.2 * s(m * 2.6), T + 0.2 - 0.25 * Math.cos(m * 5.2)]; return {L:[-0.1, T], R, props:[inR('cloth', 0, 0.3)]}; }
+    case 'brow': { // jour du Tour de France (n° 290) : il s'essuie le front du revers de la main, son torchon à la main, puis souffle
+      const q = afterLead(k, o), up = outBack(q, 0.25, 0.8), swipe = smooth(seg(q, 0.3, 0.7));
+      const R = chest([5.6, T - 0.6], [2.6 - 2.8 * swipe, -29.4 + 0.5 * Math.sin(swipe * Math.PI)], up);
+      return {L:[-1.6, -14.6], R, props:[inR('cloth', 0, 0.3)]}; }
     case 'align': { // aligne les verres, la pyramide en bout de table
       const d = 0.5 - 0.5 * Math.cos(m * 3), lift = 0.8 * s(Math.PI * d), L = [0.6 + 1.2 * d, T - 0.4 - lift], R = [4.8 + 1.2 * d, T - 0.4 - lift];
       return {L, R, props:[onTable('pyramid', 8.2, T), inL('cup', 0, 1.0, {fill:0}), inR('cup', 0, 1.0, {fill:0})]}; }

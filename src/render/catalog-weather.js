@@ -5,12 +5,15 @@
 // Les jours d'une animation sont tirés une fois par graine (schedule), indépendamment de l'état de la partie : pur et rejouable.
 import { BUB, readTime } from '../lecture.js';
 import { createRng } from '../sim/rng.js';
-import { truthOf } from '../sim/weather.js';
+import { truthOf, asDrawn, NEAR_BASTILLE } from '../sim/weather.js';
 import { eventsOn, lateMinute } from '../sim/events.js';
 import { dateOfDay } from '../sim/calendar.js';
 import { registerAnimations } from './registry.js';
 import { PHRASES } from './phrases.js';
+import { colibriPose, colibriMeshes, colibriDecals } from './colibri.js';
+import { marketPose, marketMeshes, marketDecals, marketBox, MARKET } from './market-truck.js';
 import { dropShadow, vgrad, roundRect, heart, lemon, label as labelText, HAND } from './sign-art.js';
+import { drawBoat, flankText, deckCrew, rescueLight } from './boat3d.js';
 
 export const WEATHER_N = [74, 75, 77, 82, 83, 84, 85, 86, 88, 89, 90, 91, 93, 94, 183, 184, 185, 186, 187, 188, 189, 190, 195, 196, 199,
   207, 208, 212, 225, 227, 230, 233];
@@ -61,16 +64,16 @@ export const SPECS = [
   {n:227, from:0, to:0, dur:55, ok:(w, d, nw) => !!nw && dry(w) && nw.slots.every((s) => !s.rain) && maxT(nw) >= 27, p:0.6, gap:3, min:2},
   {n:225, from:480, to:540, dur:0, ok:(w, d, nw) => !!nw && wind(nw) >= 4, p:0.9, gap:2, min:2},
   {n:233, from:470, to:540, dur:60, ok:(w, d, nw) => !!nw && maxT(nw) > 32, p:0.9, gap:2, min:2},
-  {n:230, from:560, to:590, dur:END - 590, ok:(w, d, nw, seed) => eventsOn(seed, d + 1).some((e) => e.id === 'marche'), p:1, gap:1, min:2},
+  {n:230, from:560, to:590, dur:END - 590, ok:(w, d, nw, seed) => eventsOn(seed, d + 1).some((e) => e.id === 'marche'), p:1, gap:1, min:1}, // jour 1 compris (marché le jour 2)
   {n:212, from:0, to:0, dur:26, ok:(w) => !w.slots[0].rain, p:0.8, gap:2, min:2},
 ];
 
 const memo = new Map();
 /** Jours de chaque animation météo : Map(n -> Set(jours)), pour une graine et sa météo. */
-export function schedule(seed, weather) {
+export function schedule(seed, real) {
   const key = `${seed}`;
-  if (memo.has(key) && memo.get(key).weather === weather) return memo.get(key).days;
-  const days = new Map();
+  if (memo.has(key) && memo.get(key).weather === real) return memo.get(key).days;
+  const days = new Map(), weather = asDrawn(real); // météo tirée (14 juillet fixé) : les autres jours restent ceux d'avant
   for (const s of SPECS) {
     const r = createRng(((seed | 0) * 7919 + s.n * 104729 + 31) >>> 0), got = [];
     const taken = (d) => got.some((x) => Math.abs(x - d) < s.gap) || (s.not || []).some((n) => days.get(n)?.has(d));
@@ -82,7 +85,9 @@ export function schedule(seed, weather) {
     } else for (const d of elig) if (!taken(d) && r() < s.p) got.push(d);
     days.set(s.n, new Set(got));
   }
-  memo.clear(); memo.set(key, {weather, days});
+  // autour du 14 juillet, un jour retenu sur la météo tirée n'est gardé que si la vraie météo le permet encore
+  for (const s of SPECS) for (const d of NEAR_BASTILLE) if (days.get(s.n).has(d) && !s.ok(real[d - 1], d, real[d], seed)) days.get(s.n).delete(d);
+  memo.clear(); memo.set(key, {weather:real, days});
   return days;
 }
 
@@ -254,11 +259,6 @@ const marketTruck = (pos, open) => spr(pos, 40, (g) => {
   if (open) { poly(g, [[-28, -26], [-14, -33], [10, -33], [18, -26]], '#2e9d5a'); P(g, -22, -24, 34, 1.2, '#ffffff'); P(g, -22, -18, 34, 6, '#f2d13a'); }
 }, 3.4, 0.2);
 const radioSprite = (pos) => spr(pos, 8, (g) => { P(g, -3, -5, 6, 4, '#222'); ell(g, 0, -3, 1.4, 1.4, '#888'); P(g, 1.8, -9, 0.4, 5, '#999'); }, 0.3, 0.2);
-const van = (pos, dir) => spr(pos, 40, (g) => {
-  g.scale(dir, 1); rrect(g, -22, -26, 34, 22, 2, '#f2f2f2'); P(g, -22, -14, 34, 4, '#e8741a'); rrect(g, 12, -20, 11, 16, 2, '#f2f2f2'); P(g, 15, -18, 6, 6, '#9db9d6');
-  ell(g, -12, -3, 4, 4, '#222'); ell(g, 15, -3, 4, 4, '#222'); g.save(); g.fillStyle = '#1f2a44'; g.font = '800 5px "Segoe UI", Arial, sans-serif'; g.textAlign = 'center'; g.fillText('COLIBRI', -5, -18); g.restore();
-}, 2.6, 0.2);
-
 // calques
 const veil = (g, y0, y1, alpha, rgb = '255,255,255') => {
   if (alpha <= 0.01) return;
@@ -364,7 +364,13 @@ D[86] = (it, m, a) => { // voilier qui tire un bord près de la plage
 };
 D[88] = (it, m, a) => { // bateau des sauveteurs à toute allure
   const dir = it.side > 0 ? -1 : 1, x = dir < 0 ? 44 - 2.4 * m : -14 + 2.4 * m;
-  a.sprite(rescueBoat([x, 0, 88], dir, m));
+  if (!a.mesh) a.sprite(rescueBoat([x, 0, 88], dir, m));
+  else { // canot pneumatique des sauveteurs en 3D (boat3d.js) : boudins, console, gyrophare qui clignote, sillage
+    const t = performance.now() / 1000;
+    drawBoat(a, 'rescue', x, -2.55, 88, dir, {speed:1, swell:1, phase:0.7, extra:[rescueLight(Math.floor(t * 4) % 2)], decals:(p, sc) => [
+      ...flankText('rescue', p, sc.project, sc.camF, sc.camPos, [{x:4.6, text:'SAUVETAGE', size:24, w:2.4, f:0.62}]),
+      ...deckCrew('rescue', p, sc.project, sc.camF, [{x:3.3, y:0.3, look:{coat:'#e8741a', hat:'#f2f2f2'}}, {x:1.6, y:0.3, look:{coat:'#f2c230', hat:'#f2f2f2'}}])]});
+  }
   const s = person(a, it, 0, {}); place(a, s, 12, 7.2, false, 0, true); if (win(m, 6, 14)) say(a, s, G_RESCUE, 'cw88', 12, 7.2);
 };
 D[89] = (it, m, a) => { // un passant trébuche sur le skate de Camille (jour 1)
@@ -438,13 +444,23 @@ D[188] = (it, m, a) => { // montgolfière publicitaire
   a.sprite(balloon([x, 20 + Math.sin(m / 9) * 1.2, 95], m / 5));
   if (win(m, 30, 37)) { const s = person(a, it, 0, {}); place(a, s, 14, 8.6, false, 0, true); say(a, s, G_BALLOON, 'cw188', 14, 8.6); }
 };
+// camionnette Colibri en 3D (colibri.js) : maillages, logo du flanc et chauffeur derrière les vitres (dir : sens de marche)
+function colibriVan(a, x, dir, driver) {
+  const p = colibriPose(x, dir), sc = a.scene;
+  if (!a.mesh || !sc) return p;
+  for (const m of colibriMeshes(p, sc.sunny)) a.mesh(m);
+  if (sc.project && sc.camPos) for (const s of colibriDecals(p, sc.project, sc.camF, sc.camPos, driver)) a.sprite(s, true);
+  return p;
+}
 D[189] = (it, m, a) => { // camionnette de colis, livreur au stand, puis le presse déballé
   const park = 14, tIn = 14, tOut = 14, v = SPEED_W * 1.6, path = [[park - 1.4, 6.9], [park - 2, LANE], [-3, LANE], [-3, 4.9]], L = pathLen(path), tStay = tIn + L / v;
-  const vx = m < tIn ? lerp(46, park, m / tIn) : m < it.dur - tOut ? park : lerp(park, -16, (m - it.dur + tOut) / tOut);
-  a.sprite(van([vx, 0, 7.4], -1), true);
+  // freine en arrivant, démarre doucement en repartant (mêmes positions aux mêmes minutes)
+  const kIn = clamp01(m / tIn), kOut = clamp01((m - it.dur + tOut) / tOut);
+  const vx = m < tIn ? lerp(46, park, 1 - (1 - kIn) * (1 - kIn)) : m < it.dur - tOut ? park : lerp(park, -16, kOut * kOut);
   const dr = person(a, it, 0, {shirt:'#e8741a', pants:'#2b3046', hair:'#3a2a1a'});
   const t1 = tStay + readTime(6), t2 = tStay + readTime(12); // fin de sa réplique, de celle de Camille
   const go = m < t2 ? walker(path, v, m, tIn) : walker([...path].reverse(), v, m, t2);
+  colibriVan(a, vx, -1, m < tIn || (m > t2 && go.done));
   if (m >= tIn && !(m > t2 && go.done)) { place(a, dr, go.p[0], go.p[1], go.walking && Math.floor(m * 3) % 2 === 0); dr.o.crate = m < tStay; }
   if (m >= tStay && m < t1) say(a, dr, G_BOX1, 'cw189', -3, 4.9);
   if (m >= t1 && m < t2) a.bubble(a.camHead(), G_BOX2, 'camille');
@@ -509,8 +525,13 @@ D[227] = (it, m, a) => { // coucher de soleil rouge
   const s = person(a, it, 0, {}); place(a, s, 3.2, 9.4, false, 0, true); saySince(a, s, V_SUNSET, 'cw227', [3.2, 9.4], m, 14, 8);
 };
 D[230] = (it, m, a) => { // le camion du marché s'installe derrière la promenade
-  const x = lerp(46, 20, m / 20), open = m > 24;
-  a.sprite(marketTruck([x, 0, 7.6], open), true);
+  const x = lerp(46, 20, 1 - (1 - clamp01(m / 20)) ** 2), open = m > 24, sc = a.scene; // freine en arrivant
+  if (a.mesh && sc && typeof T !== 'undefined') { // camion 3D (market-truck.js)
+    const p = marketPose(x, open);
+    for (const mesh of marketMeshes(p, sc.sunny)) a.mesh(mesh);
+    if (m > 20) a.obstacle?.(marketBox(p));
+    if (sc.project && sc.camPos) for (const s of marketDecals(p, sc.project, sc.camF, sc.camPos, m < 22)) a.sprite(s, true);
+  } else a.sprite(marketTruck([x, 0, MARKET.z], open), true);
   if (win(m, 26, 34)) a.bubble([20, 3.6, 7.6], V_MARKET, 'cw230');
   if (win(m, 40, 48)) { const s = person(a, it, 0, {}); place(a, s, 14.5, LANE, false); say(a, s, V_MARKET2, 'cw230b', 14.5, LANE); }
 };
