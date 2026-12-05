@@ -4,6 +4,7 @@
 // Fréquence : chaque animation d'ambiance a ses jours, tirés une fois d'après la graine (jamais deux jours de suite à moins de
 // 3 jours d'écart) ; au plus MAX_PER_DAY animations de ce module par jour.
 // Minute 0 = 9 h ; tranches de 240 minutes (9–13, 13–17, 17–21).
+import { BUB as READ_BUB } from '../lecture.js';
 import { createRng } from '../sim/rng.js';
 import { registerAnimations, strHash } from './registry.js';
 import { truthOf } from '../sim/weather.js';
@@ -15,7 +16,7 @@ import { groundY, RAMP, SWEEP, SWEEP_V, sweepDur } from './east.js';
 import { eastMeshes } from './east-art.js';
 
 export const SAND = -2.5;
-export const MIN_GAP = 3, MAX_PER_DAY = 4, BUB = 6;
+export const MIN_GAP = 3, MAX_PER_DAY = 4, BUB = READ_BUB; // BUB : src/lecture.js
 export const MERIDIAN_X = 18, SIGN_AT = [-6, 8.4], KIOSK_AT = [34, 3.6];
 
 // répliques (aussi dans PHRASES.plage de phrases.js : test/catalog-beach.test.js vérifie l'identité)

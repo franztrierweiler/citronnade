@@ -3,6 +3,7 @@
 // événements datés). Ambiance seulement : aucun effet sur la vente (les effets du catalogue viennent déjà de la météo
 // et des événements de events.js). Module du registre (registry.js) ; générateur propre : ventes et autres animations inchangées.
 // Les jours d'une animation sont tirés une fois par graine (schedule), indépendamment de l'état de la partie : pur et rejouable.
+import { BUB, readTime } from '../lecture.js';
 import { createRng } from '../sim/rng.js';
 import { truthOf } from '../sim/weather.js';
 import { eventsOn, lateMinute } from '../sim/events.js';
@@ -113,7 +114,7 @@ export function planWeather(day, state, ctx) {
   // visiteur au bout de la table : un à la fois, évite les tours en skate et la partie d'un jour gris (ctx.invite, réservée) ;
   // pas de visite qui finirait après la fermeture
   const visit = (n, t, steps, extra = {}) => {
-    const dur = ctx.visitDur ? ctx.visitDur(steps) : 2 * 12 + 6 * steps.length, u = ctx.reserve ? ctx.reserve(t, dur) : t;
+    const dur = ctx.visitDur ? ctx.visitDur(steps) : 2 * 12 + BUB * steps.length, u = ctx.reserve ? ctx.reserve(t, dur) : t;
     const [a, b] = ctx.invite ?? [0, 0];
     if (u + dur > (ctx.CLOSE ?? CLOSE) - 10 || (u < b && u + dur > a)) return null;
     return add(n, u, dur, {steps, visit:ctx.VISIT ?? 12, ...extra});
@@ -124,7 +125,7 @@ export function planWeather(day, state, ctx) {
   if (has(74)) add(74, at(spec(74)), 40);
   if (has(75)) add(75, at(spec(75)), 34);
   if (has(184)) add(184, at(spec(184)), 30);
-  if (has(94) && stand >= 2) add(94, at(spec(94)), 44);
+  if (has(94) && stand >= 2) add(94, at(spec(94)), 50);
   for (const n of [83, 84, 85, 86, 88, 90, 188]) if (has(n)) add(n, at(spec(n)), spec(n).dur, {side:r() < 0.5 ? 1 : -1});
   if (has(91)) visit(91, at(spec(91)), [{who:'c', text:G_DOG1}, {who:'c', text:G_DOG_C}, {who:'v', text:G_DOG2}, {who:'v', text:G_DOG_THX}]);
   if (has(187)) add(187, 0, CLOSE, {temps:w.slots.map((x) => Math.round(x.temp))});
@@ -173,7 +174,9 @@ const pathLen = (pts) => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - 
 const person = (a, it, i, look = {}) => a.actor(`cw${it.n}.${i}`, () => a.art.personSprite(look, `cw${a.day()}.${it.n}.${i}`));
 function place(a, s, x, z, walk = false, y = 0, back = false) { s.pos = [x, y, z]; s.o.walk = walk; s.o.back = back; a.sprite(s); return s; }
 const say = (a, s, text, key, x, z, y = 0) => a.bubble([x, y + s.h + 0.35, z], text, key);
-const saySince = (a, s, text, key, p, m, from, len = 6) => { if (m >= from && m < from + len) say(a, s, text, key, p[0], p[1]); };
+const saySince = (a, s, text, key, p, m, from, len = 6) => { if (m >= from && m < from + readTime(len)) say(a, s, text, key, p[0], p[1]); };
+// bulle de m = a à b dans la V3.0, allongée du facteur de lecture (src/lecture.js)
+const win = (m, a, b) => m > a && m < a + readTime(b - a);
 /** Promeneur qui suit un chemin à l'allure v depuis la minute m0 ; renvoie {p, walking, done}. */
 function walker(path, v, m, m0 = 0) {
   const d = Math.max(0, (m - m0) * v), L = pathLen(path);
@@ -286,7 +289,7 @@ D[185] = (it, m, a) => { // brouillard épais : seules des silhouettes passent
     const s = person(a, it, i, {}), dir = i % 2 ? -1 : 1, path = dir > 0 ? [[-12, LANE + i * 0.5], [40, LANE + i * 0.5]] : [[40, LANE + i * 0.5], [-12, LANE + i * 0.5]];
     const w = walker(path, SPEED_W * 0.8, m, 8 + i * 22); if (!w.done && w.d > 0) place(a, s, w.p[0], w.p[1], Math.floor(m * 3) % 2 === 0);
   }
-  if (m > 24 && m < 31) a.bubble(a.camHead(), X_FOG1, 'camille');
+  if (win(m, 24, 31)) a.bubble(a.camHead(), X_FOG1, 'camille');
 };
 D[82] = (it, m, a) => { // arc-en-ciel après l'averse
   const al = Math.min(1, m / 6, (it.dur - m) / 10) * 0.55;
@@ -337,19 +340,19 @@ D[85] = (it, m, a) => { // dinosaure du Paléospace
   a.sprite(dinoCostume([x, 0, 6.3], m, m > stop - 2 && m < stop + 24));
   const kid = person(a, it, 0, a.art.KID), w = walker([[-12, 5.9], [4.2, 5.9]], SPEED_W, m, 8);
   place(a, kid, w.p[0], w.p[1], w.walking && Math.floor(m * 3) % 2 === 0); if (w.done) kid.pos[0] = 4.2 - Math.max(0, m - stop - 24) * 0.9;
-  if (m >= stop - 8 && m < stop - 2) a.bubble([x, 2.7, 6.3], G_PALEO1, 'cw85');
-  if (m >= stop && m < stop + 7) a.bubble([x, 2.7, 6.3], G_PALEO2, 'cw85');
-  if (m >= stop + 8 && m < stop + 15) a.bubble([kid.pos[0], kid.h + 0.35, kid.pos[2]], G_PALEO3, 'cw85k');
+  if (m >= stop - 8 && m < stop - 8 + BUB) a.bubble([x, 2.7, 6.3], G_PALEO1, 'cw85');
+  if (m >= stop && m < stop + readTime(7)) a.bubble([x, 2.7, 6.3], G_PALEO2, 'cw85');
+  if (m >= stop + 8 && m < stop + 8 + readTime(7)) a.bubble([kid.pos[0], kid.h + 0.35, kid.pos[2]], G_PALEO3, 'cw85k');
 };
 D[86] = (it, m, a) => { // voilier qui tire un bord près de la plage
   const dir = it.side > 0 ? -1 : 1, x = dir < 0 ? 44 - 0.9 * m : -14 + 0.9 * m;
   a.sprite(sailboat([x, 0, 78], dir, '#f2f2f2', '#ffffff', Math.sin(m / 4) * 0.04));
-  if (m > 18 && m < 26) a.bubble([x, 5, 78], G_BOAT, 'cw86');
+  if (win(m, 18, 26)) a.bubble([x, 5, 78], G_BOAT, 'cw86');
 };
 D[88] = (it, m, a) => { // bateau des sauveteurs à toute allure
   const dir = it.side > 0 ? -1 : 1, x = dir < 0 ? 44 - 2.4 * m : -14 + 2.4 * m;
   a.sprite(rescueBoat([x, 0, 88], dir, m));
-  const s = person(a, it, 0, {}); place(a, s, 12, 7.2, false, 0, true); if (m > 6 && m < 14) say(a, s, G_RESCUE, 'cw88', 12, 7.2);
+  const s = person(a, it, 0, {}); place(a, s, 12, 7.2, false, 0, true); if (win(m, 6, 14)) say(a, s, G_RESCUE, 'cw88', 12, 7.2);
 };
 D[89] = (it, m, a) => { // un passant trébuche sur le skate de Camille (jour 1)
   const path = [[-12, 3.9], [SKATE_AT[0] - 1.3, 2.9], [SKATE_AT[0] - 0.3, 2.65]], s = person(a, it, 0, {}), v = SPEED_W, tTrip = pathLen(path) / v, tm = m - tTrip;
@@ -359,7 +362,7 @@ D[89] = (it, m, a) => { // un passant trébuche sur le skate de Camille (jour 1)
   else { x = path[2][0] + 0.3 + (tm - 10) * v; z = 2.5 + (tm - 10) * 0.2; }
   place(a, s, x, z, walk && Math.floor(m * 3) % 2 === 0, y);
   saySince(a, s, G_TRIP, 'cw89', [x, z], m, tTrip, 6);
-  if (tm > 6 && tm < 12) a.bubble(a.camHead(), G_TRIP_C, 'camille');
+  if (tm > readTime(6) && tm < readTime(12)) a.bubble(a.camHead(), G_TRIP_C, 'camille');
 };
 D[90] = (it, m, a) => { // mariage : pluie de confettis sur la digue
   const path = [[-12, LANE + 0.4], [10, LANE + 0.4]], w = walker(path, 0.5, m), bride = person(a, it, 0, {dress:true, long:true, shirt:'#ffffff', hair:'#6a4a2a', h:40});
@@ -371,7 +374,7 @@ D[90] = (it, m, a) => { // mariage : pluie de confettis sur la digue
     const ph = (i * 0.618) % 1, fall = (d * 0.12 + ph) % 1, dx = (i % 7 - 3) * 0.45 + Math.sin(d + i) * 0.3;
     a.sprite(confetti([w.p[0] - 0.3 + dx, 2.4 * (1 - fall) + 0.1, w.p[1] - 0.6 + (i % 5) * 0.3], cols[i % cols.length], d + i));
   }
-  if (m > 10 && m < 17) say(a, groom, G_WED1, 'cw90', w.p[0] - 0.9, w.p[1]); if (m > 22 && m < 29) { const g0 = person(a, it, 2, {}); say(a, g0, G_WED2, 'cw90b', w.p[0] - 2.2, w.p[1]); }
+  if (win(m, 10, 17)) say(a, groom, G_WED1, 'cw90', w.p[0] - 0.9, w.p[1]); if (win(m, 22, 29)) { const g0 = person(a, it, 2, {}); say(a, g0, G_WED2, 'cw90b', w.p[0] - 2.2, w.p[1]); }
 };
 D[93] = (it, m, a) => { // orage au loin sur Le Havre : les gens regardent l'horizon
   for (let i = 0; i < 3; i++) { const s = person(a, it, i, {}); place(a, s, 4 + i * 1.7, 9.2, false, 0, true); }
@@ -383,8 +386,8 @@ D[186] = (it, m, a) => { // l'orage éclate : éclairs, Camille se dépêche
   const k = Math.floor(m * 3) % 11;
   if (k === 0 || k === 2) a.overlay((g) => { g.fillStyle = k === 0 ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.22)'; g.fillRect(0, 0, W(), H()); });
   if (m < 1 || (m > 14 && m < 15)) a.sound('tonnerre');
-  if (m > 2 && m < 9) a.bubble(a.camHead(), X_STORM_C, 'camille');
-  if (m > 14 && m < 21) a.bubble(a.camHead(), X_THUNDER, 'camille');
+  if (win(m, 2, 9)) a.bubble(a.camHead(), X_STORM_C, 'camille');
+  if (win(m, 14, 21)) a.bubble(a.camHead(), X_THUNDER, 'camille');
 };
 D[183] = (it, m, a) => { // averse soudaine : tout le monde sous l'auvent
   const spots = [[-3.2, 4.9], [-2.2, 5.3], [-0.9, 5.2], [0.3, 5.0]];
@@ -394,7 +397,7 @@ D[183] = (it, m, a) => { // averse soudaine : tout le monde sous l'auvent
     if (w.done && i === 1) saySince(a, s, X_SHOWER1, 'cw183', w.p, m, 8 + i, 6);
     if (w.done && i === 3) saySince(a, s, X_SHOWER2, 'cw183b', w.p, m, 16, 6);
   });
-  if (m > 22 && m < 28) a.bubble(a.camHead(), X_SHOWER3, 'camille');
+  if (win(m, 22, 28)) a.bubble(a.camHead(), X_SHOWER3, 'camille');
 };
 D[184] = (it, m, a) => { // le vent emporte les gobelets
   if (m < 3) a.sprite(cupSprite([-0.6, 0.95, 3.4], 0));
@@ -403,15 +406,16 @@ D[184] = (it, m, a) => { // le vent emporte les gobelets
     const x = -0.6 + 1.8 * d, z = 3.4 + 0.15 * d * (i % 2 ? 1 : -1) + 0.2 * Math.sin(d), y = Math.max(0.03, 0.95 + 1.2 * Math.sin(Math.min(1, d / 5) * Math.PI) - 0.2 * d);
     a.sprite(cupSprite([x, y, z], d * 2.5 + i));
   }
-  if (m > 3 && m < 9) a.bubble(a.camHead(), W_CUPS, 'camille'); if (m > 14 && m < 20) a.bubble(a.camHead(), W_CUPS2, 'camille');
+  if (win(m, 3, 9)) a.bubble(a.camHead(), W_CUPS, 'camille'); if (win(m, 14, 20)) a.bubble(a.camHead(), W_CUPS2, 'camille');
 };
 D[94] = (it, m, a) => { // cerf-volant pris dans l'auvent
   const kid = person(a, it, 0, a.art.KID), k = clamp01(m / 14), caught = m >= 14;
   place(a, kid, lerp(-9, -5.2, k), 5.7, !caught && Math.floor(m * 3) % 2 === 0);
   a.sprite(kite(caught ? [-1.7, 2.05, 3.4] : [lerp(-9, -2, k), 3.2 + Math.sin(m) * 0.4, lerp(7, 3.4, k)], m));
-  if (m > 14 && m < 20) a.bubble(a.camHead(), W_KITE, 'camille'); if (m > 20 && m < 27) say(a, kid, W_KITE_SORRY, 'cw94', -5.2, 5.7);
-  if (m > 29 && m < 36) say(a, kid, W_KITE_THX, 'cw94b', -5.2, 5.7);
-  if (m > 36) kid.pos[0] -= (m - 36) * SPEED_W;
+  const k1 = 14 + readTime(6), k2 = k1 + readTime(7) + 2, k3 = k2 + readTime(7); // bulles à la suite, puis il repart (21,8 ; 32,9 ; 42)
+  if (m > 14 && m < k1) a.bubble(a.camHead(), W_KITE, 'camille'); if (m > k1 && m < k1 + readTime(7)) say(a, kid, W_KITE_SORRY, 'cw94', -5.2, 5.7);
+  if (m > k2 && m < k3) say(a, kid, W_KITE_THX, 'cw94b', -5.2, 5.7);
+  if (m > k3) kid.pos[0] -= (m - k3) * SPEED_W;
 };
 D[187] = (it, m, a) => { // thermomètre de la pharmacie
   a.sprite(thermo([29.5, 0, 7.3], `${it.temps[Math.min(2, Math.floor(m / 240))]} °C`), true);
@@ -419,27 +423,28 @@ D[187] = (it, m, a) => { // thermomètre de la pharmacie
 D[188] = (it, m, a) => { // montgolfière publicitaire
   const dir = it.side > 0 ? -1 : 1, x = dir < 0 ? 60 - m * 0.8 : -26 + m * 0.8;
   a.sprite(balloon([x, 20 + Math.sin(m / 9) * 1.2, 95], m / 5));
-  if (m > 30 && m < 37) { const s = person(a, it, 0, {}); place(a, s, 14, 8.6, false, 0, true); say(a, s, G_BALLOON, 'cw188', 14, 8.6); }
+  if (win(m, 30, 37)) { const s = person(a, it, 0, {}); place(a, s, 14, 8.6, false, 0, true); say(a, s, G_BALLOON, 'cw188', 14, 8.6); }
 };
 D[189] = (it, m, a) => { // camionnette de colis, livreur au stand, puis le presse déballé
   const park = 14, tIn = 14, tOut = 14, v = SPEED_W * 1.6, path = [[park - 1.4, 6.9], [park - 2, LANE], [-3, LANE], [-3, 4.9]], L = pathLen(path), tStay = tIn + L / v;
   const vx = m < tIn ? lerp(46, park, m / tIn) : m < it.dur - tOut ? park : lerp(park, -16, (m - it.dur + tOut) / tOut);
   a.sprite(van([vx, 0, 7.4], -1), true);
   const dr = person(a, it, 0, {shirt:'#e8741a', pants:'#2b3046', hair:'#3a2a1a'});
-  const go = m < tStay + 12 ? walker(path, v, m, tIn) : walker([...path].reverse(), v, m, tStay + 12);
-  if (m >= tIn && !(m > tStay + 12 && go.done)) { place(a, dr, go.p[0], go.p[1], go.walking && Math.floor(m * 3) % 2 === 0); dr.o.crate = m < tStay; }
-  if (m >= tStay && m < tStay + 6) say(a, dr, G_BOX1, 'cw189', -3, 4.9);
-  if (m >= tStay + 6 && m < tStay + 12) a.bubble(a.camHead(), G_BOX2, 'camille');
+  const t1 = tStay + readTime(6), t2 = tStay + readTime(12); // fin de sa réplique, de celle de Camille
+  const go = m < t2 ? walker(path, v, m, tIn) : walker([...path].reverse(), v, m, t2);
+  if (m >= tIn && !(m > t2 && go.done)) { place(a, dr, go.p[0], go.p[1], go.walking && Math.floor(m * 3) % 2 === 0); dr.o.crate = m < tStay; }
+  if (m >= tStay && m < t1) say(a, dr, G_BOX1, 'cw189', -3, 4.9);
+  if (m >= t1 && m < t2) a.bubble(a.camHead(), G_BOX2, 'camille');
   if (m >= tStay) a.sprite(boxSprite([-0.2, 0.9, 3.35], m > tStay + 20));
-  if (it.press && m > tStay + 24) { a.sprite(pressBox([-1.2, 0.9, 3.4])); if (m < tStay + 31) a.bubble(a.camHead(), G_PRESS, 'camille'); }
+  if (it.press && m > tStay + readTime(24)) { a.sprite(pressBox([-1.2, 0.9, 3.4])); if (m < tStay + readTime(31)) a.bubble(a.camHead(), G_PRESS, 'camille'); }
 };
 D[195] = (it, m, a) => { // le primeur en retard klaxonne
   if (a.once(it, 'horn')) a.sound('klaxon');
-  if (m > 1 && m < 7) a.bubble([a.pos.TRUCK_PARK[0] ?? 24, 3, a.pos.TRUCK_PARK[1] ?? 7], G_HORN, 'cw195');
+  if (win(m, 1, 7)) a.bubble([a.pos.TRUCK_PARK[0] ?? 24, 3, a.pos.TRUCK_PARK[1] ?? 7], G_HORN, 'cw195');
 };
 D[196] = (it, m, a) => { // citron tout tordu offert par le primeur
   a.sprite(twistedLemon([-1.5, 0.92, 3.3]));
-  if (m < 7) a.bubble(a.camHead(), G_LEMON, 'camille');
+  if (m < readTime(7)) a.bubble(a.camHead(), G_LEMON, 'camille');
 };
 D[199] = (it, m, a) => { // clients fidèles : pancarte « Bravo Camille ! »
   const xs = [-5.4, -3.6, -1.8], zs = 5.6;
@@ -449,7 +454,7 @@ D[199] = (it, m, a) => { // clients fidèles : pancarte « Bravo Camille ! »
     place(a, s, pp[0], pp[1], (!w.done || left) && Math.floor(m * 3) % 2 === 0);
   }
   if (m > 12 && m < it.dur - 10) a.sprite(signBoard([-3.6, 1.3, zs - 0.1]));
-  if (m > 14 && m < 21) { const s = person(a, it, 1, {}); say(a, s, G_FANS, 'cw199', -3.6, zs); }
+  if (win(m, 14, 21)) { const s = person(a, it, 1, {}); say(a, s, G_FANS, 'cw199', -3.6, zs); }
 };
 D[207] = (it, m, a) => { // grève du train
   const s = person(a, it, 0, {}), w = walker([[-12, LANE], [34, LANE]], SPEED_W, m);
@@ -469,17 +474,18 @@ D[91] = (it, m, a) => { // le petit chien du n° 36 revient seul, puis son maît
   if (m > tIn) a.sprite(spr([spot[0] + 0.5, 0, spot[1] + 0.3], 6, (g) => { ell(g, 0, -1.6, 3, 1.6, '#c9ccd0'); ell(g, 0, -2, 2.2, 0.9, '#7ec8e8'); }, 0.2, 0.2));
   const tOwner = stayEnd - 14, ow = walker([[-12, 5.8], [spot[0] - 2, 5.8]], SPEED_R, m, tOwner), owner = person(a, it, 0, {});
   if (ow.d > 0) { const gone = m > it.dur - 8; place(a, owner, gone ? ow.p[0] - (m - it.dur + 8) * SPEED_W : ow.p[0], ow.p[1], Math.floor(m * 4) % 2 === 0); }
-  if (m >= tIn + 1 && m < tIn + 6) a.bubble(a.camHead(), G_DOG1, 'camille');
-  if (m >= tIn + 6 && m < tIn + 12) a.bubble(a.camHead(), G_DOG_C, 'camille');
-  if (m >= stayEnd - 5 && m < stayEnd + 1) a.bubble([spot[0] - 2, 2.2, 5.8], G_DOG2, 'cw91');
-  if (m >= stayEnd + 1 && m < stayEnd + 7) a.bubble(a.camHead(), G_DOG_THX, 'camille');
+  const d1 = tIn + 1 + readTime(5), d2 = stayEnd - 5 + readTime(6);
+  if (m >= tIn + 1 && m < d1) a.bubble(a.camHead(), G_DOG1, 'camille');
+  if (m >= d1 && m < d1 + readTime(6)) a.bubble(a.camHead(), G_DOG_C, 'camille');
+  if (m >= stayEnd - 5 && m < d2) a.bubble([spot[0] - 2, 2.2, 5.8], G_DOG2, 'cw91');
+  if (m >= d2 && m < d2 + readTime(6)) a.bubble(a.camHead(), G_DOG_THX, 'camille');
 };
 D[225] = (it, m, a) => { // le maître-nageur prévient pour le drapeau rouge
-  const spot = [0.55, 3.15], tIn = it.visit ?? 12, path = [[-12, 5.8], [spot[0], 5.8], spot], talk = it.steps.length * 6;
+  const spot = [0.55, 3.15], tIn = it.visit ?? 12, path = [[-12, 5.8], [spot[0], 5.8], spot], talk = it.steps.length * BUB;
   const s = person(a, it, 0, {shirt:'#d8312f', pants:'#f2f2f2', hair:'#e2c070', h:46});
   let p, walking = true, idx = -1;
   if (m < tIn) p = along(path, m * pathLen(path) / tIn);
-  else if (m < tIn + talk) { p = spot; walking = false; idx = Math.floor((m - tIn) / 6); } else p = along([...path].reverse(), (m - tIn - talk) * pathLen(path) / tIn);
+  else if (m < tIn + talk) { p = spot; walking = false; idx = Math.floor((m - tIn) / BUB); } else p = along([...path].reverse(), (m - tIn - talk) * pathLen(path) / tIn);
   place(a, s, p[0], p[1], walking && Math.floor(m * 3) % 2 === 0);
   const st = it.steps[idx]; if (st) { if (st.who === 'c') a.bubble(a.camHead(), st.text, 'camille'); else say(a, s, st.text, 'cw225', p[0], p[1]); }
 };
@@ -492,14 +498,14 @@ D[227] = (it, m, a) => { // coucher de soleil rouge
 D[230] = (it, m, a) => { // le camion du marché s'installe derrière la promenade
   const x = lerp(46, 20, m / 20), open = m > 24;
   a.sprite(marketTruck([x, 0, 7.6], open), true);
-  if (m > 26 && m < 34) a.bubble([20, 3.6, 7.6], V_MARKET, 'cw230');
-  if (m > 40 && m < 48) { const s = person(a, it, 0, {}); place(a, s, 14.5, LANE, false); say(a, s, V_MARKET2, 'cw230b', 14.5, LANE); }
+  if (win(m, 26, 34)) a.bubble([20, 3.6, 7.6], V_MARKET, 'cw230');
+  if (win(m, 40, 48)) { const s = person(a, it, 0, {}); place(a, s, 14.5, LANE, false); say(a, s, V_MARKET2, 'cw230b', 14.5, LANE); }
 };
 D[233] = (it, m, a) => { // la radio annonce la canicule
   const s = person(a, it, 0, {}), spot = [3.8, 5.4], path = [[-12, 5.8], [spot[0], 5.8], spot], w = walker(path, SPEED_W * 1.2, m);
   const stay = pathLen(path) / (SPEED_W * 1.2), leaving = m > stay + 22, p = leaving ? [spot[0] - (m - stay - 22) * SPEED_W, spot[1]] : w.p;
   place(a, s, p[0], p[1], (!w.done || leaving) && Math.floor(m * 3) % 2 === 0); if (m >= stay) a.sprite(radioSprite([p[0] + 0.3, 0.9, p[1]]));
-  saySince(a, s, V_RADIO, 'cw233', p, m, stay + 1, 9); if (m > stay + 10 && m < stay + 17) a.bubble(a.camHead(), V_RADIO_C, 'camille');
+  saySince(a, s, V_RADIO, 'cw233', p, m, stay + 1, 9); if (m > stay + 1 + readTime(9) && m < stay + 1 + readTime(16)) a.bubble(a.camHead(), V_RADIO_C, 'camille');
 };
 
 /** Une image d'une animation météo (api du registre). */

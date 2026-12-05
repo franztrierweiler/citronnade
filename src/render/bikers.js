@@ -1,12 +1,13 @@
 // N° 268 : les motards. Un groupe de 4 à 6 motards arrive en motos, se gare en rang sur la promenade, demande
 // des bières au stand ; Camille ne vend que de la citronnade ; ils repartent en râlant gentiment.
 // Pur et testé sous Node : générateur propre (ventes et autres animations inchangées) ; module du registre (registry.js).
+import { BUB } from '../lecture.js';
 import { createRng } from '../sim/rng.js';
 import { registerAnimations } from './registry.js';
 import { isGreyDay } from '../sim/grey.js';
 
 export const BIKERS_N = 268;
-export const BIKER_BUB = 6;
+export const BIKER_BUB = BUB; // durée d'une bulle (src/lecture.js)
 // phases (minutes de jeu) : arrivée en moto, on descend, marche jusqu'au stand, dialogue, retour, on remonte, départ
 export const RIDE = 5, MOUNT = 2, WALK = 10, STAGGER = 0.6;
 const FROM_X = 46, TO_X = -48, ROAD_Z = 6.9, PARK_Z = 7.8, PARK_X0 = 3.2, PARK_DX = 2.3;

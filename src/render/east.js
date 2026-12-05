@@ -4,6 +4,7 @@
 // n° 271 (le tracteur descend sur la plage ratisser ou tirer un bateau), n° 272 (partie de pétanque l'après-midi).
 // Pur et testé sous Node : géométrie, trajets, planification (générateur propre : ventes et autres animations inchangées)
 // et poses ; eastDecor construit le décor fixe avec le moteur T passé en paramètre. Le dessin est dans east-art.js.
+import { BUB as READ_BUB } from '../lecture.js';
 import { createRng } from '../sim/rng.js';
 import { isGreyDay } from '../sim/grey.js';
 import { seaState } from './sea.js';
@@ -238,7 +239,7 @@ export function tractorPose(it, m) {
 // ---------- n° 272 : la pétanque ----------
 const END = [COURT.x0 + 1, COURT.x1 - 1], ZC = (COURT.z0 + COURT.z1) / 2; // cercles de lancer aux deux bouts
 const ENTRY = [PROM_X1 - 0.5, 8];                                         // les joueurs arrivent par la promenade, côté est
-export const THROW = 4, MEASURE = 6, BUB = 6;
+export const THROW = 4, MEASURE = 6, BUB = READ_BUB; // BUB : src/lecture.js
 const WALK_V = 0.4;
 const clampCourt = (x, z) => [Math.max(COURT.x0 + 0.3, Math.min(COURT.x1 - 0.3, x)), Math.max(COURT.z0 + 0.3, Math.min(COURT.z1 - 0.3, z))];
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);

@@ -1,3 +1,4 @@
+import { readTime } from '../src/lecture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -89,11 +90,11 @@ test('tour en skate : une visite attend le retour de Camille, les remarques et s
   assert.ok(held > 0, 'au moins une visite qui attend');
 });
 
-test('tour en skate : allure calme, 15 à 20 m à l\'aller, au plus 30 m du stand, bulles de 7 minutes', () => {
+test('tour en skate : allure calme, 15 à 20 m à l\'aller, au plus 30 m du stand, bulles de 7 minutes (plus le facteur de lecture)', () => {
   const s = 300 / 720; // secondes réelles par minute de jeu
   assert.ok(RIDE_V / s >= 2 && RIDE_V / s <= 3, `skate ${RIDE_V / s} m/s à l'écran`);
   assert.ok(Math.abs(WALK_T * SPEED - 3.89) < 0.05, 'il marche jusqu\'à son skate à la vitesse des promeneurs');
-  assert.ok(RIDE_BUB >= 6 && RIDE_BUB <= 8 && MAX_DIST === 30 && HOLD_MIN === 20);
+  assert.ok(Math.abs(RIDE_BUB - readTime(7)) < 1e-9 && MAX_DIST === 30 && HOLD_MIN === 20);
   for (const {rides} of RIDES) for (const it of rides) {
     const total = it.back - it.out;
     assert.ok(total >= MIN_MIN && total <= MAX_MIN, `${total}`);

@@ -3,6 +3,7 @@
 // Le reste du temps, skate et casque sont posés devant le stand, au bout de la table côté file.
 // Pur et testé sous Node : générateur propre au jour (ventes et autres animations inchangées) ; anims.js dessine,
 // main.js ferme le stand pendant le tour (fermeture {hold:true} : un client arrivé attend le retour de Camille).
+import { readTime } from '../lecture.js';
 import { createRng } from '../sim/rng.js';
 import { isGreyDay } from '../sim/grey.js';
 import { pickPhrase, PHRASES } from './phrases.js';
@@ -23,7 +24,7 @@ export const HELM = 1;         // mettre (ou enlever) le casque
 export const GEAR = WALK_T + HELM;         // aller jusqu'au skate et mettre le casque (ou l'inverse au retour)
 export const HELMET_AT = (WALK_T + HELM / 2) / GEAR; // part de GEAR où le casque passe du sol à la tête
 export const RIDE_V = 1.15;    // mètres par minute de jeu sur le skate : environ 2,8 m/s à l'écran, allure calme
-export const RIDE_BUB = 7;     // durée d'une bulle pendant la discussion (environ 3 s)
+export const RIDE_BUB = readTime(7); // durée d'une bulle pendant la discussion (facteur de lecture : src/lecture.js)
 export const TALK = 2 * RIDE_BUB + 0.5;
 export const MAX_DIST = 30;    // distance au stand au plus (m)
 export const MIN_MIN = 55, MAX_MIN = 80; // durée du tour (départ du stand → retour derrière la table)

@@ -2,6 +2,7 @@
 // → nuit (stand plié) → bilan → faillite éventuelle → sauvegarde → bascule de date ; après le 31 août, magazine et record.
 // Parcours rapide : ?parcours=1 (bouton sur l'écran titre), &depuis=N pour n'en voir que la fin. Partie neuve : ?seed=N impose la graine.
 // Règles dans src/sim/ ; enchaînement d'une journée dans src/flow.js ; horloge dans src/clock.js.
+import { readTime } from './lecture.js';
 import { createScene } from './render/scene.js';
 import { createAnims, MINI_WALK } from './render/anims.js';
 import { initialState, newSummer, finalScore, placeOrder } from './sim/game.js';
@@ -74,7 +75,7 @@ const hud = createHud(ui);
 const phone = createPhone(ui);
 
 // ---------- arrivée d'un message : bip, bandeau sous le bandeau d'état, Camille regarde son téléphone (n° 111) ----------
-const TOAST_MS = 4000;
+const TOAST_MS = readTime(4000); // bandeaux : facteur de lecture (src/lecture.js)
 const toasts = createToastQueue(TOAST_MS);
 const toastEl = document.createElement('button');
 toastEl.type = 'button'; toastEl.className = 'toast'; toastEl.hidden = true;

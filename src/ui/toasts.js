@@ -3,11 +3,11 @@
 // Le bandeau a l'allure d'une notification de téléphone (notifHtml) : messagerie inventée « Papote ».
 const MAX = 48, NL = '\n';
 /** Durée du bandeau du conseil de Franz à 17 h, avant l'ouverture de la soirée. */
-export const ADVICE_LEAD_MS = 3000;
+export const ADVICE_LEAD_MS = readTime(3000); // facteur de lecture : src/lecture.js
 /** Message de 17 h (demande de l'utilisateur, texte exact), avant le conseil de Franz. */
 export const READY_TEXT = "17h, c'est l'heure de préparer la journée de demain";
 export const READY_FROM = 'Rappel';
-export const READY_MS = 3000;
+export const READY_MS = readTime(3000);
 /** Messagerie inventée du téléphone de Camille (aucune vraie marque). */
 export const MSG_APP = 'Papote';
 
@@ -93,4 +93,5 @@ export const PRIMEUR_ACKS = [
   'Tout est noté. Rendez-vous à 9 h !',
   'Merci pour la commande, à demain !',
 ];
-export const primeurAck = (ordered, day = 1) => (ordered ? {from:'M. Ranvel', lines:[PRIMEUR_ACKS[(day * 4) % PRIMEUR_ACKS.length]]} : null);
+export const primeurAck = (ordered, day = 1) => (ordered ? {from:'M. Ranvel', lines:[PRIMEUR_ACKS[(day * 4) % PRIMEUR_ACKS.length]]} : null);import { readTime } from '../lecture.js';
+

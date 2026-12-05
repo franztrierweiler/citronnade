@@ -3,6 +3,7 @@
 // ambiance pure (aucun effet sur la demande : les clients de ces visites s'ajoutent à la scène, pas à la chronologie).
 // Une animation d'ambiance ne revient pas avant 3 jours : chacune a une période fixe (4 à 12 jours) et une phase
 // tirée de la graine, donc deux passages sont toujours espacés d'au moins 4 jours.
+import { BUB as READ_BUB, readTime } from '../lecture.js';
 import { registerAnimations, strHash } from './registry.js';
 import { dateOfDay, isWeekend } from '../sim/calendar.js';
 import { clientPos } from './scene.js';
@@ -10,7 +11,7 @@ import { drawCamille } from './camille.js';
 import { PRESS_POSES } from './gestures.js';
 import * as CA from './catalog-clients-art.js';
 
-export const BUB = 6, VISIT = 12, STAG = 0.6, CLOSE = 720, MAX_VISITS = 3;
+export const BUB = READ_BUB, VISIT = 12, STAG = 0.6, CLOSE = 720, MAX_VISITS = 3;
 
 // ---------- textes (2 lignes de 42 caractères au plus) ----------
 export const TX = {
@@ -153,13 +154,13 @@ export function planCatalog(day, state, ctx) {
       const cl = cands[Math.floor(r() * cands.length)];
       out.push({n:def.n, kind:'cat', def:def.id, t:cl.arrive, dur:BUB, clientId:cl.id, cs:ctx.clients, text:TX.meme[0], reply:TX.meme[1]});
     } else if (def.type === 'self') {
-      let t = null;
+      let t = null; const dd = readTime(def.dur); // gestes et bulles de Camille allongés du facteur de lecture (src/lecture.js)
       if (def.fixed === 'close') t = CLOSE + (ctx.BUB ?? BUB);
-      else if (def.press) { const ps = (ctx.timeline || []).filter((e) => e.type === 'press' && e.t > 40 && e.t < 600 && !busy(e.t, e.t + def.dur)); if (ps.length) t = ps[Math.floor(r() * ps.length)].t; }
+      else if (def.press) { const ps = (ctx.timeline || []).filter((e) => e.type === 'press' && e.t > 40 && e.t < 600 && !busy(e.t, e.t + dd)); if (ps.length) t = ps[Math.floor(r() * ps.length)].t; }
       else if (def.aside) { const pp = (ctx.items || []).find((it) => it.n === 61 && it.steps); if (pp) t = Math.max(0, pp.t - 20); }
-      else if (win) for (let k = 0; k < 14 && t === null; k++) { const x = pickIn(r, win); if ((!def.quiet || !busy(x, x + def.dur)) && !blocked(x, x + def.dur) && dry(x, x + def.dur)) t = x; }
+      else if (win) for (let k = 0; k < 14 && t === null; k++) { const x = pickIn(r, win); if ((!def.quiet || !busy(x, x + dd)) && !blocked(x, x + dd) && dry(x, x + dd)) t = x; }
       if (t === null) continue;
-      out.push({n:def.n, kind:'cat', def:def.id, t, dur:def.dur, press:c.press});
+      out.push({n:def.n, kind:'cat', def:def.id, t, dur:dd, press:c.press});
     }
   }
   return out;
@@ -288,7 +289,7 @@ const SELF_SAY = {jus:[[0.3, 0], [2.5, 1]], gouter:[[1, 0], [6, 1]], bailler:[[1
 
 function drawSelf(it, m, api) {
   const P = api.pos, TB = P.TABLE_Y, A = api.art;
-  const line = SELF_SAY[it.def]?.filter(([at]) => m >= at && m < at + BUB).pop();
+  const line = SELF_SAY[it.def]?.filter(([at]) => m >= readTime(at) && m < readTime(at) + BUB).pop();
   if (line) api.bubble(api.camHead(), TX[it.def][line[1]], 'camille');
   const pose = SELF_POSES[it.def]?.(it, m);
   if (pose) camPose(api, it, pose[0], Math.min(1, pose[1]), m);

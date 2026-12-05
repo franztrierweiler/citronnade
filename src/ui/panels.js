@@ -1,4 +1,5 @@
 // Panneaux : titre et crédits, soirée (bulletin, commande, achats, publicité), bilan, bascule de date, faillite, magazine.
+import { readTime } from '../lecture.js';
 import { placeOrder, buy, buyAd, startDay, itemCost } from '../sim/game.js';
 import { supplierPrices, orderCost } from '../sim/economy.js';
 import { STANDS, PRESSES, ITEMS, ADS, canBuy } from '../sim/catalog.js';
@@ -164,13 +165,13 @@ function overlay(root, cls, html) {
   return o;
 }
 
-/** Bandeau bref en bas d'écran ; ms = 0 : reste affiché. */
+/** Bandeau bref en bas d'écran ; ms = 0 : reste affiché (sinon ms allongé du facteur de lecture, src/lecture.js). */
 export function notice(root, text, ms = 4000, cls = '') {
   const n = document.createElement('div');
   n.className = 'notice ' + cls;
   n.textContent = text;
   root.appendChild(n);
-  if (ms > 0) setTimeout(() => n.remove(), ms);
+  if (ms > 0) setTimeout(() => n.remove(), readTime(ms));
   return n;
 }
 /** Question oui/non dans le jeu ; résout true sur « Oui ». */
