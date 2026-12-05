@@ -125,9 +125,11 @@ test('ventes inchangées et plan déterministe : le module n\'ajoute que ses ite
     // sans le module : les autres animations gardent leur minute (sauf la visite des fleurs, qui peut glisser pour laisser la place au stand)
     unregisterAnimations('catalog-clients');
     let ref;
-    try { ref = planDay(d, s, report, timeline, {rand:createRng(4), last:new Map()}).items; } finally { registerAnimations(mod); }
+    // sans tour en skate (rides : []) : un tour évite les visites de groupe du module (src/sim/groups.js) et décale les autres visiteurs
+    try { ref = planDay(d, s, report, timeline, {rand:createRng(4), last:new Map(), rides:[]}).items; } finally { registerAnimations(mod); }
+    const mine = planDay(d, s, report, timeline, {rand:createRng(4), last:new Map(), rides:[]}).items;
     const key = (list) => list.filter((it) => it.module !== 'catalog-clients' && it.n !== 274).map((it) => [it.n, it.t]);
-    assert.deepEqual(key(plan.items), key(ref));
+    assert.deepEqual(key(mine), key(ref));
   }
   assert.notEqual(moduleRng(3, 5, 'catalog-clients')(), moduleRng(3, 6, 'catalog-clients')());
 });

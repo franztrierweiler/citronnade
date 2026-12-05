@@ -12,6 +12,7 @@ import { initialState } from '../src/sim/game.js';
 import { simulateDay } from '../src/sim/day.js';
 import { createRng } from '../src/sim/rng.js';
 import { isGreyDay } from '../src/sim/grey.js';
+import { BUB } from '../src/lecture.js';
 
 // moteurs chargés comme dans index.html (scripts classiques) : les dessins lisent P, ell, poly… à l'appel
 const engine = (f) => readFileSync(new URL(`../src/engine/${f}.js`, import.meta.url), 'utf8');
@@ -19,7 +20,9 @@ for (const f of ['moteur', 'personnages', 'poly3d', 'monde3d']) vm.runInThisCont
 globalThis.T = globalThis.CAM.P3;
 
 const dayOf = (seed, id) => summerEvents(seed).find((e) => e.id === id).day;
-const ctxOf = (seed, day, extra = {}) => ({rng:moduleRng(seed, day, 'events-beach'), reserve:(t) => t, rainAt:() => false, items:[],
+// chronologie du jour : visiteurs qui commandent (joggeurs, colonie, coureur : src/sim/groups.js)
+const timelineOf = (seed, day) => simulateDay({...initialState(seed), day, slate:true, price:1.5}, {deliveryMinute:0}).timeline;
+const ctxOf = (seed, day, extra = {}) => ({rng:moduleRng(seed, day, 'events-beach'), reserve:(t) => t, rainAt:() => false, items:[], timeline:timelineOf(seed, day),
   visitDur:(steps) => 24 + steps.length * 6, VISIT:12, BUB:6, CLOSE:720, FOLD:6, ...extra});
 const stateOf = (seed, day) => ({...initialState(seed), day});
 const plan = (seed, day, extra) => planBeach(day, stateOf(seed, day), ctxOf(seed, day, extra));
@@ -154,7 +157,7 @@ test('dessin : chaque animation dessine sans erreur au long de sa fenêtre, bull
       const api = fakeApi(d);
       for (let m = 0; m < it.dur; m += 1.5) drawBeach(it, m, api);
       assert.ok(api.rec.sprites.length > 0 || it.kind === 'usflag', `${it.kind} : aucun sprite`);
-      for (const [, text] of api.rec.bubbles) assert.ok(beachTexts().includes(text), text);
+      for (const [, text] of api.rec.bubbles) assert.ok(beachTexts().includes(text) || /^Désolé/.test(text), text); // commande en partie servie (group-sale.js)
       for (const k of api.rec.sounds) assert.ok(BEACH_SOUNDS[k], k);
       seen.add(it.kind);
     }
@@ -163,7 +166,7 @@ test('dessin : chaque animation dessine sans erreur au long de sa fenêtre, bull
     assert.ok(seen.has(k), k);
 });
 
-test('visiteurs du stand : jamais un jour gris (mini-jeux possibles), place au stand réservée sinon', () => {
+test('visiteurs du stand : jamais un jour gris (mini-jeux possibles), minute de la vente sinon', () => {
   const grey = 9, dg = dayOf(grey, 'joggeurs'); // graine 9 : pluie toute la journée des joggeurs
   assert.ok(isGreyDay(initialState(grey).weather[dg - 1]));
   assert.ok(plan(grey, dg).some((it) => it.kind === 'joggers'), 'le groupe passe quand même');
@@ -171,7 +174,9 @@ test('visiteurs du stand : jamais un jour gris (mini-jeux possibles), place au s
   const fine = 13, df = dayOf(fine, 'joggeurs'), asked = [];
   assert.ok(!isGreyDay(initialState(fine).weather[df - 1]));
   const v = plan(fine, df, {reserve:(t, dur) => { asked.push([t, dur]); return t + 5; }}).find((it) => it.kind === 'visit');
-  assert.ok(v && v.steps.length === 3 && asked.length === 1 && v.t === asked[0][0] + 5);
+  // vente réelle (src/sim/groups.js) : la réponse de Camille tombe à la minute de la commande, sans décalage par reserve
+  assert.ok(v && v.steps.length === 3 && asked.length === 0 && v.g.id === 'joggeurs' && v.g.qty === 2);
+  assert.equal(v.t + 12 + BUB, v.g.t);
 });
 
 test('concours de pêche :cannes plantées le matin, pesée sur la promenade, puis on remballe', () => {

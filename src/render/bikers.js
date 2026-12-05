@@ -1,10 +1,12 @@
 // N° 268 : les motards. Un groupe de 4 à 6 motards arrive en motos, se gare en rang sur la promenade, demande
-// des bières au stand ; Camille ne vend que de la citronnade ; ils repartent en râlant gentiment.
-// Pur et testé sous Node : générateur propre (ventes et autres animations inchangées) ; module du registre (registry.js).
+// des bières au stand ; Camille ne vend que de la citronnade ; ils repartent en râlant gentiment. Un jour de motards sur
+// deux, le dernier prend une citronnade : vente réelle planifiée par la simulation (src/sim/groups.js, id 'motard'),
+// la réponse de Camille tombe à la minute de la vente. Pur et testé sous Node ; module du registre (registry.js).
 import { BUB } from '../lecture.js';
 import { createRng } from '../sim/rng.js';
 import { registerAnimations } from './registry.js';
-import { isGreyDay } from '../sim/grey.js';
+import { bikerDays, fineDay } from '../sim/groups.js';
+import { groupsFor, servedAt, stepsFor } from './group-sale.js';
 
 export const BIKERS_N = 268;
 export const BIKER_BUB = BUB; // durée d'une bulle (src/lecture.js)
@@ -12,7 +14,6 @@ export const BIKER_BUB = BUB; // durée d'une bulle (src/lecture.js)
 export const RIDE = 5, MOUNT = 2, WALK = 10, STAGGER = 0.6;
 const FROM_X = 46, TO_X = -48, ROAD_Z = 6.9, PARK_Z = 7.8, PARK_X0 = 3.2, PARK_DX = 2.3;
 const AT_FROM = 270, AT_TO = 420;       // arrivée entre 13 h 30 et 16 h
-const FIRST_DAY = 3;                    // pas pendant les premiers jours
 
 const COUNT = ['', '', '', '', 'Quatre', 'Cinq', 'Six'];
 export const BIKER_TX = {
@@ -25,40 +26,32 @@ export const BIKER_TX = {
 };
 export const bikerTexts = () => [BIKER_TX.ask(4), BIKER_TX.ask(5), BIKER_TX.ask(6), BIKER_TX.no, BIKER_TX.away, ...BIKER_TX.grumble, BIKER_TX.buy, BIKER_TX.thanks];
 
-// beau jour : sans pluie, pas gris, au moins 24 °C l'après-midi
-export const fineDay = (w) => !!w && !isGreyDay(w) && w.slots.every((s) => !s.rain) && w.slots[1].temp >= 24;
+// beau jour (sans pluie, pas gris, au moins 24 °C l'après-midi) et jours des motards : src/sim/groups.js
+export { fineDay, bikerDays };
 
-/** Jours des motards : une ou deux fois dans l'été, de beaux jours, à 7 jours d'écart au moins et pas la même semaine. */
-export function bikerDays(seed, weather) {
-  const r = createRng(((seed | 0) * 2654435 + 268) >>> 0);
-  const fine = [];
-  for (let d = FIRST_DAY; d <= weather.length; d++) if (fineDay(weather[d - 1])) fine.push(d);
-  if (!fine.length) return [];
-  const first = fine[Math.floor(r() * fine.length)], week = (d) => Math.floor((d - 1) / 7);
-  const days = [first];
-  if (r() < 0.6) {
-    const far = fine.filter((d) => Math.abs(d - first) >= 7 && week(d) !== week(first));
-    if (far.length) days.push(far[Math.floor(r() * far.length)]);
-  }
-  return days.sort((a, b) => a - b);
-}
-
-/** Animation du jour, ou null : {n, kind:'bikers', t, dur, count, buyer, steps, look:[{jacket, helmet, moto}]}. */
-export function planBikers(day, state) {
+/**
+ * Animation du jour, ou null : {n, kind:'bikers', t, dur, count, buyer, steps, look:[{jacket, helmet, moto}], g?}.
+ * timeline : chronologie du jour ; l'acheteur vient de la visite de groupe 'motard' (src/sim/groups.js), sans elle
+ * personne n'achète ; sans chronologie (tests), tirage d'origine.
+ */
+export function planBikers(day, state, timeline = null) {
   if (!bikerDays(state.seed, state.weather).includes(day)) return null;
   const r = createRng(((state.seed | 0) * 4241 + day * 61 + 17) >>> 0);
-  const count = 4 + Math.floor(r() * 3), buyer = r() < 0.5;
+  const g = timeline ? groupsFor(timeline, 'bikers')[0] ?? null : null;
+  const count = 4 + Math.floor(r() * 3), drawn = r() < 0.5, buyer = timeline ? !!g : drawn;
   const steps = [{who:0, text:BIKER_TX.ask(count)}, {who:'c', text:BIKER_TX.no}, {who:1, text:BIKER_TX.away},
     {who:2, text:BIKER_TX.grumble[Math.floor(r() * BIKER_TX.grumble.length)]}];
   if (buyer) steps.push({who:count - 1, text:BIKER_TX.buy}, {who:'c', text:BIKER_TX.thanks});
+  const said = g ? stepsFor(g, steps, steps.length - 1) : steps; // commande en partie servie : Camille s'excuse
   const JACKETS = ['#2a2a2a', '#5a3a24', '#1f2a44', '#3d3d3d', '#6b2a20', '#2b3b2b'];
   const HELMETS = ['#c0392b', '#f2f2f2', '#1a1a1a', '#e2a72e', '#2a6fb5', '#2e9d5a'];
   const MOTOS = ['#c0392b', '#1a1a1a', '#2a6fb5', '#e2a72e', '#7a7f86', '#2e7d4f'];
   const pickC = (a) => a[Math.floor(r() * a.length)];
   const look = Array.from({length:count}, () => ({jacket:pickC(JACKETS), helmet:pickC(HELMETS), moto:pickC(MOTOS)}));
-  const t = AT_FROM + Math.floor(r() * (AT_TO - AT_FROM));
+  let t = AT_FROM + Math.floor(r() * (AT_TO - AT_FROM));
   const talk = steps.length * BIKER_BUB;
-  return {n:BIKERS_N, kind:'bikers', t, dur:2 * (RIDE + STAGGER * (count - 1) + MOUNT + WALK) + talk, count, buyer, steps, look};
+  if (g) t = g.t - (RIDE + STAGGER * (count - 1) + MOUNT + WALK + (steps.length - 1) * BIKER_BUB); // réponse de Camille à la vente
+  return {n:BIKERS_N, kind:'bikers', t, dur:2 * (RIDE + STAGGER * (count - 1) + MOUNT + WALK) + talk, count, buyer, steps:said, look, ...(g ? {g} : {})};
 }
 
 const lerp = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k));
@@ -94,7 +87,7 @@ export function bikerPose(it, m) {
       if (m < tTalk) q = [lerp(px, sx, (m - tWalk) / WALK), lerp(pz - 0.6, sz, (m - tWalk) / WALK)];
       else if (m < tBack) { q = [sx, sz]; walk = false; }
       else q = [lerp(sx, px, (m - tBack) / WALK), lerp(sz, pz - 0.6, (m - tBack) / WALK)];
-      const bought = it.buyer && i === n - 1 && m >= tTalk + (it.steps.length - 1) * BIKER_BUB;
+      const bought = it.g ? i === n - 1 && servedAt(it.g, it.t + m) > 0 : it.buyer && i === n - 1 && m >= tTalk + (it.steps.length - 1) * BIKER_BUB;
       riders.push({i, x:q[0], z:q[1], walk, cup:bought});
     }
   }
@@ -118,8 +111,8 @@ export function drawBikers(it, m, api) {
 }
 
 registerAnimations({id:'bikers', order:-10, plan(day, state, ctx) { // order -10 : place au stand réservée avant les nouveaux modules
-  const bk = planBikers(day, state); // générateur d'origine (graine, jour) : plan identique à la V2
+  const bk = planBikers(day, state, ctx.timeline ?? []); // générateur d'origine (graine, jour) ; acheteur : src/sim/groups.js
   if (!bk) return [];
-  bk.t = ctx.reserve(bk.t, bk.dur); // un visiteur à la fois devant le stand
+  if (!bk.g) bk.t = ctx.reserve(bk.t, bk.dur); // un visiteur à la fois devant le stand ; avec un acheteur, minute de la vente
   return [bk];
 }, draw:drawBikers});

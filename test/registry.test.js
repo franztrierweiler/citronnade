@@ -132,7 +132,7 @@ test('motards migrés : même item que planBikers (place au stand comprise), mê
     const p = planDay(d, s, report, timeline, {rand:createRng(4), last:new Map()});
     const bk = p.items.filter((it) => it.n === 268);
     assert.equal(bk.length, 1);
-    const ref = planBikers(d, s);
+    const ref = planBikers(d, s, timeline); // acheteur : visite de groupe de la simulation (src/sim/groups.js)
     assert.deepEqual({...bk[0], t:ref.t, module:undefined, hold:undefined}, {...ref, module:undefined, hold:undefined});
     assert.equal(bk[0].module, 'bikers');
     const sc = fakeScene(), a = createAnims(sc, createRng(4));

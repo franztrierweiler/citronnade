@@ -1,11 +1,14 @@
 // V3, tâche A7 : catalogue des animations de clients et d'achats (sections A et J de cdc/animations-passants.md)
-// et de Camille au travail (section I). Module du registre (registry.js) : générateur propre (ventes inchangées),
-// ambiance pure (aucun effet sur la demande : les clients de ces visites s'ajoutent à la scène, pas à la chronologie).
+// et de Camille au travail (section I). Module du registre (registry.js) : générateur propre.
+// Visites vendeuses (cyclistes, casino, scouts et leur pichet, famille…) : leurs jours, leur minute et leur quantité
+// viennent de la simulation (src/sim/groups.js, chronologie : événement 'group') ; l'animation se place pour que la
+// réponse de Camille tombe à la minute de la commande et ne montre que les verres servis. Les autres visites restent de l'ambiance.
 // Une animation d'ambiance ne revient pas avant 3 jours : chacune a une période fixe (4 à 12 jours) et une phase
 // tirée de la graine, donc deux passages sont toujours espacés d'au moins 4 jours.
 import { BUB as READ_BUB, readTime } from '../lecture.js';
-import { registerAnimations, strHash } from './registry.js';
-import { dateOfDay, isWeekend } from '../sim/calendar.js';
+import { registerAnimations } from './registry.js';
+import { condOf as simCondOf, fires } from '../sim/groups.js';
+import { groupsFor, groupIds, cupsAt, servedAt, numWord, priceWord, saleStep, stepsFor, startFor } from './group-sale.js';
 import { clientPos } from './scene.js';
 import { drawCamille } from './camille.js';
 import { PRESS_POSES } from './gestures.js';
@@ -28,7 +31,7 @@ export const TX = {
   piece:[['v', 'Oh non, ma pièce ! Elle roule !'], ['c', 'Elle va vers le garde-corps !'], ['v', 'Tant pis, voici une autre pièce.']],
   famille:[['v', 'Une citronnade pour chacun ! On est six.'], ['c', 'Six verres, c\'est parti !'], [2, 'Moi, je veux la plus grande !'], ['v', 'Merci beaucoup, bonne journée !']],
   ado:[['v', 'Salut ! Je filme pour mes abonnés !'], ['c', 'Euh… bonjour ?'], ['v', 'Pouce levé, la meilleure du coin !']],
-  allemand:[['v', 'Eins, zwei, drei… Eine Limonade, bitte !'], ['c', 'Trois euros ? Voilà, merci !'], ['v', 'Danke schön ! Sehr lecker !']],
+  allemand:[['v', 'Eins, zwei, drei… Eine Limonade, bitte !'], ['c', '{P} ? Voilà, merci !'], ['v', 'Danke schön ! Sehr lecker !']],
   neerlandaise:[['v', 'Een limonade, alstublieft !'], ['c', 'Voilà, une citronnade bien fraîche !'], ['v', 'Dank je wel ! Tot ziens !']],
   billet:[['v', 'Je n\'ai qu\'un billet de 50 euros…'], ['c', 'Attends, je cherche la monnaie…'], ['v', 'Merci, et désolé pour le dérangement !']],
   livreur:[['v', 'Deux à emporter pour mes collègues !'], ['c', 'Deux citronnades, bien fraîches !'], ['v', 'Merci, je repars en vitesse !']],
@@ -36,7 +39,7 @@ export const TX = {
   rendu:[['v', 'Je vous rends votre beau verre !'], ['c', 'Merci ! Je le lave pour le suivant.']],
   mamie:[['v', 'Dix centimes… vingt… trente…'], ['v', 'Quarante… cinquante… soixante…'], ['c', 'Prenez votre temps, madame.'], ['v', 'Voilà, le compte est bon !']],
   maison:[['v', 'C\'est fait maison ?'], ['c', 'Tout frais ! Regardez le presse-agrume.'], ['v', 'Alors là, bravo ! Une pour moi.']],
-  scouts:[['v', 'On s\'est cotisés pour un pichet !'], ['c', 'Un pichet entier ! Voilà.'], [3, 'On partage, hein ?'], ['v', 'Merci ! Toujours prêts !']],
+  scouts:[['v', 'On s\'est cotisés pour en boire plein !'], ['c', '{N} verres ! Je remplis le pichet.'], [3, 'On partage, hein ?'], ['v', 'Merci ! Toujours prêts !']],
   part:[['v', 'Quel prix ! Non, tant pis, je repars.']],
   retour:[['v', 'Finalement… j\'ai trop soif. Un verre !'], ['c', 'Bienvenue de nouveau !']],
   refuse:[['v', 'Je paie par carte, s\'il vous plaît.'], ['c', 'Le terminal dit « Refusé »…'], ['v', 'Zut ! Je paie en pièces, alors.']],
@@ -54,16 +57,16 @@ export const TX = {
   klaxon:['Pouet-pouet ! Citronnade !'],
   papi:['Je garde un verre pour Papi.'],
 };
-export const catalogTexts = () => [...Object.values(TX).flatMap((v) => (Array.isArray(v) ? v.map((s) => (Array.isArray(s) ? s[1] : s)) : [v]))];
+// {N} : verres commandés, en lettres ; {P} : prix payé (src/sim/groups.js : la bulle dit ce qui est vendu)
+const fill = (text, g) => text.replace('{N}', numWord(g?.qty ?? 8, true)).replace('{P}', priceWord(g?.sales[0]?.price ?? 1.5));
+export const catalogTexts = () => [...Object.values(TX).flatMap((v) => (Array.isArray(v) ? v.map((s) => (Array.isArray(s) ? s[1] : s)) : [v]))]
+  .map((s) => s.replace('{N}', 'Huit').replace('{P}', '12,50 €'));
 
 // ---------- conditions du jour ----------
 /** Situation du jour pour les conditions (météo, calendrier, équipement, publicité). */
 export function condOf(day, state) {
-  const w = state.weather[day - 1], eq = state.equipment || {}, d = dateOfDay(day), slots = w?.slots || [];
-  const temps = slots.map((s) => s.temp);
-  return {day, month:d.month, weekday:d.weekday, weekend:isWeekend(day), eq, stand:eq.stand ?? 0, tpe:!!eq.tpe, temps, maxTemp:Math.max(...temps, 0),
-    rep:state.reputation ?? 50, price:state.price ?? 1.5, luxe:(state.stock?.luxe ?? 0) > 0, sugar:state.stock?.sugarKg ?? 99,
-    ads:new Set((state.ads || []).filter((a) => a.day === day).map((a) => a.type)), press:PRESS_POSES[eq.press] || 'press'};
+  const c = simCondOf(day, state);
+  return {...c, press:PRESS_POSES[c.eq.press] || 'press'};
 }
 const slotWindow = (c, pred, a = 20, b = 200) => { const k = c.temps.findIndex(pred); return k < 0 ? null : [k * 240 + a, k * 240 + b]; };
 
@@ -110,9 +113,10 @@ export const DEFS = [
   {type:'self', n:121, id:'papi', period:1, dur:30, when: () => true, aside:true},
 ];
 
-const phaseOf = (seed, n, period) => strHash(`cat${seed | 0}:${n}`) % period;
-/** Vrai le jour où l'animation n tombe (hors conditions) : période fixe, phase tirée de la graine. */
-export const fires = (seed, def, day) => def.period === 1 || (day + phaseOf(seed, def.n, def.period)) % def.period === 0;
+export { fires }; // période fixe, phase tirée de la graine (src/sim/groups.js)
+// visites vendeuses : planifiées par la simulation (src/sim/groups.js) ; 'part' : son retour (id 'retour') achète
+const SOLD = groupIds('catalog-clients');
+const defOfGroup = (id) => DEFS.find((d) => d.id === (id === 'retour' ? 'part' : id));
 
 /** Durée d'une visite de n personnes qui disent steps. */
 export const visitDur = (n, steps) => 2 * VISIT + 2 * STAG * (n - 1) + steps.length * BUB;
@@ -130,8 +134,22 @@ export function planCatalog(day, state, ctx) {
   const queueAt = (t) => spans.reduce((k, [s, e]) => k + (t >= s && t < e ? 1 : 0), 0);
   const dry = (a, b) => !ctx.rainAt || (!ctx.rainAt(a) && !ctx.rainAt(b));
   let visits = 0;
+  // visites de groupe de la simulation : la réponse de Camille à la commande tombe à la minute de la vente ; place
+  // réservée d'avance au stand (anims.js), elles ne se décalent pas
+  for (const g of groupsFor(ctx.timeline, 'catalog-clients')) {
+    const def = defOfGroup(g.id), steps0 = def.type === 'part' ? def.back : def.steps, sale = saleStep(steps0);
+    const n = def.type === 'part' ? 1 : def.people.length, raw = steps0.map((s) => [s[0], fill(s[1], g)]);
+    const steps = stepsFor(g, raw, sale).map((s) => ({who:s[0], text:s[1]}));
+    const t = startFor(g, VISIT + STAG * (n - 1), sale, BUB), dur = visitDur(n, steps0);
+    if (def.type === 'part') { // d'abord le passage où il repart à cause du prix
+      const d1 = visitDur(1, def.steps), t1 = t - d1 - pickIn(r, def.gap);
+      if (t1 >= 30) out.push({n:def.n, kind:'cat', def:def.id, t:t1, dur:d1, steps:def.steps.map((s) => ({who:s[0], text:s[1]})), people:def.people, press:c.press});
+      out.push({n:def.n, kind:'cat', def:def.id, t, dur, steps, people:def.people, press:c.press, again:true, g});
+    } else out.push({n:def.n, kind:'cat', def:def.id, t, dur, steps, people:def.people, press:c.press, g});
+    visits++;
+  }
   for (const def of DEFS) {
-    if (!fires(state.seed, def, day) || !def.when(c)) continue;
+    if (SOLD.has(def.id) || def.id === 'part' || !fires(state.seed, def, day) || !def.when(c)) continue;
     const win = typeof def.win === 'function' ? def.win(c) : def.win;
     if (def.type === 'visit' || def.type === 'part') {
       if (visits >= MAX_VISITS || !win) continue;
@@ -219,7 +237,8 @@ function drawVisit(it, m, api) {
     const p = pts[i], spr = api.actor(`cat${it.n}-${i}`, () => A.personSprite(lookOf(kind, A), `cat${it.n}-${day}-${i}`));
     sprs.push(spr); if (p.hidden) { heads.push(null); return; }
     spr.pos = [p.x, 0, p.z]; spr.o.walk = p.walk && Math.floor(m * 3) % 2 === 0;
-    spr.o.cup = !!def.cup && (def.id !== 'part' || !!it.again) && (def.cup.all || i === 0) && (idx >= def.cup.from || m >= T1) && m >= T0;
+    spr.o.cup = it.g ? m >= T0 && cupsAt(it.g, it.t + m, it.people.length) > i // visite de groupe : verres servis seulement
+      : !!def.cup && (def.id !== 'part' || !!it.again) && (def.cup.all || i === 0) && (idx >= def.cup.from || m >= T1) && m >= T0;
     api.sprite(spr); heads.push([p.x, spr.h + 0.35, p.z]);
     if (def.bike && (kind === 'cyclist' || i === 0)) {
       const bp = p.phase === 'wait' ? [p.x - 0.9, 0, p.z + 0.5] : p.phase === 'out' ? [p.x - 0.6, 0, p.z + 0.1] : [p.x + 0.6, 0, p.z + 0.1];
@@ -235,9 +254,10 @@ function drawVisit(it, m, api) {
   if (def.sound && m >= T0 + def.sound.at && api.once(it, 'snd')) api.sound(def.sound.name);
   const p0 = pts[0], h0 = sprs[0]?.h || 1.6, TB = P.TABLE_Y;
   if (!p0 || p0.hidden) return;
-  const after = (i) => idx >= i || m >= T1;
+  const sold = it.g ? servedAt(it.g, it.t + m) : null; // visite de groupe : verres servis jusqu'ici
+  const after = (i) => (sold === null || sold > 0) && (idx >= i || m >= T1);
   switch (it.def) {
-    case 'casino': if (after(1)) api.sprite(CA.tray(hand(p0, h0, 0.35).map((v, j) => (j === 1 ? h0 * 0.5 : v)), 6)); break;
+    case 'casino': if (after(1)) api.sprite(CA.tray(hand(p0, h0, 0.35).map((v, j) => (j === 1 ? h0 * 0.5 : v)), Math.min(6, sold ?? 6))); break;
     case 'renverse': {
       if (idx === 0) api.sprite(CA.fallingGlass([p0.x + 0.3, h0 * 0.5 * (1 - k * k), p0.z - 0.05]));
       if (m >= T0 + BUB * 0.9) api.sprite(CA.spill([p0.x + 0.4, 0, p0.z + 0.2], Math.min(1, (m - T0 - BUB * 0.9) / 1.5)));

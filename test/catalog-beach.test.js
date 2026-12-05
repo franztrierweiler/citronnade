@@ -67,7 +67,8 @@ test('catalogue plage : au plus MAX_PER_DAY animations ponctuelles par jour, min
     assert.equal(its.filter((it) => it.n === 'plage').length, 1);
     for (const it of its) { assert.ok(it.t >= 0 && it.dur > 0 && it.t + it.dur <= 840, `n° ${it.n} t ${it.t} dur ${it.dur}`); rareSeen.add(it.n); }
   }
-  for (const n of [146, 147, 148, 149, 151, 153, 154, 155, 156, 157, 158, 159, 160, 161, 163, 164, 165, 166, 167, 168, 169, 175, 176, 177, 179, 180, 215])
+  // n° 157 : le nageur achète, planifié par la simulation (src/sim/groups.js, test/groups.test.js)
+  for (const n of [146, 147, 148, 149, 151, 153, 154, 155, 156, 158, 159, 160, 161, 163, 164, 165, 166, 167, 168, 169, 175, 176, 177, 179, 180, 215])
     assert.ok(rareSeen.has(n), `n° ${n} jamais planifié`);
 });
 

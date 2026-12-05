@@ -7,6 +7,7 @@
 import { BUB as READ_BUB } from '../lecture.js';
 import { createRng } from '../sim/rng.js';
 import { registerAnimations, strHash } from './registry.js';
+import { groupsFor, servedAt, stepsFor, startFor } from './group-sale.js';
 import { truthOf } from '../sim/weather.js';
 import { dateOfDay } from '../sim/calendar.js';
 import { isGreyDay } from '../sim/grey.js';
@@ -194,7 +195,7 @@ function daysOf(def, state) {
 export function planCatalog(day, state, ctx) {
   const info = dayInfo(state, day), r = ctx.rng, got = [];
   for (const def of DEFS) {
-    if (!daysOf(def, state).has(day)) continue;
+    if (def.n === 157 || !daysOf(def, state).has(day)) continue; // n° 157 : vente planifiée par la simulation (plus bas)
     const t = def.win[0] + Math.floor(r() * (def.win[1] - def.win[0] + 1)), it = {n:def.n, kind:'catalog', t, dur:def.dur, ...def.params(r, info)};
     got.push(it);
   }
@@ -213,7 +214,14 @@ export function planCatalog(day, state, ctx) {
       const walk = it.n === 157 ? 22 : 0; it.visit = ctx.visitDur(it.steps); it.walk = walk; it.dur = walk + it.visit + 10; it.t = ctx.reserve(it.t, it.dur);
       if (it.t + it.dur > (ctx.CLOSE ?? 720) - 10 || (it.t < ib && it.t + it.dur > ia)) gone.add(it); }
   }
-  return gone.size ? kept.filter((it) => !gone.has(it)) : kept;
+  const res = gone.size ? kept.filter((it) => !gone.has(it)) : kept;
+  // n° 157 : le nageur achète vraiment (src/sim/groups.js) ; jour, minute et quantité de la simulation, la réponse de
+  // Camille tombe à la vente ; place au stand réservée d'avance (anims.js)
+  for (const g of groupsFor(ctx.timeline, 'catalog-beach')) {
+    const steps = stepsFor(g, [{who:'v', text:TX.swimmer[1]}, {who:'c', text:TX.swimmer[2]}], 1), walk = 22, visit = ctx.visitDur ? ctx.visitDur(steps) : 2 * 12 + 2 * BUB;
+    res.push({n:157, kind:'catalog', t:startFor(g, walk, 1, BUB), dur:walk + visit + 10, steps, visit, walk, g});
+  }
+  return res;
 }
 
 // ---------- poses ----------
@@ -289,6 +297,7 @@ DRAW[157] = (it, m, api) => { // nageur qui sort de l'eau en grelottant et court
     return;
   }
   const t = m - L, s = person(api, '157-n', {h:42, shirt:'#d8312f', pants:'#d8312f', hat:false}, 0.55, 0, 3.15);
+  s.o.cup = servedAt(it.g, it.t + m) > 0; // verre servi (vente réelle)
   if (t < BUB) say(api, s, it.steps[0].text, '157n'); else if (t < 2 * BUB) api.bubble(api.camHead(), it.steps[1].text, 'camille');
   if (t > 2 * BUB) { const k2 = clamp01((t - 2 * BUB) / 8), p = pathAt([[0.55, 3.15], [8, 5.8], [-12, 5.8]], k2); person(api, '157-n', {h:42, shirt:'#d8312f', pants:'#d8312f', hat:false}, p.x, 0, p.z, true); }
 };
