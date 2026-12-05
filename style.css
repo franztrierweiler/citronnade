@@ -17,14 +17,21 @@ html, body { margin: 0; height: 100%; height: 100dvh; background: #111; color: #
 /* ---------- bandeau d'état et barre de suivi ---------- */
 #ui > .hud { pointer-events: none; position: absolute; inset: 0; }
 .hud > * { pointer-events: auto; }
-.status { position: absolute; left: 0.6em; top: 0.6em; display: flex; gap: 0.7em; align-items: center; padding: 0.25em 0.7em;
-  background: rgba(0, 0, 0, 0.65); font: 700 1em/1.4 "Courier New", monospace; letter-spacing: 0.04em; border-radius: 0.2em; }
+.status { position: absolute; left: 0.6em; top: 0.6em; display: flex; gap: 0.5em; align-items: center; padding: 0.25em 0.6em;
+  background: rgba(0, 0, 0, 0.65); font: 700 1em/1.4 "Courier New", monospace; letter-spacing: 0; border-radius: 0.2em; }
 .status:empty { display: none; } /* écran titre : pas de bandeau d'état vide */
 .status .ico { width: 1.2em; height: 1.3em; margin-top: -0.15em; }
 .status .money { color: var(--gold); }
-.bar { position: absolute; right: 0.6em; top: 0.6em; display: flex; align-items: center; gap: 0.9em; padding: 0.3em 0.8em 0.3em 1em;
-  background: var(--panel); color: #fff; border: 0; border-radius: 0.75em; font-weight: 700; }
-.bar .it { display: flex; align-items: center; gap: 0.3em; white-space: nowrap; }
+/* barre repliée : max-width posée par hud.js (espace libre à droite du bandeau d'état) ; fit1 à fit4 : paliers de resserrement */
+.bar { position: absolute; right: 0.6em; top: 0.6em; display: flex; align-items: center; gap: 0.55em; padding: 0.3em 0.6em 0.3em 0.7em;
+  background: var(--panel); color: #fff; border: 0; border-radius: 0.75em; font-weight: 700; overflow: hidden; box-sizing: border-box; }
+.bar.fit1 { gap: 0.4em; }
+.bar.fit1 .it small { display: none; }
+.bar.fit2 { font-size: 0.9em; }
+.bar.fit3 { font-size: 0.8em; }
+.bar.fit4 .it-ca { display: none; }
+.bar .it-c.luxe .ico path { fill: #f3d36b; } /* verres de luxe : gobelet doré, sans libellé */
+.bar .it { display: flex; align-items: center; gap: 0.25em; white-space: nowrap; }
 .bar .it small { font-weight: 400; font-size: 0.8em; color: var(--muted); }
 .bar .it small:empty { display: none; }
 .bar .it.low b { color: var(--red); }
@@ -276,7 +283,7 @@ html, body { margin: 0; height: 100%; height: 100dvh; background: #111; color: #
 .slate-ctl[hidden], .reorder[hidden] { display: none; }
 
 /* ---------- V1.1 : température, arrivée d'un message, explications, version ---------- */
-.status .day span { margin-left: 0.7em; }
+.status .day span { margin-left: 0.5em; }
 .status .deg { font-family: var(--font); letter-spacing: 0; }
 /* .toast : notification de téléphone, voir le bloc B2 en fin de fichier */
 .bar.open ~ .help-btn { display: none; }

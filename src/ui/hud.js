@@ -65,6 +65,25 @@ export function breakEven(glasses, needed) {
   return { ratio: Math.min(1, glasses / needed), passed: glasses >= needed };
 }
 
+/** Paliers de resserrement de la barre repliée (classes fit1 à fit4 de style.css) : 1 sans « /h », 2 et 3 police réduite, 4 sans la recette (lue au tableau de bord). */
+export const FIT_MAX = 4;
+/**
+ * Palier suivant de la barre repliée, d'après l'espace libre (en em) entre le bandeau d'état et la barre ; négatif : chevauchement.
+ * fit = {level, gains, before} ; gains[i] : em regagnés en passant du palier i au palier i + 1 (mesurés) ;
+ * before : espace libre mesuré avant la dernière montée (null sinon).
+ * Monte d'un palier sous `margin` ; redescend seulement si l'espace libre, moins le gain du palier, laisse encore `margin + slack` (hystérésis).
+ */
+export function nextFit(fit, free, margin = 0.3, slack = 0.5) {
+  const gains = [...fit.gains];
+  if (fit.before !== null && fit.level > 0) gains[fit.level - 1] = free - fit.before; // gain du palier qu'on vient de franchir
+  if (free < margin && fit.level < FIT_MAX) return { level: fit.level + 1, gains, before: free };
+  const g = gains[fit.level - 1];
+  if (fit.level > 0 && g !== undefined && free - g >= margin + slack) return { level: fit.level - 1, gains, before: null };
+  return { level: fit.level, gains, before: null };
+}
+/** Gobelets de la barre repliée : nombre de verres de luxe (pictogramme doré, sans libellé) ou de gobelets. */
+export const cupsShort = (stock) => ({ text: String(stock.luxe >= 1 ? stock.luxe : stock.cups), luxe: stock.luxe >= 1 });
+
 /** Tranche météo de la minute (0 = 9 h). */
 export const slotAt = (minute) => Math.min(2, Math.max(0, Math.floor(minute / 240)));
 
@@ -233,7 +252,23 @@ export function createHud(root) {
   hud.append(status, bar, tier, dash, slate);
   root.appendChild(hud);
 
-  let priceCb = null, toolCb = null, last = null, shown = '', statusHtml = '', tierHtml = '';
+  let priceCb = null, toolCb = null, last = null, shown = '', statusHtml = '', tierHtml = '', fitKey = '';
+  let fitState = { level: 0, gains: [], before: null };
+  // la barre repliée ne recouvre jamais le bandeau d'état : largeur bornée à l'espace libre, paliers de resserrement (nextFit)
+  const fit = () => {
+    if (!status.firstChild) return;
+    const em = parseFloat(getComputedStyle(hud).fontSize) || 16;
+    const avail = hud.getBoundingClientRect().right - 0.6 * em - status.getBoundingClientRect().right - 0.4 * em;
+    bar.style.maxWidth = `${Math.max(0, avail)}px`;
+    for (let k = 0; k <= 2 * FIT_MAX; k++) {
+      const next = nextFit(fitState, (avail - bar.scrollWidth) / em);
+      const changed = next.level !== fitState.level;
+      fitState = next;
+      if (!changed) break;
+      for (let i = 1; i <= FIT_MAX; i++) bar.classList.toggle(`fit${i}`, i <= fitState.level);
+    }
+  };
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { fitKey = ''; }).observe(hud);
   const render = () => { // ne réécrit le tableau que s'il change
     if (!last || dash.hidden) return;
     const h = dashHtml(...last);
@@ -274,7 +309,10 @@ export function createHud(root) {
       set('v', String(r.glassesSold), `· ${r.lastHour ?? 0}/h`);
       set('l', String(lemonCount(lemonKg(st))), '', low.lemons); // barre repliée : nombre de citrons
       set('s', kgText(st.sugarKg), '', low.sugar);
-      set('c', st.luxe >= 1 ? `${st.luxe} luxe` : String(st.cups), '', low.cups);
+      const cs = cupsShort(st), cEl = bar.querySelector('.it-c');
+      set('c', cs.text, '', low.cups);
+      cEl.classList.toggle('luxe', cs.luxe);
+      cEl.title = cs.luxe ? 'Verres de luxe' : 'Gobelets';
       set('i', kgText(st.iceKg), '', low.ice);
       bar.classList.toggle('alert', low.lemons || low.sugar || low.cups || low.ice);
       const dn = droneText(r.droneNow), dEl = bar.querySelector('.it-d');
@@ -283,6 +321,8 @@ export function createHud(root) {
       const th = tierMiniHtml(tierGauge(state));
       if (th !== tierHtml) { tier.innerHTML = th; tierHtml = th; }
       tier.hidden = false;
+      const key = `${status.textContent.length}|${bar.textContent}|${dEl.hidden}|${cs.luxe}`; // bandeau en chasse fixe : sa longueur suffit
+      if (key !== fitKey) { fitKey = key; fit(); }
       last = [state, r, low];
       render();
       const pc = priceControls(state.price, isSpecial(state, state.day));
