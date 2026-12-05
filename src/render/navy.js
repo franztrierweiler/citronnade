@@ -484,14 +484,15 @@ const smooth = (u) => { const k = Math.max(0, Math.min(1, u)); return k * k * (3
 export function chaseFlight(it, clock = () => performance.now() / 1000) {
   const G = {pos:[...CAMERA.pos], target:[...CAMERA.target], fov:CAMERA.fov}, start = clock();
   let endT = null;
-  const jet = () => rafalePose(liveMinute(it)).pos || HOVER;
+  // regard sur l’avion, jusqu’à 3 minutes après le passage : au-delà il grimpe vers le large (plus rien à voir, brume du ciel)
+  const jet = () => rafalePose(Math.min(liveMinute(it), RAF.pass + 3)).pos || HOVER;
   const pose = (t) => {
     if (t < CHASE_IN) { const k = smooth(t / CHASE_IN); return {pos:lerpV(G.pos, CHASE_AT.pos, k), target:lerpV(G.target, jet(), k), fov:lerp(G.fov, CHASE_AT.fov, k)}; }
     if (endT === null || t < endT) return {pos:[...CHASE_AT.pos], target:jet(), fov:CHASE_AT.fov};
     const k = smooth((t - endT) / CHASE_OUT);
     return {pos:lerpV(CHASE_AT.pos, G.pos, k), target:lerpV(jet(), G.target, k), fov:lerp(CHASE_AT.fov, G.fov, k)};
   };
-  return {kind:'rafale', follow:true, at:pose, // suit l'avion : liste des maillages calculée pendant le vol
+  return {kind:'rafale', follow:true, live:true, at:pose, // suit l'avion : décor choisi image par image (scene.js)
     get duration() {
       const el = clock() - start;
       if (endT === null && el >= CHASE_IN && (liveMinute(it) >= RAF.pass + 3 || el >= CHASE_MAX)) endT = el;

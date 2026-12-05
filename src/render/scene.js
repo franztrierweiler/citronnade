@@ -588,7 +588,7 @@ export function createScene(canvas) {
   // vol est prévisible (prefly, appelé par anims.js quelques minutes de jeu avant), sinon au départ du vol ; en attendant,
   // choix image par image parmi tout le décor du vol (pas d'image de 70 à 120 ms au premier vol d'un nouveau type)
   const pathCands = new Map(), pathJobs = new Map(); // clé du trajet (pathKey) -> candidats ; -> {path, job} à calculer
-  let flyJob = null, flyKey = null; // calcul en cours pendant le vol
+  let flyJob = null, flyKey = null, candLive = false; // calcul en cours pendant le vol ; choix image par image (trajet live)
   const PATH_KEEP = 12;
   function prefly(path) {
     const key = pathKey(path);
@@ -611,8 +611,14 @@ export function createScene(canvas) {
     if (prepJob) { while (!prepJob.next().done); prepJob = null; }
     const p = flight.path;
     if (candPath !== p) { // vol abrégé : candidats du trajet en cours ; plan rapproché qui suit Camille : calculés pour ce vol
+      // trajet qui dépend de l'état du jeu à chaque image (live : regard qui suit le Rafale) : pas de liste préparée, choix
+      // image par image dans tout le décor (une liste tirée des poses du départ laisserait la vue vide quand le regard
+      // tourne) ; un vol abrégé garde ce choix, comme celui d'un vol dont la liste n'était pas encore prête
+      const retour = p.kind === 'retour';
+      candLive = !!p.live || (retour && (candLive || !!flyJob));
       candPath = p; flyJob = null; stats.flyJob = 0; stats.flyJobMs = 0; stats.flyItems = flyStatic.length;
-      if (p.kind === 'retour' && cands) { /* mêmes candidats */ }
+      if (candLive) { /* choix image par image */ }
+      else if (retour && cands) { /* mêmes candidats */ }
       else if (candCache.has(p.kind) && !p.follow && !('bubbles' in p)) cands = candCache.get(p.kind);
       else {
         flyKey = pathKey(p);
@@ -620,6 +626,7 @@ export function createScene(canvas) {
         else { flyJob = pathJobs.get(flyKey)?.job || candidateJob(flyStatic, samplePoses(p, focal)); pathJobs.delete(flyKey); }
       }
     }
+    if (candLive) return flySelect(flyStatic, v, flySel, lodHidden);
     if (flyJob) { // calcul par morceaux de 3 ms pendant les premières images du vol
       const t0 = performance.now(), done = stepJob(flyJob, 3, () => performance.now());
       stats.flyJob = (stats.flyJob || 0) + 1; stats.flyJobMs = (stats.flyJobMs || 0) + performance.now() - t0; // mesures

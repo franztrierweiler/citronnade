@@ -228,6 +228,11 @@ test('dessin dans la scène : chaque item se dessine sans erreur, sons et vols d
   assert.ok(Math.abs(pr.duration - (6 + CHASE_OUT)) < 1e-9, "revient une fois l'avion passé");
   now += 30; assert.ok(Math.abs(pr.duration - (6 + CHASE_OUT)) < 1e-9, 'durée fixée');
   assert.ok(pr.at(pr.duration).pos.every((v, i) => Math.abs(v - [-10, 5.2, -6][i]) < 1e-9), 'retour à la caméra de jeu');
+  // vol parti tard (avion déjà loin, partie accélérée) : le regard s'arrête 3 minutes après le passage, pas vers le ciel
+  drawNavy(raf, RAF.end - 1, api);
+  const late = pr.at(CHASE_OUT).target, gone = rafalePose(RAF.pass + 3).pos;
+  assert.ok(Math.hypot(late[0] - gone[0], late[1] - gone[1], late[2] - gone[2]) < 1e-6 && late[1] < 60, 'regard au ras de la mer');
+  assert.ok(pr.live && pr.follow, 'décor choisi image par image');
   assert.equal(navyFlight({kind:'deck', film:false, jets:2}, 2), null);
   assert.equal(navyFlight({kind:'deck', film:true, jets:2}, 2).kind, 'appontage');
   assert.equal(navyFlight({kind:'carrier'}, 100), null);
