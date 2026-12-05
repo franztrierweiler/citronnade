@@ -352,7 +352,12 @@ export function createScene(canvas) {
   // couleurs du décor selon la lumière : fenêtres et réverbères allumés, mer du jour (sea.js), grise sous la pluie
   function paintDecor(L) {
     const rw = rng(day * 13 + 3);
-    for (const f of winFaces) { const lit = L.windows && rw() < 0.75; f.c = lit ? (rw() < 0.5 ? '#ffd77a' : '#ffc65a') : V.win; f.e = lit || undefined; f._rgb = undefined; }
+    const groups = new Map(); // carreaux d'une même fenêtre (f.wg, houses.js) : allumés ensemble
+    for (const f of winFaces) {
+      let c = f.wg === undefined ? undefined : groups.get(f.wg);
+      if (c === undefined) { c = L.windows && rw() < 0.75 ? (rw() < 0.5 ? '#ffd77a' : '#ffc65a') : V.win; if (f.wg !== undefined) groups.set(f.wg, c); }
+      f.c = c; f.e = c !== V.win || undefined; f._rgb = undefined;
+    }
     for (const h of lampHeads) for (const f of h.mesh.faces) { f.c = L.lamps ? '#fff3c0' : '#ffffff'; f.e = L.lamps || undefined; f._rgb = undefined; }
     shadowOn = L.shadow !== 0;
     const sea = seaState(weather, L.kind === 'rain');

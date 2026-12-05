@@ -63,6 +63,17 @@ export function roadDist(x, z, r = 40) {
   for (const s of near(x - r, z - r, x + r, z + r)) d = Math.min(d, segDist(x, z, s) - SEGS[s][4]);
   return d;
 }
+/** Point le plus proche de (x, z) sur l'axe d'une rue, dans un rayon de r mètres : {x, z, d (distance au bord), s
+ *  (segment)} ; null si aucune rue. */
+export function nearestRoad(x, z, r = 40) {
+  let best = null;
+  for (const s of near(x - r, z - r, x + r, z + r)) {
+    const [ax, az, bx, bz, hw] = SEGS[s], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+    const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0, px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz) - hw;
+    if (d < r && (!best || d < best.d)) best = {x:px, z:pz, d, s};
+  }
+  return best;
+}
 // distance d'un segment à un rectangle (0 s'il le traverse)
 function segRect(s, x0, z0, x1, z1) {
   const [ax, az, bx, bz] = SEGS[s];
