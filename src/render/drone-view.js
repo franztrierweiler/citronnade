@@ -108,11 +108,12 @@ export function flightPath(kind, day, opts = {}) {
 }
 
 /** Vol qui cadre un événement (modules du registre) : de la caméra de jeu à une vue de target (depuis from, par défaut
- *  à dist mètres côté ville et height mètres de haut), glissement pendant hold secondes, puis retour. */
-export function frameFlight(target, {from, dist = 40, height = 18, fov = 55, hold = 5, kind = 'cadre'} = {}) {
+ *  à dist mètres côté ville et height mètres de haut), glissement pendant hold secondes, puis retour en back secondes
+ *  (plus court pour un événement au large : moins de temps au-dessus de la mer vide). */
+export function frameFlight(target, {from, dist = 40, height = 18, fov = 55, hold = 5, back = 2.5, kind = 'cadre'} = {}) {
   const g = GAME(), pos = from || [target[0] - dist * 0.3, target[1] + height, target[2] - dist];
   const shot = {pos, target:[...target], fov}, drift = {pos:[pos[0] + dist * 0.15, pos[1] - height * 0.1, pos[2] + dist * 0.1], target:[...target], fov:fov - 3};
-  return {kind, ...shots([{t:0, ...g}, {t:2.5, ...shot}, {t:2.5 + hold, ...drift}, {t:5 + hold, ...g}])};
+  return {kind, ...shots([{t:0, ...g}, {t:2.5, ...shot}, {t:2.5 + hold, ...drift}, {t:2.5 + hold + back, ...g}])};
 }
 
 /** Vol abrégé d'un toucher : de la pose courante à la caméra de jeu en 0,6 s. */

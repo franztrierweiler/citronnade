@@ -464,11 +464,14 @@ function drawVendor(it, m, api) {
 }
 
 // ---------- vols du drone ----------
+// appontage filmé : visée au milieu du pont (repère du navire), depuis 280 m environ côté digue et arrière : pont entier
+// dans le champ, avions en approche compris ; retour court (la mer vide jusqu'à la digue)
+export const DECK_AIM = [-60, 10, 0], DECK_FROM = [-210, 40, 230];
 /** Vol qui cadre l'événement, ou null : NH90 en stationnaire, passage du Rafale, appontage filmé. */
 export function navyFlight(it, m) {
   if (it.kind === 'nh90' && m >= NH.down && m < NH.down + 14) return frameFlight([HOVER[0], 4.5, HOVER[2]], {from:[-16, 7, 8], fov:56, hold:6, kind:'nh90'});
   if (it.kind === 'rafale' && m >= RAF.pass - 14 && m < RAF.pass - 6) return chaseFlight(it);
-  if (it.kind === 'deck' && it.film && m >= 1 && m < 4) return frameFlight(toWorld([-150, 22, -10]), {from:toWorld([-260, 55, 330]), fov:45, hold:7, kind:'appontage'});
+  if (it.kind === 'deck' && it.film && m >= 1 && m < 4) return frameFlight(toWorld(DECK_AIM), {from:toWorld(DECK_FROM), fov:50, hold:7, back:1.6, kind:'appontage'});
   return null;
 }
 
