@@ -616,7 +616,6 @@ export function createScene(canvas) {
     }
     return flySelect(cands, v, flySel, lodHidden);
   }
-  const tune = {res:0.75, area:1}; // essais
   const fr = createRenderer(RW, RH), FLY_RES = 0.75; // moteur rapide du vol ; résolution du vol (fraction du repère 960×540)
   const players = new Map();
   const swimmer = (b) => ({pos:b.pos, h:0.55, px:12, draw:(gg) => { // tête, bras qui nagent, rides dans l'eau
@@ -659,15 +658,15 @@ export function createScene(canvas) {
     const pose = flight.path.at(t);
     view = T.camera(pose.pos, pose.target, pose.fov);
     const sea = paintKey === L.key + '|' + day ? seaState(weather, L.kind === 'rain') : paintDecor(L);
-    const res = tune.res; if (fl.width !== Math.round(RW * res)) { fl.width = Math.round(RW * res); fl.height = Math.round(RH * res); }
+    const res = FLY_RES; if (fl.width !== Math.round(RW * res)) { fl.width = Math.round(RW * res); fl.height = Math.round(RH * res); }
     flg.setTransform(res, 0, 0, res, 0, 0);
     const sk = flg.createLinearGradient(0, 0, 0, RH * L.skyH); L.sky.forEach((c, i) => sk.addColorStop(i / (L.sky.length - 1), c));
     flg.fillStyle = sk; flg.fillRect(0, 0, RW, RH);
     const ts = now / 1000;
     // faces de moins d'un pixel réel écartées
-    fr.begin(view, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar * 2.5, minArea:tune.area / (res * res), seam:1.5 / res, lod:!tune.noLod}); // dalles du sol agrandies : pas de joint clair
+    fr.begin(view, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar * 2.5, minArea:1 / (res * res), seam:1.5 / res, lod:true}); // lod : personnes lointaines en silhouette (fly-render.js) // dalles du sol agrandies : pas de joint clair
     const fm = flyMeshes(view); flyTide(shore = shoreNow(day, minute)); // marée : sol du vol au rivage du moment
-    if (!tune.noFaces) for (const m of fm) fr.add(m, true);
+    for (const m of fm) fr.add(m, true);
     const est = estranMeshes(shore); if (est) fr.add(est, true);
     for (const m of standMode === 'open' ? stand : folded) fr.add(m, true);
     for (const m of meshes) fr.add(m, true); // préparation en cache sur le maillage (refaite si ses sommets changent)
@@ -676,7 +675,7 @@ export function createScene(canvas) {
     const {spr} = people_(minute, L), nb = Math.round(L.beach * BEACH_S.length);
     for (let i = 0; i < nb; i++) if (BEACH_S[i].pos[2] < shore - 1.5) spr.push(BEACH_S[i]);
     for (const s of beachSprites(L, sea, ts)) spr.push(s);
-    fr.sprites(tune.noSprites ? [] : spr); fr.sort(); fr.draw(flg);
+    fr.sprites(spr); fr.sort(); fr.draw(flg);
     stats.flyFaces = fr.count; stats.flyFills = fr.fills; stats.flySprites = fr.spriteCount;
     g.imageSmoothingEnabled = true; g.drawImage(fl, 0, 0, RW, RH);
     finish(minute, L, now);
@@ -713,5 +712,5 @@ export function createScene(canvas) {
     fly, land, prefly, get flying() { return !!flight; }, get raining() { return rainNow; }, get sunny() { return shadowOn; },
     meshes:{add:(m) => meshes.add(m), remove:(m) => meshes.delete(m)}, sprites:{add:(s) => extern.add(s), remove:(s) => extern.delete(s)},
     overlays:{add:(f, top) => (top ? tops : overlays).add(f), remove:(f) => { overlays.delete(f); tops.delete(f); }},
-    bubbles:{add:(pt, text) => said.push([pt, text])}, setQuiet:(on) => { quiet = !!on; }, setStandMode, setObstacle:(box) => { obstacle = box || null; }, camille:camille_, stats, tune};
+    bubbles:{add:(pt, text) => said.push([pt, text])}, setQuiet:(on) => { quiet = !!on; }, setStandMode, setObstacle:(box) => { obstacle = box || null; }, camille:camille_, stats};
 }
