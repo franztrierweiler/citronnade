@@ -9,7 +9,7 @@
 import { builder, box, rect, poly, archPts, south, west, east, at, cone, drum, GLASS } from './mesh-kit.js';
 
 /** Lot (x de 52 au bout des maisons), corps principal, avant-corps, tourelle ; distances des niveaux de détail. */
-export const MANOR = {x0:52, x1:76, near:90, far:320};
+export const MANOR = {x0:52, x1:76, near:60, far:320};
 const B = {x0:55.5, x1:72.5, zf:-20, zb:-30, eave:7.5, ridge:14};          // corps principal
 const P = {x0:58.5, x1:65.5, zf:-18, eave:7.5, ridge:13.4};                // avant-corps à pignon
 const TW = {x:72.4, z:-20.1, r:1.9, y0:4.3, y1:11.6, top:19.8};             // tourelle d'angle
@@ -123,7 +123,11 @@ function storeys(b, F, a0, a1, bays, ci, detail, motifs) {
       rect(b, F, m - ww / 2, m + ww / 2, 1.2, 3.4, C.stone, ci);
       window_(b, F, m - ww / 2 + 0.1, m + ww / 2 - 0.1, 1.3, 3.25, ci, 2, 3);
       planter(b, F, m - ww / 2, m + ww / 2, 1.25, ci);
-    } else { rect(b, F, q0, q1, 0.7, 4.0, C.brick, ci); rect(b, F, m - ww / 2, m + ww / 2, 1.3, 3.3, GLASS, ci, 0.03); }
+    } else { // simple : vitre coplanaire, entourée de brique
+      rect(b, F, q0, m - ww / 2, 0.7, 4.0, C.brick, ci); rect(b, F, m + ww / 2, q1, 0.7, 4.0, C.brick, ci);
+      rect(b, F, m - ww / 2, m + ww / 2, 0.7, 1.3, C.brick, ci); rect(b, F, m - ww / 2, m + ww / 2, 3.3, 4.0, C.brick, ci);
+      rect(b, F, m - ww / 2, m + ww / 2, 1.3, 3.3, GLASS, ci);
+    }
   }
   rect(b, F, a0, a1, 4.0, 4.3, C.stone, ci);
   // étage à pans de bois : sablière basse et haute, poteaux, panneaux à motifs, fenêtres
@@ -132,7 +136,11 @@ function storeys(b, F, a0, a1, bays, ci, detail, motifs) {
     const b0 = a0 + k * bw, b1 = b0 + bw, m = (b0 + b1) / 2, ww = Math.min(1.3, bw * 0.45), t = 0.18;
     rect(b, F, b0, b0 + t, 4.5, 7.2, C.timber, ci); if (k === bays - 1) rect(b, F, b1 - t, b1, 4.5, 7.2, C.timber, ci);
     const p0 = b0 + t, p1 = k === bays - 1 ? b1 - t : b1;
-    if (!detail) { rect(b, F, p0, p1, 4.5, 7.2, C.plaster, ci); rect(b, F, m - ww / 2, m + ww / 2, 5.0, 6.8, GLASS, ci, 0.03); continue; }
+    if (!detail) { // simple : vitre coplanaire, entourée d'enduit
+      rect(b, F, p0, m - ww / 2, 4.5, 7.2, C.plaster, ci); rect(b, F, m + ww / 2, p1, 4.5, 7.2, C.plaster, ci);
+      rect(b, F, m - ww / 2, m + ww / 2, 4.5, 5.0, C.plaster, ci); rect(b, F, m - ww / 2, m + ww / 2, 6.8, 7.2, C.plaster, ci);
+      rect(b, F, m - ww / 2, m + ww / 2, 5.0, 6.8, GLASS, ci); continue;
+    }
     const wa = m - ww / 2 - 0.12, wb = m + ww / 2 + 0.12;
     for (const [s0, s1] of [[p0, wa], [wb, p1]]) { rect(b, F, s0, s1, 4.5, 7.2, C.plaster, ci); if (s1 - s0 > 0.5) timberPanel(b, F, s0, s1, 4.5, 7.2, motifs[(k + (s0 === p0 ? 0 : 1)) % motifs.length], ci); }
     rect(b, F, wa, wb, 4.5, 4.9, C.plaster, ci); rect(b, F, wa, wb, 6.9, 7.2, C.plaster, ci); rect(b, F, wa, wb, 4.9, 6.9, C.timber, ci);

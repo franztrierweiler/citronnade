@@ -83,7 +83,7 @@ function rotunda(b, lvl) {
     b.f([i0, i1, o1, o0], C.stone, b.v([cx, Y.band - 1, cz]));
     const Fb = facet(P(a1, R + 0.9), P(a0, R + 0.9));
     rect(b, Fb, 0, Fb.w, Y.band - 0.22, Y.band, C.stone, ci);
-    balusters(b, Fb, 0, Fb.w, Y.band, Y.band + 0.82, C.stone, C.brickGap, ci, 0.0, 0.2, 0.08, 0.12);
+    balusters(b, Fb, 0, Fb.w, Y.band, Y.band + 0.82, C.stone, C.brickGap, ci, 0.0, 0.22, 0.1, 0.16);
     rect(b, Fb, 0, Fb.w, Y.band + 0.82, Y.band + 0.95, C.cornice, ci);
   }
   // tambour, dôme d'ardoise à côtes, lanternon, épi
@@ -295,7 +295,7 @@ function forecourt(b) {
   // massifs de lavande (bas, bordés de pierre), bornes
   for (const [a0, a1] of [[5, 10.5], [13, 21], [31, 34.5], [37.2, 39.8]]) {
     box(b, [a0, 0, -15.6], [a1, 0.3, -14.5], C.stone2, {bottom:1});
-    for (let x = a0 + 0.35; x < a1 - 0.3; x += 0.7) box(b, [x - 0.28, 0.3, -15.4], [x + 0.28, 0.75, -14.7], C.lav[Math.round(x * 3) % 2], {bottom:1});
+    for (let x = a0 + 0.2, k = 0; x < a1 - 0.3; x += 1.4, k++) box(b, [x, 0.3, -15.4], [Math.min(a1 - 0.2, x + 1.3), 0.75, -14.7], C.lav[k % 2], {bottom:1, back:1});
   }
   for (let x = 4.8; x < 40; x += 2.4) if (x < PAV.x0 - 2.5 || x > PAV.x1 + 2.5) box(b, [x - 0.1, 0, -14.25], [x + 0.1, 0.8, -14.05], C.stone, {bottom:1});
   // trois mâts et leurs drapeaux (France, Europe, Normandie), à l'est de l'entrée, flottant vers l'ouest au-dessus du parvis
