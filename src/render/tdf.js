@@ -1,0 +1,244 @@
+// Tour de France à Villers (V3, catalogue n° 288 et 290 ; 5 juillet, jour fixe de events.js, demande ×5, promeneurs ×5) :
+// - n° 288 : dès 11 h, les spectateurs se massent des deux côtés de la promenade, derrière le stand (drapeaux français, jaunes,
+//   à pois, normands) ; vers 11 h 30, la caravane publicitaire (chars aux marques inventées, objet géant sur le toit) défile au pas
+//   en klaxonnant et lance casquettes et bonbons ; vers 13 h, le peloton passe : motos de la gendarmerie, voiture rouge de la
+//   direction de course, moto de la télévision, maillot jaune en tête, une quarantaine de coureurs aux maillots colorés, voitures
+//   d'équipe avec les vélos sur le toit, voiture-balai ; l'hélicoptère de la télévision suit au-dessus de la plage.
+//   Répliques : « Allez, allez ! », « Le maillot jaune ! », Camille : « Le Tour de France devant mon stand ! ».
+// - n° 290 : Camille est un peu dépassé par la foule, mais il tient le coup : il s'essuie le front entre deux verres (geste
+//   'brow', camille.js), quelques répliques dans la journée, et le soir « Quelle journée… mais j'ai tenu ! » ; un gros plan
+//   de Camille essoufflé (closeups.js, sujet 'puff').
+// Véhicules en 3D (tdf-art.js) ; coureurs et spectateurs en sprites. Plan pur, testé sous Node ; générateur propre (registre) :
+// ventes et autres animations inchangées. La demande et la foule de la digue sont dans events.js (demand, crowd).
+import { BUB } from '../lecture.js';
+import { registerAnimations } from './registry.js';
+import { eventsOn } from '../sim/events.js';
+import { frameFlight } from './drone-view.js';
+import { FLOATS, floatModel, teamCarModel, directorModel, broomModel, motoModel, carPose, modelMeshes, heliMeshes, sideText,
+  riderSprite, giftSprite, flagSprite } from './tdf-art.js';
+
+export const TDF_N = 288, CAMILLE_N = 290, TDF_EVENT = 'tour';
+export const TDF_TX = {
+  cheer:'Allez, allez !', yellow:'Le maillot jaune !', camille:'Le Tour de France devant mon stand !',
+  busy:['Ouf, quelle foule !', 'Je n\'ai plus que deux mains !', 'Courage, Camille, tu tiens le coup !'],
+  evening:'Quelle journée… mais j\'ai tenu !',
+};
+export const tdfTexts = () => [TDF_TX.cheer, TDF_TX.yellow, TDF_TX.camille, ...TDF_TX.busy, TDF_TX.evening];
+
+// ---------- repères ----------
+export const ROAD_Z = 6.8;                    // axe de la course : promenade derrière le stand (Camille en z = 4,3, parapet en 9,3)
+export const X_FROM = 85, X_TO = -55;          // de l'est (au loin à droite) vers l'ouest
+export const CAR_V = 3, PEL_V = 6;             // mètres par minute de jeu : caravane au pas, peloton (une minute = 0,42 s)
+export const CROWD_FROM = 120;                 // spectateurs en place dès 11 h
+export const CARAVAN_GAP = 15;                 // mètres entre deux chars
+export const SAY_AT = [95, 330, 450];          // répliques de Camille dans la journée (minutes depuis 9 h)
+export const EVENING_AT = 688;                 // le soir, avant de plier le stand
+export const BROW_AT = [85, 205, 318, 440, 560], BROW_DUR = 3; // il s'essuie le front
+const SHIRTS = ['#e23b2e', '#3a7bd5', '#2e9d5a', '#f2c230', '#ffffff', '#e87ab0', '#f08a24', '#7a4fb5', '#1f2a44'];
+// équipes inventées : maillot, bande, couleur du cadre et de la voiture
+export const TEAMS = [{jersey:'#1f5ab0', stripe:'#ffffff', car:'#1f5ab0', name:'Équipe Marée Haute'}, {jersey:'#e23b2e', stripe:'#f6d12a', car:'#e23b2e', name:'Équipe Galette'},
+  {jersey:'#2e9d5a', stripe:'#ffffff', car:'#2e9d5a', name:'Équipe Bocage'}, {jersey:'#f08a24', stripe:'#1f2a44', car:'#f08a24', name:'Équipe Goéland'},
+  {jersey:'#1f2a44', stripe:'#e87ab0', car:'#1f2a44', name:'Équipe Phare'}, {jersey:'#7a4fb5', stripe:'#ffffff', car:'#7a4fb5', name:'Équipe Mouette'}];
+const pick = (r, a) => a[Math.floor(r() * a.length)];
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const lerp = (a, b, k) => a + (b - a) * clamp01(k);
+
+// ---------- plan ----------
+function planCrowd(r) {
+  const side = (z0, xs, back) => xs.map((x) => ({x:Math.round((x + (r() - 0.5) * 0.4) * 100) / 100, z:z0 + (r() - 0.5) * 0.25, back, shirt:pick(r, SHIRTS),
+    kid:r() < 0.2, flag:r() < 0.55 ? pick(r, ['fr', 'fr', 'jaune', 'pois', 'normandie']) : null, ph:r() * 6}));
+  const range = (a, b, step, skip) => { const out = []; for (let x = a; x <= b; x += step) if (!skip || !skip(x)) out.push(x); return out; };
+  // côté mer : deux rangs le long du parapet, face à la caméra ; côté stand : un rang de dos, hors de l'emprise du stand
+  return [...side(8.75, range(-40, 70, 1.05), false), ...side(9.12, range(-39.5, 70, 1.4), false),
+    ...side(5.25, range(-40, 70, 1.15, (x) => x > -6 && x < 4.5), true)];
+}
+function planCaravan(r, t) {
+  const floats = [...FLOATS].sort(() => r() - 0.5), list = [...floats, floats[0], floats[1]];
+  const cars = list.map((f, i) => ({f:f.id, d:i * CARAVAN_GAP, throws:[18, 6, -6].map((x) => ({x:x + (r() - 0.5) * 3, side:r() < 0.5 ? -1 : 1, color:pick(r, SHIRTS)}))}));
+  return {n:TDF_N, kind:'caravan', event:TDF_EVENT, t, dur:Math.ceil((X_FROM + cars[cars.length - 1].d - X_TO) / CAR_V), cars};
+}
+// composition de la course (d : mètres derrière la tête ; z : écart à l'axe)
+function planPeloton(r, t) {
+  const riders = [{d:0, z:0, jersey:'#f6d12a', stripe:null, helmet:'#f6d12a', yellow:true}];
+  const special = [{jersey:'#ffffff', stripe:'#d8312f', helmet:'#ffffff'}, {jersey:'#3fb04a', stripe:null, helmet:'#3fb04a'}]; // pois, vert
+  for (let i = 0; i < 44; i++) {
+    const row = Math.floor(i / 4), team = pick(r, TEAMS), sp = i === 2 ? special[0] : i === 5 ? special[1] : null;
+    riders.push({d:1.9 + row * 1.7 + r() * 0.6, z:-0.85 + (i % 4) * 0.57 + (r() - 0.5) * 0.2, jersey:sp?.jersey ?? team.jersey, stripe:sp ? sp.stripe : team.stripe,
+      helmet:sp?.helmet ?? (r() < 0.5 ? '#ffffff' : team.jersey), frame:team.car, ph:r() * 6});
+  }
+  const teams = [...TEAMS].sort(() => r() - 0.5).slice(0, 4);
+  const vehicles = [
+    {kind:'moto', d:-26, z:-0.4, look:'gendarme'}, {kind:'moto', d:-23, z:0.45, look:'gendarme'},
+    {kind:'director', d:-16, z:0}, {kind:'moto', d:-7, z:0.7, look:'tv'},
+    ...teams.map((tm, i) => ({kind:'team', d:28 + i * 9, z:0, team:TEAMS.indexOf(tm)})),
+    {kind:'moto', d:65, z:0.4, look:'gendarme'}, {kind:'broom', d:73, z:0}];
+  const last = Math.max(...vehicles.map((v) => v.d));
+  return {n:TDF_N, kind:'peloton', event:TDF_EVENT, t, dur:Math.ceil((X_FROM + last - X_TO) / PEL_V) + 4, riders, vehicles, heli:true};
+}
+
+/** Items du jour (pur) : rien hors du Tour de France ; le 5 juillet : foule, caravane, peloton, et les moments de Camille. */
+export function planTdf(day, state, r) {
+  if (!eventsOn(state.seed, day).some((e) => e.id === TDF_EVENT)) return [];
+  const caravan = planCaravan(r, 150 + Math.floor(r() * 10));
+  const peloton = planPeloton(r, caravan.t + caravan.dur + 18 + Math.floor(r() * 8));
+  const crowd = {n:TDF_N, kind:'crowd', event:TDF_EVENT, t:CROWD_FROM, dur:peloton.t + peloton.dur + 15 - CROWD_FROM, people:planCrowd(r)};
+  const out = [crowd, caravan, peloton];
+  SAY_AT.forEach((t, i) => out.push({n:CAMILLE_N, kind:'say', t, dur:BUB, text:TDF_TX.busy[i]}));
+  out.push({n:CAMILLE_N, kind:'say', t:EVENING_AT, dur:BUB, text:TDF_TX.evening});
+  for (const t of BROW_AT) out.push({n:CAMILLE_N, kind:'brow', t, dur:BROW_DUR});
+  return out;
+}
+
+// ---------- positions ----------
+/** Tête de la course (x) à la minute m de l'item ; un véhicule ou un coureur est à x + d (derrière la tête, vers l'est). */
+export const headX = (it, m) => X_FROM - (it.kind === 'caravan' ? CAR_V : PEL_V) * m;
+/** Position d'un élément à distance d derrière la tête, ou null s'il n'est pas encore entré ou déjà sorti de la promenade. */
+export function along(it, m, d) {
+  const x = headX(it, m) + d;
+  return x > X_FROM + 1 || x < X_TO - 1 ? null : x;
+}
+/** Hélicoptère de la télévision : en avant du peloton, au-dessus de la plage ; il arrive du large à l'est, puis repart. */
+export function heliPos(it, m) {
+  const h = headX(it, m), x = Math.max(X_TO - 60, h + 16), k = clamp01(m / 6), out = clamp01((m - it.dur + 6) / 6);
+  return [lerp(x + 120, x, k) - out * 80, 17 + Math.sin(m * 0.7) * 0.4 + out * 20, 30 + Math.cos(m * 0.5) * 0.6];
+}
+/** Objet lancé par le char c à la minute m : {pos, kind, color, spin} ou null (vol de 1,6 minute vers un spectateur). */
+export function giftPose(it, m, c, th) {
+  const x0 = along(it, m, c.d); if (x0 === null) return null;
+  const tThrow = (X_FROM + c.d - th.x) / CAR_V, u = (m - tThrow) / 1.6; // minute où le char passe en th.x
+  if (u < 0 || u > 1) return null;
+  const from = [th.x, 2.2, ROAD_Z], to = [th.x - 1.5, 1.0, th.side > 0 ? 8.75 : 5.25];
+  return {pos:[lerp(from[0], to[0], u), from[1] + (to[1] - from[1]) * u + 2.4 * Math.sin(Math.PI * u), lerp(from[2], to[2], u)], spin:u * 9, color:th.color};
+}
+
+// ---------- dessin ----------
+const models = new Map();
+const modelOf = (key, make) => { let m = models.get(key); if (!m) { m = make(); models.set(key, m); } return m; };
+const floatOf = (id) => modelOf(`float-${id}`, () => floatModel(FLOATS.find((f) => f.id === id)));
+const MOTO_LOOK = {gendarme:['#f2f4f6', '#1f2f5a', '#1f2f5a', false], tv:['#1f5ab0', '#1f2a44', '#f2f2f2', true]};
+function vehicleModel(v) {
+  if (v.kind === 'moto') return modelOf(`moto-${v.look}`, () => motoModel(...MOTO_LOOK[v.look]));
+  if (v.kind === 'director') return modelOf('director', directorModel);
+  if (v.kind === 'broom') return modelOf('broom', broomModel);
+  return modelOf(`team-${v.team}`, () => teamCarModel(TEAMS[v.team].car, '#ffffff'));
+}
+// dans le champ de la caméra (vue de jeu) ; en vol, la scène écarte ce qui est loin
+function inView(api, p, margin = 160) {
+  if (api.flying()) return true;
+  const q = api.project(p);
+  return !!q && q[0] > -margin && q[0] < 960 + margin && q[1] > -220 && q[1] < 760;
+}
+function drawVehicle(api, M, x, z, label) {
+  const p = carPose(M.K, x, -1, z);
+  if (!inView(api, [x, 1, z], 260)) return;
+  for (const mesh of modelMeshes(M, p, !!api.scene?.sunny)) api.mesh(mesh);
+  const sc = api.scene;
+  if (label && sc?.project && sc.camPos && !api.flying()) api.sprite(sideText(M, p, sc.project, sc.camF, sc.camPos, label.text, label.ink, label.sub), true);
+}
+// spectateur : apparence stable, il saute un peu et agite son drapeau quand la course passe tout près
+function drawSpectator(api, s, i, excite, m) {
+  const key = `tdf-fan-${i}`, look = {shirt:s.shirt, ...(s.kid ? {h:28} : {}), ...(s.flag && !s.back ? {extra:'flag', flag:s.flag, high:excite > 0} : {})};
+  const spr = api.actor(key, () => api.art.personSprite(look, key));
+  const hop = excite > 0 ? Math.abs(Math.sin(m * 9 + s.ph)) * 0.12 * excite : 0;
+  spr.pos = [s.x, hop, s.z]; spr.o.back = s.back; spr.o.walk = false; spr.o.wave = m * 6 + s.ph; spr.o.high = excite > 0;
+  if (!inView(api, spr.pos)) return null;
+  api.sprite(spr, true);
+  if (s.back && s.flag) api.sprite(flagSprite([s.x + 0.2, hop + spr.h * 0.92, s.z - 0.02], s.flag, m * 6 + s.ph), true);
+  return [s.x, spr.h + 0.35 + hop, s.z];
+}
+// course en cours (tête de course x) pour l'enthousiasme des spectateurs ; mémorisée au dessin des items du jour
+const race = {head:null, len:0};
+function drawCrowd(it, m, api) {
+  const minute = it.t + m, heads = [];
+  it.people.forEach((s, i) => {
+    let ex = 0;
+    if (race.head !== null && race.day === api.day() && Math.abs(race.at - minute) < 1) { const d = s.x - race.head; if (d > -race.len - 8 && d < 10) ex = 1; }
+    heads[i] = drawSpectator(api, s, i, ex, m);
+  });
+  return heads;
+}
+const camSay = (api, text) => api.bubble(api.camHead(), text, 'camille');
+const nearest = (it, x, heads, side) => { let best = -1, bd = Infinity; if (!it) return -1; it.people.forEach((s, i) => { if (!heads[i] || s.back !== side) return; const d = Math.abs(s.x - x); if (d < bd) { bd = d; best = i; } }); return best; };
+
+function drawCaravan(it, m, api) {
+  race.head = headX(it, m); race.len = it.cars[it.cars.length - 1].d; race.at = it.t + m; race.day = api.day();
+  for (const c of it.cars) {
+    const x = along(it, m, c.d); if (x === null) continue;
+    const f = FLOATS.find((q) => q.id === c.f), M = floatOf(c.f);
+    drawVehicle(api, M, x, ROAD_Z, {text:f.brand, ink:f.ink, sub:'Caravane du Tour'});
+    if (x < 30 && x > -12 && api.once(it, `klaxon-${c.d}`)) api.sound('tdf_horns');
+    for (const th of c.throws) { const g = giftPose(it, m, c, th); if (g && inView(api, g.pos)) api.sprite(giftSprite(g.pos, f.gift, g.spin, g.color), true); }
+  }
+}
+function drawPeloton(it, m, api) {
+  const h = headX(it, m), minute = it.t + m;
+  race.head = h; race.len = 25; race.at = minute; race.day = api.day();
+  for (const v of it.vehicles) {
+    const x = along(it, m, v.d); if (x === null) continue;
+    const label = v.kind === 'team' ? {text:TEAMS[v.team].name, ink:'#ffffff', sub:'Voiture d\'équipe'} : v.kind === 'director' ? {text:'Direction de course', ink:'#ffffff'}
+      : v.kind === 'broom' ? {text:'Voiture-balai', ink:'#1f4f8a', sub:'Fin de course'} : null;
+    drawVehicle(api, vehicleModel(v), x, ROAD_Z + v.z, label);
+  }
+  it.riders.forEach((rd, i) => {
+    const x = along(it, m, rd.d); if (x === null) return;
+    const pos = [x, 0, ROAD_Z + rd.z];
+    if (inView(api, pos)) api.sprite(riderSprite(pos, rd.jersey, rd.helmet, FACE, m * 14 + (rd.ph || 0), {stripe:rd.stripe, frame:rd.frame, number:!rd.yellow}), true);
+  });
+  // hélicoptère de la télévision au-dessus de la plage, avec son bruit de rotor
+  const hp = heliPos(it, m);
+  if (inView(api, hp, 400)) {
+    for (const mesh of heliMeshes(hp, Math.PI, (globalThis.performance?.now() ?? 0) / 1000 * 24)) api.mesh(mesh);
+    if (api.once(it, 'rotor' + Math.floor((globalThis.performance?.now() ?? 0) / 3000))) api.sound('nh90far');
+  }
+  if (h < 35 && api.once(it, 'peloton')) api.sound('tdf_peloton');
+  if (h < 20 && api.once(it, 'bravo')) api.sound('plage_bravo');
+  // répliques : la foule, puis le maillot jaune, puis Camille
+  const heads = drawHeads(api);
+  if (h <= 26 && h > 26 - PEL_V * BUB) { const k = nearest(crowdItem, h, heads, false); if (k >= 0) api.bubble(heads[k], TDF_TX.cheer, 'tdf-cheer'); }
+  else if (h <= 26 - PEL_V * BUB && h > 26 - 2 * PEL_V * BUB) { const k = nearest(crowdItem, h + 6, heads, false); if (k >= 0) api.bubble(heads[k], TDF_TX.yellow, 'tdf-yellow'); }
+  else if (h <= 26 - 2 * PEL_V * BUB && h > 26 - 3 * PEL_V * BUB) camSay(api, TDF_TX.camille);
+}
+// têtes des spectateurs de l'image (pour les bulles du peloton) : dessinées par l'item de la foule
+let crowdItem = null, crowdHeads = [];
+const drawHeads = () => crowdHeads;
+/** Sens des coureurs à l'écran (le peloton roule vers −x : vers la gauche de la vue de jeu). */
+export const FACE = -1;
+
+function drawSay(it, m, api) { if (m < BUB) camSay(api, it.text); }
+
+/** Une image d'un item du module. */
+export function drawTdf(it, m, api) {
+  if (it.kind === 'crowd') { crowdItem = it; crowdHeads = drawCrowd(it, m, api); }
+  else if (it.kind === 'caravan') drawCaravan(it, m, api);
+  else if (it.kind === 'peloton') drawPeloton(it, m, api);
+  else if (it.kind === 'say') drawSay(it, m, api);
+}
+
+// ---------- vols du drone ----------
+/** Vol qui cadre la caravane (premiers chars devant le stand) ou le peloton (tête de course qui approche du stand), ou null. */
+export function tdfFlight(it, m) {
+  if (it.kind === 'caravan') { const h = headX(it, m); return h < 30 && h > 18 ? frameFlight([6, 1.6, ROAD_Z], {from:[-10, 9, 20], fov:60, hold:6, kind:'caravane'}) : null; }
+  if (it.kind === 'peloton') { const h = headX(it, m); return h < 60 && h > 48 ? frameFlight([8, 1.2, ROAD_Z], {from:[-12, 7, 18], fov:62, hold:7, kind:'peloton'}) : null; }
+  return null;
+}
+
+// ---------- sons ----------
+const SOUNDS = {
+  // klaxons à trois tons et petite ritournelle de la caravane
+  tdf_horns({ctx, out, tone}) {
+    if (!ctx || !tone) return; const t = ctx.currentTime;
+    for (const [f, at] of [[523, 0], [659, 0.18], [784, 0.36], [659, 0.54], [523, 0.9], [523, 1.05]]) tone(f, t + at, 0.16, 'square', 0.04);
+    void out;
+  },
+  // souffle du peloton qui passe : bruit qui monte et retombe, roues libres qui cliquettent
+  tdf_peloton({ctx, out, noise}) {
+    if (!ctx || !noise) return;
+    const t = ctx.currentTime + 0.01, dur = 4, src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = noise; src.loop = true; bp.type = 'bandpass'; bp.Q.value = 0.7;
+    bp.frequency.setValueAtTime(500, t); bp.frequency.exponentialRampToValueAtTime(1800, t + 1.8); bp.frequency.exponentialRampToValueAtTime(600, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 1.8); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(bp).connect(g).connect(out); src.start(t); src.stop(t + dur + 0.05);
+  },
+};
+
+registerAnimations({id:'tdf', plan:(day, state, ctx) => planTdf(day, state, ctx.rng), draw:drawTdf, sounds:SOUNDS, flight:(it, m) => tdfFlight(it, m)});

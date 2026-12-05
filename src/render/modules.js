@@ -17,3 +17,4 @@ import './horses.js';
 import './town-sign.js';
 import './newspaper.js';
 import './closeups.js';
+import './tdf.js';

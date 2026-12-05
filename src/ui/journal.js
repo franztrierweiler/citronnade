@@ -12,7 +12,7 @@ import { eventsOn, summerEvents, lemonPriceFactor } from '../sim/events.js';
 import { isSpecial } from '../sim/special.js';
 import { UNES } from './journal-unes.js';
 
-export const FIRST_DAY = 6; // première parution ; le jour 5, le marchand se présente
+export const FIRST_DAY = 4; // première parution (4 juillet : touristes américains, veille du Tour de France) ; le jour 3, le marchand se présente
 export const TITLE = 'Les Échos du business normand';
 
 const pick = (r, a) => a[Math.floor(r() * a.length)];
@@ -31,6 +31,7 @@ const EV_THEME = (id) => `ev_${id}`;
 /** Thèmes de une applicables le jour day : {strong:[…] (par priorité), mild:[…]} ; seulement des faits vrais ce jour-là. */
 export function uneThemes(state, day) {
   const strong = [], mild = [], w = state.weather[day - 1], max = maxOf(w), rains = rainsOf(w);
+  if (day === 4) strong.push('usa4'); // une seule une : les Américains, et le Tour de France le lendemain (jour 5, date fixe)
   if (day === 14) strong.push('fete14');
   if (day === 46) strong.push('aout15');
   if (day === 13) strong.push('veille14');

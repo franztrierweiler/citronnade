@@ -1,9 +1,11 @@
 // Aéronavale (V3, catalogue n° 220, 221, 222, 247 ; CDC § 9 : J27, J37-J38, jours placés par events.js) :
 // - n° 222 : la veille du porte-avions, le marchand de journaux passe sur la digue et crie la nouvelle ; un passant achète le journal ;
-// - n° 221 : le Charles de Gaulle reste au large pendant deux jours ; le premier jour, un Rafale est catapulté, file vers Le Havre,
+// - n° 221 : le Charles de Gaulle reste au large pendant quatre jours ; le premier jour, un Rafale est catapulté, file vers Le Havre,
 //   revient de la mer et passe à basse altitude au-dessus de la plage dans un grand bruit ; deux garçons en parlent ;
-// - n° 247 : pendant les deux jours, des Rafale reviennent apponter en ligne ; un curieux suit avec ses jumelles (vue en médaillon) ;
-// - n° 220 : un matin, la plage est fermée ; un NH90 se met en stationnaire, des commandos descendent à la corde, s'exercent, remontent.
+// - n° 247 : pendant les quatre jours, des Rafale reviennent apponter en ligne ; un curieux suit avec ses jumelles (vue en médaillon) ;
+// - n° 220 : un matin, la plage est fermée ; un NH90 se met en stationnaire, des commandos descendent à la corde, s'exercent, remontent ;
+// - n° 287 : pendant les quatre jours du Charles de Gaulle, des patrouilles de 2 à 4 Rafale passent bas au-dessus de la plage plusieurs fois
+//   par jour, dans un grand bruit (« Regarde, encore des Rafale ! ») ; des passants aux jumelles, au parapet, regardent le porte-avions.
 // Maillages : navy-art.js (d'après cdc/maquettes/aeronavale.js et nh90.js). Le porte-avions, à 3,5 km, est au-delà du brouillard du
 // moteur : il est dessiné de loin avec des couleurs « cuites » (bake). Un vol du drone cadre le NH90, le passage du Rafale et un appontage.
 // Plan pur et testé sous Node ; générateur propre (registre) : ventes et autres animations inchangées. Aucun effet sur la vente
@@ -16,7 +18,7 @@ import { CAMERA } from './camera.js';
 import { lightAt } from './scene.js';
 import { rafaleMesh, rafaleFar, cdgFar, cdgMid, cdgMesh, nh90Body, nh90Rotor, bake, marineLogo, LOGO_AT, DECK_Y, NH_HUB, NH_DOOR, NH_RADIUS } from './navy-art.js';
 
-export const NAVY_N = {nh90:220, carrier:221, rafale:221, vendor:222, deck:247};
+export const NAVY_N = {nh90:220, carrier:221, rafale:221, vendor:222, deck:247, patrol:287};
 export const NAVY_TX = {
   vendor:['Demandez le journal ! L\'aéronavale s\'entraîne en Normandie !', 'Beau spectacle en vue depuis la plage de Villers !'],
   buyer:'Un journal, s\'il vous plaît !',
@@ -26,8 +28,10 @@ export const NAVY_TX = {
   police:'Plage fermée : exercice militaire !',
   rope:'Ils descendent à la corde, quel courage !',
   watch:['Il vient d\'apponter, la crosse a accroché !', 'Et un autre qui arrive, train sorti !'],
+  patrol:'Regarde, encore des Rafale !',
+  glasses:'On voit le Charles de Gaulle avec des jumelles !',
 };
-export const navyTexts = () => [...NAVY_TX.vendor, NAVY_TX.buyer, NAVY_TX.kidA, NAVY_TX.kidB, NAVY_TX.commandos, NAVY_TX.police, NAVY_TX.rope, ...NAVY_TX.watch];
+export const navyTexts = () => [...NAVY_TX.vendor, NAVY_TX.buyer, NAVY_TX.kidA, NAVY_TX.kidB, NAVY_TX.commandos, NAVY_TX.police, NAVY_TX.rope, ...NAVY_TX.watch, NAVY_TX.patrol, NAVY_TX.glasses];
 
 // ---------- repères ----------
 export const SHIP = [1900, 5.45, 2930];      // porte-avions à 3,5 km, cap à l'ouest (proue vers -x), dans le champ de la caméra de jeu
@@ -42,6 +46,10 @@ export const DAY_END = 900;                   // le porte-avions reste jusqu'à 
 export const RAF = {launch:1.2, off:2, pass:47, end:64}; // Rafale : catapulte, décollage, passage au plus près, fin
 export const NH = {arrive:10, rope:11, down:12, gap:1.6, slide:1.4, up:34, climb:1.8, leave:46, gone:58, dur:70};
 export const VENDOR_DUR = 65;
+// patrouilles : approche du large, passage bas au plus près (pass), dégagement ; retard et décalage des ailiers ;
+// fenêtres de départ de la journée (minutes ; premier jour, puis les trois autres)
+export const PAT = {pass:19, end:36, lag:0.14, side:16};
+export const PATROL_WINDOWS = [[[130, 190], [270, 330], [430, 500], [560, 620]], [[40, 100], [170, 230], [300, 360], [430, 490], [560, 620]]];
 const lerp = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k));
 const lerpV = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
 const ease = (u) => { const k = Math.max(0, Math.min(1, u)); return k * k * (3 - 2 * k); };
@@ -75,6 +83,16 @@ export function planNavy(day, state, r) {
       const jets = 2 + (r() < 0.4 ? 1 : 0);
       out.push({n:NAVY_N.deck, kind:'deck', t, dur:deckDur(jets), w, jets, film:k === film, said:k % 2});
       t += deckDur(jets) + 50 + Math.floor(r() * 70);
+    }
+    // patrouilles de Rafale (n° 287), tirées après les appontages (plan des appontages inchangé) : une par fenêtre de la journée,
+    // hors du passage du Rafale catapulté le premier jour ; la première filmée par le drone les jours sans catapultage
+    const raf = out.find((x) => x.kind === 'rafale'), wins = PATROL_WINDOWS[first ? 0 : 1];
+    let filmed = !!raf;
+    for (const [a, b] of wins) {
+      const tp = a + Math.floor(r() * (b - a)), jets = 2 + Math.floor(r() * 3), dir = r() < 0.5 ? -1 : 1;
+      if (raf && tp < raf.t + raf.dur + 5 && tp + PAT.end > raf.t - 5) continue;
+      out.push({n:NAVY_N.patrol, kind:'patrol', t:tp, dur:PAT.end, w, jets, dir, film:!filmed});
+      filmed = true;
     }
   }
   const eve = summerEvents(state.seed).find((e) => e.id === 'porteavions' && e.day === day + 1);
@@ -123,6 +141,20 @@ export function rafalePose(m) {
   if (m >= 12 && m < 22) return {phase:'off'};
   const f = flying((t) => catmull(RAF_KEYS, Math.max(RAF.off, Math.min(RAF.end, t))), m);
   return {...f, ab:m < 6 || (m >= 44 && m < 54), gear:false, phase:'air'};
+}
+
+// ---------- patrouilles (n° 287) : fin de la trajectoire du Rafale catapulté (approche du large, passage bas, dégagement),
+// venue de l'est (dir −1) ou en miroir de l'ouest (dir +1) ----------
+const PAT_KEYS = RAF_KEYS.filter(([m]) => m >= 28).map(([m, p]) => [m - 28, p]);
+/** Avions de la patrouille à la minute m : [{k, pos, dir, pitch, roll, ab}] ; en échelon, le chef devant, ailiers décalés vers la mer. */
+export function patrolPose(it, m) {
+  const out = [], mx = it.dir > 0 ? -1 : 1;
+  for (let k = 0; k < it.jets; k++) {
+    const t = m - k * PAT.lag; if (t < 0 || t > PAT.end) continue;
+    const path = (u) => { const q = catmull(PAT_KEYS, Math.max(0, Math.min(PAT.end, u))); return [q[0] * mx, q[1] + k * 3, q[2] + k * PAT.side]; };
+    out.push({k, ...flying(path, t), ab:t >= PAT.pass - 3 && t < PAT.pass + 6, gear:false});
+  }
+  return out;
 }
 
 // ---------- appontages ----------
@@ -339,6 +371,20 @@ function drawDeck(it, m, api) {
   const first = TD0 + 0.6;
   if (m >= first && m < first + readTime(5)) api.bubble(WATCHER_HEAD(), NAVY_TX.watch[it.said ? 1 : 0], 'navy-watcher');
 }
+function drawPatrol(it, m, api) {
+  live.set(it, m);
+  const L = lightOf(it, m, api), jets = patrolPose(it, m);
+  if (jets.length) solid(api, L, jets.map((j) => jetMesh(api, L, j)));
+  if (m >= PAT.pass - 4 && api.once(it, 'roar')) api.sound('rafale');
+  // un enfant aux jumelles s'exclame juste après le passage
+  if (m >= PAT.pass + 1 && m < PAT.pass + 1 + BUB) api.bubble(headOf(GLASSES[1]), NAVY_TX.patrol, 'navy-patrol');
+}
+// passants aux jumelles, au parapet, tournés vers la mer, pendant les quatre jours du porte-avions (en plus du curieux)
+export const GLASSES = [{x:9.4, z:WALL_Z + 0.1, side:1, delay:2, kid:false, shirt:'#e23b2e'}, {x:10.4, z:WALL_Z + 0.15, side:1, delay:2.6, kid:true, shirt:'#f2c230'},
+  {x:16.8, z:WALL_Z + 0.1, side:1, delay:3.4, kid:false, shirt:'#2e9d5a'}];
+const headOf = (s) => [s.x, (s.kid ? 28 : 44) * 0.04 + 0.35, s.z];
+export const GLASSES_SAY = [80, 330]; // minutes du jour où l'un d'eux le dit
+
 const WATCHER = {x:2.3, z:WALL_Z + 0.1, side:-1, delay:0, kid:false, shirt:'#2b4a8a'};
 const WATCHER_HEAD = () => [WATCHER.x, 44 * 0.04 + 0.35, WATCHER.z];
 
@@ -349,10 +395,12 @@ function drawCarrierItem(it, m, api) {
   // le curieux aux jumelles, au parapet pendant les deux jours (jumelles levées pendant les appontages et le catapultage)
   const minute = it.t + m, p = spectatorPose(WATCHER, m, 660);
   if (p && minute < 660) spectator(api, `navy-watch-${api.day()}`, WATCHER, p, {glasses:!p.walk && watching(api, minute)});
+  GLASSES.forEach((g, i) => { const q = spectatorPose(g, m, 660); if (q && minute < 660) spectator(api, `navy-glasses-${api.day()}-${i}`, g, q, {glasses:!q.walk}); });
+  for (const at of GLASSES_SAY) if (minute >= at && minute < at + readTime(6)) api.bubble(headOf(GLASSES[0]), NAVY_TX.glasses, 'navy-glasses');
 }
 // jumelles levées : un appontage ou le catapultage en cours (items du jour du module, mémorisés au plan)
 let today = [];
-const watching = (api, minute) => today.some((x) => x.day === api.day() && ((x.kind === 'deck' && minute >= x.t && minute < x.t + x.dur) || (x.kind === 'rafale' && minute >= x.t && minute < x.t + 6)));
+const watching = (api, minute) => today.some((x) => x.day === api.day() && ((x.kind === 'deck' && minute >= x.t && minute < x.t + x.dur) || (x.kind === 'rafale' && minute >= x.t && minute < x.t + 6) || (x.kind === 'patrol' && minute >= x.t + 8 && minute < x.t + 24)));
 
 // médaillon « aux jumelles » : vue serrée vers la mer depuis la digue (pas en vol)
 const INSET = {x:14, y:52, w:236, h:133};
@@ -478,6 +526,7 @@ export const DECK_AIM = [-60, 10, 0], DECK_FROM = [-210, 40, 230];
 export function navyFlight(it, m) {
   if (it.kind === 'nh90' && m >= NH.down && m < NH.down + 14) return frameFlight([HOVER[0], 4.5, HOVER[2]], {from:[-16, 7, 8], fov:56, hold:6, kind:'nh90'});
   if (it.kind === 'rafale' && m >= RAF.pass - 14 && m < RAF.pass - 6) return chaseFlight(it);
+  if (it.kind === 'patrol' && it.film && m >= PAT.pass - 12 && m < PAT.pass - 6) return chaseFlight(it, undefined, (u) => patrolPose(it, u)[0]?.pos, PAT.pass);
   if (it.kind === 'deck' && it.film && m >= 1 && m < 4) return frameFlight(toWorld(DECK_AIM), {from:toWorld(DECK_FROM), fov:50, hold:7, back:1.6, kind:'appontage'});
   return null;
 }
@@ -488,11 +537,11 @@ export const CHASE_AT = {pos:[-60, 18, 95], fov:62}, CHASE_IN = 2.5, CHASE_OUT =
 const smooth = (u) => { const k = Math.max(0, Math.min(1, u)); return k * k * (3 - 2 * k); };
 // La durée se lit à chaque image : le vol finit CHASE_OUT secondes après le passage (ou au bout de CHASE_MAX secondes).
 // Le temps écoulé vient de l'horloge réelle (clock) : la scène échantillonne aussi le trajet (choix du décor en vol).
-export function chaseFlight(it, clock = () => performance.now() / 1000) {
+export function chaseFlight(it, clock = () => performance.now() / 1000, aim = (u) => rafalePose(u).pos, pass = RAF.pass) {
   const G = {pos:[...CAMERA.pos], target:[...CAMERA.target], fov:CAMERA.fov}, start = clock();
   let endT = null;
   // regard sur l’avion, jusqu’à 3 minutes après le passage : au-delà il grimpe vers le large (plus rien à voir, brume du ciel)
-  const jet = () => rafalePose(Math.min(liveMinute(it), RAF.pass + 3)).pos || HOVER;
+  const jet = () => aim(Math.min(liveMinute(it), pass + 3)) || HOVER;
   const pose = (t) => {
     if (t < CHASE_IN) { const k = smooth(t / CHASE_IN); return {pos:lerpV(G.pos, CHASE_AT.pos, k), target:lerpV(G.target, jet(), k), fov:lerp(G.fov, CHASE_AT.fov, k)}; }
     if (endT === null || t < endT) return {pos:[...CHASE_AT.pos], target:jet(), fov:CHASE_AT.fov};
@@ -502,7 +551,7 @@ export function chaseFlight(it, clock = () => performance.now() / 1000) {
   return {kind:'rafale', follow:true, live:true, at:pose, // suit l'avion : décor choisi image par image (scene.js)
     get duration() {
       const el = clock() - start;
-      if (endT === null && el >= CHASE_IN && (liveMinute(it) >= RAF.pass + 3 || el >= CHASE_MAX)) endT = el;
+      if (endT === null && el >= CHASE_IN && (liveMinute(it) >= pass + 3 || el >= CHASE_MAX)) endT = el;
       return endT === null ? CHASE_MAX + CHASE_IN + CHASE_OUT : endT + CHASE_OUT;
     }};
 }
@@ -541,12 +590,13 @@ export function drawNavy(it, m, api) {
   if (it.kind === 'carrier') drawCarrierItem(it, m, api);
   else if (it.kind === 'rafale') drawRafale(it, m, api);
   else if (it.kind === 'deck') drawDeck(it, m, api);
+  else if (it.kind === 'patrol') drawPatrol(it, m, api);
   else if (it.kind === 'nh90') drawNh90(it, m, api);
   else if (it.kind === 'vendor') drawVendor(it, m, api);
 }
 
 registerAnimations({id:'navy', plan(day, state, ctx) {
   const items = planNavy(day, state, ctx.rng);
-  today = items.filter((x) => x.kind === 'deck' || x.kind === 'rafale').map((x) => ({day, kind:x.kind, t:x.t, dur:x.dur}));
+  today = items.filter((x) => x.kind === 'deck' || x.kind === 'rafale' || x.kind === 'patrol').map((x) => ({day, kind:x.kind, t:x.t, dur:x.dur}));
   return items;
 }, draw:drawNavy, sounds:SOUNDS, flight:(it, m) => navyFlight(it, m)});

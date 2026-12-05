@@ -107,6 +107,18 @@ export function cyclist(pos, jersey, helmet, dir, ph) {
   }, 0.2);
 }
 
+/** Drapeaux du 4 juillet (n° 289) sur un réverbère : drapeau français et drapeau américain sur deux hampes inclinées, à 3,4 m. */
+export function lampFlags(pos, ph) {
+  return spr(pos, 120, (g) => {
+    const flagAt = (dir, draw) => { g.save(); g.translate(0, -86); g.rotate(dir * 0.55); P(g, -0.5, -26, 1, 26, '#8a8f96');
+      const w = Math.sin(ph) * 1.2; g.translate(dir > 0 ? 0.5 : -0.5, -26); g.scale(dir, 1); draw(w); g.restore(); };
+    flagAt(-1, (w) => { const c = ['#1f4fb0', '#ffffff', '#d8312f']; c.forEach((col, i) => poly(g, [[i * 5, 0 + w * i * 0.3], [(i + 1) * 5, w * (i + 1) * 0.3], [(i + 1) * 5, 10 + w * (i + 1) * 0.3], [i * 5, 10 + w * i * 0.3]], col)); });
+    flagAt(1, (w) => { for (let i = 0; i < 7; i++) poly(g, [[0, i * 10 / 7], [15, i * 10 / 7 + w], [15, (i + 1) * 10 / 7 + w], [0, (i + 1) * 10 / 7]], i % 2 ? '#ffffff' : '#c8202f');
+      poly(g, [[0, 0], [6.5, w * 0.43], [6.5, 5.7 + w * 0.43], [0, 5.7]], '#1f3a8a');
+      g.fillStyle = '#ffffff'; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) g.fillRect(0.9 + i * 2, 0.9 + j * 1.6 + w * 0.15, 0.6, 0.6); });
+  }, 0.4);
+}
+
 /** Voilier de régate (n° 236) : coque, grand-voile et foc colorés, gîte selon le vent ; dir 1 : cap vers la droite. */
 export function sailboat(pos, sail, dir, heel) {
   return spr(pos, 190, (g) => {

@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 import { planDay, createAnims, bubbleLines, BUBBLE_MAX } from '../src/render/anims.js';
 import { unregisterAnimations, registered, moduleRng, flightRegistered, soundRegistered } from '../src/render/registry.js';
 import { planNavy, rafalePose, deckPose, nhPose, vendorPose, spectatorPose, navyFlight, navyTexts, heliPoint,
-  SHIP, TOUCH, HOVER, RAF, NH, DAY_END, NAVY_N, deckDur, TD0, TD_GAP, deckAim, drawNavy, chaseFlight, CHASE_OUT } from '../src/render/navy.js';
+  SHIP, TOUCH, HOVER, RAF, NH, DAY_END, NAVY_N, deckDur, TD0, TD_GAP, deckAim, drawNavy, chaseFlight, CHASE_OUT, patrolPose, PAT, NAVY_TX, GLASSES } from '../src/render/navy.js';
+import { EVENTS, eventsOn, eventFactor } from '../src/sim/events.js';
+import { crowdBoost, walkerPool } from '../src/render/density.js';
 import { rafaleMesh, rafaleFar, cdgMesh, cdgMid, cdgFar, nh90Body, nh90Rotor, bake, NH_DOOR } from '../src/render/navy-art.js';
 import { summerEvents } from '../src/sim/events.js';
 import { CAMERA } from '../src/render/camera.js';
@@ -41,14 +43,14 @@ test('aéronavale : module enregistré, NH90 le jour 27 du calendrier (le matin)
     assert.equal(nh[0].n, 220);
     assert.ok(nh[0].t >= 30 && nh[0].t + NH.leave <= 180, 'un matin : stationnaire fini avant midi');
     const pa = evDay(seed, 'porteavions');
-    for (let x = 2; x <= 62; x++) if (x !== d && x !== pa && x !== pa + 1 && x !== pa - 1) assert.deepEqual(plan(seed, x), [], `jour ${x}`);
+    for (let x = 2; x <= 62; x++) if (x !== d && (x < pa - 1 || x > pa + 3)) assert.deepEqual(plan(seed, x), [], `jour ${x}`);
   }
 });
 
-test('aéronavale : porte-avions les deux jours, Rafale le premier, appontages les deux jours, marchand de journaux la veille', () => {
+test('aéronavale : porte-avions les quatre jours, Rafale le premier, appontages chaque jour, marchand de journaux la veille', () => {
   for (const seed of SEEDS) {
     const d = evDay(seed, 'porteavions'), j1 = plan(seed, d), j2 = plan(seed, d + 1), eve = plan(seed, d - 1);
-    for (const its of [j1, j2]) {
+    for (const its of [j1, j2, plan(seed, d + 2), plan(seed, d + 3)]) {
       const c = its.filter((it) => it.kind === 'carrier');
       assert.equal(c.length, 1); assert.equal(c[0].n, 221); assert.equal(c[0].t, 0); assert.equal(c[0].dur, DAY_END);
       const deck = its.filter((it) => it.kind === 'deck');
@@ -61,12 +63,60 @@ test('aéronavale : porte-avions les deux jours, Rafale le premier, appontages l
     const raf = j1.filter((it) => it.kind === 'rafale');
     assert.equal(raf.length, 1); assert.equal(raf[0].n, 221);
     assert.ok(raf[0].t >= 50 && raf[0].t + RAF.pass < 118, 'vers 10 h, passage avant le premier vol automatique du drone (11 h)');
-    assert.equal(j2.filter((it) => it.kind === 'rafale').length, 0, 'passage du Rafale le premier jour seulement');
+    for (const k of [1, 2, 3]) assert.equal(plan(seed, d + k).filter((it) => it.kind === 'rafale').length, 0, 'passage du Rafale le premier jour seulement');
     const v = eve.filter((it) => it.kind === 'vendor');
     assert.equal(v.length, 1); assert.equal(v[0].n, 222);
     assert.ok(v[0].t + v[0].dur <= 540, 'avant 18 h : le joueur peut commander davantage');
     assert.deepEqual(plan(seed, d), j1, 'déterministe');
   }
+});
+
+test('porte-avions Charles de Gaulle : 4 jours, demande ×2, promeneurs ×3, hors du 13-15 juillet et du 15 août', () => {
+  const e = EVENTS.find((x) => x.id === 'porteavions');
+  assert.equal(e.label, 'Porte-avions Charles de Gaulle au large');
+  assert.equal(e.span, 4); assert.equal(e.demand, 2); assert.equal(e.crowd, 3);
+  assert.deepEqual(e.text, ['Le porte-avions Charles de Gaulle', 'reste 4 jours au large de Villers :', 'des Rafale tous les jours !']);
+  for (let seed = 1; seed <= 200; seed++) {
+    const d = evDay(seed, 'porteavions');
+    for (let k = 0; k < 4; k++) {
+      assert.ok(![13, 14, 15, 46].includes(d + k), `graine ${seed}`);
+      assert.ok(eventsOn(seed, d + k).some((x) => x.id === 'porteavions'));
+      assert.equal(crowdBoost(d + k, 300, seed), 3);
+      assert.equal(walkerPool(d + k, seed), 60);
+    }
+    assert.ok(!eventsOn(seed, d + 4).some((x) => x.id === 'porteavions') && !eventsOn(seed, d - 1).some((x) => x.id === 'porteavions'));
+    if (seed <= 20) { const f = eventFactor(seed, d + 1, 1), others = eventsOn(seed, d + 1).filter((x) => x.id !== 'porteavions').reduce((a, x) => a * x.demand, 1); assert.ok(Math.abs(f - 2 * others) < 1e-9); }
+  }
+});
+
+test('patrouilles de Rafale (n° 287) : 2 à 4 avions, plusieurs passages bas chaque jour des quatre jours, bruit et réplique', () => {
+  for (const seed of SEEDS) {
+    const d = evDay(seed, 'porteavions');
+    for (let k = 0; k < 4; k++) {
+      const pats = plan(seed, d + k).filter((it) => it.kind === 'patrol');
+      assert.ok(pats.length >= 3, `graine ${seed}, jour ${d + k} : ${pats.length} patrouilles`);
+      assert.ok(pats.every((it) => it.n === 287 && it.jets >= 2 && it.jets <= 4 && it.t + it.dur <= 660 && it.dur === PAT.end));
+      for (let i = 1; i < pats.length; i++) assert.ok(pats[i].t >= pats[i - 1].t + pats[i - 1].dur);
+      const raf = plan(seed, d + k).find((it) => it.kind === 'rafale');
+      if (raf) for (const it of pats) assert.ok(it.t >= raf.t + raf.dur || it.t + it.dur <= raf.t, 'pas pendant le Rafale catapulté');
+      assert.equal(pats.filter((it) => it.film).length, raf ? 0 : 1, 'une patrouille filmée par le drone les jours sans catapultage');
+    }
+    for (const x of [d - 2, d + 4]) assert.equal(plan(seed, x).filter((it) => it.kind === 'patrol').length, 0);
+  }
+  // passage bas (moins de 60 m) au-dessus du bord de l'eau, avions en échelon, puis dégagement
+  const it = {jets:4, dir:-1, t:0, dur:PAT.end};
+  const at = patrolPose(it, PAT.pass + 3 * PAT.lag);
+  assert.equal(at.length, 4);
+  assert.ok(at.every((j) => j.pos[1] < 60 && j.pos[2] > 150 && j.pos[2] < 260), 'bas, devant la plage');
+  assert.ok(new Set(at.map((j) => Math.round(j.pos[2]))).size === 4, 'en échelon');
+  const west = patrolPose({...it, dir:1}, PAT.pass)[0], east = patrolPose(it, PAT.pass)[0];
+  assert.ok(Math.sign(west.dir[0]) === -Math.sign(east.dir[0]), 'deux sens de passage');
+  assert.ok(patrolPose(it, PAT.end)[0].pos[1] > 600, 'dégagement');
+  assert.equal(NAVY_TX.patrol, 'Regarde, encore des Rafale !');
+  assert.equal(NAVY_TX.glasses, 'On voit le Charles de Gaulle avec des jumelles !');
+  assert.ok(GLASSES.length >= 3);
+  assert.equal(navyFlight({kind:'patrol', module:'navy', t:0, dur:PAT.end, jets:2, dir:1, film:true}, PAT.pass - 8).kind, 'rafale');
+  assert.equal(navyFlight({kind:'patrol', module:'navy', t:0, dur:PAT.end, jets:2, dir:1, film:false}, PAT.pass - 8), null);
 });
 
 test('aéronavale : ventes et plan des autres animations identiques avec ou sans le module', async () => {
@@ -204,6 +254,10 @@ test('dessin dans la scène : chaque item se dessine sans erreur, sons et vols d
       assert.ok(sc.rec.sprites.length > 0);
       if (which === 'nh90') assert.ok(sc.rec.sounds.some((k) => k === 'nh90' || k === 'nh90far'));
       if (which === 'porteavions') assert.ok(sc.rec.sounds.includes('rafale'));
+      if (which === 'porteavions' && !flying) {
+        assert.ok(sc.rec.bubbles.some(([, t]) => t === NAVY_TX.patrol), 'réplique après une patrouille');
+        assert.ok(sc.rec.bubbles.some(([, t]) => t === NAVY_TX.glasses), 'réplique des jumelles');
+      }
     }
   }
   for (const k of ['rafale', 'nh90', 'nh90far']) assert.equal(typeof soundRegistered(k), 'function');

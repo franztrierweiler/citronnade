@@ -35,6 +35,12 @@ function extra(g, o) {
     case 'toque': rrect(g, -2.6, y0 - 4.6, 5.2, 4.4, 1.4, '#ffffff'); P(g, -2.6, y0 - 0.8, 5.2, 0.6, '#dddddd'); ell(g, 9.6, y2 - 0.8, 2.2, 1.1, '#e0a040'); ell(g, 9.6, y2 - 1.1, 1.4, 0.5, '#f0c060'); break;
     case 'sailor': rrect(g, -2.9, y0 - 1.9, 5.8, 2.2, 0.6, '#1f2a44'); P(g, -3.3, y0 + 0.1, 6.6, 0.6, '#111111'); P(g, 1.6, hy + 1.3, 3, 0.6, '#5e3a1e'); P(g, 4.4, hy + 0.5, 1, 1.2, '#5e3a1e'); break;
     case 'band': P(g, -2.9, y0 + 1.5, 5.8, 0.9, '#ffffff'); break;
+    case 'usa': // touriste américain du 4 juillet (n° 289) : casquette à étoiles, appareil photo au cou, petit drapeau étoilé
+      rrect(g, -3, y0 - 1.7, 6, 2.4, 0.9, '#1f3a8a'); P(g, 1.2, y0 + 0.2, 3.6, 0.7, '#c8202f'); ell(g, -1, y0 - 0.7, 0.45, 0.45, '#ffffff'); ell(g, 0.6, y0 - 0.9, 0.45, 0.45, '#ffffff');
+      g.strokeStyle = '#222'; g.lineWidth = 0.35; g.beginPath(); g.moveTo(-1.6, y1 + 0.2); g.lineTo(0, y1 + 3.2); g.lineTo(1.6, y1 + 0.2); g.stroke();
+      rrect(g, -1.6, y1 + 2.6, 3.2, 2.2, 0.4, '#1d1f24'); ell(g, 0, y1 + 3.7, 0.8, 0.8, '#6c7a88');
+      flag(g, 5.4, y2 - 1, 'us', o.wave || 0); break;
+    case 'flag': flag(g, 5.4, y2 - 1, o.flag || 'fr', o.wave || 0, o.high); break; // spectateur du Tour de France (n° 288) : drapeau brandi
     case 'apron': P(g, -2.6, y1 + 2.2, 5.2, tH - 1, '#ece4cf'); rrect(g, -2.9, y0 - 1.5, 5.8, 1.9, 0.8, '#6b5a3a'); break;
     case 'biker': { // n° 268 : blouson à manches longues, fermeture éclair, casque à visière
       const aT = y1 + 1.5, aB = y1 + tH + 0.8, st = o.walk ? 0.9 : 0;
@@ -47,6 +53,25 @@ function extra(g, o) {
     }
   }
   if (o.jacket) { P(g, -5.5, y0 - 1.8, 11, 3, '#e23b2e'); P(g, -5.5, y0 + 1.2, 1.5, 3, '#e23b2e'); P(g, 4, y0 + 1.2, 1.5, 3, '#e23b2e'); }
+}
+// petit drapeau tenu à la main (x, y : main ; kind : 'us', 'fr', 'jaune' (maillot jaune), 'pois' (maillot à pois), 'normandie') ;
+// wave : phase de l'ondulation ; high : bras levé, drapeau au-dessus de la tête
+const FLAGS = {fr:['#1f4fb0', '#ffffff', '#d8312f'], jaune:['#f6d12a'], normandie:['#d8312f']};
+function flag(g, x, y, kind, wave, high) {
+  const top = high ? y - 30 : y - 16, w = 7, h = 4.6, k = Math.sin(wave) * 0.8;
+  g.strokeStyle = '#6b4a2a'; g.lineWidth = 0.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x, top); g.stroke();
+  const quad = (u0, u1, v0, v1, c) => { g.fillStyle = c; g.beginPath();
+    g.moveTo(x + u0 * w, top + v0 * h + k * u0); g.lineTo(x + u1 * w, top + v0 * h + k * u1); g.lineTo(x + u1 * w, top + v1 * h + k * u1); g.lineTo(x + u0 * w, top + v1 * h + k * u0); g.fill(); };
+  if (kind === 'us') {
+    for (let i = 0; i < 7; i++) quad(0, 1, i / 7, (i + 1) / 7, i % 2 ? '#ffffff' : '#c8202f');
+    quad(0, 0.45, 0, 4 / 7, '#1f3a8a');
+    g.fillStyle = '#ffffff'; for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) g.fillRect(x + 0.6 + i * 1.1, top + 0.5 + j * 1.2 + k * 0.1, 0.4, 0.4);
+  } else if (kind === 'pois') {
+    quad(0, 1, 0, 1, '#ffffff'); g.fillStyle = '#d8312f';
+    for (const [u, v] of [[0.2, 0.25], [0.55, 0.3], [0.85, 0.2], [0.35, 0.7], [0.75, 0.72]]) { g.beginPath(); g.arc(x + u * w, top + v * h + k * u, 0.7, 0, 7); g.fill(); }
+  } else if (kind === 'normandie') {
+    quad(0, 1, 0, 1, '#d8312f'); g.fillStyle = '#f2c230'; g.fillRect(x + 1.6, top + 1.2 + k * 0.3, 1.4, 0.9); g.fillRect(x + 4, top + 2.4 + k * 0.6, 1.4, 0.9);
+  } else { const c = FLAGS[kind] || FLAGS.fr; c.forEach((col, i) => quad(i / c.length, (i + 1) / c.length, 0, 1, col)); }
 }
 export function personSprite(look, key) {
   const o = Object.assign(rndPerson(rng(hash(key)), {}), {walk:false, cup:false, umbrella:false, back:false}, look);
