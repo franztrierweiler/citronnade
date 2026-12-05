@@ -14,6 +14,16 @@ export function advance(minute, dt, speed) {
 }
 
 /**
+ * Vitesse de l'horloge : 6 la nuit (ou le ralenti slowNight d'un module, le 14 juillet) ; avance rapide ×4, sauf pendant un
+ * mini-jeu et pendant un vol d'événement (le drone filme l'événement à vitesse normale, ×4 reprend après).
+ */
+export function clockSpeed({ night = false, slowNight = null, fast = false, mini = false, eventFlight = false } = {}) {
+  const x4 = fast && !eventFlight ? 4 : 1;
+  if (night) return slowNight ? slowNight * x4 : 6;
+  return (mini ? 1 : x4) * (slowNight ?? 1);
+}
+
+/**
  * Un pas d'horloge : clock = {minute, target, speed, paused} ; sans minute visée (target null) ou en pause, rien ne bouge.
  * Renvoie une copie avec reached = minute visée atteinte (jamais dépassée).
  */
@@ -23,8 +33,12 @@ export function step(clock, dt) {
   return { ...clock, minute, reached: clock.target !== null && minute >= clock.target };
 }
 
-/** Fin de la soirée affichée : nuit tombée (coucher + 45 min), au moins 21 h 25 (stand plié, n° 100), au plus 23 h. */
-export function nightEnd(day) {
+/**
+ * Fin de la soirée affichée : nuit tombée (coucher + 45 min), au plus 23 h, et au moins 25 minutes après la fermeture
+ * (stand plié, n° 100) : 21 h 25 d'ordinaire, 23 h 25 le 14 juillet (close = 840, vente jusqu'à 23 h).
+ */
+export const FOLD_AFTER = 25;
+export function nightEnd(day, close = TIMES.close) {
   const dark = Math.round((sunsetHour(day) - 9) * 60) + 45;
-  return Math.max(745, Math.min(840, dark));
+  return Math.max(close + FOLD_AFTER, Math.min(840, dark));
 }

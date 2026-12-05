@@ -4,6 +4,7 @@ import {
 } from './game.js';
 import { simulateDay, FEE_RATE } from './day.js';
 import { adviseOrder, categoryOf, ESTIMATES, phi } from './advisor.js';
+import { expectedDroneGlasses, equipmentTomorrow } from './drone.js';
 import { potentialPerHour, referencePrice } from './demand.js';
 import { supplierPrices } from './economy.js';
 import { arrivalClosure } from '../render/skate.js';
@@ -13,8 +14,15 @@ import { createRng, gauss } from './rng.js';
 import { DAYS, dateOfDay } from './calendar.js';
 import { canPlanSpecial, planSpecial, specialPrice, SPECIAL_BONUS } from './special.js';
 
+// Achats de l'appliqué (et de l'expert, sans le drone)
 export const EXPERT_PURCHASES = ['phone', 'stand1', 'luxe', 'manivelle', 'stand2', 'tpe', 'caisse',
   'stand3', 'colonne', 'stand4', 'stand5', 'electrique'];
+// L'expert achète en plus le drone de livraison après la table de luxe (batterie d'appoint, CDC § 14 ; calage B1).
+export const EXPERT_DRONE_AFTER = 'stand3';
+export const EXPERT_LIST = EXPERT_PURCHASES.flatMap((it) => (it === EXPERT_DRONE_AFTER ? [it, 'drone'] : [it]));
+// Dernier jour où l'expert achète encore le drone : avec la batterie (environ 48 € nets par jour), il lui faut une
+// trentaine de jours pour le rembourser ; plus tard, il garde l'argent pour le triporteur (calage B1).
+export const EXPERT_DRONE_UNTIL = 32;
 const ALL_ITEMS = ['phone', 'stand1', 'stand2', 'stand3', 'stand4', 'stand5', 'manivelle', 'colonne', 'electrique',
   'luxe', 'caisse', 'tpe'];
 const CATEGORIES = ['chaud', 'doux', 'frais', 'pluie'];
@@ -162,7 +170,8 @@ function expertDemand(s, cat) {
 
 // Commande de l'expert : marge de 30 % (glace : 50 %, même sous la pluie), jamais moins que la moitié d'un jour doux (bulletin trompeur).
 function expertOrder(s, cat) {
-  const e = 1.4 * Math.max(expertDemand(s, cat), expertDemand(s, 'doux'));
+  const drone = expectedDroneGlasses(equipmentTomorrow(s), ESTIMATES[cat], s.weather[s.day]?.bulletin); // livraisons du drone
+  const e = 1.4 * (Math.max(expertDemand(s, cat), expertDemand(s, 'doux')) + drone);
   const press = s.equipment.press;
   const usable = s.stock.lemons.filter((l) => l.day >= s.day - 1).reduce((sum, l) => sum + l.kg, 0);
   return {
@@ -178,7 +187,7 @@ function expert(s, rng, sincere = false) {
   let out = expertSpecial(s, cat);
   out = setPrice(out, bestPrice(out, cat, sincere));
   out = order(out, expertOrder(out, cat));
-  out = buyInOrder(out, EXPERT_PURCHASES, 80);
+  out = buyInOrder(out, out.day <= EXPERT_DRONE_UNTIL ? EXPERT_LIST : EXPERT_PURCHASES, 80);
   out = expertAds(out, cat, 80);
   out = setPrice(out, bestPrice(out, cat, sincere)); // prix et commande revus avec la publicité
   return order(out, expertOrder(out, cat));

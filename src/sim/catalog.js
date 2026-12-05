@@ -23,6 +23,7 @@ export const ITEMS = {
   caisse: { cost: 250 },
   tpe: { cost: 450 },
   phone: { cost: 0 },
+  drone: { cost: 1200 }, // drone de livraison (§ 14, src/sim/drone.js) : sans paiement par téléphone, il reste au sol
 };
 
 // slots : nombre de tranches couvertes, à partir de la dernière

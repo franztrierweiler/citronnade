@@ -2,6 +2,7 @@
 import { placeOrder, buy, buyAd, startDay, itemCost } from '../sim/game.js';
 import { supplierPrices, orderCost } from '../sim/economy.js';
 import { STANDS, PRESSES, ITEMS, ADS, canBuy } from '../sim/catalog.js';
+import { DRONE } from '../sim/drone.js';
 import { adviseOrder, helpLevel, categoryOf, quantityText, hasOrder } from '../sim/advisor.js';
 import { canPlanSpecial, planSpecial, isSpecial } from '../sim/special.js';
 import { VERSION } from '../version.js';
@@ -72,7 +73,8 @@ export function specialLine(report, comparison) {
 
 const PRESS_ORDER = ['main', 'manivelle', 'colonne', 'electrique'];
 const NAMES = { manivelle: 'Presse à manivelle', colonne: 'Presse à colonne', electrique: 'Presse électrique',
-  luxe: 'Verres de luxe (50)', caisse: 'Caisse enregistreuse', tpe: 'Terminal de paiement', phone: 'Paiement par téléphone' };
+  luxe: 'Verres de luxe (50)', caisse: 'Caisse enregistreuse', tpe: 'Terminal de paiement', phone: 'Paiement par téléphone',
+  drone: 'Drone de livraison' };
 const nameOf = (id) => (id.startsWith('stand') ? STANDS[Number(id.slice(5))].name : NAMES[id]);
 
 // Équipement de demain, achats de la soirée compris
@@ -88,7 +90,15 @@ function prune(state, purchases) {
   return kept;
 }
 
-/** Lignes du catalogue : {id, name, cost, status:'ok'|'pris'|'deja'}. */
+/** Conseil de Franz sous le drone (CDC § 14), selon l'équipement de demain : vide s'il n'y a rien à redire. */
+export function droneNote(eq) {
+  const notes = [];
+  if (eq.stand < DRONE.batteryStand) notes.push(`Franz : attends la table de luxe (batterie), sinon ${DRONE.limit} livraisons par jour.`);
+  if (!eq.phone) notes.push('Il ne vole pas sans le paiement par téléphone.');
+  return notes.join(' ');
+}
+
+/** Lignes du catalogue : {id, name, cost, status:'ok'|'pris'|'deja', note?}. */
 export function catalog(state, purchases) {
   const base = startDay(state).equipment, all = tomorrowEq(state, purchases);
   const row = (id, status) => ({ id, name: nameOf(id), cost: itemCost(id), status: purchases.includes(id) ? 'pris' : status });
@@ -101,6 +111,7 @@ export function catalog(state, purchases) {
   }
   rows.push(row('luxe', 'ok'));
   for (const id of ['caisse', 'tpe', 'phone']) if (!base[id]) rows.push(row(id, 'ok'));
+  if (!base.drone) rows.push({ ...row('drone', 'ok'), note: droneNote(all) });
   return rows;
 }
 
@@ -301,7 +312,7 @@ export function showEvening(root, state, ctx = {}) {
     $('.prep small').textContent = `au plus ${pm}`;
     $('.prep [data-d="-1"]').disabled = sel.prepareTarget <= 0;
     $('.prep [data-d="1"]').disabled = sel.prepareTarget >= pm;
-    $('.shop').innerHTML = catalog(state, sel.purchases).map((r) => `<li class="${r.status}" data-id="${r.id}"><span>${esc(r.name)}</span>`
+    $('.shop').innerHTML = catalog(state, sel.purchases).map((r) => `<li class="${r.status}" data-id="${r.id}"><span>${esc(r.name)}${r.note ? `<small class="note">${esc(r.note)}</small>` : ''}</span>`
       + `<span class="cost">${r.cost ? euros(r.cost, 0) : 'gratuit'}</span><button type="button" class="pick" ${r.status === 'deja' ? 'disabled' : ''}>`
       + `${r.status === 'pris' ? 'Annuler' : r.status === 'deja' ? 'Inutile' : 'Acheter'}</button></li>`).join('');
     for (const li of $$('.ads li')) {
@@ -368,6 +379,16 @@ export function showEvening(root, state, ctx = {}) {
   });
 }
 
+/** Ligne du bilan pour le drone de livraison (report.drone) ; vide sans drone. */
+export function droneLine(d) {
+  if (!d) return '';
+  if (d.grounded === 'wind') return 'Drone : resté au sol, vent trop fort.';
+  if (d.grounded === 'phone') return 'Drone : resté au sol, il faut le paiement par téléphone.';
+  const full = d.limit !== null && d.deliveries >= d.limit ? ', batterie vide' : '';
+  return `Drone : ${d.deliveries} livraison${d.deliveries > 1 ? 's' : ''} (${d.glasses} verre${d.glasses > 1 ? 's' : ''}, ${euros(d.revenue)})${full} ; `
+    + `net ${euros(d.net)}.`;
+}
+
 /** Bilan du soir ; résout au toucher de « Continuer ». ctx.comparison : specialComparison du jour (Jour spécial). */
 export function showReport(root, report, ctx = {}) {
   const special = specialLine(report, ctx.comparison ?? null);
@@ -383,6 +404,8 @@ export function showReport(root, report, ctx = {}) {
     ['Marchandises', minus(report.costs.goods)], ['Publicité', minus(report.costs.ads)], ['Frais de carte et de téléphone', minus(report.costs.fees)],
   ];
   if (report.costs.express > 0) rows.push(['Livraison express', minus(report.costs.express)]);
+  if (report.costs.drone > 0) rows.push(['Électricité du drone', minus(report.costs.drone)]);
+  const drone = droneLine(report.drone);
   const be = report.glassesSold >= report.breakEvenGlasses;
   const o = overlay(root, 'report', `<div class="sheet small-sheet"><h2>Bilan du ${esc(longDate(report.day).toLowerCase())}</h2>
     <div class="cols"><section><dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}
@@ -391,6 +414,7 @@ export function showReport(root, report, ctx = {}) {
       <dt>Clients perdus</dt><dd>${report.clientsLost}${causes ? ` (${causes})` : ''}</dd><dt>Réputation</dt><dd>${Math.round(report.reputationEnd)} / 100</dd></dl>
       ${losses.length ? `<p class="losses">Pertes : ${losses.join(', ')}</p>` : ''}
       ${special ? `<p class="special-cmp">${esc(special)}</p>` : ''}
+      ${drone ? `<p class="special-cmp">${esc(drone)}</p>` : ''}
       ${report.remarks.length ? `<div class="remarks">${report.remarks.map((r) => `<span class="${r.kind}">« ${esc(r.text)} »</span>`).join('')}</div>` : ''}</section></div>
     <button type="button" class="btn ok">Continuer</button></div>`);
   return new Promise((resolve) => o.querySelector('.ok').addEventListener('click', () => { o.remove(); resolve(); }));

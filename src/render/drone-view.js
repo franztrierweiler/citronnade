@@ -79,7 +79,7 @@ export function flightPath(kind, day, opts = {}) {
     if (!opts.focus) return {kind, ...fixed};
     // tour en skate : poses du plan rapproché décalées de l'écart de Camille à sa place derrière la table
     const shift = (k, d) => ({...k, pos:k.pos.map((v, i) => v + d[i]), target:k.target.map((v, i) => v + d[i])});
-    return {kind, bubbles:!!opts.bubbles, duration:CAMILLE_S, at(t) {
+    return {kind, follow:true, bubbles:!!opts.bubbles, duration:CAMILLE_S, at(t) {
       const p = opts.focus() || CAMILLE_AT, d = [p[0] - CAMILLE_AT[0], 0, p[2] - CAMILLE_AT[2]];
       return shots([{t:0, ...g}, {t:1.4, ...shift(close, d)}, {t:3.6, ...shift(drift, d)}, {t:CAMILLE_S, ...g}]).at(t);
     }};
@@ -107,6 +107,15 @@ export function flightPath(kind, day, opts = {}) {
   ], SURVOL_S, 2.5)};
 }
 
+/** Vol qui cadre un événement (modules du registre) : de la caméra de jeu à une vue de target (depuis from, par défaut
+ *  à dist mètres côté ville et height mètres de haut), glissement pendant hold secondes, puis retour en back secondes
+ *  (plus court pour un événement au large : moins de temps au-dessus de la mer vide). */
+export function frameFlight(target, {from, dist = 40, height = 18, fov = 55, hold = 5, back = 2.5, kind = 'cadre'} = {}) {
+  const g = GAME(), pos = from || [target[0] - dist * 0.3, target[1] + height, target[2] - dist];
+  const shot = {pos, target:[...target], fov}, drift = {pos:[pos[0] + dist * 0.15, pos[1] - height * 0.1, pos[2] + dist * 0.1], target:[...target], fov:fov - 3};
+  return {kind, ...shots([{t:0, ...g}, {t:2.5, ...shot}, {t:2.5 + hold, ...drift}, {t:2.5 + hold + back, ...g}])};
+}
+
 /** Vol abrégé d'un toucher : de la pose courante à la caméra de jeu en 0,6 s. */
 export function landingPath(from) {
   return {kind:'retour', ...shots([{t:0, pos:[...from.pos], target:[...from.target], fov:from.fov}, {t:0.6, ...GAME()}])};
@@ -114,13 +123,18 @@ export function landingPath(from) {
 
 // ---------- déclenchement automatique ----------
 
-export const AUTO_EVERY = 120; // minutes de jeu entre deux vols (premier vol à 11 h)
+export const AUTO_EVERY = 120; // minutes de jeu depuis la fin du dernier vol (lastFlight, main.js) ; premier vol à 11 h
+export const EVENT_QUIET = 20; // minutes de jeu sans vol automatique avant un vol d'événement prévu
 /** Vol automatique dû : au plus une fois par 2 heures de jeu, jamais pendant un plan rapproché, un panneau, la pause,
- *  les explications du jour 1, un mini-jeu, le parcours rapide, la nuit, ni pendant un vol. */
+ *  les explications du jour 1, un mini-jeu, le parcours rapide, la nuit, ni pendant un vol ; ni dans les EVENT_QUIET minutes
+ *  qui précèdent un vol d'événement (ctx.nextEvent : minute du prochain, nextFlightAt du registre, ou null). */
 export function autoFlightDue(ctx) {
   if (ctx.zooming || ctx.panelOpen || ctx.paused || ctx.tourActive || ctx.miniGame || ctx.parcours || ctx.night || ctx.flying) return false;
+  if (ctx.nextEvent !== null && ctx.nextEvent !== undefined && ctx.nextEvent - ctx.minute < EVENT_QUIET) return false;
   return ctx.minute - (ctx.lastFlight ?? 0) >= AUTO_EVERY;
 }
+/** Vol automatique en cours à effacer : un vol d'événement veut partir maintenant (eventNow), le vol en cours n'en est pas un. */
+export const yieldToEvent = ({ flying, eventFlight, eventNow }) => !!flying && !eventFlight && !!eventNow;
 /** n-ième vol automatique de la journée (à partir de 0) : survol depuis le large, survol de l'est, puis plan rapproché sur Camille. */
 export const flightKind = (n) => ['survol', 'est', 'camille'][n % 3];
 

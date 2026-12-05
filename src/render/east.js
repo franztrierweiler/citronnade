@@ -56,6 +56,13 @@ export function makePath(...pieces) {
     return {x:pts[lo][0] + d[0] * k, z:pts[lo][1] + d[1] * k, hx:d[0], hz:d[1]};
   }};
 }
+// n° 142 (catalog-beach.js) : le tracteur cribleur passe chaque matin de 9 h à son retour ; ses passages sont ici pour
+// que planEast laisse la cale libre jusqu'à son départ (voitures et bateaux n° 270, tracteur n° 271 après lui).
+export const SWEEP = makePath([[84, -5], [68, 5], [52, 5], [48, 10], [48, 50], [44, 54], [8, 54], [4, 58], [8, 62], [44, 62], [48, 58], [48, 12], [52, 5], [68, 5], [84, -5], [100, -5]]);
+export const SWEEP_V = 9; // m par minute de jeu
+export const sweepDur = () => SWEEP.len / SWEEP_V + 3;
+/** Minute où le tracteur du matin (n° 142, parti à 9 h) a quitté la cale et la promenade. */
+export const SWEEP_END = Math.ceil(sweepDur());
 const AX = RAMP.axis, FOOT = 30; // axe de la cale ; pied de la cale, sur le sable
 const STREET = -5, X_IN = 100;  // rue côté ville ; la voiture arrive de l'est par la rue
 const sBend = (a, b) => bezP(a, [(a[0] + b[0]) / 2, a[1]], [(a[0] + b[0]) / 2, b[1]], b);
@@ -336,12 +343,14 @@ const HULLS = ['#c0392b', '#2a6fb5', '#f2c230', '#2e7d4f', '#f4f4f0'];
  * Animations de l'est d'une journée, générateur propre (graine et jour) : [{n, kind:'east', sub, t, dur, …}].
  * n° 270 une à deux fois par beau jour, mer calme ou peu agitée ; n° 271 de temps en temps, sans pluie ;
  * n° 272 l'après-midi des jours sans pluie, souvent des retraités, parfois une famille.
+ * La cale est prise chaque matin par le tracteur cribleur (n° 142, de 0 à SWEEP_END) : n° 270 et 271 partent après son retour.
  */
 export function planEast(day, state) {
   const w = state.weather?.[day - 1];
   if (!w) return [];
   const r = createRng((((state.seed | 0) * 2246822519) ^ (day * 3266489917 + 270)) >>> 0), items = [], ramp = [];
   const dusk = (sunset(day) - 9) * 60 - 15;
+  ramp.push([0, SWEEP_END]); // tracteur du matin (n° 142, catalog-beach.js) : la cale est à lui jusqu'à son retour
   const free = (a, b) => !ramp.some(([x, y]) => a < y + 5 && b > x - 5);
   // tracteur : ratisser tôt le matin (avant les bateaux), ou tirer un bateau quand la cale est libre (après eux)
   const tractor = r() < 0.35 ? {n:EAST_N.tractor, kind:'east', sub:'tractor', job:calmSea(w) && fineEast(w) && r() < 0.5 ? 'tow' : 'rake'} : null;

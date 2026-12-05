@@ -6,18 +6,22 @@ import { standMeshes, standSprites } from './stands.js';
 import { backingSize } from './dpr.js';
 import { seaState } from './sea.js';
 import { createSeaLayer } from './sea-layer.js';
+import { shoreNow, tideDay, flyShoreZ, estranMeshes } from './tides.js';
 import { rainGear, drawPerson } from './people.js';
 import { drawCamille } from './camille.js';
 import { rampMeshes } from './truck.js';
 import { flightPath, landingPath, mastMeshes, flagMeshes, flagMesh, postMeshes, postFlagTop, beachLife, lifeguardFlag, FLAG_COLOR, POST } from './drone-view.js';
-import { replacePlanters } from './planter.js';
+import { replacePlanters, screenBox, plantersOver } from './planter.js';
+import { budgetOf, thin, clientsShown, slowStart, nextSlow } from './density.js';
 import { eastDecor } from './east.js';
+import { decorRegistered } from './registry.js';
+import './modules.js'; // modules du registre : leur décor fixe (decor) est ajouté ici
 import { detailDecor, lampMesh, lodHidden } from './decor.js';
 import { buildTown } from './town.js';
 import { phraseAt } from './phrases.js';
 import { replaceCliffs, farCoast } from './coast.js';
 import { createRenderer, prepared } from './fly-render.js';
-import { flyItems, flyCandidates, flySelect, samplePoses } from './fly-list.js';
+import { flyItems, flyCandidates, flySelect, samplePoses, pathKey, candidateJob, stepJob } from './fly-list.js';
 
 import { CAMERA } from './camera.js';
 export { CAMERA };
@@ -239,9 +243,11 @@ export function createScene(canvas) {
   const isPavement = (m) => m.faces.length > 1 && m.verts.every((v) => v[1] === 0) && m.faces.every((f) => PAVE.has(f.c));
   const isGround = (m) => m.verts.every((v) => v[1] <= -2.49) && m.faces.every((f) => GROUND.has(f.c));
   const planters = replacePlanters(M); // jardinières fleuries à la place des caisses grises du décor
+  const planterBox = planters.map((m) => screenBox(m, cam, T.project)); // emprises à l'écran (caméra de jeu fixe)
   detailDecor(M); // bancs, poubelles, lampadaires, mâts, muret, escaliers et cabines détaillés (version simple au loin en vol)
   const ramp = rampMeshes(); // posée à plat sur les grandes dalles du sol : dessinée après le décor
   const east = eastDecor(T); // bout est de la digue : cale de mise à l'eau, terre-plein, terrain de pétanque (east.js)
+  const modDecor = decorRegistered(T); // décor fixe des modules du registre (registry.js), versions de loin dans m.lod
   const seaLayer = createSeaLayer({T, cam, M, RW, RH, rng}); // vagues, moutons, ressac et reflets animés
   const lampHeads = [], lampMeshes = [];
   for (const x of LAMPS_X) { // vitres des lanternes allumées la nuit
@@ -252,8 +258,9 @@ export function createScene(canvas) {
   let quiet = false; // bulles de la scène masquées pendant une question de Camille (bulle cliquable)
   let weather = SUNNY, level = 0, day = 1, clients = [], people = new Map(), walkers = [], stand = [], standSpr = [], standBox = null, standMode = 'open', folded = null;
   let bgKey = null, paintKey = null, flight = null, shadowOn = false, rainNow = false, obstacle = null; // obstacle : boîte interdite aux passants (avoidBox)
+  let shore = 73; // rivage du moment (marée, tides.js)
   const stats = {fps:0, drawMs:0, bgMs:0, bgFrame:0, slow:false, sea:seaLayer.stats, flyMs:0, flyMax:0, flyKind:null};
-  let frames = 0, tStart = 0, tFps = 0, fpsFrames = 0, drawAcc = 0;
+  let slowSt = slowStart(), lastDraw = 0, tFps = 0, fpsFrames = 0, drawAcc = 0;
 
   // silhouette d'une personne (rndPerson), avec ombre au sol par beau temps
   // sous la pluie : ciré, bottes pour une partie, quelques parapluies (rainGear, stable par personne)
@@ -280,7 +287,10 @@ export function createScene(canvas) {
     return [T.box([lo[0] + 0.05, 0, lo[2] + 0.05], [hi[0] - 0.05, top, hi[2] - 0.05], '#3f5f7f'),
       T.box([lo[0] + 0.3, top, lo[2]], [lo[0] + 0.36, top + 0.02, hi[2]], '#d8c890'), T.box([hi[0] - 0.36, top, lo[2]], [hi[0] - 0.3, top + 0.02, hi[2]], '#d8c890')];
   }
-  function setStandMode(mode) { standMode = mode === 'folded' ? 'folded' : 'open'; if (standMode === 'folded' && !folded) folded = foldedMeshes(); }
+  function setStandMode(mode) {
+    standMode = mode === 'folded' ? 'folded' : 'open';
+    if (standMode === 'folded' && !folded) folded = foldedMeshes();
+  }
   function setTimeline(events) { clients = buildClients(events || []); people = new Map(); }
 
   // ombres portées au sol (beau temps) : décor proche et stand ; dx = décalage par mètre de hauteur
@@ -294,6 +304,16 @@ export function createScene(canvas) {
     return S;
   }
 
+  // marée exceptionnelle (tides.js) : dalles de sable du décor sous la mer, par paliers de 6 m (clé du décor, draw)
+  const sandFaces = [];
+  for (const m of M) if (isGround(m)) for (const f of m.faces) if (f.c !== '#3a80b8' && f.c !== '#3c84bc') sandFaces.push([f, f.c, Math.min(...f.i.map((k) => m.verts[k][2]))]);
+  let flooded = false;
+  function flood(sea) {
+    const lim = shore < 64 ? 6 * Math.round(shore / 6) : -1;
+    if (lim < 0 && !flooded) return;
+    flooded = lim >= 0;
+    for (const [f, c0, z] of sandFaces) { f.c = lim >= 0 && z >= lim - 1 ? sea.colors[0] : c0; f._rgb = undefined; } // dalle côté mer du rivage
+  }
   // couleurs du décor selon la lumière : fenêtres et réverbères allumés, mer du jour (sea.js), grise sous la pluie
   function paintDecor(L) {
     const rw = rng(day * 13 + 3);
@@ -302,13 +322,16 @@ export function createScene(canvas) {
     shadowOn = L.shadow !== 0;
     const sea = seaState(weather, L.kind === 'rain');
     for (const [f, k] of seaFaces) { f.c = sea.colors[k]; f._rgb = undefined; }
+    flood(sea);
     paintKey = L.key + '|' + day;
     return sea;
   }
 
   // Décor de la lumière L rendu dans nb en plusieurs morceaux (générateur : une étape de quelques millisecondes à la fois),
   // masque de la mer compris, puis échangé avec le décor affiché ; jusque-là, l'ancien décor reste à l'écran.
-  const bgR = createRenderer(RW, RH);
+  const bgR = createRenderer(RW, RH), gr = createRenderer(RW, RH), cached = () => true; // décor ; image de jeu
+  // cached : préparation de chaque maillage gardée sur l'objet (fly-render.js, refaite si ses sommets changent) ; les objets
+  // des animations rebâtis à chaque image ne coûtent pas plus, ceux qui sont gardés d'une image à l'autre coûtent moins
   function* backgroundSteps(L) {
     let t = performance.now(), ms = 0;
     const pause = function* () { ms += performance.now() - t; yield; t = performance.now(); }; // temps de travail seul
@@ -328,8 +351,9 @@ export function createScene(canvas) {
     }
     // fenêtres, réverbères, couleur de la mer ; vagues, moutons, ressac et reflets dans la couche animée
     const sea = paintDecor(L);
-    const fixed = M.length + lampMeshes.length + east.length, all = M.concat(lampMeshes, east, shadowOn ? shadows(L.shadow) : []);
-    const beach = BEACH_S.slice(0, Math.round(L.beach * BEACH_S.length)), o = {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, clip:false};
+    const fixed = M.length + lampMeshes.length + east.length + modDecor.length, all = M.concat(lampMeshes, east, modDecor, shadowOn ? shadows(L.shadow) : []);
+    // marée exceptionnelle (tides.js) : pas de vacanciers dans l'eau
+    const beach = BEACH_S.slice(0, Math.round(L.beach * BEACH_S.length)).filter((s) => s.pos[2] < shore - 1.5), o = {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, clip:false};
     yield* pause(); // même rendu que T.render (fly-render.js), découpé : maillages, tri, puis tracés par tranches
     bgR.begin(cam, o);
     for (let i = 0; i < all.length; i++) { bgR.add(all[i], i < fixed); if (i % 300 === 299) yield* pause(); }
@@ -337,7 +361,10 @@ export function createScene(canvas) {
     for (let i = 0; i < bgR.count;) { i = bgR.draw(c, i, Math.min(i + 600, bgR.count)); yield* pause(); }
     bgR.render(c, ramp, cam, o, () => true);
     ms += performance.now() - t;
-    yield* seaLayer.rebuildSteps(scale, L, sea, all, beach, day);
+    // marée exceptionnelle : bande de la couche de la mer élargie par paliers, seulement quand la mer approche de la digue
+    // (au-delà de z = 40, la mer sur le sable est peinte dans le décor : flood, ci-dessous)
+    const td = tideDay(day); if (td.exc) td.near = shore < 64 ? Math.max(40, 6 * Math.round(shore / 6) - 12) : 58;
+    yield* seaLayer.rebuildSteps(scale, L, sea, all, beach, day, td);
     [bg, nb] = [nb, bg]; [bgg, nbg] = [nbg, bgg]; // le nouveau décor s'affiche avec son masque de mer
     stats.bgMs = ms + seaLayer.stats.maskMs;
   }
@@ -353,11 +380,11 @@ export function createScene(canvas) {
     } finally { if (!sync) stats.bgFrame = Math.max(stats.bgFrame, performance.now() - t0); } // plus long morceau d'une image
   }
 
-  // gouttes de pluie : positions fixes qui défilent avec le temps réel
+  // gouttes de pluie : positions fixes qui défilent avec le temps réel (moins sur un appareil lent)
   const drops = []; { const r = rng(99); for (let i = 0; i < 420; i++) drops.push([r() * RW, r() * RH, 0.7 + r() * 0.6]); }
   function rain(now) {
     g.save(); g.strokeStyle = 'rgba(220,228,236,0.55)'; g.lineWidth = 1.2; g.beginPath();
-    for (const [x0, y0, v] of drops) { const fall = now * 0.6 * v, y = (y0 + fall) % (RH + 12) - 12, x = ((x0 - fall * 0.25) % RW + RW) % RW; g.moveTo(x, y); g.lineTo(x - 3, y + 12); }
+    for (let i = 0, n = thin(drops.length, budgetOf(stats.slow).particles); i < n; i++) { const [x0, y0, v] = drops[i], fall = now * 0.6 * v, y = (y0 + fall) % (RH + 12) - 12, x = ((x0 - fall * 0.25) % RW + RW) % RW; g.moveTo(x, y); g.lineTo(x - 3, y + 12); }
     g.stroke(); g.restore();
   }
   function glows() {
@@ -375,18 +402,29 @@ export function createScene(canvas) {
   // Camille, stand, promeneurs, clients et sprites des animations à la minute de jeu ; bulles des clients
   function people_(minute, L) {
     const spr = [camille_, SIGN, ...(standMode === 'open' ? standSpr : [])];
-    // promeneurs d'ambiance (moitié moins sur un appareil lent)
+    // promeneurs d'ambiance (un tiers sur un appareil lent : density.js)
     const wanted = L.phase === 'day' ? Math.round(L.walkers * crowdAt(minute)) : L.walkers; // affluence de l'heure (crowdAt)
-    const nW = Math.min(walkers.length, stats.slow ? Math.ceil(wanted / 2) : wanted);
+    const b = budgetOf(stats.slow), nW = Math.min(walkers.length, thin(wanted, b.walkers));
     for (let i = 0; i < nW; i++) {
       const w = walkers[i], d = w.v * minute, x = ((w.x0 + w.dir * d + 45) % 90 + 90) % 90 - 45;
       w.spr.pos = [x, 0, avoidBox(x, w.lane, obstacle, w.lane < 7 ? -1 : 1)]; w.spr.o.walk = Math.floor(d / 0.6) % 2 === 0; spr.push(w.spr);
     }
-    // clients de la chronologie
-    const bubbles = [];
+    stats.walkersDrawn = nW;
+    // clients de la chronologie (file et foule plafonnées : clientsShown de density.js)
+    const bubbles = [], near = [];
     for (const c of clients) {
       if (minute < c.arrive - 160 || minute > c.end + 160) continue; // trajets de 50 m au plus
       const p = clientPos(clients, c, minute); if (p.state === 'hidden') continue;
+      const q = T.project([p.x, 0.8, p.z], view);
+      near.push({id:c.id, state:p.state, inField:!!q && q[0] > -40 && q[0] < RW + 40 && q[1] > -80 && q[1] < RH + 80, c, p});
+    }
+    const shown = clientsShown(near, b);
+    stats.queueDrawn = 0; stats.clientsDrawn = 0;
+    for (let i = 0; i < near.length; i++) {
+      if (!shown[i]) continue;
+      const {c, p} = near[i];
+      if (p.state === 'queue') stats.queueDrawn++;
+      if (near[i].inField) stats.clientsDrawn++;
       if (p.state !== 'queue') p.z = avoidBox(p.x, p.z, obstacle, -1); // les clients contournent le camion côté file
       let s = people.get(c.id); if (!s) { s = personSprite_(rndPerson(rng(c.id * 101 + day), {}), c.id * 7 + day); people.set(c.id, s); }
       s.pos = [p.x, 0, p.z]; s.o.walk = p.state !== 'queue' && p.step === 0; s.o.cup = p.cup;
@@ -401,13 +439,22 @@ export function createScene(canvas) {
     const L = lightAt(day, weather, minute);
     g.setTransform(scale, 0, 0, scale, 0, 0);
     rainNow = L.kind === 'rain';
+    shore = shoreNow(day, minute); // marée (tides.js) ; sur le sable sec, décor refait par paliers (vacanciers hors de l'eau)
+    if (shore < 64) L.key += '|marée' + Math.round(shore / 6);
     if (flight && drawFlight(minute, L, now)) return;
     if (bgKey === null || L.key !== bgKey || bgJob) background(L, 9);
     g.drawImage(bg, 0, 0, RW, RH);
-    seaLayer.draw(g, now); // mer animée, sous le stand et les personnages
+    seaLayer.draw(g, now, shore); // mer animée, sous le stand et les personnages
     const {spr, bubbles} = people_(minute, L);
-    // jardinières redessinées devant le camion qui passe derrière elles (le décor est sous tous les objets animés)
-    T.render(g, (standMode === 'open' ? stand : folded).concat([...meshes], meshes.size ? planters : []), cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:spr});
+    // jardinières redessinées seulement devant un objet animé qui passe derrière elles (le décor est sous tous les objets
+    // animés) ; moteur rapide (fly-render.js) : maillages fixes préparés une fois, sprites hors champ écartés
+    const scn = (standMode === 'open' ? stand : folded).slice();
+    if (meshes.size) {
+      const boxes = []; for (const m of meshes) { scn.push(m); boxes.push(screenBox(m, cam, T.project)); }
+      for (const i of plantersOver(planterBox, boxes)) scn.push(planters[i]);
+    }
+    gr.render(g, scn, cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:spr, clip:false}, cached);
+    stats.sprites = gr.spriteCount; stats.faces = gr.count - gr.spriteCount;
     finish(minute, L, now);
     // calques externes sous les bulles, puis toutes les bulles (clients et animations) placées ensemble, puis calques du dessus
     const project = (pt) => T.project(pt, view);
@@ -428,12 +475,13 @@ export function createScene(canvas) {
     if (L.lamps) glows();
     if (L.kind === 'rain') rain(now);
   }
-  // mesure : images par seconde ; appareil lent si moins de 25 images/s sur les 3 premières secondes
+  // mesure : images par seconde ; appareil lent recalculé en continu, avec hystérésis (nextSlow de density.js)
   function measure(now) {
-    const dt = performance.now() - now; drawAcc += dt; fpsFrames++; frames++;
-    if (!tStart) { tStart = now; tFps = now; }
+    const dt = performance.now() - now; drawAcc += dt; fpsFrames++;
+    if (!tFps) tFps = now;
     if (now - tFps >= 1000) { stats.fps = fpsFrames * 1000 / (now - tFps); stats.drawMs = drawAcc / fpsFrames; fpsFrames = 0; drawAcc = 0; tFps = now; }
-    if (tStart > 0 && now - tStart >= 3000) { stats.slow = frames / ((now - tStart) / 1000) < 25; tStart = -1; }
+    if (lastDraw) { slowSt = nextSlow(slowSt, now - lastDraw); stats.slow = slowSt.slow; }
+    lastDraw = now;
   }
 
   // ---------- vue drone ----------
@@ -487,7 +535,16 @@ export function createScene(canvas) {
     grid(3000, 5000, 250, [73, 145, 250, 430], -2.55, alt('#3a80b8', '#3c84bc'), true);
     for (const [a, b, dx] of [[-7000, -2000, 500], [-2000, 3000, 125], [3000, 5000, 500]]) grid(a, b, dx, [430, 560, 720, 950, 1300, 2000, 4000], -2.55, alt('#3a80b8', '#3c84bc'), true);
     paintKey = null; // couleur de la mer du jour à la prochaine image
-    return {verts, faces}; // un seul maillage : jamais écarté par sa taille
+    flyGnd = {verts, faces}; flyZ0 = verts.map((v) => (v[1] < -2 ? v[2] : NaN)); flyShore = 73;
+    return flyGnd; // un seul maillage : jamais écarté par sa taille
+  }
+  // marée (tides.js) : rangées du sable et de la mer déplacées jusqu'au rivage du moment (nouveau tableau de sommets :
+  // préparation du moteur refaite, fly-render.js) ; flaques et rivières de l'estran découvert
+  let flyGnd = null, flyZ0 = null, flyShore = 73;
+  function flyTide(S) {
+    const q = Math.round(S);
+    if (!flyGnd || q === flyShore) return;
+    flyShore = q; flyGnd.verts = flyGnd.verts.map((v, i) => (flyZ0[i] === flyZ0[i] ? [v[0], v[1], flyShoreZ(flyZ0[i], q)] : v));
   }
   const tree = (m) => {
     if (m.verts.length !== 9 || !m.faces.every((f) => TREES.has(f.c)) || m.verts.some((v) => v[2] > -14)) return m;
@@ -508,6 +565,7 @@ export function createScene(canvas) {
       if (faces.length) list.push({verts:m.verts, faces}); }
     for (let i = 0; i < src.length; i++) { const m = src[i]; for (const p of m.lod ? [m, ...m.lod] : sliceX(m)) list.push(tree(p)); if (i % 400 === 399) yield; }
     list.push(flyGround(), ...lampMeshes, ...ramp, ...east, ...mastMeshes(T), ...post);
+    for (const m of modDecor) list.push(...(m.lod ? [m, ...m.lod] : [m])); // modules : niveaux de détail comme decor.js (lodHidden)
     const items = [];
     for (let i = 0; i < list.length; i += 500) { items.push(...flyItems(list.slice(i, i + 500))); yield; }
     for (let i = 0; i < items.length; i++) { prepared(items[i].m); if (i % 300 === 299) yield; }
@@ -526,21 +584,58 @@ export function createScene(canvas) {
     }
   }
   let prepJob = flyPrep();
+  // vols des modules (et plan rapproché d'un visiteur) : candidats calculés par morceaux (fly-list.js), à l'avance quand le
+  // vol est prévisible (prefly, appelé par anims.js quelques minutes de jeu avant), sinon au départ du vol ; en attendant,
+  // choix image par image parmi tout le décor du vol (pas d'image de 70 à 120 ms au premier vol d'un nouveau type)
+  const pathCands = new Map(), pathJobs = new Map(); // clé du trajet (pathKey) -> candidats ; -> {path, job} à calculer
+  let flyJob = null, flyKey = null, candLive = false; // calcul en cours pendant le vol ; choix image par image (trajet live)
+  const PATH_KEEP = 12;
+  function prefly(path) {
+    const key = pathKey(path);
+    if (key && !pathCands.has(key) && !pathJobs.has(key)) pathJobs.set(key, {path, job:null});
+  }
+  const keep = (key, c) => { pathCands.set(key, c); if (pathCands.size > PATH_KEEP) pathCands.delete(pathCands.keys().next().value); };
   function idle(budget) { // travail de préparation tant qu'il reste du temps dans l'image
-    if (!prepJob) return;
     const t0 = performance.now();
-    while (performance.now() - t0 < budget) if (prepJob.next().done) { prepJob = null; return; }
+    if (prepJob) {
+      while (performance.now() - t0 < budget) if (prepJob.next().done) { prepJob = null; break; }
+      if (prepJob) return;
+    }
+    for (const [key, e] of pathJobs) {
+      const left = budget - (performance.now() - t0); if (left <= 0) return;
+      e.job ||= candidateJob(flyStatic, samplePoses(e.path, focal));
+      if (stepJob(e.job, left, () => performance.now())) { keep(key, e.job.out); pathJobs.delete(key); }
+    }
   }
   function flyMeshes(v) {
     if (prepJob) { while (!prepJob.next().done); prepJob = null; }
     const p = flight.path;
     if (candPath !== p) { // vol abrégé : candidats du trajet en cours ; plan rapproché qui suit Camille : calculés pour ce vol
-      candPath = p;
-      if (p.kind !== 'retour' || !cands) cands = candCache.get(p.kind) && !('bubbles' in p) ? candCache.get(p.kind) : flyCandidates(flyStatic, samplePoses(p, focal));
+      // trajet qui dépend de l'état du jeu à chaque image (live : regard qui suit le Rafale) : pas de liste préparée, choix
+      // image par image dans tout le décor (une liste tirée des poses du départ laisserait la vue vide quand le regard
+      // tourne) ; un vol abrégé garde ce choix, comme celui d'un vol dont la liste n'était pas encore prête
+      const retour = p.kind === 'retour';
+      candLive = !!p.live || (retour && (candLive || !!flyJob));
+      candPath = p; flyJob = null; stats.flyJob = 0; stats.flyJobMs = 0; stats.flyItems = flyStatic.length;
+      if (candLive) { /* choix image par image */ }
+      else if (retour && cands) { /* mêmes candidats */ }
+      else if (candCache.has(p.kind) && !p.follow && !('bubbles' in p)) cands = candCache.get(p.kind);
+      else {
+        flyKey = pathKey(p);
+        if (flyKey && pathCands.has(flyKey)) cands = pathCands.get(flyKey);
+        else { flyJob = pathJobs.get(flyKey)?.job || candidateJob(flyStatic, samplePoses(p, focal)); pathJobs.delete(flyKey); }
+      }
+    }
+    if (candLive) return flySelect(flyStatic, v, flySel, lodHidden);
+    if (flyJob) { // calcul par morceaux de 3 ms pendant les premières images du vol
+      const t0 = performance.now(), done = stepJob(flyJob, 3, () => performance.now());
+      stats.flyJob = (stats.flyJob || 0) + 1; stats.flyJobMs = (stats.flyJobMs || 0) + performance.now() - t0; // mesures
+      if (!done) return flySelect(flyStatic, v, flySel, lodHidden);
+      cands = flyJob.out; if (flyKey) keep(flyKey, cands); flyJob = null;
     }
     return flySelect(cands, v, flySel, lodHidden);
   }
-  const fr = createRenderer(RW, RH), FLY_RES = 0.75; // moteur rapide du vol ; résolution du vol (fraction du repère 960×540)
+  const fr = createRenderer(RW, RH), FLY_RES = budgetOf(false).flyRes; // moteur rapide du vol ; résolution du vol (fraction du repère 960×540 ; appareil lent : density.js)
   const players = new Map();
   const swimmer = (b) => ({pos:b.pos, h:0.55, px:12, draw:(gg) => { // tête, bras qui nagent, rides dans l'eau
     gg.strokeStyle = 'rgba(255,255,255,0.75)'; gg.lineWidth = 1; gg.beginPath(); gg.ellipse(0, 0, 7, 2, 0, 0, 7); gg.stroke();
@@ -554,7 +649,8 @@ export function createScene(canvas) {
   function beachSprites(L, sea, t) {
     const out = [];
     for (const b of beachLife(sea, L.beach, t)) {
-      if (b.kind === 'swimmer') out.push(swimmer(b));
+      if (b.kind === 'swimmer') { b.pos[2] += Math.max(0, shore - 73); out.push(swimmer(b)); } // nageurs au-delà du rivage (marée)
+      else if (b.pos[2] >= shore - 1.5) continue; // joueurs de ballon : pas dans l'eau (marée exceptionnelle)
       else if (b.kind === 'ball') out.push(ball(b));
       else { let s = players.get(b.id); if (!s) { s = personSprite_(rndPerson(rng(500 + b.id), {}), 500 + b.id); players.set(b.id, s); } s.pos = b.pos; out.push(s); }
     }
@@ -581,22 +677,26 @@ export function createScene(canvas) {
     const pose = flight.path.at(t);
     view = T.camera(pose.pos, pose.target, pose.fov);
     const sea = paintKey === L.key + '|' + day ? seaState(weather, L.kind === 'rain') : paintDecor(L);
-    const res = FLY_RES; if (fl.width !== Math.round(RW * res)) { fl.width = Math.round(RW * res); fl.height = Math.round(RH * res); }
+    const res = budgetOf(stats.slow).flyRes; // appareil lent : vol moins fin (density.js)
+    if (fl.width !== Math.round(RW * res)) { fl.width = Math.round(RW * res); fl.height = Math.round(RH * res); }
     flg.setTransform(res, 0, 0, res, 0, 0);
     const sk = flg.createLinearGradient(0, 0, 0, RH * L.skyH); L.sky.forEach((c, i) => sk.addColorStop(i / (L.sky.length - 1), c));
     flg.fillStyle = sk; flg.fillRect(0, 0, RW, RH);
     const ts = now / 1000;
     // faces de moins d'un pixel réel écartées
-    fr.begin(view, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar * 2.5, minArea:1 / (res * res), seam:1.5 / res}); // dalles du sol agrandies : pas de joint clair
-    for (const m of flyMeshes(view)) fr.add(m, true);
+    fr.begin(view, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar * 2.5, minArea:1 / (res * res), seam:1.5 / res, lod:true}); // lod : personnes lointaines en silhouette (fly-render.js) // dalles du sol agrandies : pas de joint clair
+    const fm = flyMeshes(view); flyTide(shore = shoreNow(day, minute)); // marée : sol du vol au rivage du moment
+    for (const m of fm) fr.add(m, true);
+    const est = estranMeshes(shore); if (est) fr.add(est, true);
     for (const m of standMode === 'open' ? stand : folded) fr.add(m, true);
-    for (const m of meshes) fr.add(m);
+    for (const m of meshes) fr.add(m, true); // préparation en cache sur le maillage (refaite si ses sommets changent)
     if (Math.hypot(view.pos[0] + 79, view.pos[2] - 10) < 330) for (const m of flagMeshes(T, sea.wind, ts)) fr.add(m);
     if (Math.hypot(view.pos[0] - POST.x, view.pos[2] - POST.z) < 330) fr.add(flagMesh(T, () => FLAG_COLOR[lifeguardFlag(sea)], ...postFlagTop(), sea.wind, ts, {len:1.1, hgt:0.7, cols:4, rows:2}));
-    const {spr} = people_(minute, L), nb = Math.round(L.beach * BEACH_S.length);
-    for (let i = 0; i < nb; i++) spr.push(BEACH_S[i]);
+    const {spr} = people_(minute, L), nb = Math.round(L.beach * BEACH_S.length * budgetOf(stats.slow).beach); // appareil lent : moins de vacanciers
+    for (let i = 0; i < nb; i++) if (BEACH_S[i].pos[2] < shore - 1.5) spr.push(BEACH_S[i]);
     for (const s of beachSprites(L, sea, ts)) spr.push(s);
     fr.sprites(spr); fr.sort(); fr.draw(flg);
+    stats.flyFaces = fr.count; stats.flyFills = fr.fills; stats.flySprites = fr.spriteCount;
     g.imageSmoothingEnabled = true; g.drawImage(fl, 0, 0, RW, RH);
     finish(minute, L, now);
     const project = (pt) => T.project(pt, view);
@@ -629,7 +729,7 @@ export function createScene(canvas) {
 
   setDay(SUNNY, 0, 1);
   return {setDay, setTimeline, draw, resize, project:(pt) => T.project(pt, view), get camF() { return view.f; }, get camPos() { return view.pos; },
-    fly, land, get flying() { return !!flight; }, get raining() { return rainNow; }, get sunny() { return shadowOn; },
+    fly, land, prefly, get flying() { return !!flight; }, get raining() { return rainNow; }, get sunny() { return shadowOn; },
     meshes:{add:(m) => meshes.add(m), remove:(m) => meshes.delete(m)}, sprites:{add:(s) => extern.add(s), remove:(s) => extern.delete(s)},
     overlays:{add:(f, top) => (top ? tops : overlays).add(f), remove:(f) => { overlays.delete(f); tops.delete(f); }},
     bubbles:{add:(pt, text) => said.push([pt, text])}, setQuiet:(on) => { quiet = !!on; }, setStandMode, setObstacle:(box) => { obstacle = box || null; }, camille:camille_, stats};

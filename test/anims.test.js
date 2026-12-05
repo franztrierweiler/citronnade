@@ -148,7 +148,7 @@ test('jour 1 : arrivée en skate, M. Ranvel à pied, policier vers 10 h, maire v
 test('les animations de clients s\'attachent à des clients de la chronologie', () => {
   for (const d of runSummer(10)) {
     const ids = new Set(d.timeline.filter((e) => e.type === 'arrive').map((e) => e.clientId));
-    for (const i of d.items.filter((x) => x.n <= 20)) assert.ok(ids.has(i.clientId), `n° ${i.n} jour ${d.day}`);
+    for (const i of d.items.filter((x) => x.n <= 20 && !x.module)) assert.ok(ids.has(i.clientId), `n° ${i.n} jour ${d.day}`);
     // un client ne porte qu'une animation
     const used = d.items.filter((x) => x.clientId !== undefined).map((x) => x.clientId);
     assert.equal(new Set(used).size, used.length);

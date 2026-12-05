@@ -14,16 +14,17 @@ import { createHud, slotAt } from './ui/hud.js';
 import { createPhone } from './ui/phone.js';
 import * as P from './ui/panels.js';
 import { createAudio, gapLimiter } from './audio.js';
-import { step, nightEnd, TIMES } from './clock.js';
+import { step, nightEnd, TIMES, clockSpeed } from './clock.js';
 import { openDay, closeDay, liveView, planState, slateZoomer, priceStep, slateOpen, slateNow as slateTextOf, adviceRefusal, afterBankruptcy, resimulate } from './flow.js';
 import { createToastQueue, toastText, toastLines, notifHtml, adviceIntro, primeurAck } from './ui/toasts.js';
 import { showCarnet } from './ui/carnet.js';
 import { showBI } from './ui/bi.js';
 import { franzEveningNotes } from './ui/franz.js';
-import { eventsOn } from './sim/events.js';
+import { eventsOn, closingMinute } from './sim/events.js';
 import { resolutionQuery } from './render/dpr.js';
 import { createTour, tourDue, slateTourDue } from './ui/tour.js';
-import { flightPath, autoFlightDue, flightKind } from './render/drone-view.js';
+import { flightPath, autoFlightDue, flightKind, yieldToEvent, EVENT_QUIET } from './render/drone-view.js';
+import { soundRegistered, flightRegistered, nextFlightAt, uiRegistered, nightEndRegistered, nightSpeedRegistered } from './render/registry.js';
 import { eveningNews, suggestionContext, suggestionSteps } from './flow.js';
 import { nextSuggestion } from './sim/suggest.js';
 import { specialComparison } from './sim/special.js';
@@ -65,7 +66,8 @@ addEventListener('resize', fit);
 globalThis.visualViewport?.addEventListener('resize', fit); // Chrome Android : la barre d'adresse apparaît ou disparaît
 let animRand = createRng(1); // tirages des animations, rejoués à l'identique pour un jour donné (replanification)
 const anims = createAnims(scene, () => animRand());
-anims.onSound = (k) => audio[k]?.(); // sons des animations (motos des motards)
+// sons des animations : ceux d'audio.js (motos des motards), sinon ceux des modules du registre (sounds)
+anims.onSound = (k) => (typeof audio[k] === 'function' ? audio[k]() : audio.custom(soundRegistered(k)));
 const audio = createAudio();
 addEventListener('pointerdown', () => audio.unlock(), true);
 const hud = createHud(ui);
@@ -173,20 +175,34 @@ ctrl.addEventListener('click', (e) => {
 });
 
 // ---------- vue drone : bouton, vol automatique au plus une fois par 2 heures de jeu ; un toucher l'abrège ----------
-let lastFlight = 0, flights = 0;
+// vol d'événement (module du registre) : horloge à ×1 pendant le vol (clockSpeed) ; il efface un vol automatique en cours,
+// et aucun vol automatique ne part dans les EVENT_QUIET minutes qui le précèdent
+let lastFlight = 0, flights = 0, eventFlight = false, flewBefore = false; // lastFlight : minute du départ, puis de la fin du dernier vol
 const flightBlocked = () => !today || parcoursOn || zoomWait || anims.zooming || panelOpen || userPause || tour.active || portrait.matches || miniBusy();
 function startFlight(kind) {
   lastFlight = clock.minute; flights++;
   scene.fly(flightPath(kind, game.day, kind === 'camille' ? { focus: rideFocus, bubbles: !!rideNow() } : {})); // plan rapproché : suit Camille (tour en skate)
 }
+function startEventFlight(path) { lastFlight = clock.minute; flights++; eventFlight = true; scene.fly(path); }
 const droneBtn = ctrl.querySelector('.drone');
 function stepFlight() {
   droneBtn.hidden = !today || parcoursOn;
   droneBtn.classList.toggle('on', scene.flying);
   audio.drone(scene.flying);
-  if (scene.flying) { if (flightBlocked()) scene.land(); return; } // plan rapproché, panneau, pause : retour à la vue de jeu
-  if (today && autoFlightDue({ minute: clock.minute, lastFlight, zooming: zoomWait || anims.zooming, panelOpen: panelOpen || phone.isOpen,
-    paused: userPause || portrait.matches, tourActive: tour.active, miniGame: miniBusy(), parcours: parcoursOn, night }))
+  const canEvent = today && !flightBlocked() && !phone.isOpen;
+  if (scene.flying) {
+    flewBefore = true;
+    if (flightBlocked()) scene.land(); // plan rapproché, panneau, pause : retour à la vue de jeu
+    else if (yieldToEvent({ flying: true, eventFlight, eventNow: canEvent && nextFlightAt(anims.items, clock.minute, game.day, 0.5) !== null })) { scene.land(); eventFlight = true; } // retour express à ×1, puis le vol de l’événement
+    return;
+  }
+  if (flewBefore) { flewBefore = false; lastFlight = clock.minute; } // deux heures de jeu comptées depuis la fin du vol (en ×4, un survol dure près de deux heures)
+  eventFlight = false;
+  const asked = canEvent ? flightRegistered(anims.items, clock.minute, game.day) : null; // événement d'un module
+  const nextEvent = today && clock.minute - lastFlight >= AUTO_EVERY ? nextFlightAt(anims.items, clock.minute, game.day, EVENT_QUIET) : null;
+  if (asked) startEventFlight(asked);
+  else if (today && autoFlightDue({ minute: clock.minute, lastFlight, zooming: zoomWait || anims.zooming, panelOpen: panelOpen || phone.isOpen, nextEvent,
+    paused: userPause || portrait.matches, tourActive: tour.active, miniGame: miniBusy(), parcours: parcoursOn, night: night || clock.minute >= TIMES.close }))
     startFlight(rideNow() ? 'camille' : flightKind(flights)); // pendant un tour en skate : plan rapproché sur Camille
   else if (rideFlightDue()) startFlight('camille');
 }
@@ -199,6 +215,12 @@ let prevReport = null;    // bilan de la veille (animations)
 let clock = { minute: 180, target: null, speed: 1, paused: false };
 let resolveClock = null, zoomWait = false, panelOpen = false, night = false, parcoursOn = false, hudKey = null;
 let flags = {}, panelSetOrder = null, warned = false;
+/** Fermeture du stand du jour : 21 h, 23 h le 14 juillet (vente pendant la retraite aux flambeaux et le feu d'artifice). */
+const closeMin = () => (game ? closingMinute(game.seed, game.day) : TIMES.close);
+
+// éléments d'interface des modules du registre (registry.js, ui(hooks)) : points d'accroche
+uiRegistered({ root: ui, ctrl, scene, audio, anims, phone, game: () => game, today: () => today, minute: () => clock.minute,
+  fly: (path) => { if (!today || flightBlocked() || phone.isOpen || scene.flying) return false; startEventFlight(path); return true; } });
 
 /** Fait tourner l'horloge jusqu'à la minute visée. */
 function runTo(target) {
@@ -253,7 +275,7 @@ function refreshHud(force) {
 // l'horloge s'arrête pendant le plan rapproché (frame).
 const slateZoom = slateZoomer(() => { if (today && !parcoursOn) anims.zoom('slate', slateNow()); });
 hud.onPriceStep((delta) => {
-  if (!today || parcoursOn || !slateReady() || clock.minute >= TIMES.close) return;
+  if (!today || parcoursOn || !slateReady() || clock.minute >= closeMin()) return;
   const r = priceStep(today, game, delta, clock.minute, slateZoom);
   if (r.day === today) return;
   today = r.day; game = r.state;
@@ -270,7 +292,9 @@ document.addEventListener('visibilitychange', () => { last = 0; }); // retour d'
 function frame(now) {
   const dt = last ? now - last : 0;
   last = now;
-  clock.speed = night ? 6 : fast && !mini ? 4 : 1; // avance rapide hors mini-jeu
+  // 14 juillet : flambeaux et feu d'artifice ralentis, stand encore ouvert (journée) ou plié (nuit)
+  const slowNight = game && (night || clock.minute >= TIMES.close) ? nightSpeedRegistered(game.day, clock.minute) : null;
+  clock.speed = clockSpeed({ night, slowNight, fast, mini: !!mini, eventFlight: eventFlight && scene.flying }); // ×4 hors mini-jeu et vol d'événement
   clock.paused = userPause || zoomWait || panelOpen || tour.active || portrait.matches || asking || mini?.phase === 'play' || phone.expressOpen;
   const prev = clock.minute;
   clock = step(clock, dt);
@@ -339,7 +363,7 @@ async function offer(inv) {
     session: miniSession(kind, from, { slots: game.weather[game.day - 1].slots, timeline: today.result.timeline }) };
   if (kind === 'morpion') { openGame(); return; }
   mini.closedFrom = Math.floor(from) + 1; // stand fermé dès le départ de Camille, jusqu'à son retour (prévu, puis réel)
-  changeDay({ closed: { from: mini.closedFrom, to: Math.min(TIMES.close, mini.closedFrom + 2 * MINI_WALK + MINI_MINUTES[kind]) } });
+  changeDay({ closed: { from: mini.closedFrom, to: Math.min(closeMin(), mini.closedFrom + 2 * MINI_WALK + MINI_MINUTES[kind]) } });
   anims.mini({ kind, from, back: null });
 }
 
@@ -367,11 +391,11 @@ function endGame(r) {
   if (BIG_GAMES.includes(kind)) {
     if (r.turns > 0) game = { ...game, loyal: [...(game.loyal ?? []), { who: kind, used: false }] }; // clients fidèles au prochain beau jour
     const back = Math.max(now, mini.from + MINI_WALK);
-    changeDay({ closed: { from: mini.closedFrom, to: Math.min(TIMES.close, Math.floor(back) + MINI_WALK + 1) } });
+    changeDay({ closed: { from: mini.closedFrom, to: Math.min(closeMin(), Math.floor(back) + MINI_WALK + 1) } });
     anims.mini({ kind, from: mini.from, back });
     mini.until = back + MINI_WALK;
   } else {
-    if (r.turns > 0 && now < TIMES.close - 3) changeDay({ visits: [{ t: Math.floor(now) + 2, qty: 3, who: 'morpion' }] });
+    if (r.turns > 0 && now < closeMin() - 3) changeDay({ visits: [{ t: Math.floor(now) + 2, qty: 3, who: 'morpion' }] });
     anims.mini({ kind, from: mini.from, to: now, result: r.finished ? r.winner : 'stop' });
     mini.until = now + 6; // l'enfant lève les bras ou dit au revoir, puis Camille réécrit son prix
   }
@@ -512,7 +536,7 @@ function beginDay(state) {
   prevReport = game.history[game.history.length - 1] ?? null;
   scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day);
   clock = { ...clock, minute: 0, target: null };
-  lastFlight = 0; flights = 0;
+  lastFlight = 0; flights = 0; flewBefore = false; eventFlight = false;
   resetDayB1();
   invite = parcoursOn ? null : invitationFor(game, game.day); mini = null; anims.mini(null); miniBar.hidden = true;
   setupRides(); // animations du jour et tours en skate (replan compris)
@@ -540,10 +564,10 @@ async function playDay() {
   if (!final && orderReminderDue(clock.minute, flags.ordered, flags.validated)) { phone.vibrate(); reorder.hidden = false; }
   await runTo(TIMES.orderClose);
   reorder.hidden = true;
-  await runTo(TIMES.close);
-  await closeMini(); // 21 h : le mini-jeu encore ouvert est fermé
+  await runTo(closeMin()); // 21 h ; 23 h le 14 juillet, stand ouvert pendant les flambeaux et le feu d'artifice
+  await closeMini(); // fermeture : le mini-jeu encore ouvert est fermé
   night = true; // n° 100 : Camille plie le stand ; la nuit tombe
-  await runTo(nightEnd(game.day));
+  await runTo(nightEndRegistered(game.day, nightEnd(game.day, closeMin()))); // 14 juillet : jusqu'à 23 h (modules du registre)
   night = false;
   audio.ambience(false);
   soundDay = false; audio.rain(false);
@@ -633,7 +657,7 @@ suggestEl.addEventListener('click', () => {
   suggestion = null; suggestEl.hidden = true;
   if (!s || !today || parcoursOn) return;
   if (s.action.type === 'price') {
-    if (!slateReady() || clock.minute >= TIMES.close) return;
+    if (!slateReady() || clock.minute >= closeMin()) return;
     for (const d of suggestionSteps(s.action.delta)) {
       const r = priceStep(today, game, d, clock.minute, slateZoom);
       if (r.day !== today) { today = r.day; game = r.state; }

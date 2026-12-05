@@ -46,3 +46,28 @@ export function flySelect(cands, view, out, hidden = () => false, o = FLY) {
   for (const it of cands) if (seen(it, view.pos, view.f, o.far, o.px) && !hidden(it.m, view.pos)) out.push(it.m);
   return out;
 }
+
+/** Clé d'un trajet figé (même clé : mêmes candidats) : type et poses au début, aux tiers et à la fin, au mètre près ;
+ *  null pour un trajet qui suit une cible mobile (follow) ou un vol abrégé (retour). */
+export function pathKey(path) {
+  if (!path || path.follow || path.kind === 'retour' || !Number.isFinite(path.duration)) return null;
+  const r = (v) => v.map(Math.round).join(',');
+  return [path.kind, Math.round(path.duration * 4)].concat([0, 1 / 3, 2 / 3, 1].map((u) => { const q = path.at(path.duration * u); return r(q.pos) + '>' + r(q.target) + '@' + Math.round(q.fov); })).join('|');
+}
+
+/** Candidats d'un trajet calculés par morceaux (générateur : un morceau de chunk objets par étape) ; le résultat est dans
+ *  job.out quand job.done est vrai (même liste que flyCandidates). */
+export function candidateJob(items, poses, chunk = 1500) {
+  const job = {done:false, out:[], gen:null};
+  job.gen = (function* () {
+    for (let i = 0; i < items.length; i += chunk) { job.out.push(...flyCandidates(items.slice(i, i + chunk), poses)); if (i + chunk < items.length) yield; }
+    job.done = true;
+  })();
+  return job;
+}
+/** Avance le calcul pendant budget millisecondes au plus (now : horloge) ; vrai quand il est fini. */
+export function stepJob(job, budget, now) {
+  const t0 = now();
+  while (!job.done && now() - t0 < budget) job.gen.next();
+  return job.done;
+}

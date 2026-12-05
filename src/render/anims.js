@@ -1,23 +1,28 @@
 // Les 32 animations de la V1 (cdc/animations-passants.md, répliques de cdc/repliques.md).
 // planDay et ranvelLines sont pures (testées sous Node) ; createAnims les joue dans la scène (navigateur).
-import { buildClients, clientPos, sunsetHour, bubbleLines, avoidBox, LAMPS_X, LAMP_Z } from './scene.js';
+import { buildClients, clientPos, sunsetHour, bubbleLines, avoidBox, LAMPS_X, LAMP_Z, QUEUE_X, QUEUE_DX, QUEUE_Z } from './scene.js';
 import { createRng } from '../sim/rng.js';
 import * as A from './anims-art.js';
 import { truckPose, truckBox, TRUCK, vanMeshes, lettering } from './truck.js';
 import { planGestures, gestureAt, planLunch } from './gestures.js';
-import { drawCamille, mealAt } from './camille.js';
+import { drawCamille, setRainCoat, mealAt } from './camille.js';
 import { rainGear } from './people.js';
 import { pickPhrase, langOf } from './phrases.js';
 import { planRemarks, remarkWalker } from './remarks.js';
-import { planBikers, bikerPose } from './bikers.js';
+import { planRegistered, drawRegistered, idleRegistered, flightsAhead } from './registry.js';
+import { itemPriority, capFrame, budgetOf } from './density.js';
+import { spriteOff } from './fly-render.js';
+import './modules.js'; // modules d'animation du registre (motards…)
+import { RAMP as TRUCK_RAMP } from './truck.js';
+import { RAMP as SLIPWAY } from './east.js';
 import { planRides, ridePose, gearAt, alongPath, pathLength, SKATE_POS, HELMET_POS, LEAVE_WALK, leaveLine, GEAR, HELMET_AT, WALK_T, HELM, RIDE_V,
   arrivalOf, arrivalPose, ARRIVAL_N, RAIN_SKATE_POS, FOOT_OUT, FOOT_V } from './skate.js';
 import { planEast } from './east.js';
 import { planFlowers, bouquetOn } from './flowers.js';
 import { drawEast, drawEastIdle } from './east-art.js';
-import { eventsOn } from '../sim/events.js';
+import { eventsOn, closingMinute } from '../sim/events.js';
 import { isSpecial, specialPrice } from '../sim/special.js';
-import { isGreyDay } from '../sim/grey.js';
+import { isGreyDay, invitationFor, MINI_MINUTES } from '../sim/grey.js';
 
 export const ANIM_NUMBERS = [1, 2, 3, 4, 5, 8, 9, 15, 20, 21, 36, 39, 42, 48, 61, 62, 65, 66, 72, 73, 76, 78, 80, 81, 100, 103, 104, 106, 109, 110, 112, 256];
 // animations d'ambiance planifiées : pas deux fois en moins de 3 jours ; forcées après 6 jours d'absence
@@ -26,8 +31,8 @@ const CHANCE = {21:0.6, 36:0.6, 39:0.6, 48:0.5, 61:0.25, 62:0.8, 65:0.35, 78:0.7
 const COOLDOWN = 3, FORCE_GAP = 6, NEVER = -2;
 const BUB = 6;          // durée d'une bulle (minutes de jeu, environ 2,5 s)
 const FOLD = 6;         // n° 100 : temps pour plier le stand
-const CLOSE = 720;      // fermeture du stand (21 h)
-const EVENING_END = 840;
+const CLOSE = 720;      // fermeture du stand (21 h) ; 23 h le 14 juillet (closingMinute)
+const EVENING_END = 840; // fin de la soirée des jours ordinaires ; n° 100 dure EVENING_END - CLOSE après la fermeture
 
 // ---------- textes ----------
 const TX = {
@@ -217,6 +222,7 @@ export function planDay(day, state, report, timeline, ctx) {
   const pr = createRng((state.seed | 0) * 13 + day * 7 + 3), memo = {}, ph = (k) => pickPhrase(k, pr, {memo});
   for (const [n, days] of ctx.last) ctx.last.set(n, days.filter((d) => d < day)); // replanifier un jour efface ses traces
   const slots = state.weather[day - 1].slots, tomorrow = state.weather[day];
+  const close = closingMinute(state.seed, day); // 720, ou 840 le 14 juillet : stand ouvert pendant les flambeaux et le feu
   const rainAt = (t) => slots[slotOf(t)].rain;
   const clients = buildClients(timeline);
   const byId = new Map(clients.map((c) => [c.id, c]));
@@ -235,8 +241,19 @@ export function planDay(day, state, report, timeline, ctx) {
   };
   // emplacement devant le stand : un visiteur à la fois
   const busy = [];
-  const reserve = (t, dur) => { for (let k = 0; k < 20; k++) { const c = busy.find(([a, b]) => t < b && t + dur > a); if (!c) break; t = c[1] + 1; } busy.push([t, t + dur]); return t; };
-  const visit = (n, kind, t, steps, extra = {}) => { const dur = dialogueDur(steps); return add({n, kind, t:reserve(t, dur), dur, steps, ...extra}); };
+  const peek = (t, dur) => { for (let k = 0; k < 20; k++) { const c = busy.find(([a, b]) => t < b && t + dur > a); if (!c) break; t = c[1] + 1; } return t; };
+  const reserve = (t, dur) => { t = peek(t, dur); busy.push([t, t + dur]); return t; };
+  // invitation d'un jour gris (grey.js) : Camille part jouer chez les voisins (aller, partie, retour, avec une marge)
+  const inv = invitationFor(state, day);
+  const invite = inv ? [inv.at - 10, inv.at + 2 * MINI_WALK + (MINI_MINUTES[inv.game] ?? 120) + 10] : null;
+  const away = (t, dur) => !!invite && t < invite[1] && t + dur > invite[0];
+  const visit = (n, kind, t, steps, extra = {}) => {
+    const dur = dialogueDur(steps), u = reserve(t, dur);
+    if (kind !== 'lunch' && away(u, dur)) return null; // boulanger, grands-parents : pas devant le stand vide
+    return add({n, kind, t:u, dur, steps, ...extra});
+  };
+  // camion de M. Ranvel (n° 72, matin et express) : il occupe le devant du stand de sa descente à sa remontée, sans se décaler
+  const truckSlot = (it) => { busy.push([it.t + TRUCK.tIn, it.t + TRUCK.tIn + it.stay]); return it; };
 
   // chaque matin à 9 h, arrivée de Camille (n° 273, skate.js) : en skate, ou à pied s'il pleut ; il déplie le stand, puis ouvre
   const arrival = arrivalOf(state.weather[day - 1]), opening = Math.ceil(arrival.end);
@@ -269,15 +286,15 @@ export function planDay(day, state, report, timeline, ctx) {
     const line = sub ? {say:[TX.sub], reply:TX.subReply} : ranvelLines(state.seed, infos)[day - 1];
     const stay = ranvelStay(line.say.length);
     // il arrive pour parler à Camille une fois le stand déplié (les cagettes sont au stock dès tR : stand fermé jusque-là)
-    const r72 = add({n:72, t:Math.max(tR, opening - TRUCK.tIn - RANVEL_WALK), dur:TRUCK.tIn + stay + TRUCK.tOut, stay, say:line.say, reply:line.reply, crates:orderToday !== 'none',
-      by:sub ? 'grossiste' : 'ranvel'});
+    const r72 = truckSlot(add({n:72, t:Math.max(tR, opening - TRUCK.tIn - RANVEL_WALK), dur:TRUCK.tIn + stay + TRUCK.tOut, stay, say:line.say, reply:line.reply, crates:orderToday !== 'none',
+      by:sub ? 'grossiste' : 'ranvel'}));
     // n° 109 : glace livrée
     if (state.order?.iceKg > 0 && ambient(109)) add({n:109, t:r72.t + TRUCK.tIn + stay - RANVEL_WALK, dur:12});
   }
   // n° 72 bis : livraison express, même trajet ; cagettes posées à la minute où le stock arrive
   const xp = timeline.find((e) => e.type === 'express');
-  if (xp) { const xs = ranvelStay(1); add({n:72, express:true, t:Math.max(0, xp.t - TRUCK.tIn - RANVEL_WALK), dur:TRUCK.tIn + xs + TRUCK.tOut, stay:xs,
-    say:['Livraison express ! Ça fait 10 € de plus.'], reply:'Merci, vous me sauvez !', ice:xp.order.iceKg > 0, crates:true, by:'ranvel'}); }
+  if (xp) { const xs = ranvelStay(1); truckSlot(add({n:72, express:true, t:Math.max(0, xp.t - TRUCK.tIn - RANVEL_WALK), dur:TRUCK.tIn + xs + TRUCK.tOut, stay:xs,
+    say:['Livraison express ! Ça fait 10 € de plus.'], reply:'Merci, vous me sauvez !', ice:xp.order.iceKg > 0, crates:true, by:'ranvel'})); }
 
   // ouverture : cabines (78), pyramide de verres (106)
   const open = opening;
@@ -317,7 +334,7 @@ export function planDay(day, state, report, timeline, ctx) {
   const sm = sunsetMinute(day);
   if (!slots[2].rain && ambient(80)) add({n:80, t:Math.min(EVENING_END - 40, sm - 30), dur:40});
   if (ambient(81)) add({n:81, t:sm - 4, dur:10});
-  add({n:100, t:CLOSE, dur:EVENING_END - CLOSE});
+  add({n:100, t:close, dur:EVENING_END - CLOSE});
   // indices de la veille d'un mauvais temps réel : goélands (42), vieux pêcheur (66)
   if (badDay(tomorrow)) {
     add({n:42, t:560, dur:40});
@@ -335,9 +352,9 @@ export function planDay(day, state, report, timeline, ctx) {
   ctx.slates.set(day, txt);
   ctx.slateText = txt;
   // Jour spécial : banderole sur le stand ; événement du jour : affiche sur un réverbère ; coupure : espèces seulement
-  if (special) add({n:'banderole', kind:'banner', t:0, dur:CLOSE});
+  if (special) add({n:'banderole', kind:'banner', t:0, dur:close});
   const poster = posterOf(state.seed, day);
-  if (poster) add({n:'affiche', kind:'poster', t:0, dur:CLOSE, text:poster});
+  if (poster) add({n:'affiche', kind:'poster', t:0, dur:close, text:poster});
   const cut = state.equipment?.tpe ? eventsOn(state.seed, day).find((e) => e.cut)?.cut : null;
   if (cut) add({n:243, t:cut.from, dur:BUB, text:TX.cut});
 
@@ -415,10 +432,14 @@ export function planDay(day, state, report, timeline, ctx) {
   const annotated = timeline.map((e) => ((e.type === 'leave' || e.type === 'buy') && says.has(e.clientId) ? {...e, say:says.get(e.clientId)} : e));
   // remarques des passants et des clients (remarks.js), planifiées en dernier avec leur propre générateur
   items.push(...planRemarks(day, state, clients, new Set(used), rainAt));
-  const bk = planBikers(day, state); // n° 268 : les motards (bikers.js), un ou deux beaux jours de l'été
-  if (bk) { bk.t = reserve(bk.t, bk.dur); items.push(bk); }
+  // invitation d'un jour gris : aucun visiteur des modules ni la petite fille aux fleurs pendant la partie (créneau réservé,
+  // passé aux modules : ctx.invite)
+  if (invite) busy.push(invite);
+  // modules du registre (registry.js, liste dans modules.js) : motards (n° 268)…, chacun avec son générateur
+  items.push(...planRegistered(day, state, {report, timeline, clients, rainAt, reserve, peek, visitDur:dialogueDur, items, noEast:ctx.noEast,
+    VISIT, BUB, CLOSE:close, FOLD, invite}));
   const fl = planFlowers(day, state); // n° 274 : la petite fille aux fleurs (flowers.js), un visiteur au stand
-  if (fl) { fl.dur = dialogueDur(fl.steps); fl.t = reserve(fl.t, fl.dur); fl.give = VISIT + BUB; fl.until = CLOSE + BUB + FOLD / 2; items.push(fl); }
+  if (fl) { fl.dur = dialogueDur(fl.steps); fl.t = reserve(fl.t, fl.dur); fl.give = VISIT + BUB; fl.until = close + BUB + FOLD / 2; items.push(fl); }
   if (!ctx.noEast) items.push(...planEast(day, state)); // n° 270 à 272 : bout est de la digue (east.js), générateur propre
   // tours en skate (skate.js), dans les creux de la chronologie ; ctx.rides : tours déjà fixés (main.js), [] : aucun
   const rides = ctx.rides ?? planRides(day, state, clients, items, lunch, {visit:VISIT});
@@ -429,22 +450,48 @@ export function planDay(day, state, report, timeline, ctx) {
 }
 
 // Pendant un tour en skate : un visiteur qui arrive au stand attend le retour de Camille (hold : minutes d'attente sur place) ;
-// les remarques des passants et les petits gestes de Camille au stand sautent.
+// les remarques des passants et les petits gestes de Camille au stand sautent. L'attente allonge la visite : les visiteurs
+// suivants qui la croisent sont décalés après elle (et attendent à leur tour s'ils tombent dans un autre tour).
+// slot : minutes d'un item devant le stand, quand dur couvre aussi une suite ailleurs (journal du n° 246).
 const RIDE_SKIP = new Set([48, 103, 104, 106, 243, 263]);
+const frontSpan = (it) => (it.n === 72 && !it.steps ? [it.t + TRUCK.tIn, it.t + TRUCK.tIn + it.stay] : [it.t, it.t + (it.slot ?? it.dur)]);
 export function rideAdjust(items, rides) {
   if (!rides.length) return items;
   const during = (a, b) => rides.find((r) => a < r.back && b > r.out);
+  const waits = (it) => it.steps && it.kind !== 'lunch' && it.kind !== 'bikers' && it.n !== 72; // motards : jamais pendant un tour (skate.js)
+  const holdAt = (t) => { const ts = t + VISIT, r = rides.find((x) => ts >= x.out && ts < x.back); return r ? Math.ceil(r.back - ts) + 1 : 0; };
+  // camion, repas, passages devant le stand (front : marée basse, tides.js) : ne bougent pas
+  const fixed = items.filter((it) => (it.steps || it.n === 72 || it.front) && !waits(it)).map(frontSpan);
+  const placed = [], moved = []; // créneaux des visiteurs déjà vus ; créneaux allongés ou décalés
+  const hit = (a, b, list) => list.find(([x, y]) => a < y && b > x);
   const out = [];
-  for (const it of items) {
+  for (const it of [...items].sort((x, y) => x.t - y.t)) {
     if (it.kind === 'remark') { const w = it.walker ? (it.dur - 6) / 2 : 0; if (during(it.t + w, it.t + w + 6)) continue; }
     else if (RIDE_SKIP.has(it.n) && during(it.t, it.t + it.dur)) continue;
-    else if (it.steps && it.kind !== 'lunch' && it.n !== 72) {
-      const ts = it.t + VISIT, r = rides.find((x) => ts >= x.out && ts < x.back);
-      if (r) { const hold = Math.ceil(r.back - ts) + 1; out.push({...it, hold, dur:it.dur + hold}); continue; }
+    else if (waits(it)) {
+      let v = it, [a, b] = frontSpan(v);
+      if (hit(a, b, moved)) { // croise une visite allongée : après elle, et après tout ce qui occupe déjà le stand
+        let t = v.t;
+        for (let k = 0; k < 30; k++) {
+          const c = hit(t, t + (b - a) + holdAt(t), [...moved, ...placed, ...fixed]);
+          if (c) { t = c[1] + 1; continue; }
+          const r = rides.find((x) => t + VISIT < x.out && t + v.dur - VISIT > x.out); // pas de départ en pleine conversation :
+          if (r) { t = r.out - VISIT; continue; } // il arrive au départ de Camille et attend son retour
+          break;
+        }
+        v = {...v, t};
+        [a, b] = frontSpan(v);
+      }
+      const hold = holdAt(v.t);
+      if (hold) { v = {...v, hold, dur:v.dur + hold}; b += hold; }
+      if (v !== it) moved.push([a, b]);
+      placed.push([a, b]);
+      out.push(v);
+      continue;
     }
     out.push(it);
   }
-  return out;
+  return out.sort((x, y) => x.t - y.t);
 }
 
 // ---------- lecture dans la scène ----------
@@ -492,7 +539,7 @@ export function createAnims(scene, rng) {
     scene.setTimeline(r.timeline);
     // gestes de Camille d'après la chronologie, ses animations (103, 104, 106) et son repas
     const POSES = {103:'wipe', 104:'count', 106:'align', 263:'count'};
-    gestures = planGestures(r.timeline, {rand:createRng(d * 7919 + 13), lunch:r.lunch, equipment:state.equipment,
+    gestures = planGestures(r.timeline, {rand:createRng(d * 7919 + 13), lunch:r.lunch, equipment:state.equipment, close:closingMinute(state.seed, d),
       actions:items.filter((it) => POSES[it.n]).map((it) => ({t0:it.t, t1:it.t + it.dur, pose:POSES[it.n]}))});
     slateOn = !!state.slate || d > 1;
     people.clear();
@@ -505,6 +552,15 @@ export function createAnims(scene, rng) {
   const camHead = () => [cam.pos[0], 31 * PX + 0.35, cam.pos[2]];
   const say = (pos, text, who) => bubbles.push({pos, text, who});
   const eastApi = {scene, say, actor, sprite:(s) => { fixed.add(s); extras.push(s); }, mesh:(m) => meshes.push(m)};
+  // api des modules du registre (registry.js) : sprites de l'image (fixed : ne contournent pas le camion), maillages, bulles, calques
+  let modOverlays = [];
+  const onceDone = new WeakMap();
+  const modApi = {scene, art:A, actor, camHead, project:(pt) => scene.project(pt), day:() => day, flying:() => scene.flying,
+    sprite:(s, keep) => { if (keep) fixed.add(s); extras.push(s); }, mesh:(m) => meshes.push(m), bubble:say, overlay:(f) => modOverlays.push(f),
+    sound:(k) => soundHook?.(k), lite:() => !!scene.stats?.slow, particles:() => budgetOf(scene.stats?.slow).particles,
+    once:(it, key) => { let s = onceDone.get(it); if (!s) onceDone.set(it, s = new Set()); if (s.has(key)) return false; s.add(key); return true; },
+    rng:(it, salt = 0) => createRng(((day * 7919) ^ Math.imul(Math.round(it.t * 4) + 1, 2654435761) ^ (it.n | 0) * 97 ^ salt) >>> 0),
+    pos:{CAMILLE:CAM_POS, SPOT, LANE, LEFT, SLATE:SLATE_POS, TABLE_Y, QUEUE:{x:QUEUE_X, dx:QUEUE_DX, z:QUEUE_Z}, TRUCK_RAMP, SLIPWAY, LAMPS_X, LAMP_Z, TRUCK_PARK:TRUCK.park}};
 
   // visiteur : entre par l'allée, parle au bout de la table, repart ; renvoie l'étape en cours
   function visitor(it, m, spr, steps) {
@@ -526,6 +582,7 @@ export function createAnims(scene, rng) {
 
   // dessin d'une animation à la minute m depuis son début ; peut renvoyer une promesse de plan rapproché
   function render(it, m) {
+    if (it.module) { drawRegistered(it, m, modApi); return; } // module du registre (registry.js)
     const k = it.kind;
     if (it.n === ARRIVAL_N) { // arrivée du matin, puis il déplie le stand
       const p = arrivalPose(it.arrival, m);
@@ -550,7 +607,6 @@ export function createAnims(scene, rng) {
     if (k === 'vignette') { if (!miniInfo) vignetteNow = {kind:it.n, m}; return; } // pas pendant une partie
     if (k === 'who' || (k === 'remark' && it.clientId !== undefined)) return whoSay(it, m);
     if (k === 'remark') return remarkSay(it, m);
-    if (k === 'bikers') return bikers(it, m);
     if (k === 'flowers') return flowerVisit(it, m);
     if (k === 'east') return drawEast(it, m, eastApi);
     if (it.steps) { // visiteurs : grand-père, grand-mère, boulanger
@@ -646,7 +702,7 @@ export function createAnims(scene, rng) {
   }
   // skate et casque posés : visibles hors des tours, après l'arrivée du jour 1, jusqu'au départ du soir
   function gearSprites(minute) {
-    const rides = items.filter((it) => it.kind === 'ride'), off = CLOSE + BUB + FOLD;
+    const rides = items.filter((it) => it.kind === 'ride'), off = (items.find((it) => it.n === 100)?.t ?? CLOSE) + BUB + FOLD;
     const a = items.find((it) => it.n === ARRIVAL_N)?.arrival, foot = !!a?.foot;
     const g = gearAt(rides, minute, {arrive:a ? a.in + HELM / 2 : -Infinity, leave:off + (foot ? HELM / 2 : GEAR), leaveHelmet:foot ? -Infinity : off + GEAR * HELMET_AT});
     if (g.skate) extras.push(A.skateLeaning(foot ? RAIN_SKATE_POS : SKATE_POS));
@@ -681,19 +737,6 @@ export function createAnims(scene, rng) {
     const mom = actor(`parent${it.t}`, () => A.personSprite({}, `parent${day}`)), wait = [SPOT[0] - 3.4, LANE];
     const path = [[LEFT, LANE], wait], k = Math.min(1, m / VISIT, Math.max(0, (it.dur - m) / VISIT)), p = along(path, k * pathLen(path));
     mom.pos = [p[0], 0, p[1]]; mom.o.walk = k < 1 && Math.floor(m * 3) % 2 === 0; extras.push(mom);
-  }
-  // n° 268 : motos garées en rang, motards au stand ; bruit de moteurs à l'arrivée et au départ (rappel onSound)
-  function bikers(it, m) {
-    const p = bikerPose(it, m), heads = new Map();
-    for (const mo of p.motos) extras.push(A.moto([mo.x, 0, mo.z], it.look[mo.i].moto, mo.ridden ? it.look[mo.i] : null, mo.roll, mo.flip));
-    for (const r of p.riders) {
-      const lk = it.look[r.i], spr = actor(`biker${r.i}`, () => A.personSprite({h:46, hat:false, glasses:false, long:false, dress:false,
-        shirt:lk.jacket, pants:'#1f2533', helmet:lk.helmet, extra:'biker'}, `biker${day}-${r.i}`));
-      spr.pos = [r.x, 0, r.z]; spr.o.walk = r.walk && Math.floor(m * 3) % 2 === 0; spr.o.cup = r.cup; extras.push(spr);
-      heads.set(r.i, [r.x, spr.h + 0.35, r.z]);
-    }
-    if (p.say) { const h = p.say.who === 'c' ? camHead() : heads.get(p.say.who); if (h) say(h, p.say.text, p.say.who === 'c' ? 'camille' : `biker${p.say.who}`); }
-    if (p.sound && !it[`heard_${p.sound}`]) { it[`heard_${p.sound}`] = true; soundHook?.('motos'); }
   }
   // n° 264 à 266 : visite des voisins (clients fidèles, famille du morpion)
   function whoSay(it, m) {
@@ -814,13 +857,36 @@ export function createAnims(scene, rng) {
     }
   }
 
+  // plafond des animations dans le champ (density.js) : ambiance écartée au-delà du budget de l'image (événements et
+  // visiteurs d'abord ; moins sur un appareil lent), avec ses sprites, bulles, maillages et calques
+  const capState = new Map();
+  let aheadMinute = -1;
+  function capAnimations(spans) {
+    if (!scene.project || !spans.length) return;
+    const f = scene.camF, W = globalThis.RW || 960, H = globalThis.RH || 540, entries = [];
+    for (const sp of spans) {
+      let inField = 0;
+      for (let k = sp.s0; k < sp.s1; k++) {
+        const s = extras[k], q = s.pos && scene.project(s.pos);
+        if (q && !spriteOff(s, q[0], q[1], f * (s.h / s.px) / q[2], W, H)) inField++;
+      }
+      entries.push({key:sp.it, prio:itemPriority(sp.it), inField, t:sp.it.t, ord:sp.i});
+    }
+    const drop = capFrame(entries, budgetOf(scene.stats?.slow), capState);
+    if (scene.stats) scene.stats.capped = drop.size;
+    if (!drop.size) return;
+    const cut = (arr, a, b) => { for (let k = a; k < b; k++) arr[k] = null; };
+    for (const sp of spans) if (drop.has(sp.it)) { cut(extras, sp.s0, sp.s1); cut(bubbles, sp.b0, sp.b1); cut(meshes, sp.m0, sp.m1); cut(modOverlays, sp.o0, sp.o1); }
+    extras = extras.filter(Boolean); bubbles = bubbles.filter(Boolean); meshes = meshes.filter(Boolean); modOverlays = modOverlays.filter(Boolean);
+  }
+
   function clearSprites() { for (const s of sprites) scene.sprites.remove(s); sprites = []; for (const m of meshes) scene.meshes.remove(m); meshes = []; }
 
   // une image : acteurs et bulles des animations actives à la minute donnée
   function update(minute) {
     if (zoomState) minute = zoomState.minute; // temps de jeu suspendu pendant le plan rapproché
     lastMinute = minute;
-    clearSprites(); bubbles = []; extras = []; fixed = new Set(); leash = null; glowCount = 0; vignetteNow = null; folded = false;
+    clearSprites(); bubbles = []; extras = []; fixed = new Set(); leash = null; glowCount = 0; vignetteNow = null; folded = false; modOverlays = [];
     // n° 72 : emprise du camion (arrivée, stationnement, départ), que promeneurs, clients et visiteurs contournent
     obstacle = null;
     for (const it of items) if (it.n === 72 && !it.steps && minute >= it.t && minute < it.t + it.dur) { const p = truckPose(minute - it.t, it.stay); if (p.visible) obstacle = truckBox(p); }
@@ -828,16 +894,25 @@ export function createAnims(scene, rng) {
     cam.pos = [...CAM_POS]; scene.setStandMode('open');
     // Camille n'est jamais immobile : geste du moment (chronologie), ou il regarde son téléphone (n° 111)
     // pendant le repas, il pose son sandwich ou sa salade sur la table dès qu'il fait autre chose, puis le reprend
+    setRainCoat(scene.raining); // ciré jaune citron sous la pluie
     { const gs = gestureAt(gestures, minute), phone = performance.now() < phoneUntil, meal = mealAt(gestures, minute), held = meal && meal.on === 'hand' && !phone;
       const table = meal && !held ? {food:meal.food, on:'table'} : null;
       cam.draw = phone ? (g) => drawCamille(g, 'phone', 0, minute, null, table) : gs ? (g) => drawCamille(g, gs.pose, gs.k, minute, gs.food, table, gs) : (g) => drawCamille(g, 'ready', 0, minute, null, table); }
     // plans rapprochés : dès que la minute est atteinte, une seule fois
     for (const it of items) if (it.zoom && !it.zoomed && minute >= it.zoomAt) { it.zoomed = true; zoom('slate', it.text); }
     drawEastIdle(items, minute, eastApi); // tracteur garé, panneau de la cale, boules au repos
-    for (const it of items) {
+    idleRegistered(items, minute, modApi); // dessins permanents des modules du registre
+    const spans = [];
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
       if (minute < it.t || minute >= it.t + it.dur) continue;
+      const s0 = extras.length, b0 = bubbles.length, m0 = meshes.length, o0 = modOverlays.length;
       render(it, minute - it.t);
+      spans.push({it, i, s0, s1:extras.length, b0, b1:bubbles.length, m0, m1:meshes.length, o0, o1:modOverlays.length});
     }
+    capAnimations(spans);
+    // vols prévisibles des modules : liste des maillages préparée par la scène pendant les images de jeu (prefly)
+    if (scene.prefly && !scene.flying && Math.floor(minute) !== aheadMinute) { aheadMinute = Math.floor(minute); for (const p of flightsAhead(items, minute, day)) scene.prefly(p); }
     gearSprites(minute);
     const fl = items.find((it) => it.kind === 'flowers'); if (bouquetOn(fl, minute)) extras.push(A.bouquetCup(BOUQUET_POS)); // n° 274
     const maire = items.find((x) => x.kind === 'maire'); // jour 1 : l'ardoise existe dès que Camille l'a écrite
@@ -858,6 +933,7 @@ export function createAnims(scene, rng) {
   // calques : laisse et halos sous les bulles (placées par la scène), plan rapproché par-dessus
   // vignette des jours gris (fenêtres d'en face, cabine), pas vue du drone
   scene.overlays.add((g) => { if (vignetteNow && !scene.flying) A.vignette(g, vignetteNow.kind, vignetteNow.m, scene.raining, VIGNETTES[vignetteNow.kind]); });
+  scene.overlays.add((g, project) => { for (const f of modOverlays) f(g, project); }); // calques des modules (api.overlay)
   scene.overlays.add((g, project) => {
     if (leash) { const a = project(leash[0]), b = project(leash[1]); if (a && b) { g.save(); g.strokeStyle = '#d8312f'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.restore(); } }
     for (let i = 0; i < glowCount; i++) A.lampGlow(g, project(glows[i]));

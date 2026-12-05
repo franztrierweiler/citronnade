@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planGestures, gestureAt, planLunch, LUNCH_FROM, LUNCH_TO, ik, SERVICE_POSES, PRESS_POSES, CHORES, IDLE, RECIPES } from '../src/render/gestures.js';
+import { planGestures, gestureAt, planLunch, LUNCH_FROM, LUNCH_TO, ik, SERVICE_POSES, PRESS_POSES, CHORES, IDLE, RECIPES, GMIN, SERVE_MIN } from '../src/render/gestures.js';
 import { initialState } from '../src/sim/game.js';
 import { simulateDay } from '../src/sim/day.js';
 import { createRng } from '../src/sim/rng.js';
@@ -13,6 +13,8 @@ function busyDay(seed = 3, eq = {}) {
   return simulateDay(st, {deliveryMinute:0}).timeline;
 }
 const PAY = ['coin', 'change', 'card', 'qr'];
+// gestes du service d'un client, le geste regroupé « servir » remplacé par ses étapes
+const stepsOf = (plan, id) => plan.filter((s) => s.clientId === id).flatMap((s) => (s.pose === 'serve' ? s.steps : [s.pose]));
 const ALL_POSES = [...SERVICE_POSES, ...Object.values(PRESS_POSES), 'fill', ...new Set([...CHORES, ...IDLE]), 'ready', 'eat'];
 
 test('gestes : un service à chaque vente (verser, glaçons, tendre le verre, encaisser), pressage à chaque verre préparé', () => {
@@ -20,10 +22,10 @@ test('gestes : un service à chaque vente (verser, glaçons, tendre le verre, en
   const buys = tl.filter((e) => e.type === 'buy'), presses = tl.filter((e) => e.type === 'press');
   assert.ok(buys.length > 20 && presses.length > 20);
   for (const e of buys) {
-    const mine = plan.filter((s) => s.clientId === e.clientId);
-    assert.ok(mine.length >= 2 && mine.every((s) => SERVICE_POSES.includes(s.pose)), `vente à ${e.t}`);
-    assert.ok(mine.some((s) => s.pose === 'give'), `verre tendu à ${e.t}`);
-    assert.ok(PAY.includes(mine[mine.length - 1].pose), `paiement à ${e.t}`);
+    const mine = plan.filter((s) => s.clientId === e.clientId), steps = stepsOf(plan, e.clientId);
+    assert.ok(mine.length >= 1 && steps.length >= 2 && mine.every((s) => SERVICE_POSES.includes(s.pose)), `vente à ${e.t}`);
+    assert.ok(steps.includes('give'), `verre tendu à ${e.t}`);
+    assert.ok(PAY.includes(steps[steps.length - 1]), `paiement à ${e.t}`);
   }
   // un pressage visible à chaque verre préparé, sauf pendant un service
   for (const e of presses) {
@@ -62,7 +64,7 @@ test('gestes : la presse suit l\'équipement, le pichet est rempli de temps en t
 test('gestes : terminal tendu pour la carte avec le TPE seulement, QR code par téléphone, sinon pièces', () => {
   const tl = busyDay(3, {tpe:true, phone:true}), pay = new Map(tl.filter((e) => e.type === 'buy').map((e) => [e.clientId, e.pay]));
   assert.ok([...pay.values()].includes('card'));
-  const payOf = (plan, id) => plan.filter((s) => s.clientId === id && PAY.includes(s.pose)).map((s) => s.pose);
+  const payOf = (plan, id) => stepsOf(plan, id).filter((p) => PAY.includes(p));
   const withTpe = planGestures(tl, {rand:createRng(4), equipment:{tpe:true, phone:true}});
   for (const [id, p] of pay) {
     const got = payOf(withTpe, id);
@@ -79,7 +81,7 @@ test('gestes : terminal tendu pour la carte avec le TPE seulement, QR code par t
 
 test('gestes : plusieurs verres pour un client, tendus sur un plateau', () => {
   const tl = [{type:'arrive', t:100, clientId:1}, {type:'press', t:100}, {type:'press', t:100.5}, {type:'buy', t:102, clientId:1, qty:2, pay:'cash'}];
-  const give = planGestures(tl, {rand:createRng(1)}).find((s) => s.pose === 'give');
+  const give = planGestures(tl, {rand:createRng(1)}).find((s) => s.pose === 'give' || s.pose === 'serve');
   assert.equal(give.qty, 2); assert.equal(give.clientId, 1);
 });
 
@@ -89,8 +91,8 @@ test('gestes : clients en file, services raccourcis mais jamais entrelacés', ()
   for (let i = 1; i <= 6; i++) tl.push({type:'buy', t:200 + i * 0.5, clientId:i, qty:1, pay:'cash'});
   const plan = planGestures(tl, {rand:createRng(3)}), serv = plan.filter((s) => s.clientId !== undefined);
   assert.deepEqual([...new Set(serv.map((s) => s.clientId))], [1, 2, 3, 4, 5, 6]);
-  for (let i = 1; i <= 6; i++) assert.ok(serv.filter((s) => s.clientId === i).some((s) => PAY.includes(s.pose)), `client ${i} encaissé`);
-  for (const s of serv) assert.ok(s.t1 - s.t0 >= 0.5, `${s.pose} lisible`);
+  for (let i = 1; i <= 6; i++) assert.ok(stepsOf(plan, i).some((p) => PAY.includes(p)), `client ${i} encaissé`);
+  for (const s of serv) assert.ok(s.t1 - s.t0 >= GMIN, `${s.pose} lisible`);
 });
 
 test('gestes : durées — segments contigus, aucun ne déborde sur le suivant, gestes du service assez longs pour être vus', () => {
@@ -105,7 +107,7 @@ test('gestes : durées — segments contigus, aucun ne déborde sur le suivant, 
     const order = [];
     for (const s of plan) if (s.clientId !== undefined && order[order.length - 1] !== s.clientId) order.push(s.clientId);
     assert.equal(order.length, new Set(order).size, 'services entrelacés');
-    for (const s of plan) if (SERVICE_POSES.includes(s.pose) && s.t1 < 720) assert.ok(s.t1 - s.t0 >= 0.5, `${s.pose} trop court à ${s.t0}`);
+    for (const s of plan) if (s.t1 < 720) assert.ok(s.t1 - s.t0 >= GMIN, `${s.pose} trop court à ${s.t0}`);
     // geste à la minute m : avancement de 0 à 1, geste précédent pour la transition
     for (let m = 0; m < 720; m += 0.37) { const g = gestureAt(plan, m); assert.ok(g.k >= 0 && g.k < 1); }
     assert.equal(gestureAt(plan, 0).from, null);
@@ -161,4 +163,26 @@ test('bras : la main atteint la cible quand elle est à portée, le coude plie v
   assert.ok(Math.abs(Math.hypot(r.elbow[0], r.elbow[1]) - 3) < 1e-9);
   const far = ik([0, 0], [0, 20], 3, 3, 1);
   assert.ok(Math.abs(Math.hypot(...far.hand) - 6) < 1e-6, 'bras tendu');
+});
+
+test('gestes : en rafale, un seul geste continu « servir » par client (verser, tendre, encaisser) ; client isolé : gestes séparés', () => {
+  const tl = [];
+  for (let i = 1; i <= 5; i++) tl.push({type:'arrive', t:300 + i * 0.6, clientId:i}, {type:'buy', t:300 + i * 0.6, clientId:i, qty:1, pay:i === 3 ? 'card' : 'cash'});
+  tl.push({type:'arrive', t:400, clientId:9}, {type:'buy', t:400, clientId:9, qty:1, pay:'cash'});
+  const plan = planGestures(tl, {rand:createRng(5), equipment:{tpe:true}});
+  for (let i = 2; i <= 5; i++) { // le premier a eu le temps de gestes séparés
+    const mine = plan.filter((s) => s.clientId === i);
+    assert.equal(mine.length, 1, `client ${i} : un seul geste`);
+    assert.equal(mine[0].pose, 'serve');
+    assert.deepEqual(mine[0].steps.slice(0, 2), ['pour', 'give']);
+    assert.equal(mine[0].steps[2], i === 3 ? 'card' : 'coin');
+    assert.ok(mine[0].t1 - mine[0].t0 >= SERVE_MIN, `client ${i} : ${mine[0].t1 - mine[0].t0} min`);
+  }
+  const alone = plan.filter((s) => s.clientId === 9);
+  assert.ok(alone.length >= 3 && alone.every((s) => s.pose !== 'serve' && s.t1 - s.t0 >= GMIN), 'client isolé : gestes séparés et posés');
+  assert.ok(alone.some((s) => s.pose === 'give') && alone[alone.length - 1].t1 <= 401, 'service fini juste après la vente');
+  // gestureAt transmet les étapes du geste regroupé et la durée du geste précédent (transition)
+  const s2 = plan.find((s) => s.clientId === 3), g = gestureAt(plan, s2.t0 + 0.1);
+  assert.deepEqual(g.steps, s2.steps);
+  assert.equal(g.from.pose, 'serve'); assert.ok(g.from.dur >= SERVE_MIN);
 });
