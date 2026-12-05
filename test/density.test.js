@@ -170,3 +170,13 @@ test('file et foule plafonnées : les premiers de la file, ceux qui arrivent s�
   for (const id of kept.slice(1)) assert.ok(kept2.includes(id));
   assert.ok(DENSITY.slow.queue < DENSITY.normal.queue && DENSITY.slow.clients < DENSITY.normal.clients && DENSITY.slow.flyRes < DENSITY.normal.flyRes && DENSITY.slow.beach < 1);
 });
+
+test('foule du 14 juillet : promeneurs ×10 dès 11 h, le 14 seulement ; assez de promeneurs préparés', async () => {
+  const { crowdBoost, walkerPool } = await import('../src/render/density.js');
+  assert.equal(crowdBoost(14, 119), 1);
+  assert.equal(crowdBoost(14, 120), 10);
+  assert.equal(crowdBoost(14, 800), 10);
+  assert.equal(crowdBoost(13, 300), 1);
+  assert.ok(walkerPool(14) >= Math.round(12 * 1.45 * 10));
+  assert.equal(walkerPool(15), 20);
+});

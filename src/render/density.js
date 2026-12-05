@@ -26,6 +26,12 @@ export const DENSITY = {
 };
 export const budgetOf = (slow) => (slow ? DENSITY.slow : DENSITY.normal);
 
+/** Foule du 14 juillet (jour 14) : dix fois plus de promeneurs sur la digue dès 11 h (minute 120), jusqu'au feu d'artifice. */
+export const CROWD_DAY = 14, CROWD_FROM = 120, CROWD_X = 10;
+export const crowdBoost = (day, minute) => (day === CROWD_DAY && minute >= CROWD_FROM ? CROWD_X : 1);
+/** Promeneurs préparés pour la journée : 20, assez pour la foule du 14 juillet ce jour-là (base 12 × pointe 1,45 × 10). */
+export const walkerPool = (day) => (day === CROWD_DAY ? 180 : 20);
+
 // rang stable d'un client dans [0, 1) (même tirage d'une image à l'autre)
 const hash01 = (id) => (((id * 2654435761) >>> 0) % 1000) / 1000;
 /** Clients dessinés : list = [{id, state}] à la minute ('walk' en route vers la file, 'queue', 'leave', 'hidden'), dans

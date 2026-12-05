@@ -14,7 +14,7 @@ import { drawCamille } from './camille.js';
 import { rampMeshes } from './truck.js';
 import { flightPath, landingPath, mastMeshes, flagMeshes, flagMesh, postMeshes, postFlagTop, beachLife, lifeguardFlag, FLAG_COLOR, POST } from './drone-view.js';
 import { replacePlanters, screenBox, plantersOver } from './planter.js';
-import { budgetOf, thin, clientsShown, slowStart, nextSlow } from './density.js';
+import { budgetOf, thin, clientsShown, slowStart, nextSlow, crowdBoost, walkerPool } from './density.js';
 import { eastDecor } from './east.js';
 import { decorRegistered } from './registry.js';
 import './modules.js'; // modules du registre : leur décor fixe (decor) est ajouté ici
@@ -282,7 +282,7 @@ export function createScene(canvas) {
     standBox = {lo, hi};
     const r = rng(day * 7 + 1);
     walkers = [];
-    for (let i = 0; i < 20; i++) walkers.push({x0:-45 + r() * 90, dir:r() < 0.5 ? -1 : 1, lane:4.9 + r() * 3.3, v:SPEED * (0.8 + r() * 0.4), spr:personSprite_(rndPerson(r, {}), day * 100 + i)});
+    for (let i = 0, n = walkerPool(day); i < n; i++) walkers.push({x0:-45 + r() * 90, dir:r() < 0.5 ? -1 : 1, lane:4.9 + r() * 3.3, v:SPEED * (0.8 + r() * 0.4), spr:personSprite_(rndPerson(r, {}), day * 100 + i)});
     people = new Map();
   }
   // stand en cours d'installation ou de rangement (setup.js) : 'open' (complet), 'build' (avancement k de 0 à 1), 'empty'
@@ -415,7 +415,7 @@ export function createScene(canvas) {
     // la plaque SIGN du moteur (coupée au bord bas gauche de l'image) n'est plus dessinée (plaque du réverbère : town-sign.js)
     const spr = [camille_, ...(standK >= 1 ? standSpr : [])];
     // promeneurs d'ambiance (un tiers sur un appareil lent : density.js)
-    const wanted = L.phase === 'day' ? Math.round(L.walkers * crowdAt(minute)) : L.walkers; // affluence de l'heure (crowdAt)
+    const wanted = Math.round((L.phase === 'day' ? L.walkers * crowdAt(minute) : L.walkers) * crowdBoost(day, minute)); // affluence de l'heure (crowdAt), foule du 14 juillet
     const b = budgetOf(stats.slow), nW = Math.min(walkers.length, thin(wanted, b.walkers));
     for (let i = 0; i < nW; i++) {
       const w = walkers[i], d = w.v * minute, x = ((w.x0 + w.dir * d + 45) % 90 + 90) % 90 - 45;
