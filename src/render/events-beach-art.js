@@ -2,6 +2,8 @@
 // Repère d'un sprite : pieds (ou quille, ou base) en 0, y négatif vers le haut ; 1 px = 4 cm (comme anims-art.js).
 // Les globaux des moteurs (P, ell, rrect, poly) ne sont lus qu'à l'appel : le module se charge sous Node.
 
+import { paper, vgrad, label as labelText, sun, cableTie, volleyBall as volleyBallArt } from './sign-art.js';
+
 const S = 0.04;
 const spr = (pos, px, draw, bias, k = 1) => ({pos, px, h:px * S * k, draw, bias});
 const SAND = '#e0b46a', SAND_D = '#b8894a', SAND_W = '#9c7442'; // sable mouillé et tassé, plus sombre que la plage
@@ -196,16 +198,34 @@ export function volleyNet(pos) {
 /** Ballon de volley, jaune et bleu. */
 export function volleyBall(pos) { return spr(pos, 6, (g) => { ell(g, 0, -3, 3, 3, '#f2c230'); P(g, -3, -3.5, 6, 1, '#2a6fb5'); P(g, -0.5, -6, 1, 6, '#2a6fb5'); }, 0); }
 
-/** Affiche du tournoi de beach-volley (n° 224), collée sur un réverbère : ballon, filet et date. */
+/** Affiche du tournoi de beach-volley (n° 224), tenue par deux colliers sur un réverbère (1,04 × 1,5 m) : ciel et soleil,
+ *  « BEACH-VOLLEY » en grand, ballon au-dessus du filet et du sable, date, « sur la plage ». 1 unité = 1 cm. */
 export function volleyPoster(pos, date) {
-  return spr(pos, 30, (g) => {
-    P(g, -12, -30, 24, 30, '#ffffff'); P(g, -12, -30, 24, 10, '#2a6fb5'); P(g, -12, -9, 24, 9, '#f29a30');
-    ell(g, 6, -20, 3.6, 3.6, '#f2c230'); P(g, 2.4, -20.5, 7.2, 1, '#2a6fb5');
-    g.save(); g.fillStyle = '#ffffff'; g.font = '800 3.6px "Segoe UI", Arial, sans-serif'; g.textAlign = 'center';
-    g.fillText('TOURNOI', -2, -26); g.fillText('BEACH-VOLLEY', 0, -22.2);
-    g.fillStyle = '#1f2a44'; g.font = '800 3.2px "Segoe UI", Arial, sans-serif'; g.fillText(date, 0, -12.5);
-    g.fillStyle = '#ffffff'; g.fillText('SUR LA PLAGE', 0, -3.5); g.restore();
-  }, 0.3);
+  const W = 104, H = 150, x0 = -W / 2, y0 = -H;
+  return {pos, px:H, h:H / 100, bias:0.3, draw:(g) => {
+    g.save();
+    paper(g, x0, y0, W, H, {curl:9, top:'#ffffff', bottom:'#f2efe6'});
+    const ix = x0 + 5, iw = W - 10;
+    // ciel, soleil, titre
+    g.fillStyle = vgrad(g, y0 + 5, y0 + 92, '#2f7fd0', '#8fd0f2'); g.fillRect(ix, y0 + 5, iw, 87);
+    sun(g, x0 + W - 22, y0 + 60, 7);
+    labelText(g, 'TOURNOI', 0, y0 + 21, {size:12, weight:700, color:'#ffffff', maxW:iw - 10});
+    labelText(g, 'BEACH-VOLLEY', 0, y0 + 38, {size:19, weight:900, color:'#ffffff', maxW:iw - 8});
+    // filet, sable, ballon
+    g.fillStyle = vgrad(g, y0 + 80, y0 + 92, '#f0cf8a', '#ddb267'); g.fillRect(ix, y0 + 80, iw, 12);
+    g.fillStyle = '#ffffff'; g.fillRect(x0 + 18, y0 + 66, 1.4, 20); g.fillRect(x0 + W - 19.4, y0 + 66, 1.4, 20);
+    g.fillStyle = '#ffffff'; g.fillRect(x0 + 18, y0 + 66, W - 36, 1.6);
+    g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 0.5; g.beginPath();
+    for (let x = x0 + 22; x < x0 + W - 18; x += 4) { g.moveTo(x, y0 + 67.6); g.lineTo(x, y0 + 74); }
+    g.moveTo(x0 + 18, y0 + 71); g.lineTo(x0 + W - 18, y0 + 71); g.moveTo(x0 + 18, y0 + 74); g.lineTo(x0 + W - 18, y0 + 74); g.stroke();
+    volleyBallArt(g, -8, y0 + 56, 8.5);
+    // date et lieu
+    labelText(g, date, 0, y0 + 108, {size:12, weight:800, color:'#1f2a44', maxW:iw - 6});
+    g.fillStyle = vgrad(g, y0 + 118, y0 + 138, '#f5a03a', '#e5821f'); g.fillRect(ix, y0 + 118, iw, 20);
+    labelText(g, 'SUR LA PLAGE', 0, y0 + 132.5, {size:12, weight:800, color:'#ffffff', maxW:iw - 10});
+    cableTie(g, 0, y0 + 2.6, 26, 2); cableTie(g, 0, -4.5, 26, 2);
+    g.restore();
+  }};
 }
 /** Sac à dos (enfants de la colonie) porté dans le dos : dessiné par-dessus la personne. */
 export function backpack(pos, color, h) {
