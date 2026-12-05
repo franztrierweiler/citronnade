@@ -62,7 +62,7 @@ export const SPECS = [
   {n:227, from:0, to:0, dur:55, ok:(w, d, nw) => !!nw && dry(w) && nw.slots.every((s) => !s.rain) && maxT(nw) >= 27, p:0.6, gap:3, min:2},
   {n:225, from:480, to:540, dur:0, ok:(w, d, nw) => !!nw && wind(nw) >= 4, p:0.9, gap:2, min:2},
   {n:233, from:470, to:540, dur:60, ok:(w, d, nw) => !!nw && maxT(nw) > 32, p:0.9, gap:2, min:2},
-  {n:230, from:560, to:590, dur:END - 590, ok:(w, d, nw, seed) => eventsOn(seed, d + 1).some((e) => e.id === 'marche'), p:1, gap:1, min:2},
+  {n:230, from:560, to:590, dur:END - 590, ok:(w, d, nw, seed) => eventsOn(seed, d + 1).some((e) => e.id === 'marche'), p:1, gap:1, min:1}, // jour 1 compris (marché le jour 2)
   {n:212, from:0, to:0, dur:26, ok:(w) => !w.slots[0].rain, p:0.8, gap:2, min:2},
 ];
 

@@ -295,7 +295,7 @@ export function planTides(day, state, ctx = {}) {
     items.push(it);
   }
   if (big) { // n° 244 : spectateurs sur la digue à la pleine mer de l'après-midi
-    const hi = tideTimes(day, 0.5, 60, 780)[0];
+    const hi = tideTimes(day, 0.5, 30, 810).at(-1); // la dernière pleine mer du jour (certains jours, aucune entre 10 h et 22 h)
     if (hi !== undefined) items.push({n:244, kind:'surge', t:Math.max(0, hi - 30), dur:60});
   }
   return items;

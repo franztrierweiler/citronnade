@@ -461,7 +461,7 @@ export function planDay(day, state, report, timeline, ctx) {
 // les remarques des passants et les petits gestes de Camille au stand sautent. L'attente allonge la visite : les visiteurs
 // suivants qui la croisent sont décalés après elle (et attendent à leur tour s'ils tombent dans un autre tour).
 // slot : minutes d'un item devant le stand, quand dur couvre aussi une suite ailleurs (journal du n° 246).
-const RIDE_SKIP = new Set([48, 103, 104, 106, 243, 263]);
+const RIDE_SKIP = new Set([48, 103, 104, 106, 263]);
 const frontSpan = (it) => (it.n === 72 && !it.steps ? [it.t + TRUCK.tIn, it.t + TRUCK.tIn + it.stay] : [it.t, it.t + (it.slot ?? it.dur)]);
 export function rideAdjust(items, rides) {
   if (!rides.length) return items;
@@ -478,6 +478,7 @@ export function rideAdjust(items, rides) {
   for (const it of [...items].sort((x, y) => x.t - y.t)) {
     if (it.kind === 'remark') { const w = it.walker ? (it.dur - REMARK_BUB) / 2 : 0; if (during(it.t + w, it.t + w + REMARK_BUB)) continue; }
     else if (RIDE_SKIP.has(it.n) && during(it.t, it.t + it.dur)) continue;
+    else if (it.n === 243 && during(it.t, it.t + it.dur)) { out.push({...it, t:Math.ceil(during(it.t, it.t + it.dur).back) + 1}); continue; } // coupure : Camille prévient à son retour
     else if (waits(it)) {
       let v = it, [a, b] = frontSpan(v);
       if (hit(a, b, moved)) { // croise une visite allongée : après elle, et après tout ce qui occupe déjà le stand
