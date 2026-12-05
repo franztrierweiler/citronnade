@@ -29,8 +29,8 @@ test('arrêt à la minute visée, sans la dépasser ; pause', () => {
 test('heures de la journée', () => {
   assert.deepEqual(TIMES, { checklist: 450, evening: 480, reminder: 525, orderClose: 540, close: 720 });
 });
-test('fin de soirée : nuit tombée, bornée, n° 100 terminé', () => {
+test('fin de soirée : nuit tombée, bornée, n° 100 terminé (Camille parti avec sa remorque)', () => {
   assert.equal(nightEnd(1), 825);   // coucher à 22 h + 45 min de crépuscule
-  assert.equal(nightEnd(62), 750);  // coucher à 20 h 45
-  for (let d = 1; d <= 62; d++) assert.ok(nightEnd(d) >= 745 && nightEnd(d) <= 840);
+  assert.equal(nightEnd(62), 760);  // coucher à 20 h 45, mais 40 minutes au moins pour ranger et partir
+  for (let d = 1; d <= 62; d++) assert.ok(nightEnd(d) >= 760 && nightEnd(d) <= 840);
 });

@@ -290,12 +290,14 @@ hud.el.querySelector('.bar').addEventListener('click', () => { flags.checkedStoc
 
 // ---------- image ----------
 let last = 0;
+const slowest = (a, b) => (a === null ? b : b === null ? a : Math.min(a, b));
 document.addEventListener('visibilitychange', () => { last = 0; }); // retour d'arrière-plan : pas de bond
 function frame(now) {
   const dt = last ? now - last : 0;
   last = now;
   // 14 juillet : flambeaux et feu d'artifice ralentis, stand encore ouvert (journée) ou plié (nuit)
-  const slowNight = game && (night || clock.minute >= TIMES.close) ? nightSpeedRegistered(game.day, clock.minute) : null;
+  // départ du soir (n° 100) : temps normal pendant que Camille range et s'en va avec sa remorque (gestes doux)
+  const slowNight = game && (night || clock.minute >= TIMES.close) ? slowest(nightSpeedRegistered(game.day, clock.minute), anims.departSpeed(clock.minute)) : null;
   clock.speed = clockSpeed({ night, slowNight, fast, mini: !!mini, eventFlight: eventFlight && scene.flying }); // ×4 hors mini-jeu et vol d'événement
   clock.paused = userPause || zoomWait || panelOpen || tour.active || portrait.matches || asking || mini?.phase === 'play' || phone.expressOpen;
   const prev = clock.minute;

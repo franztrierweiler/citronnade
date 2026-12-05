@@ -175,6 +175,7 @@ test('tracteur du matin : le tracteur et sa herse sont dessinés pendant son pas
   const it = a.items.find((x) => x.n === 142);
   assert.ok(it, 'tracteur planifié le jour 1');
   const count = (minute) => { const before = sc.rec.meshes; a.update(minute); return sc.rec.meshes - before; };
-  assert.ok(count(it.t + 12) >= 2, 'tracteur et herse');
-  assert.equal(count(it.t + it.dur + 20) >= 2, false);
+  const after = count(it.t + it.dur + 20); // remorque de Camille garée derrière le stand (setup.js) : toujours là
+  assert.ok(count(it.t + 12) >= after + 2, 'tracteur et herse');
+  assert.equal(after, count(it.t + it.dur + 21), 'plus de tracteur après son passage');
 });
