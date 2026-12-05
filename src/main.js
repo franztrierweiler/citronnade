@@ -228,8 +228,8 @@ const closeMin = () => (game ? closingMinute(game.seed, game.day) : TIMES.close)
 uiRegistered({ root: ui, ctrl, scene, audio, anims, phone, game: () => game, today: () => today, minute: () => clock.minute,
   fly: (path) => { if (!today || flightBlocked() || phone.isOpen || scene.flying) return false; startEventFlight(path); return true; },
   parcours: () => parcoursOn, flying: () => scene.flying, hold: (on) => { modHold = !!on; },
-  busy: () => panelOpen || modHold || zoomWait || anims.zooming || tour.active || userPause || asking || mini?.phase === 'play' || night
-    || portrait.matches || phone.isOpen || phone.expressOpen || !!ui.querySelector('.ov:not(.journal)') });
+  busy: () => !today || flightBlocked() || panelOpen || modHold || zoomWait || anims.zooming || tour.active || userPause || asking || mini?.phase === 'play' || night
+    || portrait.matches || phone.isOpen || phone.expressOpen || !!ui.querySelector('.ov:not(.journal)') }); // busy : pas d'image plein écran (une du journal, gros plans de closeups.js)
 
 /** Fait tourner l'horloge jusqu'à la minute visée. */
 function runTo(target) {
