@@ -8,7 +8,7 @@ import { BUB as READ_BUB } from '../lecture.js';
 import { createRng } from '../sim/rng.js';
 import { registerAnimations, strHash } from './registry.js';
 import { groupsFor, servedAt, stepsFor, startFor } from './group-sale.js';
-import { truthOf } from '../sim/weather.js';
+import { truthOf, asDrawn, keepReal } from '../sim/weather.js';
 import { dateOfDay } from '../sim/calendar.js';
 import { isGreyDay } from '../sim/grey.js';
 import { hillY } from './town.js';
@@ -175,13 +175,14 @@ export function dayInfo(state, day) {
 /** Jours d'une animation : tirés une fois par partie (graine), au moins MIN_GAP jours entre deux, sauf pour celles qui reviennent chaque jour convenable. */
 export function catalogDays(def, state) {
   const r = createRng((Math.imul(state.seed | 0, 0x9e3779b1) ^ strHash('catalog-beach') ^ Math.imul(def.n, 0x85ebca77)) >>> 0), out = [];
+  const drawn = {...state, weather:asDrawn(state.weather)}; // météo tirée (14 juillet fixé) : l'écart entre deux jours reste celui d'avant
   for (let d = 1; d <= state.weather.length; d++) {
     const roll = r(); // tirage consommé chaque jour : indépendant des conditions des autres jours
-    if (!def.ok(dayInfo(state, d)) || roll >= def.p) continue;
+    if (!def.ok(dayInfo(drawn, d)) || roll >= def.p) continue;
     if (def.p < 1 && out.length && d - out[out.length - 1] < MIN_GAP) continue;
     out.push(d);
   }
-  return out;
+  return keepReal(out, (d) => def.ok(dayInfo(state, d)));
 }
 const daysCache = new WeakMap();
 function daysOf(def, state) {

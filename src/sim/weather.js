@@ -3,7 +3,25 @@ import { createRng, gauss } from './rng.js';
 import { DAYS } from './calendar.js';
 
 const ESSAIS_MAX = 300;
+// 14 juillet (jour 14) : toujours très beau, 30 °C l'après-midi, dans toutes les parties ; bulletin de la veille toujours juste.
+export const BASTILLE_WEATHER = { day: 14, slots: [{ temp: 27.5, rain: false }, { temp: 30, rain: false }, { temp: 29, rain: false }] };
 const ORDRE = ['chaud', 'doux', 'frais', 'pluie'];
+
+// Plans de tout l'été (invitations, motards, fleurs, catalogues tirés avec un écart entre deux jours, estran) : ils
+// lisent la météo telle que tirée (asDrawn), pour que les autres jours restent ceux d'avant le 14 juillet fixé ; un jour
+// retenu autour du 14 (veille, jour, lendemain : conditions qui lisent le jour voisin) n'est gardé que si la vraie
+// météo le permet encore (keepReal).
+export const NEAR_BASTILLE = [BASTILLE_WEATHER.day - 1, BASTILLE_WEATHER.day, BASTILLE_WEATHER.day + 1];
+const drawnMemo = new WeakMap();
+/** Météo de l'été telle que tirée : le 14 juillet reprend son temps tiré (champ drawn) ; même tableau à chaque appel. */
+export function asDrawn(weather) {
+  if (!Array.isArray(weather) || !weather.some((w) => w?.drawn)) return weather;
+  let out = drawnMemo.get(weather);
+  if (!out) drawnMemo.set(weather, out = weather.map((w) => (w?.drawn ? { ...w, slots: w.drawn } : w)));
+  return out;
+}
+/** Jours retenus sur la météo tirée : ceux autour du 14 juillet seulement si ok(jour) vaut encore avec la vraie météo. */
+export const keepReal = (days, ok) => days.filter((d) => !NEAR_BASTILLE.includes(d) || ok(d));
 
 // Classe de demande d'une tranche : 0 nulle, 1 modérée, 2 importante, 3 exceptionnelle.
 export function demandClass(slot) {
@@ -79,13 +97,18 @@ export function generateSummer(seed) {
   const rng = createRng(seed);
   let days = draw(rng);
   for (let i = 1; i < ESSAIS_MAX && !isBalanced(days); i++) days = draw(rng);
+  // posé après le tirage : les autres jours de l'été restent ceux d'avant à graine égale ; drawn garde le temps tiré
+  // pour les plans de tout l'été (asDrawn)
+  const tire = days[BASTILLE_WEATHER.day - 1].slots;
+  days[BASTILLE_WEATHER.day - 1] = { slots: BASTILLE_WEATHER.slots.map((s) => ({ ...s })), drawn: tire };
   // Bulletin publié : juste à 90 %, sinon un type voisin.
-  return days.map((d) => {
+  return days.map((d, i) => {
     let cat = categorie(d);
     if (rng() < 0.1) {
-      const i = ORDRE.indexOf(cat);
-      const voisins = [ORDRE[i - 1], ORDRE[i + 1]].filter(Boolean);
-      cat = voisins[Math.floor(rng() * voisins.length)];
+      const k = ORDRE.indexOf(cat);
+      const voisins = [ORDRE[k - 1], ORDRE[k + 1]].filter(Boolean);
+      const tirage = rng(); // tiré même le 14 : les bulletins des jours suivants restent ceux d'avant
+      if (i + 1 !== BASTILLE_WEATHER.day) cat = voisins[Math.floor(tirage * voisins.length)];
     }
     return { ...d, bulletin: bulletinDe(cat, d) };
   });
