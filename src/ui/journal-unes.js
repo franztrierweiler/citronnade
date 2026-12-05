@@ -15,11 +15,8 @@ export const UNES = {
     'La Patrouille de France attendue dans le ciel normand|Les avions tracent leurs fumées tricolores. Sur la plage, on lève la tête et on a soif.',
     'Le 14 Juillet, grand jour du commerce de plage|Fête, musique et feu d\'artifice : une journée à ne pas manquer pour les marchands de la côte.',
   ],
-  veille14: [
-    'Demain, la fête nationale|Fanfare, Patrouille de France et feu d\'artifice sont au programme. Les commerçants préparent leurs réserves.',
-    'Villers se prépare pour le 14 Juillet|Les drapeaux sont sortis. Demain, la digue restera animée jusqu\'à 23 heures.',
-    'Veille de fête : les stocks font le plein|Avant le grand jour, les marchands prévoient large. Une journée de fête donne soif.',
-    'J-1 avant le feu d\'artifice|La ville installe les barrières et la scène. Demain, la foule est attendue dès le matin.',
+  veille14: [ // une seule une : celle du 13 juillet est toujours la répétition de la Patrouille (bastille.js)
+    'La Patrouille de France s\'entraîne à Villers pour demain, 14 Juillet|Les Alpha Jet répètent au-dessus de la plage. Levez les yeux : ils passeront tout près de la digue.',
   ],
   aout15: [
     'Le 15 août, jour de procession en mer|Les bateaux déposeront des fleurs sur l\'eau. Beaucoup de familles viendront sur la digue.',
