@@ -24,7 +24,7 @@ V1 jouable : un été complet dans le navigateur (JavaScript sans bibliothèque 
 - `src/ui/` : interface DOM (barre de suivi et ardoise, téléphone, panneaux du soir, bilan, magazine, bandeau d'arrivée d'un message `toasts.js`, explications du jour 1 et du premier soir `tour.js`, carnet `carnet.js`, Business Intelligence `bi.js`, messages du soir de Franz `franz.js`) ; mini-jeux dans `src/games/` (Scrooble, 7 familles, morpion) ; `src/save.js` : `localStorage` ; `src/audio.js` : bruitages Web Audio.
 - `src/main.js` : boucle de jeu (phases de la journée, pause, avance rapide, parcours rapide).
 - `src/engine/` : moteurs de rendu copiés de `cdc/maquettes/` (scripts classiques, globaux lus seulement dans `createScene`).
-- `src/render/density.js` : plafond des animations dans le champ par image (événements, visiteurs, ambiance) et réduction sur un appareil lent.
+- `src/render/density.js` : plafond des animations dans le champ par image (événements, visiteurs, ambiance), de la file et de la foule des clients, et réduction sur un appareil lent (détecté en continu : moyenne glissante des images/s et hystérésis, `nextSlow`).
 - `test/` : tests `*.test.js` ; `tools/simulate-summer.js` : équilibrage par profils ; `tools/bench.html` : banc de mesure du rendu (jour et vol au choix, piloté par CDP) ; `cdc/` : cahier des charges et maquettes.
 
 ## Commandes
