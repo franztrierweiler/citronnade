@@ -25,6 +25,7 @@ export const REL = (() => {
 export const DRONE_TX = {
   order:'Une commande sur la plage !',
   wind:'Trop de vent : le drone reste au sol !',
+  fete:'Pas de drone : le ciel est aux avions !',
   phone:'Sans paiement par téléphone, il reste là.',
   battery:'Batterie vide : fini pour aujourd’hui !',
   watch:['Oh ! Regardez, le drone part !', 'Il livre sur la plage ? Trop fort !'],

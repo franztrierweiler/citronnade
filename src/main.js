@@ -24,6 +24,7 @@ import { franzEveningNotes } from './ui/franz.js';
 import { eventsOn, closingMinute } from './sim/events.js';
 import { resolutionQuery } from './render/dpr.js';
 import { createTour, tourDue, slateTourDue } from './ui/tour.js';
+import { noFly } from './sim/drone.js';
 import { flightPath, autoFlightDue, flightKind, yieldToEvent, EVENT_QUIET, serveFlightDue } from './render/drone-view.js';
 import { soundRegistered, flightRegistered, nextFlightAt, uiRegistered, nightEndRegistered, nightSpeedRegistered } from './render/registry.js';
 import { eveningNews, suggestionContext, suggestionSteps } from './flow.js';
@@ -189,7 +190,9 @@ function startFlight(kind) {
 function startEventFlight(path) { lastFlight = clock.minute; flights++; eventFlight = true; scene.fly(path); }
 const droneBtn = ctrl.querySelector('.drone');
 function stepFlight() {
-  droneBtn.hidden = !today || parcoursOn;
+  const grounded = noFly(game.day); // 13 et 14 juillet : aucun drone, ni vue drone ni vol automatique (src/sim/drone.js)
+  droneBtn.hidden = !today || parcoursOn || grounded;
+  if (grounded) { if (scene.flying) scene.land(); audio.drone(false); return; }
   droneBtn.classList.toggle('on', scene.flying);
   audio.drone(scene.flying);
   const canEvent = today && !flightBlocked() && !phone.isOpen;

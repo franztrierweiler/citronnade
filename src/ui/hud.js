@@ -224,6 +224,7 @@ export function droneText(dn) {
   if (!dn) return null;
   const n = dn.done, del = `${n}${NB}livraison${n > 1 ? 's' : ''}`;
   if (dn.why === 'wind') return { text: 'au sol : vent trop fort', red: true };
+  if (dn.why === 'fete') return { text: 'au sol : ciel réservé aux avions', red: true };
   if (dn.why === 'phone') return { text: 'au sol : sans paiement par téléphone', red: true };
   if (dn.battery === 'vide') return { text: `au sol : batterie vide (${del})`, red: true };
   const phase = { sol: 'au sol', vol: 'en vol', retour: 'en retour' }[dn.phase];

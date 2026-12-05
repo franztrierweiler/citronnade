@@ -384,6 +384,7 @@ export function showEvening(root, state, ctx = {}) {
 export function droneLine(d) {
   if (!d) return '';
   if (d.grounded === 'wind') return 'Drone : resté au sol, vent trop fort.';
+  if (d.grounded === 'fete') return 'Drone : resté au sol, ciel réservé à la Patrouille de France.';
   if (d.grounded === 'phone') return 'Drone : resté au sol, il faut le paiement par téléphone.';
   const full = d.limit !== null && d.deliveries >= d.limit ? ', batterie vide' : '';
   return `Drone : ${d.deliveries} livraison${d.deliveries > 1 ? 's' : ''} (${d.glasses} verre${d.glasses > 1 ? 's' : ''}, ${euros(d.revenue)})${full} ; `
