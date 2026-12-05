@@ -1,16 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TOUR, SERIES, tourDue, tempText, nextStep } from '../src/ui/tour.js';
+import { TOUR, SERIES, GOAL, tourDue, tempText, nextStep } from '../src/ui/tour.js';
 import { bubbleLines } from '../src/render/scene.js';
 
-const targets = (k) => SERIES[k].map((s) => s.target);
+const targets = (k) => SERIES[k].filter((s) => !s.center).map((s) => s.target);
 const has = (k, sel) => targets(k).some((t) => t.includes(sel));
 
-test('explications : le bandeau d\'état puis chaque symbole de la barre, dans l\'ordre', () => {
-  assert.deepEqual(TOUR.slice(0, 12).map((s) => s.target), ['.status .day', '.status .time', '.status .wx', '.status .temp', '.status .money',
+test('explications : le but du jeu, puis le bandeau d\'état et chaque symbole de la barre, dans l\'ordre', () => {
+  assert.equal(TOUR[0], GOAL);
+  assert.deepEqual(TOUR.slice(1, 13).map((s) => s.target), ['.status .day', '.status .time', '.status .wx', '.status .temp', '.status .money',
     '.it-ca', '.it-v', '.it-l', '.it-s', '.it-c', '.it-i', '.it-l']);
   assert.ok(TOUR.find((s) => s.target === '.it-l' && s.low), 'rouge = stock bas');
-  assert.match(TOUR[4].text, /caisse/); assert.match(TOUR[5].text, /aujourd/);
+  assert.match(TOUR[5].text, /caisse/); assert.match(TOUR[6].text, /aujourd/);
 });
 
 test('chaque commande présentée : série du matin', () => {
@@ -18,7 +19,7 @@ test('chaque commande présentée : série du matin', () => {
     '.ctrl .pause', '.ctrl .fast', '.ctrl .mute', '.ctrl .drone', '.phone-btn', '.express-btn', '.suggest', '.reorder', '.help-btn']) {
     assert.ok(has('day', sel), sel);
   }
-  assert.ok(SERIES.day.find((s) => s.target.includes('carnet')).open === 'dash', 'barre dépliée pour le carnet');
+  assert.ok(SERIES.day.find((s) => s.target?.includes('carnet')).open === 'dash', 'barre dépliée pour le carnet');
   assert.equal(SERIES.day.at(-1).target, '.help-btn');
 });
 
@@ -29,8 +30,15 @@ test('chaque commande présentée : série du premier soir', () => {
   }
 });
 
+test('but du jeu : en tout premier, phrases courtes avec les mots de l\'oncle', () => {
+  assert.ok(GOAL.center && !GOAL.target && GOAL.title);
+  const all = GOAL.text.join(' ');
+  for (const w of ['jeune entrepreneur', 'Côte Fleurie', 'investir', 'travailler dur', 'être rusé']) assert.ok(all.includes(w), w);
+  assert.ok(GOAL.text.length <= 4 && GOAL.text.every((t) => t.length <= 100), 'phrases courtes');
+});
+
 test('textes courts : deux lignes de 42 caractères au plus', () => {
-  for (const k of Object.keys(SERIES)) for (const s of SERIES[k]) {
+  for (const k of Object.keys(SERIES)) for (const s of SERIES[k].filter((x) => !x.center)) {
     const lines = bubbleLines(s.text);
     assert.ok(lines.length <= 2 && lines.every((l) => l.length <= 42), s.text);
   }

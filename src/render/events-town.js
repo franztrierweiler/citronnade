@@ -6,6 +6,7 @@
 // journaliste du magazine et dernier soir (200, 201).
 // Ambiance pure : la demande de ces jours est déjà chiffrée dans events.js. Plan et poses purs (testés sous Node) ;
 // chaque item porte un scénario (acteurs à images clés, objets, bulles, sons) lu par drawTown (events-town-art.js).
+import { BUB as READ_BUB } from '../lecture.js';
 import { registerAnimations, moduleRng } from './registry.js';
 import { eventsOn, summerEvents } from '../sim/events.js';
 import { invitationFor, MINI_MINUTES } from '../sim/grey.js';
@@ -437,7 +438,7 @@ const CARS = [{style:'roadster', color:'#c0392b'}, {style:'berline', color:'#1f3
 export function planTown(day, state, ctx) {
   const seed = state.seed, kinds = townKindsOn(seed, day);
   if (!kinds.length) return [];
-  const rng = ctx.rng, VISIT = ctx.VISIT ?? 12, BUB = ctx.BUB ?? 6, rainAt = ctx.rainAt ?? (() => false);
+  const rng = ctx.rng, VISIT = ctx.VISIT ?? 12, BUB = ctx.BUB ?? READ_BUB, rainAt = ctx.rainAt ?? (() => false);
   const pick = (a, b) => a + Math.floor(rng() * (b - a + 1));
   const wet = (state.weather?.[day - 1]?.slots ?? []).map((s) => !!s.rain);
   // première minute sèche à partir de t (sinon t) pour un spectacle en plein air de durée dur

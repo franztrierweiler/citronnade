@@ -8,7 +8,7 @@ import { planGestures, gestureAt, planLunch } from './gestures.js';
 import { drawCamille, setRainCoat, mealAt } from './camille.js';
 import { rainGear } from './people.js';
 import { pickPhrase, langOf } from './phrases.js';
-import { planRemarks, remarkWalker } from './remarks.js';
+import { planRemarks, remarkWalker, REMARK_BUB } from './remarks.js';
 import { planRegistered, drawRegistered, idleRegistered, flightsAhead } from './registry.js';
 import { itemPriority, capFrame, budgetOf } from './density.js';
 import { spriteOff } from './fly-render.js';
@@ -23,13 +23,14 @@ import { drawEast, drawEastIdle } from './east-art.js';
 import { eventsOn, closingMinute } from '../sim/events.js';
 import { isSpecial, specialPrice } from '../sim/special.js';
 import { isGreyDay, invitationFor, MINI_MINUTES } from '../sim/grey.js';
+import { BUB, readTime } from '../lecture.js';
 
 export const ANIM_NUMBERS = [1, 2, 3, 4, 5, 8, 9, 15, 20, 21, 36, 39, 42, 48, 61, 62, 65, 66, 72, 73, 76, 78, 80, 81, 100, 103, 104, 106, 109, 110, 112, 256];
 // animations d'ambiance planifiées : pas deux fois en moins de 3 jours ; forcées après 6 jours d'absence
 export const AMBIENT = [21, 36, 39, 48, 61, 62, 65, 78, 80, 81, 103, 104, 106, 109];
 const CHANCE = {21:0.6, 36:0.6, 39:0.6, 48:0.5, 61:0.25, 62:0.8, 65:0.35, 78:0.7, 80:0.6, 81:0.7, 103:0.7, 104:0.6, 106:0.7, 109:0.7};
 const COOLDOWN = 3, FORCE_GAP = 6, NEVER = -2;
-const BUB = 6;          // durée d'une bulle (minutes de jeu, environ 2,5 s)
+// BUB : durée d'une bulle (minutes de jeu), facteur de lecture READ_SLOW compris (src/lecture.js)
 const FOLD = 6;         // n° 100 : temps pour plier le stand
 const CLOSE = 720;      // fermeture du stand (21 h) ; 23 h le 14 juillet (closingMinute)
 const EVENING_END = 840; // fin de la soirée des jours ordinaires ; n° 100 dure EVENING_END - CLOSE après la fermeture
@@ -266,7 +267,7 @@ export function planDay(day, state, report, timeline, ctx) {
     visit(256, 'maire', 300, [{who:'v', text:TX.maire[0]}, {who:'v', text:TX.maire[1]}, {who:'c', text:TX.maire[2]}, {zoom:true}, {who:'v', text:TX.maire[3]}],
       {zoom:true, zoomAt:300 + VISIT + 3 * BUB, text:priceText(state.price)});
     let lastAsk = -Infinity; // « C'est combien ? » avant l'ardoise, un toutes les 15 minutes au plus
-    for (const e of timeline) if (e.type === 'ask' && e.t >= opening && e.t < 300 && e.t - lastAsk >= 15 && !used.has(e.clientId)) { lastAsk = e.t; add({n:256, kind:'ask', clientId:e.clientId, t:e.t, dur:4, text:ph('ask')}); }
+    for (const e of timeline) if (e.type === 'ask' && e.t >= opening && e.t < 300 && e.t - lastAsk >= 15 && !used.has(e.clientId)) { lastAsk = e.t; add({n:256, kind:'ask', clientId:e.clientId, t:e.t, dur:readTime(4), text:ph('ask')}); }
   }
 
   // n° 72 : livraison de M. Ranvel, une réplique différente chaque jour
@@ -370,7 +371,7 @@ export function planDay(day, state, report, timeline, ctx) {
     if (c && Math.abs(c.arrive - lucienT) <= 40) add({n:20, clientId:c.id, t:Math.max(0, c.end - BUB), dur:BUB + 3});
   }
   // touriste anglais (15)
-  for (const c of buyers.filter((x) => x.foreign && free(x)).slice(0, 2)) add({n:15, clientId:c.id, t:Math.max(0, c.end - 5), dur:6, text:ph(langOf(c.id) + (qty.get(c.id) > 1 ? '_order2' : '_order'))});
+  for (const c of buyers.filter((x) => x.foreign && free(x)).slice(0, 2)) add({n:15, clientId:c.id, t:Math.max(0, c.end - 5), dur:BUB, text:ph(langOf(c.id) + (qty.get(c.id) > 1 ? '_order2' : '_order'))});
   // verre de luxe (5)
   if (state.stock?.luxe > 0) { const c = buyers.find(free); if (c) add({n:5, clientId:c.id, t:c.end, dur:BUB, text:ph('taste')}); }
   // réputation haute : un client revient avec un ami (4)
@@ -380,7 +381,7 @@ export function planDay(day, state, report, timeline, ctx) {
     if (c) add({n:4, clientId:c.id, t:Math.max(0, c.end - BUB), dur:BUB});
   }
   // client qui hésite puis achète (1)
-  for (const c of buyers.filter(free).filter((_, i) => i % 7 === 3).slice(0, 2)) add({n:1, clientId:c.id, t:Math.max(0, c.end - 5), dur:6, text:ph(qty.get(c.id) > 1 ? 'order2' : 'order')});
+  for (const c of buyers.filter(free).filter((_, i) => i % 7 === 3).slice(0, 2)) add({n:1, clientId:c.id, t:Math.max(0, c.end - 5), dur:BUB, text:ph(qty.get(c.id) > 1 ? 'order2' : 'order')});
   // file longue : le dernier abandonne (3)
   const leaves = clients.filter((c) => c.outcome === 'leave' && free(c));
   for (const c of leaves.filter((x) => x.reason === 'wait' && queueAt(x.end - 0.5) >= 3).slice(0, 2)) { add({n:3, clientId:c.id, t:c.end, dur:BUB}); says.set(c.id, ph('wait')); }
@@ -466,7 +467,7 @@ export function rideAdjust(items, rides) {
   const hit = (a, b, list) => list.find(([x, y]) => a < y && b > x);
   const out = [];
   for (const it of [...items].sort((x, y) => x.t - y.t)) {
-    if (it.kind === 'remark') { const w = it.walker ? (it.dur - 6) / 2 : 0; if (during(it.t + w, it.t + w + 6)) continue; }
+    if (it.kind === 'remark') { const w = it.walker ? (it.dur - REMARK_BUB) / 2 : 0; if (during(it.t + w, it.t + w + REMARK_BUB)) continue; }
     else if (RIDE_SKIP.has(it.n) && during(it.t, it.t + it.dur)) continue;
     else if (waits(it)) {
       let v = it, [a, b] = frontSpan(v);
@@ -948,7 +949,7 @@ export function createAnims(scene, rng) {
     zoomState = {kind, lines, start:performance.now(), minute:lastMinute, promise};
     ctx.slateText = String(text); ctx.slates?.set(day, ctx.slateText);
     const end = () => { if (!zoomState) return; clearTimeout(timer); removeEventListener('pointerdown', end); removeEventListener('keydown', end); zoomState = null; resolve(); };
-    const timer = setTimeout(end, 2500);
+    const timer = setTimeout(end, readTime(2500));
     addEventListener('pointerdown', end); addEventListener('keydown', end);
     return promise;
   }

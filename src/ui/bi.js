@@ -1,5 +1,6 @@
 // Business Intelligence : recette, bénéfice et stocks par jour (CDC § 16).
 // biSeries, chartFindings et franzChartComment sont purs (testés sous Node) ; showBI dessine deux graphes sur canvas.
+import { wrapWords } from '../lecture.js';
 import { formatDate, isWeekend } from '../sim/calendar.js';
 import { euros } from './hud.js';
 
@@ -40,15 +41,8 @@ export function biSeries(state, { eventsOf = () => [] } = {}) {
   return { days };
 }
 
-/** Coupe un texte en lignes de 42 caractères au plus. */
-function wrap(text) {
-  const lines = []; let cur = '';
-  for (const w of text.split(' ')) {
-    if (cur && (cur + ' ' + w).length > LINE_MAX) { lines.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w;
-  }
-  if (cur) lines.push(cur);
-  return lines.join('\n');
-}
+/** Coupe un texte en lignes de 42 caractères au plus (ponctuation double collée au mot : src/lecture.js). */
+const wrap = (text) => wrapWords(text, LINE_MAX).join('\n');
 
 const mean = (a, k = 'revenue') => sum(a.map((d) => d[k])) / a.length;
 /** a nettement au-dessus de b (moyenne de k) : au moins `ratio` fois, et d'au moins `gap` euros. */

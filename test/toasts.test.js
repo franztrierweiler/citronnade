@@ -1,3 +1,4 @@
+import { readTime } from '../src/lecture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createToastQueue, toastText, toastLines, notifHtml, adviceIntro, primeurAck, PRIMEUR_ACKS, ADVICE_LEAD_MS,
@@ -68,7 +69,7 @@ test('17 h : conseil de Franz en bandeau (téléphone fermé), environ 3 s, puis
   assert.deepEqual(phone.log, ['close', ['post', READY_FROM, READY_TEXT], ['advice', 'Demain il fera chaud.', {open:false}],
     ['toast', READY_FROM, READY_TEXT], ['toast', 'Oncle Franz', 'Demain il fera chaud.']]);
   assert.equal(now, READY_MS + ADVICE_LEAD_MS); // la soirée s'ouvre à la fin du bandeau du conseil
-  assert.ok(ADVICE_LEAD_MS >= 2500 && ADVICE_LEAD_MS <= 3500);
+  assert.ok(ADVICE_LEAD_MS >= readTime(2500) && ADVICE_LEAD_MS <= readTime(3500));
 });
 
 test('primeur : accusé de réception après une commande validée, rien sans commande', () => {
@@ -90,7 +91,7 @@ test('message de 17 h : texte exact, en premier dans la file à 17 h', async () 
   assert.equal(started[0].text, READY_TEXT);
   assert.deepEqual(started[0].lines, [READY_TEXT]);
   assert.equal(started[1].from, 'Oncle Franz');
-  assert.ok(READY_MS >= 2000 && READY_MS <= 4000);
+  assert.ok(READY_MS >= readTime(2000) && READY_MS <= readTime(4000));
 });
 
 test('notification : plusieurs lignes, chacune coupée à 48 caractères', () => {

@@ -127,7 +127,7 @@ test('jour 1 : arrivée en skate, M. Ranvel à pied, policier vers 10 h, maire v
   const arrive = d1.items.find((i) => i.n === 273); // arrivée du matin (skate.js)
   assert.ok(arrive.kind === 'skate' && arrive.t === 0);
   const police = j1.find((i) => i.kind === 'police');
-  assert.ok(police.t >= 60 && police.t <= 90, `${police.t}`); // après M. Ranvel, venu à l'ouverture
+  assert.ok(police.t >= 60 && police.t <= 100, `${police.t}`); // après M. Ranvel, venu à l'ouverture (bulles lues lentement)
   assert.ok(j1.some((i) => i.kind === 'maire' && i.t === 300 && i.zoom));
   // M. Ranvel vient à pied se présenter : pas de camion, pas de cagettes, pas de glace (n° 109)
   const ranvel = d1.items.filter((i) => i.n === 72);

@@ -207,10 +207,11 @@ function render3d(g,cam,meshes,sprites,o){ o=o||{};
 function hud3(g,s){ g.save(); g.scale(RW/320,RW/320); hud(g,s); g.restore(); }
 
 // Bulle de dialogue lisible : police vectorielle lissée, trait fin, fond blanc arrondi, pointe vers le personnage.
-// Au-delà d'environ 26 caractères, le texte passe sur deux lignes (coupure à l'espace la plus proche du milieu).
+// Au-delà d'environ 26 caractères, le texte passe sur deux lignes (coupure à l'espace la plus proche du milieu ;
+// jamais avant ! ? : ; », ni après « : même règle que bubbleLines, src/render/scene.js, et breakAt, src/lecture.js).
 // (x, y) = pointe de la bulle ; size = hauteur du texte dans le repère courant ; maxW = largeur du repère pour rester dans l'image.
 function splitBubble(s){ if(s.length<=26) return [s]; const mid=s.length/2; let best=-1;
-  for(let i=0;i<s.length;i++) if(s[i]===' '&&(best<0||Math.abs(i-mid)<Math.abs(best-mid))) best=i;
+  for(let i=1;i<s.length-1;i++) if(s[i]===' '&&!'!?:;»'.includes(s[i+1])&&s[i-1]!=='«'&&s[i-1]!==' '&&(best<0||Math.abs(i-mid)<Math.abs(best-mid))) best=i;
   return best<0?[s]:[s.slice(0,best),s.slice(best+1)]; }
 function bubbleHD(g,x,y,s,size,maxW){ size=size||20; maxW=maxW===undefined?RW:maxW; g.save();
   g.font='500 '+size+'px "Segoe UI", "Trebuchet MS", Arial, sans-serif'; const lines=splitBubble(s), lh=size*1.25;

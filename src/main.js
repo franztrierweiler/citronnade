@@ -2,6 +2,7 @@
 // → nuit (stand plié) → bilan → faillite éventuelle → sauvegarde → bascule de date ; après le 31 août, magazine et record.
 // Parcours rapide : ?parcours=1 (bouton sur l'écran titre), &depuis=N pour n'en voir que la fin. Partie neuve : ?seed=N impose la graine.
 // Règles dans src/sim/ ; enchaînement d'une journée dans src/flow.js ; horloge dans src/clock.js.
+import { readTime, frenchSpacesLive } from './lecture.js';
 import { createScene } from './render/scene.js';
 import { createAnims, MINI_WALK } from './render/anims.js';
 import { initialState, newSummer, finalScore, placeOrder } from './sim/game.js';
@@ -35,6 +36,7 @@ import { showFamilles } from './games/familles-ui.js';
 import { showMorpion } from './games/morpion-ui.js';
 
 const q = new URLSearchParams(location.search), ui = document.getElementById('ui');
+frenchSpacesLive(document.body); // espaces insécables avant ! ? : ; » et après « dans tous les textes de l'interface
 const showError = (msg) => { const p = document.createElement('pre'); p.className = 'error'; p.textContent = msg; ui.appendChild(p); };
 addEventListener('error', (e) => showError(String(e.message)));
 addEventListener('unhandledrejection', (e) => showError(String(e.reason)));
@@ -74,7 +76,7 @@ const hud = createHud(ui);
 const phone = createPhone(ui);
 
 // ---------- arrivée d'un message : bip, bandeau sous le bandeau d'état, Camille regarde son téléphone (n° 111) ----------
-const TOAST_MS = 4000;
+const TOAST_MS = readTime(4000); // bandeaux : facteur de lecture (src/lecture.js)
 const toasts = createToastQueue(TOAST_MS);
 const toastEl = document.createElement('button');
 toastEl.type = 'button'; toastEl.className = 'toast'; toastEl.hidden = true;

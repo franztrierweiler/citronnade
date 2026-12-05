@@ -136,7 +136,7 @@ test('visite : durée, marche d\'arrivée, attente, dialogue, départ ; hold ajo
   const pos = {SPOT:[0.55, 3.15], LANE:5.8, LEFT:-12};
   const it = {people:['adult', 'adult', 'adult'], steps:[{who:'v', text:'a'}, {who:'c', text:'b'}], t:0};
   it.dur = visitDur(3, it.steps);
-  assert.equal(it.dur, 24 + 2 * 0.6 * 2 + 12);
+  assert.equal(it.dur, 24 + 2 * 0.6 * 2 + 2 * BUB);
   const a = visitPoints(it, 5, pos), mid = visitPoints(it, 12 + 1.2 + 3, pos), end = visitPoints(it, it.dur - 0.1, pos);
   assert.ok(a.pts[0].walk && a.idx === -1);
   assert.equal(mid.idx, 0);

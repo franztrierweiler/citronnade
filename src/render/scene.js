@@ -24,6 +24,7 @@ import { createRenderer, prepared } from './fly-render.js';
 import { flyItems, flyCandidates, flySelect, samplePoses, pathKey, candidateJob, stepJob } from './fly-list.js';
 
 import { CAMERA } from './camera.js';
+import { BUB, breakAt } from '../lecture.js';
 export { CAMERA };
 const GAME_MIN_S = 300 / 720;          // secondes réelles par minute de jeu (une heure = 25 s)
 export const SPEED = 0.78 * GAME_MIN_S; // 0,78 m/s (pas tranquille de promenade) en mètres par minute de jeu
@@ -114,11 +115,12 @@ export function tintAt(day, weather, minute) {
 
 // ---------- bulles ----------
 
-// Coupure d'une bulle, identique à splitBubble (src/engine/monde3d.js) : au-delà de 26 caractères, deux lignes.
+// Coupure d'une bulle, identique à splitBubble (src/engine/monde3d.js) : au-delà de 26 caractères, deux lignes, coupées à
+// l'espace permise (breakAt, src/lecture.js : jamais avant ! ? : ; », ni après «) la plus proche du milieu.
 export function bubbleLines(s) {
   if (s.length <= 26) return [s];
   const mid = s.length / 2; let best = -1;
-  for (let i = 0; i < s.length; i++) if (s[i] === ' ' && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
+  for (let i = 0; i < s.length; i++) if (breakAt(s, i) && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
   return best < 0 ? [s] : [s.slice(0, best), s.slice(best + 1)];
 }
 // Place les bulles [{x, y, text}] (pointe en x, y, taille 18) : une bulle qui en chevauche une autre déjà placée
@@ -190,7 +192,7 @@ export function clientPos(cs, c, m) {
   const target = [queueX(cs, c, c.arrive), QUEUE_Z], pin = [[target[0] + c.side * 40, c.lane], [target[0], c.lane], target];
   const t0 = c.arrive - lenOf(pin) / SPEED;
   const res = (p, state, d) => ({x:p[0], z:p[1], state, cup:state === 'leave' && c.outcome === 'buy',
-    bubble:state === 'leave' && (c.outcome === 'leave' || c.say) && m - c.end < 6 ? (c.say !== undefined ? c.say : reasonSay(c)) || null : null, step:Math.floor(d / 0.6) % 2});
+    bubble:state === 'leave' && (c.outcome === 'leave' || c.say) && m - c.end < BUB ? (c.say !== undefined ? c.say : reasonSay(c)) || null : null, step:Math.floor(d / 0.6) % 2});
   if (m < t0) return res(pin[0], 'hidden', 0);
   if (m < c.arrive) { const d = (m - t0) * SPEED; return res(along(pin, d), 'walk', d); }
   if (m < c.end) return res([queueX(cs, c, m), QUEUE_Z], 'queue', 0);

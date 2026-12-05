@@ -3,6 +3,7 @@
 // commande (téléphone qui vibre, épingle sur la plage), préparation, décollage, vol, approche, livraison, retour, gags
 // (goéland qui suit, enfant qui court dessous, pose de travers). Au sol par vent fort ou sans paiement par téléphone (voyant rouge),
 // batterie vide après 10 livraisons sans batterie d'appoint. Module du registre (registry.js) ; générateur propre (ctx.rng).
+import { readTime } from '../lecture.js';
 import { registerAnimations } from './registry.js';
 import { droneFlights, droneGrounded, droneLimit, PHASES } from '../sim/drone.js';
 
@@ -54,12 +55,12 @@ export function planDelivery(day, state, ctx) {
       gull:r() < 0.25, kid:r() < 0.2, crooked:r() < 0.15, thanks:DRONE_TX.thanks[Math.floor(r() * DRONE_TX.thanks.length)],
       first:f.i === 0, battery:limit !== null && f.i === limit - 1};
     items.push(it);
-    if (!watched && queueAt(f.b) >= 2 && r() < 0.6) { watched = true; items.push({n:136, kind:'watch', t:f.b, dur:5, text:DRONE_TX.watch[Math.floor(r() * 2)]}); }
+    if (!watched && queueAt(f.b) >= 2 && r() < 0.6) { watched = true; items.push({n:136, kind:'watch', t:f.b, dur:readTime(5), text:DRONE_TX.watch[Math.floor(r() * 2)]}); }
   }
   if (limit !== null && flights.length >= limit) {
     const last = flights[limit - 1];
     items[0].empty = last.end;
-    items.push({n:194, kind:'battery', t:last.end, dur:6});
+    items.push({n:194, kind:'battery', t:last.end, dur:readTime(6)});
   }
   return items;
 }
@@ -179,7 +180,7 @@ export function drawDelivery(it, m, api) {
   if (rel < REL.deliver) api.overlay(pinOverlay([sx + 0.55, BEACH_Y + PERSON_H + 0.5, sz], rel < REL.prep));
   // commande : le téléphone vibre sur la table
   if (rel < REL.prep) { api.sprite(phoneSprite(PHONE, m), true); if (api.once(it, 'buzz')) api.sound('deliveryBuzz'); }
-  if (it.first && rel >= REL.order + 0.5 && rel < REL.order + 0.5 + 2.5) api.bubble(api.camHead(), DRONE_TX.order, 'camille');
+  if (it.first && rel >= REL.order + 0.5 && rel < REL.order + 0.5 + readTime(2.5)) api.bubble(api.camHead(), DRONE_TX.order, 'camille');
   // drone
   const p = dronePose(it, rel), wind = it.wind || 0;
   let lean = 0;
@@ -207,7 +208,7 @@ export function drawDelivery(it, m, api) {
     if (rel < REL.deliver) api.bubble([kid.pos[0], BEACH_Y + kid.h + 0.35, kid.pos[2]], DRONE_TX.kid, `dkid${it.i}`);
   }
   // livraison : le client prend le verre, fait coucou quand le drone remonte (bulle sans le cacher) ; bip du paiement par téléphone
-  if (rel >= REL.back - 0.5 && rel < REL.back + 2.5) api.bubble([cl.pos[0], BEACH_Y + PERSON_H + 0.35, cl.pos[2]], it.thanks, `dcl${it.i}`);
+  if (rel >= REL.back - 0.5 && rel < REL.back - 0.5 + readTime(3)) api.bubble([cl.pos[0], BEACH_Y + PERSON_H + 0.35, cl.pos[2]], it.thanks, `dcl${it.i}`);
   if (rel >= REL.take && api.once(it, 'beep')) api.sound('deliveryBeep');
   if (rel >= REL.takeoff && api.once(it, 'up')) api.sound('deliveryUp');
   if (rel >= REL.land && api.once(it, 'down')) api.sound('deliveryDown');
@@ -216,10 +217,10 @@ export function drawDelivery(it, m, api) {
 function drawItem(it, m, api) {
   if (it.kind === 'delivery') return drawDelivery(it, m, api);
   if (it.kind === 'grounded') { // n° 193 : il essaie, voyant rouge, il refuse de décoller
-    if (m < 4) api.bubble(api.camHead(), DRONE_TX[it.why], 'camille');
+    if (m < readTime(4)) api.bubble(api.camHead(), DRONE_TX[it.why], 'camille');
     return;
   }
-  if (it.kind === 'battery') { if (m < 5) api.bubble(api.camHead(), DRONE_TX.battery, 'camille'); return; }
+  if (it.kind === 'battery') { if (m < readTime(5)) api.bubble(api.camHead(), DRONE_TX.battery, 'camille'); return; }
   if (it.kind === 'watch') { const Q = api.pos.QUEUE; api.bubble([Q.x, PERSON_H + 0.35, Q.z], it.text, 'dwatch'); }
 }
 

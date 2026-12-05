@@ -4,6 +4,7 @@
 // n'est pas décompté ; n° 56 : pas de concurrence chiffrée).
 // Planification pure et testée sous Node : générateur propre (ctx.rng) et tirages par hachage, donc ventes et autres animations inchangées.
 // Règles : conditions du catalogue (colonne « Quand »), une même animation ne revient pas avant 3 jours, au plus 4 animations par jour.
+import { BUB } from '../lecture.js';
 import { createRng } from '../sim/rng.js';
 import { truthOf } from '../sim/weather.js';
 import { dateOfDay, isWeekend } from '../sim/calendar.js';
@@ -13,7 +14,7 @@ import * as L from './catalog-life-art.js';
 
 export const LIFE_NUMBERS = [22, 23, 24, 25, 26, 27, 29, 30, 31, 32, 33, 34, 35, 37, 38, 40, 43, 44, 45, 46, 47, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60];
 export const COOLDOWN = 3, FIRST_DAY = 2, MAX_PER_DAY = 4;
-const BUB = 6;
+// BUB : durée d'une bulle, facteur de lecture compris (src/lecture.js)
 
 // conditions du jour d'après le temps réel (truthOf : vent 1 à 4, mer) et le calendrier
 export function dayFacts(w, day) {

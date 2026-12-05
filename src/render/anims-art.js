@@ -2,6 +2,7 @@
 // Repris de cdc/maquettes/galerie.js et nouveautes.html (le camion de M. Ranvel est en 3D : truck.js). Les globaux des moteurs (P, disc, ell, rrect, poly, person,
 // camille, rndPerson, text, rng, CAB_COLS, GOLD, RW, RH, hud3) ne sont lus qu'à l'appel : le module se charge sous Node.
 
+import { words } from '../lecture.js';
 import { drawPerson } from './people.js';
 import { helmetShape, drawCamilleRide, drawCamilleRain, DECK } from './camille.js';
 
@@ -199,7 +200,7 @@ export function slate(pos, txt) {
 // affiche de l'événement du jour, collée sur un réverbère (2 lignes de 14 caractères environ)
 export function poster(pos, label) {
   const lines = [''];
-  for (const w of String(label).split(' ')) {
+  for (const w of words(label)) { // ponctuation double collée au mot (src/lecture.js)
     const cur = lines[lines.length - 1];
     if (cur && (cur + ' ' + w).length > 14 && lines.length < 2) lines.push(w); else lines[lines.length - 1] = cur ? cur + ' ' + w : w;
   }

@@ -10,6 +10,7 @@
 // - 238 : concours de pêche en surfcasting, pesée à midi ; 245 : course cycliste dans la rue derrière la promenade.
 // Ambiance seulement : la demande de ces jours est déjà chiffrée dans events.js (ventes inchangées). Générateur propre
 // (ctx.rng du registre) ; visiteurs du stand par ctx.reserve (un à la fois). Pur et testé sous Node (registry.js).
+import { BUB as READ_BUB } from '../lecture.js';
 import { registerAnimations } from './registry.js';
 import { eventsOn } from '../sim/events.js';
 import { DAYS, longDate } from '../sim/calendar.js';
@@ -19,7 +20,7 @@ import { isGreyDay } from '../sim/grey.js';
 import { frameFlight, flagMesh } from './drone-view.js';
 import * as B from './events-beach-art.js';
 
-const CLOSE = 720, BUB = 6, VISIT = 12;
+const CLOSE = 720, BUB = READ_BUB, VISIT = 12; // BUB : src/lecture.js
 
 /** Événements animés ici -> numéros du catalogue (ceux de events.js). */
 export const BEACH_IDS = {chateaux:[255], departs:[223], joggeurs:[213], volley:[224], colonie:[231], course:[170, 234],

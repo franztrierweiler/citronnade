@@ -7,6 +7,7 @@
 // - Animations d'estran à marée basse : pêcheurs aux filets (217), détecteur de métaux (216), enfants qui pataugent et
 //   crabes (218), char à voile (150) ; panneau des horaires de marée (235) ; mer au pied de la digue (244).
 // Générateur propre (ctx.rng) : ventes et autres animations inchangées. Ambiance pure (la grande marée est chiffrée dans events.js).
+import { readTime } from '../lecture.js';
 import { registerAnimations } from './registry.js';
 import { summerEvents } from '../sim/events.js';
 import { truthOf } from '../sim/weather.js';
@@ -368,8 +369,9 @@ export function netsPose(it, m) {
 export function promPose(m) {
   const z = 5.8, stop = 3.6;
   if (m < 12) return {x:lerp(-12, stop, m / 12), z, walk:true, say:null};
-  if (m < 22) return {x:stop, z, walk:false, say:m < 17 ? 0 : 1};
-  return {x:lerp(stop, 22, (m - 22) / 12), z, walk:true, say:null};
+  const s0 = 12 + readTime(5), s1 = s0 + readTime(5); // deux bulles (18,5 ; 25), puis il repart un peu plus vite
+  if (m < s1) return {x:stop, z, walk:false, say:m < s0 ? 0 : 1};
+  return {x:lerp(stop, 22, (m - s1) / (34 - s1)), z, walk:true, say:null};
 }
 // grand chien mouillé, poils en mèches ; il s'ébroue (shake)
 function wetDog(g, m, walk, shake) {
