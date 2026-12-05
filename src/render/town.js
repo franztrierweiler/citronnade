@@ -126,9 +126,9 @@ export const BLOCK = {town:6, wide:2};
 // ---------- couleurs ----------
 
 const C = {
-  render:['#f1e9d8', '#ece0c6', '#f4eee2', '#eadbc0', '#efe0cf'], brick:['#a8583a', '#b5603f', '#9c4d33', '#b86a48'],
+  render:['#f1e9d8', '#ece0c6', '#f4eee2', '#eadbc0', '#efe0cf'], brick:['#c46a47', '#cf7a54', '#b95f3f', '#d4835c'],
   stone:['#e3d6bb', '#d8c9a8', '#e8dcc4'], timber:['#5a3a22', '#4a2f1c', '#6b4428'], plaster:'#f3ecdd',
-  slate:['#3e4450', '#454b57', '#373c46', '#4a4f5a'], tile:['#a0503a', '#9a4a36', '#ab5a40'],
+  slate:['#46505f', '#4d5768', '#414a58', '#535d6e'], tile:['#a0503a', '#9a4a36', '#ab5a40'],
   shutter:['#2f6f8f', '#4f7d5a', '#b5473a', '#6d8fb0', '#e9e4d6', '#7a9a6a', '#3d5f8a'],
   frame:'#f7f5ef', white:'#fbfaf6', socle:['#b9b2a4', '#aaa395'], cornice:'#ece6da',
   garden:['#7aa35a', '#73a055', '#80a95f', '#6f9a50'], road:['#8e8b85', '#96938c'], woods:['#3f6c37', '#44733b', '#3a6534'],
@@ -585,6 +585,8 @@ function populate(c0, c1, rows, D, S, F, G, far = false) {
         if (firstWoods || hh < (town ? 0.45 : 0.3)) wood(seed * 5, x0 + (x1 - x0) * (0.2 + 0.6 * hash(seed + 0.37)), zf - (zf - zb) * (0.15 + 0.3 * hash(seed + 0.53)), firstWoods ? 1.2 : 1.5);
         firstWoods = false;
       } else if (row.kind === 'front' && !town && hh < 0.2) wood(seed * 9, xc, zOf(row.d0 + 15), 1);
+      else if (row.kind === 'front' && town && hh < 0.5 && (x1 <= CASINO.x0 || x0 >= MANOR_LOT.x1)) // arbres entre les villas, derrière elles
+        wood(seed * 9, x0 + (x1 - x0) * (0.25 + 0.5 * hash(seed + 0.61)), zOf(row.d0 + 17.5), 0.95);
     }
   }
   for (const hs of rowHouses.values()) // maisons de colonnes voisines : une rangée
