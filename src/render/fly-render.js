@@ -7,7 +7,8 @@
 // - faces coupées au plan proche de la caméra (le moteur écarte une face dont un sommet est derrière la caméra) ;
 // - faces marquées seam (mer, sable : sol plat sous tout le reste) dessinées d'abord, triées entre elles, et agrandies de
 //   seam unités autour de leur centre : pas de joint clair entre deux dalles, dalles aussi grandes qu'on veut ;
-//   faces marquées grow (falaises) agrandies de même, sans changer d'ordre.
+//   faces marquées grow (falaises) agrandies de même, sans changer d'ordre ; faces marquées under (dalles de la ville, relief
+//   sans surplomb) dessinées avec le sol, avant tout ce qui est posé dessus.
 // - sprites hors champ écartés (spriteOff) ; option lod (vue drone) : personnes lointaines en silhouette, rien sous 1,5 pixel.
 // Pur (aucun global) : testable sous Node.
 
@@ -145,7 +146,7 @@ export function createRenderer(W, H) {
       if (fog && !fc.e) { const q = Math.min(1, depth / fogFar); r = r * (1 - q) + fog[0] * q; gg = gg * (1 - q) + fog[1] * q; b = b * (1 - q) + fog[2] * q; }
       if (n >= cap) grow(n + 1);
       growPts(npts + nv * 2);
-      fDepth[n] = depth; fStart[n] = npts; fCount[n] = nv; fColor[n] = (q6(r) << 16) | (q6(gg) << 8) | q6(b); fSpr[n] = null; fUnder[n] = fc.seam ? 1 : 0;
+      fDepth[n] = depth; fStart[n] = npts; fCount[n] = nv; fColor[n] = (q6(r) << 16) | (q6(gg) << 8) | q6(b); fSpr[n] = null; fUnder[n] = fc.seam || fc.under ? 1 : 0;
       // même sens de parcours à l'écran pour toutes les faces (règle « nonzero » des tracés regroupés)
       let cx = 0, cyy = 0, e = 0;
       if (seam && (fc.seam || fc.grow)) { for (let a = 0; a < nv; a++) { cx += Z[a * 3]; cyy += Z[a * 3 + 1]; } cx /= nv; cyy /= nv; e = seam; }

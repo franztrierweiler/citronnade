@@ -19,7 +19,7 @@ import { eastDecor } from './east.js';
 import { decorRegistered } from './registry.js';
 import './modules.js'; // modules du registre : leur décor fixe (decor) est ajouté ici
 import { detailDecor, lampMesh, lodHidden } from './decor.js';
-import { buildTown } from './town.js';
+import { buildTown, backLand } from './town.js';
 import { phraseAt } from './phrases.js';
 import { replaceCliffs, farCoast } from './coast.js';
 import { createRenderer, prepared } from './fly-render.js';
@@ -589,13 +589,13 @@ export function createScene(canvas) {
     for (const m of M) if (isPavement(m)) { const faces = m.faces.filter((f) => f.i.every((k) => m.verts[k][0] >= -40 - 1e-6)).map((f) => ({...f, seam:true}));
       if (faces.length) list.push({verts:m.verts, faces}); }
     for (let i = 0; i < src.length; i++) { const m = src[i]; for (const p of m.lod ? [m, ...m.lod] : sliceX(m)) list.push(tree(p)); if (i % 400 === 399) yield; }
-    list.push(flyGround(), ...lampMeshes, ...ramp, ...east, ...mastMeshes(T), ...post);
+    list.push(flyGround(), backLand(), ...lampMeshes, ...ramp, ...east, ...mastMeshes(T), ...post); // backLand : arrière-pays (vue à 100 m)
     for (const m of modDecor) list.push(...(m.lod ? [m, ...m.lod] : [m])); // modules : niveaux de détail comme decor.js (lodHidden)
     const items = [];
     for (let i = 0; i < list.length; i += 500) { items.push(...flyItems(list.slice(i, i + 500))); yield; }
     for (let i = 0; i < items.length; i++) { prepared(items[i].m); if (i % 300 === 299) yield; }
     flyStatic = items;
-    for (const kind of ['survol', 'est', 'camille']) {
+    for (const kind of ['survol', 'est', 'camille', 'zenith']) {
       const ps = samplePoses(flightPath(kind, day), focal), c = [];
       for (let i = 0; i < items.length; i += 1500) { c.push(...flyCandidates(items.slice(i, i + 1500), ps)); yield; }
       candCache.set(kind, c);

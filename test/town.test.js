@@ -208,3 +208,32 @@ test('ville : niveaux de détail du vol (villas, maisons de la pente par îlots,
   // en vol, les îlots de maisons et les dalles ne sont jamais écartés comme de petits objets
   for (const it of flyItems(all(made).filter((m) => /^(houses|terrain)/.test(m.town)))) assert.ok(!it.small, it.m.town);
 });
+
+test('arrière-pays du drone (vue à 100 m) : prés sans trou derrière les falaises, la colline et la prairie est, dessinés avec le sol', async () => {
+  const { backLand, BACK_Z } = await import('../src/render/town.js');
+  const { EAST_COAST } = await import('../src/render/coast.js');
+  const b = backLand(), xs = new Set();
+  assert.ok(b.faces.length > 0 && b.faces.every((f) => f.seam));
+  for (const f of b.faces) { const v = f.i.map((k) => b.verts[k]); xs.add(v[0][0]); xs.add(v[1][0]); }
+  const cols = [...xs].sort((a, c) => a - c);
+  assert.equal(cols[0], CLIFF.x1, 'depuis le bout ouest des falaises');
+  assert.ok(cols[cols.length - 1] > EAST_COAST.x1, 'au-delà de Trouville');
+  // chaque colonne part du bord des terres du décor et va jusqu'à BACK_Z, sans trou entre ses rangs
+  const top = TOWN.front - TOWN.depth;
+  for (let i = 0; i < cols.length - 1; i++) {
+    const xm = (cols[i] + cols[i + 1]) / 2, fs = b.faces.filter((f) => Math.abs((b.verts[f.i[0]][0] + b.verts[f.i[1]][0]) / 2 - xm) < 1e-6);
+    const zs = fs.flatMap((f) => f.i.map((k) => b.verts[k][2])), z0 = xm < TOWN.x0 || xm >= TOWN.xEnd ? -300 : top;
+    assert.equal(Math.max(...zs), z0, `colonne ${xm}`); assert.equal(Math.min(...zs), BACK_Z);
+    let area = 0; for (const f of fs) area += Math.abs(b.verts[f.i[0]][2] - b.verts[f.i[3]][2]);
+    assert.ok(Math.abs(area - (z0 - BACK_Z)) < 1e-6, `colonne ${xm} : rangs jointifs`);
+    // derrière la colline : à la hauteur de son sommet
+    if (xm > TOWN.x0 && xm < TOWN.xEnd) for (const f of fs) for (const k of f.i) assert.ok(Math.abs(b.verts[k][1] - hillY(b.verts[k][0], top)) < 1e-9);
+  }
+});
+
+test('dalles de la ville dessinées en vol avec le sol (under) : jamais par-dessus une maison', () => {
+  const {M} = world(), made = buildTown(M);
+  const tiles = made.filter((m) => m.town === 'terrain').flatMap((m) => [m, ...(m.lod || [])]);
+  assert.ok(tiles.length > 0 && tiles.every((m) => m.faces.every((f) => f.under)));
+  assert.ok(all(made.filter((m) => m.town === 'houses')).every((m) => m.faces.every((f) => !f.under)));
+});
