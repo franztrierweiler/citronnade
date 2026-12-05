@@ -206,6 +206,25 @@ export function clientPos(cs, c, m) {
 // ---------- obstacle (camion de M. Ranvel) ----------
 
 const FRONT_LANE = [-1.8, 2.4], FRONT_SPAN = 36, FRONT_SHIFT = -4; // couloir des promeneurs devant le stand (côté ville), les jours de foule : 36 m autour du stand
+// ---------- vacanciers qui bronzent : serviette et corps allongé (sprites fixes peints dans le décor de jour) ----------
+export const SUNBATHERS = 1100;
+const TOWELS = ['#e23b2e', '#3a7bd5', '#f2b21a', '#2e9d5a', '#e87ab0', '#ffffff', '#8a5ad8', '#f28c28', '#1fb5b5'];
+const SUITS = ['#1a2a6a', '#d8312f', '#111111', '#2e9d5a', '#e87ab0', '#f2c230', '#3a7bd5'];
+const BRONZE = ['#f2c7a5', '#e0ac85', '#c68a5e', '#8d5a3b', '#f6d3b8'];
+/** Bronzeur allongé sur sa serviette (dessin en pixels natifs, pieds de l'origine au ras du sable), stable par r. */
+function sunbather(r, x, z) {
+  const towel = TOWELS[Math.floor(r() * TOWELS.length)], suit = SUITS[Math.floor(r() * SUITS.length)], skin = BRONZE[Math.floor(r() * BRONZE.length)];
+  const dir = r() < 0.5 ? 1 : -1, belly = r() < 0.5, hair = ['#2a1a10', '#8a5a2a', '#d8b060', '#1a1a1a'][Math.floor(r() * 4)];
+  return {pos:[x, -2.5, z], h:5 * PX, px:5, draw:(g) => {
+    g.fillStyle = towel; g.fillRect(-24, -2.2, 48, 2.6); g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(-24, -2.2, 48, 0.6);
+    const hx = dir * 17; // tête, buste, maillot, jambes
+    g.fillStyle = skin; g.beginPath(); g.ellipse(hx, -3.4, 3.2, 2.4, 0, 0, 7); g.fill();
+    g.fillStyle = hair; g.beginPath(); g.ellipse(hx + dir * 1.2, -3.9, 2.6, 1.8, 0, 0, 7); g.fill();
+    g.fillStyle = skin; g.fillRect(Math.min(dir * 13, dir * 2), -4.2, 11, 3.2); g.fillRect(Math.min(dir * 2, dir * -18), -3.4, 20, 2.4);
+    g.fillStyle = suit; g.fillRect(Math.min(dir * 4, dir * -2), belly ? -4.4 : -4.0, 6, belly ? 3.4 : 3);
+  }};
+}
+
 const AV_M = 0.45, AV_RAMP = 2, BENCH_Z = [8.3, 9.2], WALL_Z = 9.9, CURB_Z = -2;
 /** Profondeur z d'une personne en x qui contourne la boîte interdite box {x0, x1, z0, z1} (null : aucune) :
  *  par le côté ville (side < 0) ou mer (side > 0 ; derrière les bancs, et côté ville si la boîte touche le muret) ;
@@ -262,7 +281,7 @@ export function createScene(canvas) {
   const extern = new Set(), overlays = new Set(), tops = new Set(), said = [], camille_ = {pos:[-1.3, 0, 4.3], h:31 * PX, px:31, draw:(gg) => drawCamille(gg, 'ready')};
   const meshes = new Set(); // maillages des animations (camion de M. Ranvel)
   let quiet = false; // bulles de la scène masquées pendant une question de Camille (bulle cliquable)
-  let weather = SUNNY, level = 0, day = 1, clients = [], people = new Map(), walkers = [], festBeach = [], stand = [], standSpr = [], standBox = null, standK = 1, phases = null, standCut = null;
+  let weather = SUNNY, level = 0, day = 1, clients = [], people = new Map(), walkers = [], festBeach = [], sunBeach = [], stand = [], standSpr = [], standBox = null, standK = 1, phases = null, standCut = null;
   let bgKey = null, paintKey = null, flight = null, shadowOn = false, rainNow = false, obstacle = null; // obstacle : boîte interdite aux passants (avoidBox)
   let shore = 73; // rivage du moment (marée, tides.js)
   const stats = {fps:0, drawMs:0, bgMs:0, bgFrame:0, slow:false, sea:seaLayer.stats, flyMs:0, flyMax:0, flyKind:null};
@@ -286,6 +305,7 @@ export function createScene(canvas) {
     for (let i = 0, n = walkerPool(day); i < n; i++) walkers.push({x0:-45 + r() * 90, dir:r() < 0.5 ? -1 : 1, lane:i >= 20 && i % 4 ? FRONT_LANE[0] + r() * (FRONT_LANE[1] - FRONT_LANE[0]) : 4.9 + r() * 3.3, span:i >= 20 && i % 4 ? FRONT_SPAN : 90, v:SPEED * (0.8 + r() * 0.4), spr:personSprite_(rndPerson(r, {}), day * 100 + i)});
     // soir du 14 juillet : plage pleine pour le feu d'artifice (sprites fixes, peints dans le décor de la nuit)
     festBeach = day === CROWD_DAY ? Array.from({length:FEST_BEACH}, (_, i) => { const s = personSprite_(rndPerson(r, {walk:false}), day * 1000 + i); s.pos = [-80 + r() * 105, -2.5, 11.5 + r() * r() * 55]; return s; }) : [];
+    if (!sunBeach.length) { const rs = rng(4242); sunBeach = Array.from({length:SUNBATHERS}, () => sunbather(rs, -85 + rs() * 110, 13 + rs() * rs() * 40)); }
     people = new Map();
   }
   // stand en cours d'installation ou de rangement (setup.js) : 'open' (complet), 'build' (avancement k de 0 à 1), 'empty'
@@ -366,7 +386,8 @@ export function createScene(canvas) {
     const sea = paintDecor(L);
     const fixed = M.length + lampMeshes.length + east.length + modDecor.length, all = M.concat(lampMeshes, east, modDecor, shadowOn ? shadows(L.shadow) : []);
     // marée exceptionnelle (tides.js) : pas de vacanciers dans l'eau
-    const beach = BEACH_S.slice(0, Math.round(L.beach * BEACH_S.length)).concat(L.phase === 'day' ? [] : festBeach).filter((s) => s.pos[2] < shore - 1.5), o = {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, clip:false};
+    // de jour : bronzeurs selon l'affluence de la plage (rien sous la pluie) ; le soir du 14 juillet : plage pleine
+    const beach = BEACH_S.slice(0, Math.round(L.beach * BEACH_S.length)).concat(L.phase === 'day' ? sunBeach.slice(0, Math.round(L.beach * SUNBATHERS)) : festBeach).filter((s) => s.pos[2] < shore - 1.5), o = {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, clip:false};
     yield* pause(); // même rendu que T.render (fly-render.js), découpé : maillages, tri, puis tracés par tranches
     bgR.begin(cam, o);
     for (let i = 0; i < all.length; i++) { bgR.add(all[i], i < fixed); if (i % 300 === 299) yield* pause(); }
@@ -418,7 +439,7 @@ export function createScene(canvas) {
     // la plaque SIGN du moteur (coupée au bord bas gauche de l'image) n'est plus dessinée (plaque du réverbère : town-sign.js)
     const spr = [camille_, ...(standK >= 1 ? standSpr : [])];
     // promeneurs d'ambiance (un tiers sur un appareil lent : density.js)
-    const wanted = Math.round((L.phase === 'day' ? L.walkers * crowdAt(minute) : L.walkers) * crowdBoost(day, minute)); // affluence de l'heure (crowdAt), foule du 14 juillet
+    const boost = crowdBoost(day, minute), wanted = boost > 1 && L.phase !== 'day' ? walkers.length : Math.round((L.phase === 'day' ? L.walkers * crowdAt(minute) : L.walkers) * boost); // soir de foule (feu d'artifice) : tous les promeneurs // affluence de l'heure (crowdAt), foule du 14 juillet
     const b = budgetOf(stats.slow), nW = Math.min(walkers.length, thin(wanted, b.walkers));
     for (let i = 0; i < nW; i++) {
       const w = walkers[i], d = w.v * minute, h = w.span / 2, x = ((w.x0 * w.span / 90 + w.dir * d + h) % w.span + w.span) % w.span - h + (w.span < 90 ? FRONT_SHIFT : 0);
