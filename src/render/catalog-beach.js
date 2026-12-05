@@ -11,7 +11,7 @@ import { dateOfDay } from '../sim/calendar.js';
 import { isGreyDay } from '../sim/grey.js';
 import { hillY } from './town.js';
 import { frameFlight } from './drone-view.js';
-import { planEast, makePath, groundY, RAMP } from './east.js';
+import { groundY, RAMP, SWEEP, SWEEP_V, sweepDur } from './east.js';
 import { eastMeshes } from './east-art.js';
 
 export const SAND = -2.5;
@@ -200,11 +200,8 @@ export function planCatalog(day, state, ctx) {
   for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
   const kept = [...daily, ...others.slice(0, Math.max(0, MAX_PER_DAY - daily.length))];
   const tr = kept.find((it) => it.n === 142);
-  if (tr) { // le tracteur du matin passe en premier ; si le bout est (east.js) commence avant qu'il soit reparti (bateau, ou tracteur qui ratisse déjà), il s'abstient : jamais deux véhicules sur la cale
-    const east = planEast(day, state); // même si le test coupe le bout est : le plan de ce module ne dépend pas de noEast
-    tr.dur = Math.ceil(tractorDur()); tr.t = 0;
-    if (east.some((e) => (e.sub === 'boat' || e.sub === 'tractor') && e.t < tr.t + tr.dur + 3)) kept.splice(kept.indexOf(tr), 1);
-  }
+  // le tracteur du matin passe chaque jour à 9 h ; le bout est (east.js) attend son retour pour prendre la cale (SWEEP_END)
+  if (tr) { tr.dur = Math.ceil(tractorDur()); tr.t = 0; }
   for (const it of kept) { // une visite au stand : un visiteur à la fois, place réservée
     if (it.n === 164 || it.n === 157) { it.steps = it.n === 164 ? [{who:'v', text:TX.tooth[0]}, {who:'c', text:TX.tooth[1]}] : [{who:'v', text:TX.swimmer[1]}, {who:'c', text:TX.swimmer[2]}];
       const walk = it.n === 157 ? 22 : 0; it.visit = ctx.visitDur(it.steps); it.walk = walk; it.dur = walk + it.visit + 10; it.t = ctx.reserve(it.t, it.dur); }
@@ -416,9 +413,9 @@ DRAW[215] = (it, m, api) => { // le plagiste installe les parasols de la zone de
 };
 
 // ---------- n° 142 : le tracteur cribleur de chaque matin ----------
-export const SWEEP = makePath([[84, -5], [68, 5], [52, 5], [48, 10], [48, 50], [44, 54], [8, 54], [4, 58], [8, 62], [44, 62], [48, 58], [48, 12], [52, 5], [68, 5], [84, -5], [100, -5]]);
-export const SWEEP_V = 9; // m par minute de jeu
-export const tractorDur = () => SWEEP.len / SWEEP_V + 3;
+// trajet et vitesse dans east.js (SWEEP) : planEast laisse la cale libre jusqu'au retour du tracteur
+export { SWEEP, SWEEP_V };
+export const tractorDur = sweepDur;
 /** Pose du tracteur et de sa herse à la minute m : {tr, rake, onSand} (cap yaw, y suivant le terrain). */
 export function sweeperPose(m) {
   const s = Math.max(0, Math.min(SWEEP.len, m * SWEEP_V)), place = (sa, sb, lift) => {
