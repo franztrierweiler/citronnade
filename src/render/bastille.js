@@ -186,13 +186,16 @@ function spectators(it, api, tag) {
   });
   return heads;
 }
-function drawJets(it, m, api) {
+const drawJets = (it, m, api) => drawJetList(jetsOf(it), m, api);
+/** Avions d'une liste {color, fly, smoke, pos(m)} et leurs fumées à la minute m (répétition du 13 juillet : paf13.js) ;
+ *  near : distance (m) en deçà de laquelle l'avion détaillé remplace le modèle de loin. */
+export function drawJetList(jets, m, api, near = 110) {
   const T = T3(), cp = api.scene?.camPos || CAMERA.pos, trails = [];
-  for (const j of jetsOf(it)) {
+  for (const j of jets) {
     const p = jetAt(j, m);
     if (p) {
       const dist = Math.hypot(p.pos[0] - cp[0], p.pos[1] - cp[1], p.pos[2] - cp[2]);
-      if (dist < 1500) api.mesh(placeJet(T, dist < 110 ? jetMesh(T) : lowJetMesh(T), p.pos, p.dir, 0, [R[0], 0, R[1]]));
+      if (dist < 1500) api.mesh(placeJet(T, dist < near ? jetMesh(T) : lowJetMesh(T), p.pos, p.dir, 0, [R[0], 0, R[1]]));
     }
     const pts = trailOf(j, m);
     if (pts.length) trails.push({color:j.color, pts});
