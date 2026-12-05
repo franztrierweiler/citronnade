@@ -296,9 +296,10 @@ export function createScene(canvas) {
     drawPerson(gg, o, rainNow ? gear : null);
   }}; };
 
+  const standView = {project:(pt) => T.project(pt, view), get camF() { return view.f; }}; // texte du stand en perspective (stands.js)
   function setDay(w, standLevel, d, sd) {
     weather = w || SUNNY; level = standLevel | 0; day = d || 1; seed = sd; bgKey = null; bgJobKey = null;
-    stand = standMeshes(level); standSpr = standSprites(level); standK = 1; phases = null; standCut = null;
+    stand = standMeshes(level); standSpr = standSprites(level, standView); standK = 1; phases = null; standCut = null;
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (const m of stand) for (const v of m.verts) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); }
     standBox = {lo, hi};
