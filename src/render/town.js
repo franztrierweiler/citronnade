@@ -49,7 +49,7 @@ export const GROUP = 4;
 /** Distances (m) à la caméra du drone : villas détaillées jusqu'à VILLA_NEAR, simples jusqu'à VILLA_FAR (murs et toits
  *  au-delà) ; dalles détaillées jusqu'à TERRAIN_LOD ; maisons et arbres détaillés jusqu'à HOUSE_LOD, simples jusqu'à
  *  HOUSE_FAR, murs et toits au-delà ; arbres des terrains sans maison jusqu'à GARDEN_FAR. */
-export const VILLA_NEAR = 70, VILLA_FAR = 220, TERRAIN_LOD = 120, HOUSE_LOD = 70, HOUSE_FAR = 240, GARDEN_FAR = 60;
+export const VILLA_NEAR = 70, VILLA_FAR = 180, TERRAIN_LOD = 120, HOUSE_LOD = 70, HOUSE_FAR = 200, GARDEN_FAR = 60;
 /** Maisons détaillées dans les groupes de rangs 0 à FULL_GROUP (jusqu'à 290 m de l'avenue environ), simples au-delà. */
 export const FULL_GROUP = 1;
 /** Maisons regroupées par cases de CHUNK mètres (un maillage par case et par niveau de détail). */
