@@ -224,7 +224,8 @@ const closeMin = () => (game ? closingMinute(game.seed, game.day) : TIMES.close)
 
 // éléments d'interface des modules du registre (registry.js, ui(hooks)) : points d'accroche
 uiRegistered({ root: ui, ctrl, scene, audio, anims, phone, game: () => game, today: () => today, minute: () => clock.minute,
-  fly: (path) => { if (!today || flightBlocked() || phone.isOpen || scene.flying) return false; startEventFlight(path); return true; } });
+  fly: (path) => { if (!today || flightBlocked() || phone.isOpen || scene.flying) return false; startEventFlight(path); return true; },
+  busy: () => !today || flightBlocked() || phone.isOpen || night }); // busy : pas d'image plein écran (gros plans, closeups.js)
 
 /** Fait tourner l'horloge jusqu'à la minute visée. */
 function runTo(target) {
