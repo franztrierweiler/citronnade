@@ -193,7 +193,7 @@ function startFlight(kind) {
 function startEventFlight(path) { lastFlight = clock.minute; flights++; eventFlight = true; scene.fly(path); }
 const droneBtn = ctrl.querySelector('.drone');
 function stepFlight() {
-  const grounded = noFly(game.day); // 13 et 14 juillet : aucun drone, ni vue drone ni vol automatique (src/sim/drone.js)
+  const grounded = !!game && noFly(game.day); // écran titre : pas encore de partie ; 13 et 14 juillet : aucun drone, ni vue drone ni vol automatique (src/sim/drone.js)
   droneBtn.hidden = !today || parcoursOn || grounded;
   if (grounded) { if (scene.flying) scene.land(); audio.drone(false); return; }
   droneBtn.classList.toggle('on', scene.flying);
