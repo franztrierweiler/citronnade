@@ -43,14 +43,36 @@ export function prepMesh(m) {
 /** Préparation mise en cache sur le maillage (maillages fixes seulement). */
 export const prepared = (m) => (m._fr && m._fr.verts === m.verts ? m._fr : (m._fr = prepMesh(m)));
 
+/** Vrai si le sprite s est sûrement hors de l'image W×H : pieds en (x, y) à l'écran, k pixels par unité de son dessin.
+ *  Seuls les personnages et petits objets (hauteur native px de 3 à 60, sans cull: false) sont écartés, avec une marge
+ *  large (trois hauteurs de chaque côté, quatre au-dessus) : un dessin qui déborde de sa hauteur reste visible. */
+export function spriteOff(s, x, y, k, W, H) {
+  if (s.cull === false || !(s.px >= 3 && s.px <= 60)) return false;
+  const e = k * s.px;
+  return x + 3 * e + 16 < 0 || x - 3 * e - 16 > W || y + e + 16 < 0 || y - 4 * e - 16 > H;
+}
+
+/** Niveau de détail des sprites (option lod de begin, vue drone) : rien sous TINY pixels de haut, silhouette de quatre
+ *  rectangles pour une personne (s.o de rndPerson : peau, haut, bas) sous SMALL pixels. */
+export const SPRITE_LOD = {tiny:1.5, small:9};
+/** Personne réduite à sa silhouette (repère de person : pieds en 0, centrée, o.h de haut). */
+export function silhouette(g, o) {
+  const h = o.h, head = h * 0.17, top = h * 0.34, low = h * 0.15;
+  g.fillStyle = o.skin || '#e0b48a'; g.fillRect(-1.8, -h, 3.6, head);
+  g.fillStyle = o.shirt || '#888888'; g.fillRect(-3.2, -h + head, 6.4, top);
+  g.fillStyle = o.dress ? o.shirt || '#888888' : o.pants || '#3a4a6a'; g.fillRect(-2.7, -h + head + top, 5.4, low);
+  g.fillStyle = o.skin || '#e0b48a'; g.fillRect(-2.3, -h + head + top + low, 4.6, h - head - top - low);
+}
+
 /** Moteur réutilisable ; W, H : repère de l'image (960×540). */
 export function createRenderer(W, H) {
   let cap = 0, keys = new Float64Array(0), fDepth = new Float64Array(0), fStart = new Int32Array(0), fCount = new Int32Array(0), fColor = new Int32Array(0), fSpr = [];
   let pts = new Float64Array(1 << 16), npts = 0, P = new Float64Array(1 << 12), C = new Float64Array(1 << 12), fUnder = new Uint8Array(0);
   const Q = new Float64Array(3 * 512), Z = new Float64Array(3 * 512); // face (256 sommets au plus) : points coupés (caméra), puis à l'écran
-  let n = 0, order = null, cam = null, cy = 1, sy = 0, cp = 1, sp = 0, L = [0, 1, 0], amb = 0.35, fog = null, fogFar = 40, flash = 0, minArea = 0, seam = 0, fogKey = '', noClip = false;
+  let lod = false, n = 0, order = null, cam = null, cy = 1, sy = 0, cp = 1, sp = 0, L = [0, 1, 0], amb = 0.35, fog = null, fogFar = 40, flash = 0, minArea = 0, seam = 0, fogKey = '', noClip = false;
   const half = W / 2, halfH = H / 2;
   let pl = [0, 0, 0, 0]; // normes des plans latéraux
+  let fills = 0, nspr = 0; // tracés remplis et sprites de la dernière image (mesures)
   function grow(need) {
     if (need <= cap) return;
     const c = Math.max(need, cap * 2, 1024), cp_ = (A, T) => { const b = new T(c); b.set(A.subarray(0, n)); return b; };
@@ -59,12 +81,12 @@ export function createRenderer(W, H) {
   const growPts = (need) => { if (need > pts.length) { const b = new Float64Array(Math.max(need, pts.length * 2)); b.set(pts.subarray(0, npts)); pts = b; } };
 
   /** Nouvelle image : caméra (T.camera) et options de T.render (light, ambient, fog, fogFar, flash), plus minArea, seam,
-   *  et clip: false pour écarter comme T.render les faces dont un sommet est derrière la caméra. */
+   *  lod (niveau de détail des sprites : SPRITE_LOD), et clip: false pour écarter comme T.render les faces dont un sommet est derrière la caméra. */
   function begin(c, o = {}) {
     cam = c; n = 0; npts = 0; order = null; fSpr.length = 0;
     cy = Math.cos(c.yaw); sy = Math.sin(c.yaw); cp = Math.cos(c.pitch); sp = Math.sin(c.pitch);
     const l = o.light || [-0.4, 0.8, -0.5], ll = Math.hypot(l[0], l[1], l[2]) || 1; L = [l[0] / ll, l[1] / ll, l[2] / ll];
-    amb = o.ambient ?? 0.35; flash = o.flash || 0; fogFar = o.fogFar || 40; minArea = o.minArea || 0; seam = o.seam || 0; noClip = o.clip === false;
+    lod = !!o.lod; amb = o.ambient ?? 0.35; flash = o.flash || 0; fogFar = o.fogFar || 40; minArea = o.minArea || 0; seam = o.seam || 0; noClip = o.clip === false;
     if (o.fog !== fogKey) { fogKey = o.fog; fog = o.fog ? rgb(o.fog) : null; }
     pl = [Math.hypot(c.f, half), Math.hypot(c.f, halfH)];
   }
@@ -134,16 +156,18 @@ export function createRenderer(W, H) {
     }
     return true;
   }
-  /** Sprites 2D {pos, h, px, draw, bias?} : pieds en pos, hauteur réelle h, hauteur native px. */
+  /** Sprites 2D {pos, h, px, draw, bias?, cull?} : pieds en pos, hauteur réelle h, hauteur native px ; hors champ écartés (spriteOff). */
   function sprites(list) {
     if (!list) return;
     const px = cam.pos[0], py = cam.pos[1], pz = cam.pos[2];
     for (const s of list) {
       const dx = s.pos[0] - px, dy = s.pos[1] - py, dz = s.pos[2] - pz, x1 = dx * cy - dz * sy, z1 = dx * sy + dz * cy, z = dy * sp + z1 * cp;
       if (z < 0.05) continue;
+      const sx = half + cam.f * x1 / z, sy2 = halfH - cam.f * (dy * cp - z1 * sp) / z, k = cam.f * (s.h / s.px) / z;
+      if (spriteOff(s, sx, sy2, k, W, H)) continue; // hors champ : pas dessiné
       if (n >= cap) grow(n + 1);
       fDepth[n] = z - (s.bias || 0); fSpr[n] = s; fUnder[n] = 0; fStart[n] = npts; growPts(npts + 3);
-      pts[npts++] = half + cam.f * x1 / z; pts[npts++] = halfH - cam.f * (dy * cp - z1 * sp) / z; pts[npts++] = cam.f * (s.h / s.px) / z;
+      pts[npts++] = sx; pts[npts++] = sy2; pts[npts++] = k;
       n++;
     }
   }
@@ -157,10 +181,18 @@ export function createRenderer(W, H) {
   function draw(g, from = 0, to = n) {
     if (!order) sort();
     let cur = -1;
+    if (from === 0) { fills = 0; nspr = 0; }
     for (let k = from; k < to; k++) {
       const i = RANK - 1 - (order[n - 1 - k] % RANK), s = fSpr[i], o = fStart[i];
-      if (s) { if (cur >= 0) { g.fill(); cur = -1; } g.save(); g.translate(pts[o], pts[o + 1]); g.scale(pts[o + 2], pts[o + 2]); s.draw(g); g.restore(); continue; }
-      if (fColor[i] !== cur) { if (cur >= 0) g.fill(); cur = fColor[i]; g.fillStyle = colorOf(cur); g.beginPath(); }
+      if (s) {
+        const e = pts[o + 2] * s.px, small = lod && s.px >= 3 && s.px <= 60 && s.lod !== false; // hauteur à l'écran
+        if (small && e < SPRITE_LOD.tiny) continue;
+        nspr++; if (cur >= 0) { g.fill(); cur = -1; }
+        g.save(); g.translate(pts[o], pts[o + 1]); g.scale(pts[o + 2], pts[o + 2]);
+        if (small && e < SPRITE_LOD.small && s.o && s.o.h) silhouette(g, s.o); else s.draw(g);
+        g.restore(); continue;
+      }
+      if (fColor[i] !== cur) { if (cur >= 0) g.fill(); fills++; cur = fColor[i]; g.fillStyle = colorOf(cur); g.beginPath(); }
       g.moveTo(pts[o], pts[o + 1]); for (let a = 1, c = fCount[i]; a < c; a++) g.lineTo(pts[o + 2 * a], pts[o + 2 * a + 1]);
       g.closePath();
     }
@@ -171,5 +203,5 @@ export function createRenderer(W, H) {
   function render(g, meshes, c, o = {}, fixed = () => false) {
     begin(c, o); for (const m of meshes) add(m, fixed(m)); sprites(o.sprites); sort(); return draw(g);
   }
-  return {begin, add, sprites, sort, draw, render, get count() { return n; }};
+  return {begin, add, sprites, sort, draw, render, get count() { return n; }, get fills() { return fills; }, get spriteCount() { return nspr; }};
 }

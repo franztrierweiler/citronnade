@@ -488,7 +488,7 @@ export function chaseFlight(it, clock = () => performance.now() / 1000) {
     const k = smooth((t - endT) / CHASE_OUT);
     return {pos:lerpV(CHASE_AT.pos, G.pos, k), target:lerpV(jet(), G.target, k), fov:lerp(CHASE_AT.fov, G.fov, k)};
   };
-  return {kind:'rafale', at:pose,
+  return {kind:'rafale', follow:true, at:pose, // suit l'avion : liste des maillages calculée pendant le vol
     get duration() {
       const el = clock() - start;
       if (endT === null && el >= CHASE_IN && (liveMinute(it) >= RAF.pass + 3 || el >= CHASE_MAX)) endT = el;

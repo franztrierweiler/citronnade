@@ -147,3 +147,26 @@ export function planterMeshes(x) {
   }
   return T.merge(...parts);
 }
+
+/** Emprise à l'écran d'un maillage vu par la caméra cam (project(pt, cam) -> [x, y, profondeur] ou null) :
+ *  {x0, y0, x1, y1, z0, z1} d'après les huit coins de sa boîte ; un coin derrière la caméra : tout l'écran. */
+export function screenBox(m, cam, project) {
+  const {lo, hi} = bounds(m), b = {x0:Infinity, y0:Infinity, x1:-Infinity, y1:-Infinity, z0:Infinity, z1:-Infinity};
+  for (let k = 0; k < 8; k++) {
+    const q = project([k & 1 ? hi[0] : lo[0], k & 2 ? hi[1] : lo[1], k & 4 ? hi[2] : lo[2]], cam);
+    if (!q) return {x0:-Infinity, y0:-Infinity, x1:Infinity, y1:Infinity, z0:0, z1:Infinity};
+    b.x0 = Math.min(b.x0, q[0]); b.x1 = Math.max(b.x1, q[0]); b.y0 = Math.min(b.y0, q[1]); b.y1 = Math.max(b.y1, q[1]);
+    b.z0 = Math.min(b.z0, q[2]); b.z1 = Math.max(b.z1, q[2]);
+  }
+  return b;
+}
+/** Jardinières à redessiner par-dessus des objets animés (le décor pré-rendu est sous eux) : indices des emprises pb
+ *  qui recouvrent à l'écran l'emprise d'un objet de mb et sont plus près de la caméra que le fond de cet objet. */
+export function plantersOver(pb, mb) {
+  const out = [];
+  for (let i = 0; i < pb.length; i++) {
+    const p = pb[i];
+    if (mb.some((o) => p.x0 < o.x1 && p.x1 > o.x0 && p.y0 < o.y1 && p.y1 > o.y0 && p.z0 < o.z1)) out.push(i);
+  }
+  return out;
+}
