@@ -2,7 +2,8 @@
 // Usage : servir la racine du dépôt (python -m http.server 8137), puis
 //   node tools/galerie-shots.js [http://localhost:8137] [id …] [id@minute …]
 // id@minute : essai à une autre minute, rangé dans $OUT (dossier temporaire par défaut) sous id@minute.jpg.
-// Chaque entrée de src/galerie.js : bench.galerie(id), une image à la minute shot, capture JPEG réduite au quart.
+// Chaque entrée de src/galerie.js : bench.galerie(id), une image à la minute shot (ou le vol de l'entrée à sa seconde flyAt),
+// capture JPEG réduite au quart.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -53,11 +54,14 @@ try {
     const info = await evaluate(`bench.galerie(${JSON.stringify(g.id)})`);
     if (!info.item) console.warn(`${g.id} : animation absente du plan`);
     await evaluate(`bench.warm(${g.shot - 0.6}, 40).then(() => bench.frames(${g.shot}, 2, 4))`); // décor du jour prêt, puis la minute de la vignette
+    const flown = g.fly ? await evaluate(`bench.flyShot(${JSON.stringify(g.id)})`) : null; // vol de l'entrée, image à sa seconde flyAt
+    if (g.fly && !flown) console.warn(`${g.id} : vol absent ou fini avant flyAt`);
     if (g.overlay) await evaluate(`bench.overlay(${JSON.stringify(g.id)})`);
     const shot = await send('Page.captureScreenshot', {format:'jpeg', quality:70, clip:{x:0, y:0, width:960, height:540, scale:0.25}});
     const buf = Buffer.from(shot.result.data, 'base64');
     writeFileSync(g.file, buf);
-    console.log(g.id, `jour ${info.day}`, info.item ? `item ${Math.round(info.item.t)}+${Math.round(info.item.dur)}` : '-', `${buf.length} o`);
+    if (flown) await evaluate('bench.scene.land()');
+    console.log(g.id, `jour ${info.day}`, flown ? `vol ${flown} s` : '', info.item ? `item ${Math.round(info.item.t)}+${Math.round(info.item.dur)}` : '-', `${buf.length} o`);
   }
   ws.close();
 } finally { edge.kill(); }

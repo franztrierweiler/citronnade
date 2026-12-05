@@ -35,7 +35,7 @@ import { invitationFor, miniSession, BIG_GAMES, MINI_MINUTES, INVITES } from './
 import { showScrooble } from './games/scrooble-ui.js';
 import { showFamilles } from './games/familles-ui.js';
 import { showMorpion } from './games/morpion-ui.js';
-import { galleryDay } from './galerie.js';
+import { galleryDay, galleryFlight } from './galerie.js';
 import { createGalleryButton, askCode, showGallery, createSceneBar } from './ui/galerie.js';
 import { planDay } from './render/anims.js';
 
@@ -862,6 +862,8 @@ function playGallery(entry) {
   replan(); // plans rapprochés déjà passés
   refreshHud(true);
   sceneBar.show(entry);
+  const path = galleryFlight(entry, anims.items, game.day); // vol du drone de l'entrée (voiliers et Le Havre, vue à 100 m) : tout de suite
+  if (path) startEventFlight(path);
   galleryDayRun(run);
 }
 async function galleryDayRun(run) {
