@@ -10,6 +10,7 @@ import { eventsOn, lateMinute } from '../sim/events.js';
 import { dateOfDay } from '../sim/calendar.js';
 import { registerAnimations } from './registry.js';
 import { PHRASES } from './phrases.js';
+import { dropShadow, vgrad, roundRect, heart, lemon, label as labelText, HAND } from './sign-art.js';
 
 export const WEATHER_N = [74, 75, 77, 82, 83, 84, 85, 86, 88, 89, 90, 91, 93, 94, 183, 184, 185, 186, 187, 188, 189, 190, 195, 196, 199,
   207, 208, 212, 225, 227, 230, 233];
@@ -224,16 +225,28 @@ const boxSprite = (pos, open) => spr(pos, 14, (g) => { P(g, -7, -9, 14, 9, '#c79
   if (open) { poly(g, [[-7, -9], [-9, -13], [-2, -11]], '#b88a44'); poly(g, [[7, -9], [9, -13], [2, -11]], '#b88a44'); } }, 0.55, 0.2);
 const pressBox = (pos) => spr(pos, 12, (g) => { P(g, -3, -10, 6, 3, '#c9ccd0'); P(g, -1, -12, 2, 2, '#9aa0a6'); P(g, -3.6, -7, 7.2, 2, '#e0a040'); P(g, -2, -5, 4, 5, '#c9ccd0'); }, 0.45, 0.2);
 const twistedLemon = (pos) => spr(pos, 6, (g) => { g.rotate(-0.4); ell(g, 0, -2.6, 3.2, 1.8, '#f2d13a'); poly(g, [[2.6, -2.8], [4.6, -4.6], [3.6, -2.2]], '#f2d13a'); poly(g, [[-2.8, -2.4], [-4.4, -0.6], [-2.4, -1.4]], '#f2d13a'); }, 0.22, 0.2);
+// pancarte en carton peinte à la main par les clients fidèles (1,8 × 0,6 m) : cœur, texte manuscrit, citron
 const signBoard = (pos) => spr(pos, 22, (g) => {
-  P(g, -22, -16, 44, 14, '#fff4c8'); P(g, -22, -16, 44, 2, '#d8312f'); P(g, -22, -2.4, 44, 0.8, '#c9b98a');
-  g.save(); g.fillStyle = '#1f2a44'; g.font = '800 7px "Segoe UI", Arial, sans-serif'; g.textAlign = 'center'; g.fillText('Bravo Camille !', 0, -7); g.restore();
+  g.save();
+  dropShadow(g, -22, -16.5, 44, 15, 1.2, 0.7, 0.2);
+  g.fillStyle = vgrad(g, -16.5, -1.5, '#fffdf6', '#efe4c8'); roundRect(g, -22, -16.5, 44, 15, 1.2); g.fill();
+  g.strokeStyle = '#f2c230'; g.lineWidth = 0.9; roundRect(g, -21, -15.5, 42, 13, 0.8); g.stroke();
+  heart(g, -17.4, -9.4, 2.3); lemon(g, 17.2, -9.2, 2.1);
+  labelText(g, 'Bravo Camille !', -0.2, -6.6, {size:8.5, weight:700, color:'#1f3f7a', maxW:28, family:HAND});
+  g.restore();
 }, 0.9, 0.3);
 const kite = (pos, ph) => spr(pos, 14, (g) => { g.rotate(0.5 + Math.sin(ph) * 0.12); poly(g, [[0, -13], [-5, -6], [0, 0], [5, -6]], '#e23b2e'); poly(g, [[0, -13], [0, 0], [5, -6]], '#f2b21a');
   g.strokeStyle = '#222'; g.lineWidth = 0.4; g.beginPath(); g.moveTo(0, 0); g.lineTo(-4, 8); g.stroke(); }, 0.6, 0.2);
+// enseigne de la pharmacie : croix verte et température en chiffres lumineux, sur un mât
 const thermo = (pos, txt) => spr(pos, 34, (g) => {
-  P(g, -1, -26, 2, 26, '#555'); P(g, -9, -34, 18, 12, '#f4f4f4'); P(g, -9, -34, 18, 12, 'rgba(0,0,0,0)'); P(g, -9, -34, 18, 1.2, '#2e9d5a');
-  P(g, -1.2, -31, 2.4, 6, '#2e9d5a'); P(g, -3.6, -28.6, 7.2, 2.4, '#2e9d5a'); // croix de pharmacie
-  g.save(); g.fillStyle = '#c0392b'; g.font = '800 6px "Segoe UI", Arial, sans-serif'; g.textAlign = 'center'; g.fillText(txt, 0, -22.6); g.restore();
+  g.save();
+  g.fillStyle = vgrad(g, -26, 0, '#6a7078', '#4a5058'); g.fillRect(-0.9, -25, 1.8, 25);
+  dropShadow(g, -11, -36, 22, 12, 1.2, 0.5, 0.2);
+  g.fillStyle = '#2a2f36'; roundRect(g, -11, -36, 22, 12, 1.2); g.fill();
+  g.fillStyle = '#14181c'; roundRect(g, -10.2, -35.2, 20.4, 10.4, 0.8); g.fill();
+  g.fillStyle = '#2fd16a'; g.fillRect(-7.3, -32.8, 2, 6); g.fillRect(-9.3, -30.8, 6, 2); // croix
+  labelText(g, txt, 3.2, -27.6, {size:6, weight:700, color:'#ff6a3a', maxW:12});
+  g.restore();
 }, 1.4, 0.3);
 const marketTruck = (pos, open) => spr(pos, 40, (g) => {
   rrect(g, -26, -30, 42, 26, 2, '#e8e0cf'); P(g, -26, -12, 42, 2, '#c0392b'); rrect(g, 16, -22, 14, 18, 2, '#9db9d6'); P(g, 19, -20, 8, 7, '#bfe0f0');
