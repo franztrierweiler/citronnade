@@ -22,6 +22,7 @@ import { detailDecor, lampMesh, lodHidden } from './decor.js';
 import { buildTown, backLand } from './town.js';
 import { phraseAt } from './phrases.js';
 import { replaceCliffs, farCoast } from './coast.js';
+import { havreSprites } from './havre.js';
 import { createRenderer, prepared } from './fly-render.js';
 import { flyItems, flyCandidates, flySelect, samplePoses, pathKey, candidateJob, stepJob } from './fly-list.js';
 
@@ -391,7 +392,7 @@ export function createScene(canvas) {
     yield* pause(); // même rendu que T.render (fly-render.js), découpé : maillages, tri, puis tracés par tranches
     bgR.begin(cam, o);
     for (let i = 0; i < all.length; i++) { bgR.add(all[i], i < fixed); if (i % 300 === 299) yield* pause(); }
-    bgR.sprites(beach); bgR.sort(); yield* pause();
+    bgR.sprites(beach); bgR.sprites(havreSprites(L)); bgR.sort(); yield* pause(); // Le Havre à l'horizon (havre.js)
     for (let i = 0; i < bgR.count;) { i = bgR.draw(c, i, Math.min(i + 600, bgR.count)); yield* pause(); }
     bgR.render(c, ramp, cam, o, () => true);
     ms += performance.now() - t;
@@ -717,6 +718,7 @@ export function createScene(canvas) {
     g.restore();
   }
   // image du vol ; false quand le vol est fini (l'image de jeu est dessinée normalement)
+  const havreFly = {key:null, list:[]};
   function drawFlight(minute, L, now) {
     const t = (now - flight.t0) / 1000;
     if (t >= flight.path.duration) { const r = flight.resolve; flight = null; view = cam; r(); return false; }
@@ -741,6 +743,8 @@ export function createScene(canvas) {
     const {spr} = people_(minute, L), nb = Math.round(L.beach * BEACH_S.length * budgetOf(stats.slow).beach); // appareil lent : moins de vacanciers
     for (let i = 0; i < nb; i++) if (BEACH_S[i].pos[2] < shore - 1.5) spr.push(BEACH_S[i]);
     for (const s of beachSprites(L, sea, ts)) spr.push(s);
+    if (havreFly.key !== L.key) { havreFly.key = L.key; havreFly.list = havreSprites(L); }
+    for (const s of havreFly.list) { const q = T.project(s.pos, view); if (q && q[0] > -300 && q[0] < RW + 300) spr.push(s); } // Le Havre à l'horizon (havre.js), s'il est dans le champ
     fr.sprites(spr); fr.sort(); fr.draw(flg);
     stats.flyFaces = fr.count; stats.flyFills = fr.fills; stats.flySprites = fr.spriteCount;
     g.imageSmoothingEnabled = true; g.drawImage(fl, 0, 0, RW, RH);
