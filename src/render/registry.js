@@ -5,7 +5,8 @@
 // - plan(day, state, ctx) -> item[] : items {n, t, dur, kind?, …} du jour (le registre ajoute item.module = id).
 //   ctx : rng (générateur propre, tiré de la graine, du jour et de l'id : le plan des autres animations ne change pas),
 //   report, timeline, clients, rainAt(t), reserve(t, dur) -> t (place devant le stand, un visiteur à la fois),
-//   visitDur(steps), items (déjà planifiés, en lecture), VISIT, BUB, CLOSE, FOLD.
+//   peek(t, dur) -> t (minute que donnerait reserve, sans rien réserver), invite ([début, fin] de la partie d'un jour gris :
+//   Camille chez les voisins, créneau déjà réservé ; null sinon), visitDur(steps), items (déjà planifiés, en lecture), VISIT, BUB, CLOSE, FOLD.
 //   Un item avec steps est un visiteur du stand : pendant un tour en skate, il attend le retour de Camille (hold).
 // - draw(item, m, api) : une image, m = minutes depuis item.t, appelé seulement pour 0 <= m < item.dur.
 //   api (créé par anims.js) : sprite(s, fixed?), mesh(m), bubble(pos, text, who), overlay((g, project) => …), actor(key, make),

@@ -110,8 +110,13 @@ export function planWeather(day, state, ctx) {
   const at = (s, a = s.from, b = s.to) => a + Math.floor(r() * (Math.max(a, b) - a + 1));
   const spec = (n) => SPECS.find((s) => s.n === n);
   const events = eventsOn(seed, day).map((e) => e.id);
-  const visit = (n, t, steps, extra = {}) => { // visiteur au bout de la table : un à la fois, évite les tours en skate
-    const dur = ctx.visitDur ? ctx.visitDur(steps) : 2 * 12 + 6 * steps.length, it = add(n, ctx.reserve ? ctx.reserve(t, dur) : t, dur, {steps, visit:ctx.VISIT ?? 12, ...extra}); return it;
+  // visiteur au bout de la table : un à la fois, évite les tours en skate et la partie d'un jour gris (ctx.invite, réservée) ;
+  // pas de visite qui finirait après la fermeture
+  const visit = (n, t, steps, extra = {}) => {
+    const dur = ctx.visitDur ? ctx.visitDur(steps) : 2 * 12 + 6 * steps.length, u = ctx.reserve ? ctx.reserve(t, dur) : t;
+    const [a, b] = ctx.invite ?? [0, 0];
+    if (u + dur > (ctx.CLOSE ?? CLOSE) - 10 || (u < b && u + dur > a)) return null;
+    return add(n, u, dur, {steps, visit:ctx.VISIT ?? 12, ...extra});
   };
 
   if (day === 1) add(89, opening + 70, 46, {look:r()});

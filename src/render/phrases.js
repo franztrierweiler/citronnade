@@ -320,7 +320,7 @@ export const PHRASES = {
     'Je creuse jusqu\'en Chine !',
     'Le tracteur ramasse les cailloux.',
   ],
-  // ---- V3, A9 : météo, gags et indices de la veille (catalog-weather.js ; l\'ordre compte : lu par rang) ----
+  // ---- V3, A9 : météo, gags et indices de la veille (catalog-weather.js ; l'ordre compte : lu par rang) ----
   meteo_wind: [
     'Ma casquette ! Rattrapez ma casquette !', 'Hé ! Reviens, sale casquette !', 'Ça forcit ! On ferme les parasols !',
     'Le vent se lève, on range tout !', 'Tiens bon ton parasol, Jacques !', 'Mes gobelets ! Attrapez-les !',

@@ -202,11 +202,14 @@ export function planCatalog(day, state, ctx) {
   const tr = kept.find((it) => it.n === 142);
   // le tracteur du matin passe chaque jour à 9 h ; le bout est (east.js) attend son retour pour prendre la cale (SWEEP_END)
   if (tr) { tr.dur = Math.ceil(tractorDur()); tr.t = 0; }
-  for (const it of kept) { // une visite au stand : un visiteur à la fois, place réservée
+  const [ia, ib] = ctx.invite ?? [0, 0]; // partie d'un jour gris (anims.js) : créneau réservé, Camille absente
+  const gone = new Set();
+  for (const it of kept) { // une visite au stand : un visiteur à la fois, place réservée ; pas après la fermeture ni pendant la partie
     if (it.n === 164 || it.n === 157) { it.steps = it.n === 164 ? [{who:'v', text:TX.tooth[0]}, {who:'c', text:TX.tooth[1]}] : [{who:'v', text:TX.swimmer[1]}, {who:'c', text:TX.swimmer[2]}];
-      const walk = it.n === 157 ? 22 : 0; it.visit = ctx.visitDur(it.steps); it.walk = walk; it.dur = walk + it.visit + 10; it.t = ctx.reserve(it.t, it.dur); }
+      const walk = it.n === 157 ? 22 : 0; it.visit = ctx.visitDur(it.steps); it.walk = walk; it.dur = walk + it.visit + 10; it.t = ctx.reserve(it.t, it.dur);
+      if (it.t + it.dur > (ctx.CLOSE ?? 720) - 10 || (it.t < ib && it.t + it.dur > ia)) gone.add(it); }
   }
-  return kept;
+  return gone.size ? kept.filter((it) => !gone.has(it)) : kept;
 }
 
 // ---------- poses ----------

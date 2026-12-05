@@ -445,8 +445,8 @@ export function planTown(day, state, ctx) {
   // créneaux occupés devant le stand : camion de M. Ranvel, visiteurs déjà planifiés, partie d'un jour gris ;
   // visiteurs de préférence avant la liste du soir (450 : téléphone, puis panneau de la soirée)
   const busy = (ctx.items || []).filter((x) => x.n === 72 || x.steps).map((x) => [x.t, x.t + x.dur]);
-  const inv = state.parcours ? null : invitationFor(state, day);
-  if (inv) busy.push([inv.at - 10, inv.at + (MINI_MINUTES[inv.game] ?? 120) + 10]);
+  const inv = ctx.invite === undefined && !state.parcours ? invitationFor(state, day) : null; // ctx.invite : fenêtre de la partie (anims.js)
+  if (ctx.invite) busy.push(ctx.invite); else if (inv) busy.push([inv.at - 10, inv.at + (MINI_MINUTES[inv.game] ?? 120) + 10]);
   // créneau libre le plus proche de t dans [lo, hi] ; sinon, après les créneaux occupés
   const free = (t, dur, lo, hi) => {
     const ok = (u) => !busy.some(([a, z]) => u < z && u + dur > a);
@@ -498,8 +498,8 @@ export function planTown(day, state, ctx) {
     }
   }
   for (const it of items) it.wet = wet; // tranches de pluie : cirés (dessin), enfants des trampolines à l'abri
-  // l'enfant du journal passe plus tard : l'item du passant couvre jusque-là
-  for (const it of items) if (it.kind === 'journal') it.dur = Math.max(it.dur, Math.min(CLOSE - it.t, it.kidT - it.t + 30));
+  // l'enfant du journal passe plus tard : l'item du passant couvre jusque-là (slot : minutes du passant devant le stand)
+  for (const it of items) if (it.kind === 'journal') { it.slot = it.dur; it.dur = Math.max(it.dur, Math.min(CLOSE - it.t, it.kidT - it.t + 30)); }
   return items;
 }
 

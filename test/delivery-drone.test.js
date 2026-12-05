@@ -130,3 +130,11 @@ test('planDay : livraisons au plan du jour (modules du registre)', () => {
   assert.equal(p.items.filter((it) => it.module === 'delivery-drone' && it.n === DELIVERY_N).length,
     r.timeline.filter((e) => e.type === 'buy' && e.who === 'drone').length);
 });
+
+test('stand fermé l\'après-midi : pas de livraison pendant la fermeture, aucune après le rangement de la base', () => {
+  const s = base(), r = simulateDay(s, { deliveryMinute: 0, closed: [{ from: 400, to: 600 }] });
+  const items = planDelivery(s.day, s, { rng: moduleRng(s.seed, s.day, 'delivery-drone'), timeline: r.timeline, clients: [], CLOSE: 720, BUB: 4, FOLD: 6 });
+  const until = items[0].until, del = items.filter((it) => it.n === DELIVERY_N);
+  assert.ok(del.length > 0);
+  for (const it of del) { assert.ok(it.t + it.dur <= until); assert.ok(it.b < 400 || it.b >= 600, `vente ${it.b}`); }
+});

@@ -42,7 +42,6 @@ export const TX = {
   ombre:[['v', 'Je peux rester à l\'ombre de l\'auvent ?'], ['c', 'Bien sûr, et un verre ?'], ['v', 'Avec plaisir, j\'ai oublié ma casquette !']],
   mot:[['v', 'Une citronnade, merci. Elle est délicieuse !'], ['c', 'Merci beaucoup !'], ['c', 'Elle a laissé un mot sur la serviette.']],
   meme:['La même chose que lui, s\'il vous plaît !', 'Deux fois la même chose, c\'est noté !'],
-  star:[['v', 'Bonjour Camille ! Une citronnade, merci.'], ['c', 'Avec plaisir, madame !'], [3, 'C\'est la dame de la télé ! Une photo !'], [4, 'Moi aussi, une citronnade, vite !']],
   // Camille au travail (section I)
   jus:['Aïe ! Ça gicle !', 'Ha ha, dans l\'œil !'],
   gouter:['Hum… un peu acide.', 'Allez, une cuillère de sucre.'],
@@ -96,7 +95,6 @@ export const DEFS = [
   V(137, 'refuse', 8, [60, 540], (c) => c.tpe, ['adult'], {cam:{1:'card'}, sound:{at:0, name:'tpe'}}),
   V(138, 'ombre', 6, [240, 420], (c) => c.maxTemp > 30 && c.stand >= 2, ['hatless'], {cup:{from:2}}),
   V(139, 'mot', 8, [120, 540], (c) => c.rep >= 70, ['woman'], {cup:{from:1}}),
-  V(141, 'star', 12, [240, 480], () => true, ['star', 'adult', 'adult', 'teen', 'adult', 'woman'], {cup:{from:2, all:true}}),
   // deux passages d'un même client : il repart à cause du prix, puis revient plus tard (n° 135)
   {type:'part', n:135, id:'part', period:7, win:[240, 400], when:(c) => c.price >= 2.2 && c.maxTemp >= 30, people:['adult'], steps:TX.part, back:TX.retour, gap:[25, 45], cup:{from:0}},
   {type:'queue', n:140, id:'meme', period:6, win:[60, 600], when: () => true},
@@ -125,7 +123,9 @@ export function planCatalog(day, state, ctx) {
   const c = condOf(day, state), r = ctx.rng, out = [];
   const spans = (ctx.clients || []).map((x) => [x.arrive - 1, Math.min(CLOSE, x.end) + 1]);
   const busy = (a, b) => spans.some(([s, e]) => a < e && b > s);
-  const blocked = (a, b) => (ctx.items || []).some((it) => (it.kind === 'lunch' || it.n === 72 || it.n === 100 || it.zoom) && a < it.t + it.dur && b > it.t);
+  const inv = ctx.invite ?? null; // partie d'un jour gris (anims.js) : Camille chez les voisins, créneau déjà réservé
+  const away = (a, b) => !!inv && a < inv[1] && b > inv[0];
+  const blocked = (a, b) => away(a, b) || (ctx.items || []).some((it) => (it.kind === 'lunch' || it.n === 72 || it.n === 100 || it.zoom) && a < it.t + it.dur && b > it.t);
   const queueAt = (t) => spans.reduce((k, [s, e]) => k + (t >= s && t < e ? 1 : 0), 0);
   const dry = (a, b) => !ctx.rainAt || (!ctx.rainAt(a) && !ctx.rainAt(b));
   let visits = 0;
@@ -134,21 +134,24 @@ export function planCatalog(day, state, ctx) {
     const win = typeof def.win === 'function' ? def.win(c) : def.win;
     if (def.type === 'visit' || def.type === 'part') {
       if (visits >= MAX_VISITS || !win) continue;
-      const dur = visitDur(def.people.length, def.steps);
-      const t = ctx.reserve(pickIn(r, win), dur);
+      const dur = visitDur(def.people.length, def.steps), want = pickIn(r, win);
+      const t = ctx.peek ? ctx.peek(want, dur) : want; // pluie et fermeture vérifiées avant de réserver la place
       if (t + dur > CLOSE - 10 || !dry(t, t + dur)) continue;
+      ctx.reserve(t, dur);
       visits++;
       const it = {n:def.n, kind:'cat', def:def.id, t, dur, steps:def.steps.map((s) => ({who:s[0], text:s[1]})), people:def.people, press:c.press};
       out.push(it);
       if (def.type === 'part') { // retour du même client, un peu plus tard
-        const t2 = ctx.reserve(t + dur + pickIn(r, def.gap), visitDur(1, def.back));
-        if (t2 + visitDur(1, def.back) <= CLOSE - 10 && dry(t2, t2 + 12)) out.push({...it, t:t2, dur:visitDur(1, def.back), steps:def.back.map((s) => ({who:s[0], text:s[1]})), again:true});
+        const d2 = visitDur(1, def.back), want2 = t + dur + pickIn(r, def.gap), t2 = ctx.peek ? ctx.peek(want2, d2) : want2;
+        if (t2 + d2 <= CLOSE - 10 && dry(t2, t2 + 12)) { ctx.reserve(t2, d2); out.push({...it, t:t2, dur:d2, steps:def.back.map((s) => ({who:s[0], text:s[1]})), again:true}); }
       }
     } else if (def.type === 'queue') {
-      const cands = (ctx.clients || []).filter((x) => x.arrive >= win[0] && x.arrive <= win[1] && queueAt(x.arrive + 1.5) >= 3 && x.end >= x.arrive + 1.5 + BUB);
+      // un acheteur qui arrive derrière au moins deux personnes (les clients sont servis en une ou deux minutes) :
+      // sa bulle dès son arrivée, la réponse de Camille ensuite
+      const cands = (ctx.clients || []).filter((x) => x.arrive >= win[0] && x.arrive <= win[1] && x.outcome === 'buy' && queueAt(x.arrive) >= 3);
       if (!cands.length) continue;
       const cl = cands[Math.floor(r() * cands.length)];
-      out.push({n:def.n, kind:'cat', def:def.id, t:cl.arrive + 1.5, dur:BUB, clientId:cl.id, cs:ctx.clients, text:TX.meme[0], reply:TX.meme[1]});
+      out.push({n:def.n, kind:'cat', def:def.id, t:cl.arrive, dur:BUB, clientId:cl.id, cs:ctx.clients, text:TX.meme[0], reply:TX.meme[1]});
     } else if (def.type === 'self') {
       let t = null;
       if (def.fixed === 'close') t = CLOSE + (ctx.BUB ?? BUB);
@@ -187,7 +190,6 @@ export function lookOf(kind, A) {
     case 'cyclist': return {h:44, shirt:'#e2a72e', pants:'#1a1a1a'};
     case 'courier': return {h:44, shirt:'#2e9d5a', pants:'#1a1a1a', hat:true};
     case 'hatless': return {hat:false, shirt:'#e87ab0'};
-    case 'star': return CA.STAR_LOOK;
     default: return {};
   }
 }

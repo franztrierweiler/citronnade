@@ -43,7 +43,7 @@ export function planDelivery(day, state, ctx) {
   const r = ctx.rng, w = state.weather[day - 1], wind = w?.bulletin?.wind ?? 2;
   const CLOSE = ctx.CLOSE ?? 720, from = Math.ceil((ctx.items ?? []).find((it) => it.n === ARRIVAL_N)?.dur ?? 30), until = CLOSE + (ctx.BUB ?? 4) + (ctx.FOLD ?? 6) / 2;
   const why = droneGrounded({...state, day});
-  const flights = droneFlights(ctx.timeline ?? []), limit = droneLimit(state.equipment);
+  const flights = droneFlights(ctx.timeline ?? [], until), limit = droneLimit(state.equipment);
   const items = [{n:'droneBase', kind:'base', t:from, dur:1, from, until, why, wind, empty:null}];
   if (why) { items.push({n:193, kind:'grounded', t:Math.max(from + 20, 75 + Math.floor(r() * 60)), dur:8, why}); return items; }
   const queueAt = (t) => (ctx.clients ?? []).filter((c) => c.arrive <= t && c.end > t).length;
