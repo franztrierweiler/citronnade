@@ -13,3 +13,4 @@ import './events-beach.js';
 import './navy.js';
 import './horses.js';
 import './town-sign.js';
+import './newspaper.js';
