@@ -15,8 +15,8 @@ import { spriteOff } from './fly-render.js';
 import './modules.js'; // modules d'animation du registre (motards…)
 import { RAMP as TRUCK_RAMP } from './truck.js';
 import { RAMP as SLIPWAY } from './east.js';
-import { planRides, ridePose, gearAt, alongPath, pathLength, SKATE_POS, HELMET_POS, LEAVE_WALK, leaveLine, GEAR, HELMET_AT, WALK_T, HELM, RIDE_V,
-  arrivalOf, arrivalPose, ARRIVAL_N, RAIN_SKATE_POS, FOOT_OUT, FOOT_V } from './skate.js';
+import { planRides, ridePose, gearAt, SKATE_POS, HELMET_POS, arrivalOf, arrivalPose, ARRIVAL_N, RAIN_SKATE_POS, departOf, departPose, departSpeed, parked } from './skate.js';
+import { cartMeshes } from './setup.js';
 import { planEast } from './east.js';
 import { planFlowers, bouquetOn } from './flowers.js';
 import { drawEast, drawEastIdle } from './east-art.js';
@@ -30,7 +30,7 @@ export const AMBIENT = [21, 36, 39, 48, 61, 62, 65, 78, 80, 81, 103, 104, 106, 1
 const CHANCE = {21:0.6, 36:0.6, 39:0.6, 48:0.5, 61:0.25, 62:0.8, 65:0.35, 78:0.7, 80:0.6, 81:0.7, 103:0.7, 104:0.6, 106:0.7, 109:0.7};
 const COOLDOWN = 3, FORCE_GAP = 6, NEVER = -2;
 const BUB = 6;          // durée d'une bulle (minutes de jeu, environ 2,5 s)
-const FOLD = 6;         // n° 100 : temps pour plier le stand
+const FOLD = 6;         // n° 100 : objets de la table rangés vers BUB + FOLD / 2 après la fermeture (bouquet, base du drone)
 const CLOSE = 720;      // fermeture du stand (21 h) ; 23 h le 14 juillet (closingMinute)
 const EVENING_END = 840; // fin de la soirée des jours ordinaires ; n° 100 dure EVENING_END - CLOSE après la fermeture
 
@@ -584,14 +584,10 @@ export function createAnims(scene, rng) {
   function render(it, m) {
     if (it.module) { drawRegistered(it, m, modApi); return; } // module du registre (registry.js)
     const k = it.kind;
-    if (it.n === ARRIVAL_N) { // arrivée du matin, puis il déplie le stand
+    if (it.n === ARRIVAL_N) { // arrivée du matin avec la remorque, puis il installe le stand (skate.js, setup.js)
       const p = arrivalPose(it.arrival, m);
-      if (p.folded) { scene.setStandMode('folded'); folded = true; }
-      if (!p.cam) return;
-      cam.pos = [p.cam.x + (p.cam.mode === 'unfold' ? 0.3 * Math.sin(m * 2) : 0), 0, p.cam.z];
-      if (p.cam.mode === 'ride') cam.draw = A.camilleSkate(m, 1, true);
-      else if (p.cam.mode !== 'unfold') cam.draw = k === 'foot' ? A.camilleRain(p.cam.mode, m, p.cam.dir, p.cam.umbrella, !p.skate)
-        : A.camilleRide(p.cam.mode, m, p.cam.dir, p.cam.helmet, true); // sac au dos jusqu'à sa table
+      standK = p.k; cartPose = p.cart;
+      if (p.cam) camAway(p.cam, m, k === 'foot');
       return;
     }
     if (k === 'ride') return rideRender(it, m);
@@ -622,18 +618,12 @@ export function createAnims(scene, rng) {
       case 104: { extras.push(A.coinTowers([-1.95, TABLE_Y, 3.25], Math.min(5, 1 + Math.floor(m / 2)))); if (m < BUB) say(camHead(), TX.morning, 'camille'); return; }
       case 103: { extras.push(A.cloth([-1.9 + 0.55 * (1 + Math.sin(m * 1.6)), TABLE_Y, 3.3])); if (m < BUB) say(camHead(), TX.call, 'camille'); return; }
       case 112: { extras.push(A.pitcher([-0.95 + 0.06 * Math.sin(m * 9), TABLE_Y + 0.25, 3.95])); say(camHead(), TX.empty, 'camille'); return; }
-      case 100: { // « À demain ! », Camille plie le stand, puis rentre en skate
-        if (m < BUB) { say(camHead(), TX.bye, 'camille'); return; }
-        if (m >= BUB + FOLD / 2) scene.setStandMode('folded');
-        if (m < BUB + FOLD) { cam.pos = [CAM_POS[0] + 0.3 * Math.sin(m * 2), 0, CAM_POS[2]]; return; }
-        const u = m - BUB - FOLD; // il va chercher son skate, met son casque et s'en va vers la gauche
-        if (footDay()) { // venu à pied sous la pluie : il reprend son skate et repart à pied par l'allée
-          const p = along(FOOT_OUT(LEFT - 4), Math.max(0, u - HELM) * FOOT_V); cam.pos = [p[0], 0, p[1]];
-          cam.draw = A.camilleRain(u < HELM ? 'stand' : 'walk', m, -1, !!scene.raining, true); return;
-        }
-        if (u < GEAR) { const p = alongPath(LEAVE_WALK, pathLength(LEAVE_WALK) * Math.min(1, u / WALK_T)); cam.pos = [p[0], 0, p[1]];
-          cam.draw = A.camilleRide(u < WALK_T ? 'walk' : 'stand', m, 1, u >= GEAR * HELMET_AT, true); return; }
-        const p = along(leaveLine(LEFT - 4), (u - GEAR) * RIDE_V); cam.pos = [p[0], 0, p[1]]; cam.draw = A.camilleSkate(m, -1, true); return;
+      case 100: { // « À demain ! », Camille range le stand dans sa remorque, puis rentre avec (skate.js, setup.js)
+        if (m < BUB) say(camHead(), TX.bye, 'camille');
+        const p = departPose(departure(), m, !!scene.raining);
+        standK = p.k; cartPose = p.cart;
+        if (p.cam) camAway(p.cam, m, footDay());
+        return;
       }
       case 48: return jogger(it, m);
       case 21: return kid(it, m);
@@ -687,8 +677,19 @@ export function createAnims(scene, rng) {
       default: return clientAnim(it, m);
     }
   }
-  let glows = [], glowCount = 0, folded = false; // folded : stand encore plié pendant l'arrivée du matin (ardoise rangée)
+  let glows = [], glowCount = 0;
+  // stand en cours d'installation ou de rangement (standK, 0 à 1 : ardoise rangée tant qu'il n'est pas complet) ; remorque
+  let standK = 1, cartPose = null;
   const footDay = () => items.some((it) => it.n === ARRIVAL_N && it.kind === 'foot'); // venu à pied sous la pluie
+  let departMemo = null;
+  const departure = () => { const foot = footDay(); if (!departMemo || departMemo.foot !== foot) departMemo = departOf(foot, BUB); return departMemo; };
+  // Camille loin de sa place (arrivée, aller-retour à la remorque, départ) : en skate, à pied, ou sous la pluie
+  function camAway(c, m, foot) {
+    cam.pos = [c.x, 0, c.z];
+    cam.draw = c.mode === 'ride' ? A.camilleSkate(m, c.dir, true)
+      : foot && c.bag ? A.camilleRain(c.mode, m, c.dir, c.umbrella, c.board)
+      : A.camilleRide(c.mode, m, c.dir, c.helmet, c.bag);
+  }
 
   // ---------- tour en skate (skate.js) ----------
   function rideRender(it, m) {
@@ -700,13 +701,15 @@ export function createAnims(scene, rng) {
       if (p.say) say(p.say.who === 'c' ? camHead() : [p.walker.x, spr.h + 0.35, p.walker.z], p.say.text, p.say.who === 'c' ? 'camille' : `ride${it.out}`);
     } else if (p.say && p.say.who === 'c') say(camHead(), p.say.text, 'camille');
   }
-  // skate et casque posés : visibles hors des tours, après l'arrivée du jour 1, jusqu'au départ du soir
+  // skate et casque posés : visibles hors des tours, de l'arrivée du matin au départ du soir (pas de casque venu à pied)
   function gearSprites(minute) {
-    const rides = items.filter((it) => it.kind === 'ride'), off = (items.find((it) => it.n === 100)?.t ?? CLOSE) + BUB + FOLD;
-    const a = items.find((it) => it.n === ARRIVAL_N)?.arrival, foot = !!a?.foot;
-    const g = gearAt(rides, minute, {arrive:a ? a.in + HELM / 2 : -Infinity, leave:off + (foot ? HELM / 2 : GEAR), leaveHelmet:foot ? -Infinity : off + GEAR * HELMET_AT});
+    const rides = items.filter((it) => it.kind === 'ride');
+    const a = items.find((it) => it.n === ARRIVAL_N)?.arrival, foot = !!a?.foot, eve = items.find((it) => it.n === 100);
+    const g = gearAt(rides, minute);
+    if (a && minute < a.end) { const p = arrivalPose(a, minute); g.skate = p.skate; g.helmet = p.helmet; }
+    if (eve && minute >= eve.t) { const p = departPose(departure(), minute - eve.t); g.skate &&= p.skate; g.helmet &&= p.helmet; }
     if (g.skate) extras.push(A.skateLeaning(foot ? RAIN_SKATE_POS : SKATE_POS));
-    if (g.helmet) extras.push(A.helmetOnGround(HELMET_POS));
+    if (g.helmet && !foot) extras.push(A.helmetOnGround(HELMET_POS));
   }
 
   // ---------- jours gris ----------
@@ -886,12 +889,13 @@ export function createAnims(scene, rng) {
   function update(minute) {
     if (zoomState) minute = zoomState.minute; // temps de jeu suspendu pendant le plan rapproché
     lastMinute = minute;
-    clearSprites(); bubbles = []; extras = []; fixed = new Set(); leash = null; glowCount = 0; vignetteNow = null; folded = false; modOverlays = [];
+    clearSprites(); bubbles = []; extras = []; fixed = new Set(); leash = null; glowCount = 0; vignetteNow = null; modOverlays = [];
+    standK = 1; cartPose = parked(0); // stand installé, remorque vide garée derrière (sauf arrivée et départ)
     // n° 72 : emprise du camion (arrivée, stationnement, départ), que promeneurs, clients et visiteurs contournent
     obstacle = null;
     for (const it of items) if (it.n === 72 && !it.steps && minute >= it.t && minute < it.t + it.dur) { const p = truckPose(minute - it.t, it.stay); if (p.visible) obstacle = truckBox(p); }
     scene.setObstacle?.(obstacle);
-    cam.pos = [...CAM_POS]; scene.setStandMode('open');
+    cam.pos = [...CAM_POS];
     // Camille n'est jamais immobile : geste du moment (chronologie), ou il regarde son téléphone (n° 111)
     // pendant le repas, il pose son sandwich ou sa salade sur la table dès qu'il fait autre chose, puis le reprend
     setRainCoat(scene.raining); // ciré jaune citron sous la pluie
@@ -914,11 +918,13 @@ export function createAnims(scene, rng) {
     // vols prévisibles des modules : liste des maillages préparée par la scène pendant les images de jeu (prefly)
     if (scene.prefly && !scene.flying && Math.floor(minute) !== aheadMinute) { aheadMinute = Math.floor(minute); for (const p of flightsAhead(items, minute, day)) scene.prefly(p); }
     gearSprites(minute);
+    scene.setStandMode(standK >= 1 ? 'open' : 'build', standK);
+    if (cartPose && cartPose.x > -14 && typeof T !== 'undefined') for (const m of cartMeshes(cartPose)) meshes.push(m); // hors champ au-delà
     const fl = items.find((it) => it.kind === 'flowers'); if (bouquetOn(fl, minute)) extras.push(A.bouquetCup(BOUQUET_POS)); // n° 274
     const maire = items.find((x) => x.kind === 'maire'); // jour 1 : l'ardoise existe dès que Camille l'a écrite
     if (maire && minute >= maire.t + VISIT + 3 * BUB) slateOn = true;
     const mg = miniInfo ? renderMini(minute) : null; // jours gris : Camille chez les voisins, morpion à l'ardoise
-    if (folded) { /* ardoise rangée avec le stand */ } else if (slateOn && mg?.grid) extras.push(A.slateGrid(SLATE_POS, mg.grid));
+    if (standK < 1) { /* ardoise rangée dans la remorque */ } else if (slateOn && mg?.grid) extras.push(A.slateGrid(SLATE_POS, mg.grid));
     else if (slateOn && mg?.slate) extras.push(A.slate(SLATE_POS, mg.slate));
     else if (slateOn && ctx.slateText) extras.push(A.slate(SLATE_POS, eve && !zoomState ? slateText(0, 'eve') : ctx.slateText));
     // une seule bulle à la fois par personnage : la plus récente
@@ -962,6 +968,9 @@ export function createAnims(scene, rng) {
   /** Tours en skate : undefined (planifiés avec la journée), [] (aucun : parcours rapide) ou liste fixée (main.js). */
   function setRides(list) { fixedRides = list; }
 
-  return {plan, update, zoom, phone, setEve, mini, setRides, set onSound(f) { soundHook = f; }, get items() { return items; },
+  /** Vitesse de l'horloge pendant le départ du soir à la minute donnée (skate.js departSpeed), ou null. */
+  function departSpeedAt(minute) { const it = items.find((x) => x.n === 100); return it ? departSpeed(departure(), minute - it.t) : null; }
+
+  return {plan, update, zoom, phone, setEve, mini, setRides, departSpeed:departSpeedAt, set onSound(f) { soundHook = f; }, get items() { return items; },
     get rides() { return items.filter((it) => it.kind === 'ride'); }, get zooming() { return !!zoomState; }, get gestures() { return gestures; }};
 }

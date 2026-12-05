@@ -57,7 +57,7 @@ test('14 juillet : gestes de Camille jusqu\'à 23 h ; Camille plie à 23 h (n° 
   assert.equal(it.find((i) => i.n === 100).t, 840);
   const it13 = planDay(13, { ...s, day: 13 }, null, simulateDay({ ...s, day: 13 }, { deliveryMinute: 0 }).timeline, { rand: createRng(2), last: new Map() }).items;
   assert.equal(it13.find((i) => i.n === 100).t, 720);
-  assert.equal(nightEndRegistered(14, nightEnd(14, closingMinute(s.seed, 14))), 865);
+  assert.equal(nightEndRegistered(14, nightEnd(14, closingMinute(s.seed, 14))), 880);
   assert.equal(nightEnd(13, 720), nightEnd(13));
 });
 

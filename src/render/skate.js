@@ -8,6 +8,7 @@ import { isGreyDay } from '../sim/grey.js';
 import { pickPhrase, PHRASES } from './phrases.js';
 import { SPEED } from './scene.js';
 import { LUNCH_FROM, LUNCH_TO } from './gestures.js';
+import { CART_PARK, HITCH, INSTALL, PACK, BANDS, installStep, packStep, stepPos, yawTo, smooth } from './setup.js';
 
 export const RIDE_N = 'balade';
 export const CAM_POS = [-1.3, 0, 4.3];          // Camille derrière la table
@@ -174,34 +175,47 @@ export function gearAt(rides, minute, {arrive = -Infinity, leave = Infinity, lea
   return {skate:p.skate && minute < leave, helmet:p.helmet && minute < leaveHelmet};
 }
 
-/** Chemin du soir : de derrière la table jusqu'au skate (la même que pour un tour), puis départ en skate vers la gauche. */
-export const LEAVE_WALK = AROUND;
-export const leaveLine = (toX) => [[SKATE_POS[0], SKATE_POS[2]], [SKATE_POS[0] - 0.6, RIDE_Z], [toX, RIDE_Z]];
 export { along as alongPath, lenOf as pathLength };
 
-// ---------- arrivée du matin (n° 273) : chaque jour à 9 h, stand plié ----------
+// ---------- matériel emporté : arrivée du matin (n° 273) et départ du soir (n° 100) ----------
+// Camille ne laisse rien sur la digue la nuit : il arrive tôt en tirant sa remorque chargée, installe le stand
+// (setup.js), et le soir le range dans la remorque avant de repartir avec. L'ouverture du stand ne change pas
+// (openingOf : même minute qu'avant la remorque, donc mêmes ventes à graine égale) ; il part simplement plus tôt de chez lui.
+// Beau temps : en skate par la promenade, casque sur la tête, la remorque derrière lui ; il pose skate et casque devant le
+// bout de la table, contourne le stand en tirant la remorque et la gare derrière, à côté de sa place. Pluie à 9 h : à pied
+// par l'allée, ciré et parapluie, le skate sous le bras, la remorque derrière lui. Le soir, chemin inverse.
 export const ARRIVAL_N = 273;
-// Beau temps : Camille arrive en skate de la gauche, casque sur la tête et sac au dos, pose skate et casque devant le bout
-// de la table, contourne la table, puis déplie le stand (table, chaise, ardoise, verres). Pluie à 9 h : il arrive à pied par
-// l'allée derrière le stand, ciré et parapluie, le skate sous le bras ; il le pose derrière la table, puis déplie le stand.
-// Le stand reste fermé jusqu'à la fin de l'arrivée (fermeture {hold:true} : les passants arrivés attendent l'ouverture).
 export const ARRIVE_X = -12;                    // départ hors champ, à gauche, sur la promenade
-export const UNFOLD = 6;                        // déplier le stand (autant que le plier le soir)
-export const MORNING_WALK = WALK_T / 1.6;       // le matin, il contourne la table d'un pas pressé
+export const UNFOLD = 6;                        // ancien dépliage du stand plié : sert seulement au calcul de l'ouverture
+export const MORNING_WALK = WALK_T / 1.6;       // ancien tour de la table : idem
 export const FOOT_V = 2 * SPEED;                // sous la pluie, il presse le pas
+export const CART_V = 0.5;                      // à pied en tirant la remorque (environ 1,2 m/s à l'écran)
 export const LANE_Z = 5.8;                      // allée derrière le stand
 export const RAIN_SKATE_POS = [-2.4, 0, 4.85];  // jours de pluie : skate posé derrière la table, à côté de Camille
+export const LEAVE_X = -16;                     // le soir, il s'en va à gauche, jusqu'ici
+export const OUT_X = -12.5;                     // remorque comprise, il est hors de l'image de jeu passé ce point
 const SKATE_IN = [[ARRIVE_X, RIDE_Z], [SKATE_POS[0] - 0.6, RIDE_Z], [SKATE_POS[0], SKATE_POS[2]]];
-const FOOT_IN = [[-11, LANE_Z], [CAM_POS[0], LANE_Z], [CAM_POS[0], CAM_POS[2]]];
-/** Chemin du soir d'un jour de pluie : de derrière la table, par l'allée, vers la gauche. */
-export const FOOT_OUT = (toX) => [[CAM_POS[0], CAM_POS[2]], [CAM_POS[0], LANE_Z], [toX, LANE_Z]];
+const OLD_FOOT_IN = [[-11, LANE_Z], [CAM_POS[0], LANE_Z], [CAM_POS[0], CAM_POS[2]]]; // trajet d'avant la remorque (ouverture)
+const DROP = [CART_PARK[0] - HITCH, CART_PARK[2]];  // Camille lâche le timon ici, la remorque garée à sa droite
+const SIDE_X = 0.85;                                // passage au bout de la table, côté file
+const TABLE_IN = [[SKATE_POS[0], SKATE_POS[2]], [SIDE_X, 2.75], [SIDE_X, CART_PARK[2]], DROP];
+const FOOT_IN = [[-11, LANE_Z], [0.7, LANE_Z], [0.7, CART_PARK[2]], DROP];
+const STEP = Math.hypot(DROP[0] - CAM_POS[0], DROP[1] - CAM_POS[2]); // de la remorque à sa place derrière la table
+const back = (pts, d) => [pts[0][0] - d, pts[0][1]];  // point d'avance : la remorque part HITCH mètres derrière Camille
 
-/** Arrivée du jour : {foot (à pied sous la pluie), in (fin du trajet), gear (skate posé), walk (derrière la table), end (ouverture)}. */
+/** Minute d'ouverture du stand (inchangée depuis l'arrivée sans remorque : fermetures et ventes identiques). */
+export function openingOf(foot) {
+  return foot ? lenOf(OLD_FOOT_IN) / FOOT_V + HELM + UNFOLD : lenOf(SKATE_IN) / RIDE_V + HELM + MORNING_WALK + UNFOLD;
+}
+/**
+ * Arrivée du jour : {foot, start (départ, avant 9 h : minute négative), in (fin du trajet en skate ou à pied), gear (skate
+ * posé, casque enlevé ou parapluie fermé), walk (à sa place, début de l'installation), end (ouverture)}.
+ */
 export function arrivalOf(w) {
-  const foot = !!w?.slots?.[0]?.rain;
-  const tIn = lenOf(foot ? FOOT_IN : SKATE_IN) / (foot ? FOOT_V : RIDE_V), gear = tIn + HELM;
-  const walk = foot ? gear : gear + MORNING_WALK;
-  return {foot, in:tIn, gear, walk, end:walk + UNFOLD};
+  const foot = !!w?.slots?.[0]?.rain, end = openingOf(foot), walk = end - INSTALL;
+  const gear = walk - STEP / CART_V - (foot ? 0 : lenOf(TABLE_IN) / CART_V), tIn = gear - HELM;
+  const start = tIn - (foot ? lenOf(FOOT_IN) / FOOT_V : lenOf(SKATE_IN) / RIDE_V);
+  return {foot, start, in:tIn, gear, walk, end};
 }
 /** Fermeture du stand pendant l'arrivée (flow.js, strategies.js) : les passants arrivés avant l'ouverture l'attendent. */
 export function arrivalClosure(w) {
@@ -209,22 +223,103 @@ export function arrivalClosure(w) {
   return {from:0, to, hold:true, until:to};
 }
 
+/** Remorque garée derrière le stand (load : chargements à bord), timon au sol vers la gauche. */
+export const parked = (load = 0) => ({x:CART_PARK[0], z:CART_PARK[2], yaw:Math.PI, load, hand:null});
+// remorque tirée : à HITCH mètres derrière Camille sur son chemin, avant tournée vers lui
+function towed(path, s0, load, hand) {
+  const s = Math.min(s0, lenOf(path)), c = along(path, Math.max(0, s - HITCH)), p = along(path, s);
+  return {x:c[0], z:c[1], yaw:yawTo(p[0] - c[0], p[1] - c[1]), load, hand:hand ?? [p[0], 0.42, p[1]]};
+}
+// pendant l'installation ou le rangement : Camille à sa table, ou en chemin vers la remorque
+function stepCam(st) {
+  if (st.away < 0.02) return null;
+  const [x, z] = stepPos(CAM_POS, st.away);
+  return {x, z, mode:'walk', dir:st.dir, helmet:false, umbrella:false, board:false, bag:false};
+}
+
 /**
- * Pose de l'arrivée à la minute m (0 = 9 h) : {cam:{x, z, mode:'ride'|'walk'|'stand'|'unfold', dir, helmet, umbrella}|null,
- * folded (stand encore plié), skate (posé), helmet (posé)}. cam null : Camille est à sa table, stand ouvert.
+ * Pose de l'arrivée à la minute m (0 = 9 h ; m < 0 avant l'affichage) : {cam:{x, z, mode:'ride'|'walk'|'stand', dir, helmet,
+ * umbrella, board}|null, k (avancement du stand, 0 à 1), cart:{x, z, yaw, load, hand}, skate (posé), helmet (posé)}.
+ * cam null : Camille à sa table (gestes habituels).
  */
 export function arrivalPose(a, m) {
   const skate = m >= a.in + HELM / 2, helmet = !a.foot && skate;
-  if (m >= a.end) return {cam:null, folded:false, skate:true, helmet:!a.foot};
-  if (m >= a.walk) return {cam:{x:CAM_POS[0], z:CAM_POS[2], mode:'unfold', dir:1, helmet:false, umbrella:false}, folded:m < a.walk + UNFOLD / 2, skate, helmet};
+  if (m >= a.end) return {cam:null, k:1, cart:parked(0), skate:true, helmet:!a.foot};
+  if (m >= a.walk) { const st = installStep(m - a.walk); return {cam:stepCam(st), k:st.k, cart:parked(st.load), skate, helmet}; }
+  const path = a.foot ? FOOT_IN : [...SKATE_IN, ...TABLE_IN.slice(1)], full = [back(path, HITCH), ...path];
+  const lenTrip = lenOf(a.foot ? FOOT_IN : SKATE_IN), sDrop = lenOf(full);
+  const cam = (x, z, mode, dir, extra = {}) => ({x, z, mode, dir, helmet:false, umbrella:false, board:false, bag:true, ...extra});
+  if (m >= a.gear) { // dernier bout : la remorque garée, il va à sa place derrière la table (ou il la contourne d'abord)
+    const walked = (m - a.gear) * CART_V, sWalk = sDrop - HITCH - lenTrip; // longueur du tour de la table, remorque tirée
+    if (walked < sWalk) { const s = HITCH + lenTrip + walked, p = along(full, s); return {cam:cam(p[0], p[1], 'walk', p[0] < along(full, s - 0.05)[0] ? -1 : 1), k:0, cart:towed(full, s, BANDS), skate, helmet}; }
+    const u = Math.min(1, (walked - sWalk) / STEP);
+    return {cam:cam(DROP[0] + (CAM_POS[0] - DROP[0]) * u, DROP[1] + (CAM_POS[2] - DROP[1]) * u, 'walk', -1), k:0, cart:parked(BANDS), skate, helmet};
+  }
+  const s = HITCH + lenTrip * Math.max(0, m - a.start) / (a.in - a.start);
   if (m < a.in) {
-    const path = a.foot ? FOOT_IN : SKATE_IN, p = along(path, lenOf(path) * m / a.in);
-    return {cam:{x:p[0], z:p[1], mode:a.foot ? 'walk' : 'ride', dir:1, helmet:!a.foot, umbrella:a.foot}, folded:true, skate:false, helmet:false};
+    const p = along(full, s);
+    return {cam:cam(p[0], p[1], a.foot ? 'walk' : 'ride', 1, {helmet:!a.foot, umbrella:a.foot, board:a.foot}), k:0, cart:towed(full, s, BANDS), skate:false, helmet:false};
   }
-  if (m < a.gear) { // il pose son skate et enlève son casque (ou ferme son parapluie)
-    const at = a.foot ? CAM_POS : SKATE_POS;
-    return {cam:{x:at[0], z:at[2], mode:'stand', dir:a.foot ? 1 : -1, helmet:!a.foot && !skate, umbrella:a.foot && !skate}, folded:true, skate, helmet};
-  }
-  const back = [...AROUND].reverse(), p = along(back, AROUND_LEN * (m - a.gear) / MORNING_WALK);
-  return {cam:{x:p[0], z:p[1], mode:'walk', dir:-1, helmet:false, umbrella:false}, folded:true, skate, helmet};
+  // il pose son skate et enlève son casque (ou ferme son parapluie et pose son skate)
+  const p = along(full, HITCH + lenTrip);
+  return {cam:cam(p[0], p[1], 'stand', a.foot ? -1 : 1, {helmet:!a.foot && !skate, umbrella:a.foot && !skate, board:a.foot && !skate}), k:0,
+    cart:towed(full, HITCH + lenTrip, BANDS), skate, helmet};
 }
+
+// ---------- départ du soir (n° 100) ----------
+const HOOK = 0.75;                                  // il prend le timon (et retourne la remorque)
+const GRAB = [CART_PARK[0] + HITCH, CART_PARK[2]];  // beau temps : il prend le timon côté droit, la remorque tournée vers la file
+const W_SKATE = [[CAM_POS[0], CAM_POS[2]], [0.55, 4.3], GRAB];
+const OUT_SKATE = [[CART_PARK[0], CART_PARK[2]], GRAB, [SIDE_X, 4.85], [SIDE_X, 2.75], [SKATE_POS[0], SKATE_POS[2]],
+  [SKATE_POS[0] - 0.6, RIDE_Z], [LEAVE_X, RIDE_Z]];
+const W_FOOT = [[CAM_POS[0], CAM_POS[2]], [RAIN_SKATE_POS[0] + 0.2, RAIN_SKATE_POS[2] - 0.1], DROP];
+const OUT_FOOT = [[CART_PARK[0], CART_PARK[2]], DROP, [-2.6, LANE_Z], [LEAVE_X, LANE_Z]];
+const S_SKATE = lenOf(OUT_SKATE.slice(0, 5));       // jusqu'au skate posé
+
+/** Départ du soir : {foot, bub (« À demain ! »), pack (fin du rangement), hook (prise du timon), go (départ tiré),
+ *  gear (beau temps : skate pris, casque mis), ride (départ en skate), gone (hors champ, remorque comprise)}, en minutes
+ *  depuis la fermeture. */
+export function departOf(foot, bub) {
+  const pack = bub + PACK, hook = pack + lenOf(foot ? W_FOOT : W_SKATE) / CART_V, go = hook + HOOK;
+  const off = OUT_X - LEAVE_X; // il sort de l'image avant le bout de son chemin
+  if (foot) return {foot, bub, pack, hook, go, gear:go, ride:go, gone:go + (lenOf(OUT_FOOT) - off) / FOOT_V};
+  const gear = go + (S_SKATE - HITCH) / CART_V, ride = gear + HELM;
+  return {foot, bub, pack, hook, go, gear, ride, gone:ride + (lenOf(OUT_SKATE) - S_SKATE - off) / RIDE_V};
+}
+/**
+ * Pose du départ à u minutes après la fermeture : mêmes champs que arrivalPose ; cam null pendant « À demain ! » et quand
+ * il range à sa table ; après gone, Camille et la remorque sont hors champ (cam et cart à gauche, k = 0).
+ * raining : parapluie ouvert s'il pleut encore (jours venus à pied).
+ */
+export function departPose(d, u, raining = false) {
+  const cam = (x, z, mode, dir, extra = {}) => ({x, z, mode, dir, helmet:false, umbrella:false, board:false, bag:true, ...extra});
+  const skate = d.foot ? u < d.pack + lenOf(W_FOOT.slice(0, 2)) / CART_V : u < d.gear;
+  const helmet = !d.foot && u < d.gear + HELM / 2;
+  if (u < d.bub) return {cam:null, k:1, cart:parked(0), skate, helmet};
+  if (u < d.pack) { const st = packStep(u - d.bub); return {cam:stepCam(st), k:st.k, cart:parked(st.load), skate, helmet}; }
+  const W = d.foot ? W_FOOT : W_SKATE, out = d.foot ? OUT_FOOT : OUT_SKATE;
+  if (u < d.hook) {
+    const s = (u - d.pack) * CART_V, p = along(W, s), q = along(W, s + 0.05);
+    return {cam:cam(p[0], p[1], 'walk', q[0] < p[0] ? -1 : 1, {umbrella:d.foot && raining, board:d.foot && !skate}), k:0, cart:parked(BANDS), skate, helmet};
+  }
+  if (u < d.go) { // il prend le timon ; beau temps : il fait pivoter la remorque vers lui
+    const g = d.foot ? DROP : GRAB, f = smooth((u - d.hook) / HOOK), yaw = d.foot ? Math.PI : Math.PI * (1 - f);
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    return {cam:cam(g[0], g[1], 'stand', d.foot ? -1 : -1, {umbrella:d.foot && raining, board:d.foot}), k:0,
+      cart:{x:CART_PARK[0], z:CART_PARK[2], yaw, load:BANDS, hand:[CART_PARK[0] + HITCH * c, 0.42 * f + 0.03 * (1 - f), CART_PARK[2] - HITCH * s]}, skate, helmet};
+  }
+  const full = out;
+  if (d.foot) {
+    const s = HITCH + (u - d.go) * FOOT_V, p = along(full, s);
+    return {cam:cam(p[0], p[1], 'walk', -1, {umbrella:raining, board:true}), k:0, cart:towed(full, s, BANDS), skate, helmet};
+  }
+  if (u < d.gear) { const s = HITCH + (u - d.go) * CART_V, p = along(full, s), q = along(full, s + 0.05);
+    return {cam:cam(p[0], p[1], 'walk', q[0] < p[0] ? -1 : 1), k:0, cart:towed(full, s, BANDS), skate, helmet}; }
+  if (u < d.ride) { const p = along(full, S_SKATE); // il prend son skate et met son casque
+    return {cam:cam(p[0], p[1], 'stand', -1, {helmet:u >= d.gear + HELM / 2}), k:0, cart:towed(full, S_SKATE, BANDS), skate, helmet}; }
+  const s = S_SKATE + (u - d.ride) * RIDE_V, p = along(full, s);
+  return {cam:cam(p[0], p[1], 'ride', -1, {helmet:true}), k:0, cart:towed(full, s, BANDS, [p[0], 0.5, p[1]]), skate, helmet};
+}
+/** Vitesse de l'horloge pendant le départ du soir (u minutes après la fermeture) : temps normal jusqu'à ce que Camille
+ *  et sa remorque aient quitté l'image (gestes doux), null ensuite (nuit accélérée habituelle). */
+export const departSpeed = (d, u) => (u >= 0 && u < d.gone ? 1 : null);
