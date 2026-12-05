@@ -52,6 +52,9 @@ export const TOWN_TX = {
   benevoles:[{who:'v', text:'Six citronnades pour les bénévoles !'}, {who:'c', text:'Merci d\'avoir nettoyé la plage !'},
     {who:'b1', text:'Ça donne soif, le ramassage !'}],
   oncle:[{who:'v', text:'Surprise ! Je suis venu de Paris te voir !'}, {who:'c', text:'Oncle Franz ! Une citronnade pour toi ?'},
+    {who:'w0', text:'C’est Franz ! Un autographe, s’il vous plaît !'}, {who:'w1', text:'Moi aussi ! Signez ma casquette !'},
+    {who:'w2', text:'Dites, Franz… vous êtes marié ?'}, {who:'v', text:'Mesdames, je suis venu voir mon neveu !'},
+    {who:'c', text:'Tonton, tu as plein d’admiratrices !'},
     {who:'v', text:'Délicieuse ! Tu tiens bien ton commerce.'}, {who:'v', text:'Un gros pourboire pour ta cagnotte !'}, {who:'c', text:'Merci, tonton !'}],
   celebre:[{who:'v', text:'Une citronnade, s\'il vous plaît. Chut !'}, {who:'c', text:'Mais… vous êtes… ?'},
     {who:'v', text:'Incognito ! Tenez, un autographe.'}, {who:'c', text:'Merci ! Je le garde précieusement !'}],
@@ -100,6 +103,9 @@ const L = {
   dickey:{kind:'dickey', h:56},
 };
 const kidLook = (i) => ({...(i % 2 ? L.kidG : L.kid), shirt:['#3a7bd5', '#e87ab0', '#2e9d5a', '#f2c230', '#d8312f', '#8a5ad8'][i % 6]});
+// admiratrices de l'oncle Franz (robes, cheveux longs)
+const FANS_F = [['#e87ab0', '#5a3a1a'], ['#f2c230', '#2a1a10'], ['#8a5ad8', '#d8a050'], ['#2e9d5a', '#8a3a1a'], ['#ffffff', '#1a1a1a'], ['#d8312f', '#c08040']]
+  .map(([shirt, hair]) => ({h:44, shirt, hair, dress:true, long:true}));
 const crowdLook = (i) => ({shirt:['#3a7bd5', '#e87ab0', '#2e9d5a', '#f2c230', '#d8312f', '#8a5ad8', '#f28c28', '#ffffff'][i % 8]});
 
 // ---------- scénarios : acteurs à images clés [t, x, y, z] (t relatif au début de l'item) ----------
@@ -311,9 +317,11 @@ const S = {
     return visitorScript(it, {...L.volunteer, shirt:'#3a7bd5'}, [1, 2, 3, 4, 5].map((i) => ({id:'b' + i, look:{...L.volunteer, shirt:crowdLook(i).shirt},
       spot:[0.4 + ((i - 1) % 3) * 1.15, 4.6 + Math.floor((i - 1) / 3) * 0.75]})));
   },
-  oncle(it) {
-    const sc = visitorScript(it, L.oncle);
-    const tip = sc.talk0 + 3 * it.bub; // le pourboire tombe dans le bocal
+  oncle(it) { // l'oncle Franz, entouré d'admiratrices qui veulent un autographe (et savoir s'il est marié)
+    const sc = visitorScript(it, L.oncle, FANS_F.map((look, i) => ({id:'w' + i, look, spot:[0.9 + (i % 3) * 0.9, 4.7 + Math.floor(i / 3) * 0.75]})));
+    const sign = sc.talk0 + 2 * it.bub; // il signe les autographes
+    sc.props.push({kind:'autograph', from:sign, to:sign + 2 * it.bub, pos:[0.5, 1.05, 4.2]});
+    const tip = sc.talk0 + it.steps.findIndex((s) => /pourboire/.test(s.text)) * it.bub; // le pourboire tombe dans le bocal
     sc.props.push({kind:'jar', from:tip, to:tip + 2 * it.bub, pos:[-0.75, 0.9, 3.35]}, {kind:'coin', from:tip, to:tip + 2.5, kf:[[tip, 0.4, 1.4, 3.3], [tip + 2.5, -0.75, 1.05, 3.35]]});
     sc.sounds.push({t:tip + 2.4, name:'till'});
     return sc;
