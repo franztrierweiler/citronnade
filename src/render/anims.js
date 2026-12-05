@@ -209,7 +209,7 @@ const sunsetMinute = (day) => Math.round((sunsetHour(day) - 9) * 60);
 // Dialogue d'un visiteur : arrivée à pied (VISIT minutes), répliques de BUB minutes, départ.
 export const VISIT = 12; // environ 0,8 m/s : on marche sans se presser
 // place réservée au stand autour de la commande d'une visite de groupe (minutes avant et après)
-export const GROUP_BEFORE = 25, GROUP_AFTER = 40;
+export const GROUP_BEFORE = 36, GROUP_AFTER = 40;
 // n° 72 : M. Ranvel descend du camion garé, porte les cagettes jusqu'au stand, parle, puis remonte (minutes de jeu)
 export const RANVEL_WALK = 3;
 export const ranvelStay = (lines) => 2 * RANVEL_WALK + BUB * (lines + 1) + 1;

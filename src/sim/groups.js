@@ -19,8 +19,8 @@ import { truthOf } from './weather.js';
 
 export const GROUP_RATE = 2;   // verres servis par minute au plus (Camille enchaîne le service)
 export const GROUP_WAIT = 20;  // minutes d'attente au plus après la commande
-export const GROUP_GAP = 65;   // minutes au moins entre deux commandes de groupe (une visite au stand à la fois)
-export const CAT_MAX = 2;      // visites vendeuses du catalogue des clients par jour, au plus
+export const GROUP_GAP = 80;   // minutes au moins entre deux commandes de groupe (une visite au stand à la fois)
+export const CAT_MAX = 1;      // visites vendeuses du catalogue des clients par jour, au plus (2 : expert « roi » 73 % au lieu de 60 %)
 export const LIFE_MAX = 1;     // clients du catalogue des passants (familles, enfants) par jour, au plus
 export const EXPRESS_CLEAR = 75; // minutes autour de l'arrivée d'un camion express sans visite de groupe (devant du stand)
 export const FIRST_DAY = 2;    // jamais le jour 1 (le maire, le policier, M. Ranvel à pied)

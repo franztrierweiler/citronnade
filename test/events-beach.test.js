@@ -96,11 +96,13 @@ test('ventes et plan des autres animations inchangés (seule la place au stand p
     // sans le module : mêmes animations, hors visiteurs décalés par la place au stand (fleurs) et tours en skate qui s'y adaptent
     const mod = moduleOf('events-beach'); unregisterAnimations('events-beach');
     let without;
-    try { without = planDay(d, s, report, timeline, {rand:createRng(4), last:new Map()}); } finally { registerAnimations(mod); }
+    // sans tour en skate (rides : []) : un tour évite les visites de groupe du module (src/sim/groups.js) et décale les autres visiteurs
+    try { without = planDay(d, s, report, timeline, {rand:createRng(4), last:new Map(), rides:[]}); } finally { registerAnimations(mod); }
+    const withMod = planDay(d, s, report, timeline, {rand:createRng(4), last:new Map(), rides:[]});
     // animations du cœur seulement : les autres modules voient les visites des précédents (registre) et peuvent s'y adapter
     const strip = (list) => list.filter((it) => !it.module && it.kind !== 'flowers' && it.kind !== 'ride').map(({hold, dur, ...it}) => it);
-    assert.deepEqual(strip(p.items), strip(without.items));
-    assert.deepEqual(p.timeline, without.timeline);
+    assert.deepEqual(strip(withMod.items), strip(without.items));
+    assert.deepEqual(withMod.timeline, without.timeline);
   }
 });
 
