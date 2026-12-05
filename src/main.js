@@ -31,7 +31,7 @@ import { eveningNews, suggestionContext, suggestionSteps } from './flow.js';
 import { nextSuggestion } from './sim/suggest.js';
 import { specialComparison } from './sim/special.js';
 import { slateText } from './render/anims.js';
-import { invitationFor, miniSession, BIG_GAMES, MINI_MINUTES, INVITES } from './sim/grey.js';
+import { invitationFor, miniSession, miniOutcome, BIG_GAMES, MINI_MINUTES, INVITES } from './sim/grey.js';
 import { showScrooble } from './games/scrooble-ui.js';
 import { showFamilles } from './games/familles-ui.js';
 import { showMorpion } from './games/morpion-ui.js';
@@ -425,16 +425,17 @@ function endGame(r) {
   const kind = mini.kind, now = clock.minute;
   mini.session.end(); mini.phase = 'back'; mini.pending = 0;
   miniBar.hidden = true;
-  if (r.finished && (kind !== 'morpion' || r.camilleWon)) audio.cheer();
+  const out = miniOutcome(kind, r);
+  if (out.cheer) audio.cheer();
   if (BIG_GAMES.includes(kind)) {
-    if (r.turns > 0) game = { ...game, loyal: [...(game.loyal ?? []), { who: kind, used: false }] }; // clients fidèles au prochain beau jour
+    if (out.loyal) game = { ...game, loyal: [...(game.loyal ?? []), { who: kind, used: false }] }; // clients fidèles au prochain beau jour
     const back = Math.max(now, mini.from + MINI_WALK);
     changeDay({ closed: { from: mini.closedFrom, to: Math.min(closeMin(), Math.floor(back) + MINI_WALK + 1) } });
     anims.mini({ kind, from: mini.from, back });
     mini.until = back + MINI_WALK;
   } else {
-    if (r.turns > 0 && now < closeMin() - 3) changeDay({ visits: [{ t: Math.floor(now) + 2, qty: 3, who: 'morpion' }] });
-    anims.mini({ kind, from: mini.from, to: now, result: r.finished ? r.winner : 'stop' });
+    if (out.visit && now < closeMin() - 3) changeDay({ visits: [{ t: Math.floor(now) + 2, qty: 3, who: 'morpion' }] });
+    anims.mini({ kind, from: mini.from, to: now, result: out.result });
     mini.until = now + 6; // l'enfant lève les bras ou dit au revoir, puis Camille réécrit son prix
   }
 }

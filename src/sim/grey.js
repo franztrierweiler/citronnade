@@ -145,3 +145,19 @@ export function miniSession(kind, start, { slots = [], timeline = [] } = {}) {
     get given() { return given; },
   };
 }
+
+/**
+ * Suite d'une partie, fin normale ou arrêt (croix, client, éclaircie, 21 h) : r = {finished, turns, winner?, camilleWon?}.
+ * Bravos seulement à la fin normale (morpion : si Camille gagne) ; clients fidèles (Scrooble, 7 familles) ou
+ * famille de l'enfant (morpion) dès qu'un tour a été joué, comme avant la croix ; result : vainqueur du morpion, ou 'stop'.
+ */
+export function miniOutcome(kind, r) {
+  const played = (r?.turns ?? 0) > 0, finished = !!r?.finished;
+  const big = BIG_GAMES.includes(kind);
+  return {
+    cheer: finished && (big || !!r.camilleWon),
+    loyal: big && played,
+    visit: !big && played,
+    result: big ? null : finished ? r.winner : 'stop',
+  };
+}
