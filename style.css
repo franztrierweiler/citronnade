@@ -655,3 +655,37 @@ body { hyphens: manual; -webkit-hyphens: manual; word-break: normal; overflow-wr
 .suggest .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35em; margin-top: 0.4em; }
 .suggest .choices button { padding: 0.25em 0.7em; border: 0; border-radius: 1em; background: var(--green); color: #fff; font: inherit; font-size: 0.85em; cursor: pointer; }
 .suggest .choices button.no { background: #8a949c; }
+
+/* ---------- galerie des grosses animations (src/ui/galerie.js) : bouton « F », code, vignettes, barre de la scène ---------- */
+.f-btn { position: absolute; right: 1.2em; bottom: 4.3em; width: 2.2em; height: 2.2em; padding: 0; border-radius: 50%; border: 2px solid #fff8;
+  background: var(--panel); color: var(--gold); font-weight: 800; font-family: Georgia, serif; font-size: 0.95em; opacity: 0.7; }
+.f-btn:hover, .f-btn:focus-visible { opacity: 1; }
+.f-btn[hidden], .galerie-bar[hidden] { display: none; }
+.ov.code { z-index: 7; }
+.ov.code .box { min-width: 0; gap: 0.6em; }
+.ov.code .dots { display: flex; gap: 0.6em; }
+.ov.code .dots i { width: 0.8em; height: 0.8em; border-radius: 50%; border: 2px solid #5a6c85; }
+.ov.code .dots i.on { background: #2a2a2a; border-color: #2a2a2a; }
+.ov.code .wrong { color: #b5402e; font-weight: 700; }
+.ov.code .pad { display: grid; grid-template-columns: repeat(3, 2.6em); gap: 0.45em; }
+.ov.code .pad button { height: 2.6em; border: 0; border-radius: 0.6em; background: #fff; color: #2a2a2a; font-weight: 700; font-size: 1.1em;
+  box-shadow: 0 0.12em 0 #c9c2ad; }
+.ov.code .pad button.alt { background: #e6e0cf; }
+.ov.code .pad button:active { transform: translateY(0.1em); box-shadow: none; }
+.ov.code .box.shake { animation: shake 0.35s; }
+@keyframes shake { 25% { transform: translateX(-0.4em); } 75% { transform: translateX(0.4em); } }
+.ov.galerie { z-index: 6; }
+.galerie .sheet { display: flex; flex-direction: column; }
+.galerie header { display: flex; align-items: center; justify-content: space-between; gap: 1em; margin-bottom: 0.5em; }
+.galerie .grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(7.6em, 1fr)); gap: 0.6em;
+  grid-auto-rows: max-content; align-content: start; padding: 0.1em; }
+.galerie .thumb { display: flex; flex-direction: column; flex: none; padding: 0; border: 2px solid transparent; border-radius: 0.5em; background: #fff;
+  overflow: hidden; text-align: left; color: #2a2a2a; }
+.galerie .thumb:hover, .galerie .thumb:focus-visible { border-color: var(--gold); }
+.galerie .thumb img { display: block; flex: none; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #9cc4dc; }
+.galerie .thumb b { padding: 0.25em 0.4em 0; font-size: 0.62em; line-height: 1.2; }
+.galerie .thumb small { padding: 0.1em 0.4em 0.3em; font-size: 0.52em; color: #777; }
+.galerie-bar { position: absolute; left: 0.6em; bottom: 0.8em; display: flex; align-items: center; gap: 0.5em; padding: 0.3em 0.4em 0.3em 0.8em;
+  border-radius: 1.6em; background: var(--panel); }
+.galerie-bar .name { color: var(--gold); font-weight: 700; font-size: 0.8em; }
+.galerie-bar .btn { padding: 0.35em 1em; font-size: 0.8em; }

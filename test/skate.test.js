@@ -188,9 +188,9 @@ test('tour en skate : rien dans le parcours rapide', () => {
   const {state, d} = RIDES[0];
   assert.deepEqual(planRides(d, state, [], [], null, {off:true}), []);
   const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(src, /anims\.setRides\(parcoursOn \? \[\] : undefined\)/);
-  assert.match(src, /rides = parcoursOn \? \[\] :/);
-  assert.match(src, /function rideNow\(\) \{ return today && !parcoursOn/);
+  assert.match(src, /anims\.setRides\(parcoursOn \|\| galleryOn \? \[\] : undefined\)/); // ni dans la galerie (src/galerie.js)
+  assert.match(src, /rides = parcoursOn \|\| galleryOn \? \[\] :/);
+  assert.match(src, /function rideNow\(\) \{ return today && !parcoursOn && !galleryOn/);
 });
 
 test('tour en skate : répliques courtes (2 lignes de 42 caractères), variées, par paires', () => {

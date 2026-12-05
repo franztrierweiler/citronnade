@@ -983,6 +983,13 @@ export function createAnims(scene, rng) {
   /** Vitesse de l'horloge pendant le départ du soir à la minute donnée (skate.js departSpeed), ou null. */
   function departSpeedAt(minute) { const it = items.find((x) => x.n === 100); return it ? departSpeed(departure(), minute - it.t) : null; }
 
-  return {plan, update, zoom, phone, setEve, mini, setRides, departSpeed:departSpeedAt, set onSound(f) { soundHook = f; }, get items() { return items; },
+  /** Mémoire des jours déjà joués (délais des animations d'ambiance, niveau du stand) : copie, puis remise (galerie de main.js) ;
+   *  memo(null) la vide (partie à part). */
+  function memo(m) {
+    if (m === undefined) return {last:new Map(ctx.last), stands:new Map(ctx.stands ?? [])};
+    ctx.last = new Map(m?.last ?? []); ctx.stands = new Map(m?.stands ?? []);
+  }
+
+  return {plan, update, zoom, phone, setEve, mini, setRides, memo, departSpeed:departSpeedAt, set onSound(f) { soundHook = f; }, get items() { return items; },
     get rides() { return items.filter((it) => it.kind === 'ride'); }, get zooming() { return !!zoomState; }, get gestures() { return gestures; }};
 }
