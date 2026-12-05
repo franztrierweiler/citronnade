@@ -64,5 +64,6 @@ test('14 juillet : gestes de Camille jusqu\'à 23 h ; Camille plie à 23 h (n° 
 test('main.js : stand ouvert jusqu\'à la fermeture du jour, horloge ralentie aussi stand ouvert', () => {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /await runTo\(closeMin\(\)\)/);
-  assert.match(main, /\(slowNight \?\? 1\)/);
+  assert.match(main, /clockSpeed\(\{ night, slowNight,/); // vitesse de l'horloge : clockSpeed (clock.js), ralenti aussi stand ouvert
+  assert.match(readFileSync(new URL('../src/clock.js', import.meta.url), 'utf8'), /\(slowNight \?\? 1\)/);
 });

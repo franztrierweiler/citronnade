@@ -14,7 +14,7 @@ import { createHud, slotAt } from './ui/hud.js';
 import { createPhone } from './ui/phone.js';
 import * as P from './ui/panels.js';
 import { createAudio, gapLimiter } from './audio.js';
-import { step, nightEnd, TIMES } from './clock.js';
+import { step, nightEnd, TIMES, clockSpeed } from './clock.js';
 import { openDay, closeDay, liveView, planState, slateZoomer, priceStep, slateOpen, slateNow as slateTextOf, adviceRefusal, afterBankruptcy, resimulate } from './flow.js';
 import { createToastQueue, toastText, toastLines, notifHtml, adviceIntro, primeurAck } from './ui/toasts.js';
 import { showCarnet } from './ui/carnet.js';
@@ -23,8 +23,8 @@ import { franzEveningNotes } from './ui/franz.js';
 import { eventsOn, closingMinute } from './sim/events.js';
 import { resolutionQuery } from './render/dpr.js';
 import { createTour, tourDue, slateTourDue } from './ui/tour.js';
-import { flightPath, autoFlightDue, flightKind } from './render/drone-view.js';
-import { soundRegistered, flightRegistered, uiRegistered, nightEndRegistered, nightSpeedRegistered } from './render/registry.js';
+import { flightPath, autoFlightDue, flightKind, yieldToEvent, EVENT_QUIET } from './render/drone-view.js';
+import { soundRegistered, flightRegistered, nextFlightAt, uiRegistered, nightEndRegistered, nightSpeedRegistered } from './render/registry.js';
 import { eveningNews, suggestionContext, suggestionSteps } from './flow.js';
 import { nextSuggestion } from './sim/suggest.js';
 import { specialComparison } from './sim/special.js';
@@ -175,21 +175,33 @@ ctrl.addEventListener('click', (e) => {
 });
 
 // ---------- vue drone : bouton, vol automatique au plus une fois par 2 heures de jeu ; un toucher l'abrège ----------
-let lastFlight = 0, flights = 0;
+// vol d'événement (module du registre) : horloge à ×1 pendant le vol (clockSpeed) ; il efface un vol automatique en cours,
+// et aucun vol automatique ne part dans les EVENT_QUIET minutes qui le précèdent
+let lastFlight = 0, flights = 0, eventFlight = false, flewBefore = false; // lastFlight : minute du départ, puis de la fin du dernier vol
 const flightBlocked = () => !today || parcoursOn || zoomWait || anims.zooming || panelOpen || userPause || tour.active || portrait.matches || miniBusy();
 function startFlight(kind) {
   lastFlight = clock.minute; flights++;
   scene.fly(flightPath(kind, game.day, kind === 'camille' ? { focus: rideFocus, bubbles: !!rideNow() } : {})); // plan rapproché : suit Camille (tour en skate)
 }
+function startEventFlight(path) { lastFlight = clock.minute; flights++; eventFlight = true; scene.fly(path); }
 const droneBtn = ctrl.querySelector('.drone');
 function stepFlight() {
   droneBtn.hidden = !today || parcoursOn;
   droneBtn.classList.toggle('on', scene.flying);
   audio.drone(scene.flying);
-  if (scene.flying) { if (flightBlocked()) scene.land(); return; } // plan rapproché, panneau, pause : retour à la vue de jeu
-  const asked = today && !flightBlocked() && !phone.isOpen ? flightRegistered(anims.items, clock.minute, game.day) : null; // événement d'un module
-  if (asked) { lastFlight = clock.minute; flights++; scene.fly(asked); }
-  else if (today && autoFlightDue({ minute: clock.minute, lastFlight, zooming: zoomWait || anims.zooming, panelOpen: panelOpen || phone.isOpen,
+  const canEvent = today && !flightBlocked() && !phone.isOpen;
+  if (scene.flying) {
+    flewBefore = true;
+    if (flightBlocked()) scene.land(); // plan rapproché, panneau, pause : retour à la vue de jeu
+    else if (yieldToEvent({ flying: true, eventFlight, eventNow: canEvent && nextFlightAt(anims.items, clock.minute, game.day, 0.5) !== null })) { scene.land(); eventFlight = true; } // retour express à ×1, puis le vol de l’événement
+    return;
+  }
+  if (flewBefore) { flewBefore = false; lastFlight = clock.minute; } // deux heures de jeu comptées depuis la fin du vol (en ×4, un survol dure près de deux heures)
+  eventFlight = false;
+  const asked = canEvent ? flightRegistered(anims.items, clock.minute, game.day) : null; // événement d'un module
+  const nextEvent = today && clock.minute - lastFlight >= AUTO_EVERY ? nextFlightAt(anims.items, clock.minute, game.day, EVENT_QUIET) : null;
+  if (asked) startEventFlight(asked);
+  else if (today && autoFlightDue({ minute: clock.minute, lastFlight, zooming: zoomWait || anims.zooming, panelOpen: panelOpen || phone.isOpen, nextEvent,
     paused: userPause || portrait.matches, tourActive: tour.active, miniGame: miniBusy(), parcours: parcoursOn, night: night || clock.minute >= TIMES.close }))
     startFlight(rideNow() ? 'camille' : flightKind(flights)); // pendant un tour en skate : plan rapproché sur Camille
   else if (rideFlightDue()) startFlight('camille');
@@ -208,7 +220,7 @@ const closeMin = () => (game ? closingMinute(game.seed, game.day) : TIMES.close)
 
 // éléments d'interface des modules du registre (registry.js, ui(hooks)) : points d'accroche
 uiRegistered({ root: ui, ctrl, scene, audio, anims, phone, game: () => game, today: () => today, minute: () => clock.minute,
-  fly: (path) => { if (!today || flightBlocked() || phone.isOpen || scene.flying) return false; lastFlight = clock.minute; flights++; scene.fly(path); return true; } });
+  fly: (path) => { if (!today || flightBlocked() || phone.isOpen || scene.flying) return false; startEventFlight(path); return true; } });
 
 /** Fait tourner l'horloge jusqu'à la minute visée. */
 function runTo(target) {
@@ -282,7 +294,7 @@ function frame(now) {
   last = now;
   // 14 juillet : flambeaux et feu d'artifice ralentis, stand encore ouvert (journée) ou plié (nuit)
   const slowNight = game && (night || clock.minute >= TIMES.close) ? nightSpeedRegistered(game.day, clock.minute) : null;
-  clock.speed = night ? (slowNight ? slowNight * (fast ? 4 : 1) : 6) : (fast && !mini ? 4 : 1) * (slowNight ?? 1); // avance rapide hors mini-jeu
+  clock.speed = clockSpeed({ night, slowNight, fast, mini: !!mini, eventFlight: eventFlight && scene.flying }); // ×4 hors mini-jeu et vol d'événement
   clock.paused = userPause || zoomWait || panelOpen || tour.active || portrait.matches || asking || mini?.phase === 'play' || phone.expressOpen;
   const prev = clock.minute;
   clock = step(clock, dt);
@@ -524,7 +536,7 @@ function beginDay(state) {
   prevReport = game.history[game.history.length - 1] ?? null;
   scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day);
   clock = { ...clock, minute: 0, target: null };
-  lastFlight = 0; flights = 0;
+  lastFlight = 0; flights = 0; flewBefore = false; eventFlight = false;
   resetDayB1();
   invite = parcoursOn ? null : invitationFor(game, game.day); mini = null; anims.mini(null); miniBar.hidden = true;
   setupRides(); // animations du jour et tours en skate (replan compris)

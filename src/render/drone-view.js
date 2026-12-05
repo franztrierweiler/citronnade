@@ -123,13 +123,18 @@ export function landingPath(from) {
 
 // ---------- déclenchement automatique ----------
 
-export const AUTO_EVERY = 120; // minutes de jeu entre deux vols (premier vol à 11 h)
+export const AUTO_EVERY = 120; // minutes de jeu depuis la fin du dernier vol (lastFlight, main.js) ; premier vol à 11 h
+export const EVENT_QUIET = 20; // minutes de jeu sans vol automatique avant un vol d'événement prévu
 /** Vol automatique dû : au plus une fois par 2 heures de jeu, jamais pendant un plan rapproché, un panneau, la pause,
- *  les explications du jour 1, un mini-jeu, le parcours rapide, la nuit, ni pendant un vol. */
+ *  les explications du jour 1, un mini-jeu, le parcours rapide, la nuit, ni pendant un vol ; ni dans les EVENT_QUIET minutes
+ *  qui précèdent un vol d'événement (ctx.nextEvent : minute du prochain, nextFlightAt du registre, ou null). */
 export function autoFlightDue(ctx) {
   if (ctx.zooming || ctx.panelOpen || ctx.paused || ctx.tourActive || ctx.miniGame || ctx.parcours || ctx.night || ctx.flying) return false;
+  if (ctx.nextEvent !== null && ctx.nextEvent !== undefined && ctx.nextEvent - ctx.minute < EVENT_QUIET) return false;
   return ctx.minute - (ctx.lastFlight ?? 0) >= AUTO_EVERY;
 }
+/** Vol automatique en cours à effacer : un vol d'événement veut partir maintenant (eventNow), le vol en cours n'en est pas un. */
+export const yieldToEvent = ({ flying, eventFlight, eventNow }) => !!flying && !eventFlight && !!eventNow;
 /** n-ième vol automatique de la journée (à partir de 0) : survol depuis le large, survol de l'est, puis plan rapproché sur Camille. */
 export const flightKind = (n) => ['survol', 'est', 'camille'][n % 3];
 
