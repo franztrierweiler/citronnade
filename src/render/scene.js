@@ -7,6 +7,7 @@ import { standPhases, standAt } from './setup.js';
 import { backingSize } from './dpr.js';
 import { seaState } from './sea.js';
 import { createSeaLayer } from './sea-layer.js';
+import { createFrontLayer, behindFront } from './front-layer.js';
 import { shoreNow, tideDay, flyShoreZ, estranMeshes } from './tides.js';
 import { rainGear, drawPerson } from './people.js';
 import { drawCamille } from './camille.js';
@@ -252,6 +253,7 @@ export function createScene(canvas) {
   const east = eastDecor(T); // bout est de la digue : cale de mise à l'eau, terre-plein, terrain de pétanque (east.js)
   const modDecor = decorRegistered(T); // décor fixe des modules du registre (registry.js), versions de loin dans m.lod
   const seaLayer = createSeaLayer({T, cam, M, RW, RH, rng}); // vagues, moutons, ressac et reflets animés
+  const frontLayer = createFrontLayer({T, cam, RW, RH}); // muret, cabines… recollés sur les objets animés de la plage
   const lampHeads = [], lampMeshes = [];
   for (const x of LAMPS_X) { // vitres des lanternes allumées la nuit
     const l = lampMesh(x, LAMP_Z + 0.08); lampMeshes.push(l.mesh, ...l.glass); l.glass.forEach((mesh, i) => lampHeads.push({mesh, pos:l.heads[i]}));
@@ -373,6 +375,7 @@ export function createScene(canvas) {
     // (au-delà de z = 40, la mer sur le sable est peinte dans le décor : flood, ci-dessous)
     const td = tideDay(day); if (td.exc) td.near = shore < 64 ? Math.max(40, 6 * Math.round(shore / 6) - 12) : 58;
     yield* seaLayer.rebuildSteps(scale, L, sea, all, beach, day, td);
+    yield* frontLayer.rebuildSteps(scale, nb, all.slice(0, fixed)); // en dernier : couche prête en même temps que le décor
     [bg, nb] = [nb, bg]; [bgg, nbg] = [nbg, bgg]; // le nouveau décor s'affiche avec son masque de mer
     stats.bgMs = ms + seaLayer.stats.maskMs;
   }
@@ -462,8 +465,17 @@ export function createScene(canvas) {
       const boxes = []; for (const m of meshes) { scn.push(m); boxes.push(screenBox(m, cam, T.project)); }
       for (const i of plantersOver(planterBox, boxes)) scn.push(planters[i]);
     }
-    gr.render(g, scn, cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:spr, clip:false}, cached);
-    stats.sprites = gr.spriteCount; stats.faces = gr.count - gr.spriteCount;
+    // objets animés sur la plage derrière les cabines : dessinés d'abord, puis recouverts par le premier plan de la digue
+    const o = {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, clip:false}, part = (list) => {
+      const p = [[], []]; for (const x of list) p[behindFront(x) ? 0 : 1].push(x); return p; };
+    const [back, fore] = part(spr), [backM, foreM] = part(scn);
+    let nS = 0, nF = 0;
+    if (frontLayer.ok && (back.length || backM.length)) {
+      gr.render(g, backM, cam, {...o, sprites:back}, cached); nS = gr.spriteCount; nF = gr.count - nS;
+      frontLayer.draw(g);
+      gr.render(g, foreM, cam, {...o, sprites:fore}, cached);
+    } else gr.render(g, scn, cam, {...o, sprites:spr}, cached);
+    stats.sprites = nS + gr.spriteCount; stats.faces = nF + gr.count - gr.spriteCount;
     finish(minute, L, now);
     // calques externes sous les bulles, puis toutes les bulles (clients et animations) placées ensemble, puis calques du dessus
     const project = (pt) => T.project(pt, view);

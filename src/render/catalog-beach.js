@@ -309,12 +309,13 @@ DRAW[160] = (it, m, api) => { // chien qui rapporte un bâton dans les vagues
   if (Math.floor(m / 14) === 0 && m > 1 && m < 1 + BUB) say(api, owner, TX.dog[0], '160o');
 };
 DRAW[161] = (it, m, api) => { // une famille ouvre sa cabine et sort chaises et glacière
+  // la porte donne sur la mer, cachée par les cabines vue de la digue : la famille s'installe assez loin pour être vue
   const cx = api.art.CABINS?.[it.cab] ?? 4 + it.cab * 1.9, k = clamp01(m / 14), cols = ['#e23b2e', '#2e6bd0', '#f2c230', '#2e9d5a'];
-  const f = [[0, 14.4, ADULT], [1.2, 14.6, ADULT], [2.3, 14.4, KID], [3, 14.7, KID]];
+  const f = [[0, 20.4, ADULT], [1.2, 20.6, ADULT], [2.3, 20.4, KID], [3, 20.7, KID]];
   f.forEach(([dx, z, look], i) => { const kk = clamp01(k * 1.4 - i * 0.1); const s = person(api, `161-${i}`, look, cx + dx * kk + 0.8, SAND, 13.4 + (z - 13.4) * kk + 0.4 + (i % 2) * 0.6, kk > 0 && kk < 1);
     if (i === 0 && m > 4 && m < 4 + BUB) say(api, s, TX.cabin[0], '161a'); if (i === 2 && m > 11 && m < 11 + BUB) say(api, s, TX.cabin[1], '161k'); });
-  if (k > 0.2) { api.sprite(deckSpr([cx + 0.2, SAND, 15.6], cols[it.col])); api.sprite(deckSpr([cx + 2.4, SAND, 15.9], cols[(it.col + 1) % 4])); }
-  if (k > 0.5) api.sprite(api.art.cooler([cx + 4, SAND, 15.2], m));
+  if (k > 0.6) { api.sprite(deckSpr([cx + 0.2, SAND, 21.6], cols[it.col])); api.sprite(deckSpr([cx + 2.4, SAND, 21.9], cols[(it.col + 1) % 4])); }
+  if (k > 0.8) api.sprite(api.art.cooler([cx + 4, SAND, 21.2], m));
 };
 DRAW[163] = (it, m, api) => { // sortie géologique guidée : file en route vers les falaises
   const k = m / it.dur;

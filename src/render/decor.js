@@ -32,9 +32,14 @@ const LAMP = '#f2f2f2', LAMP2 = '#ffffff', LAMP_BASE = '#dcdcd8', FRAME = '#3c44
 const COPING = '#efece4', WALL = '#c9c1b1', WALL_LOW = '#b9b1a1', JOINT = '#bdb5a5', RAIL = '#f6f6f2', RAIL2 = '#ffffff';
 const TREAD = '#e6e3da', RISER = '#d4d0c6', NOSE = '#f0ede6', NOSE_UNDER = '#c8c4b9';
 const ROPE = '#d6d2c8', BALL = '#d8c890';
-const CAB_WHITE = ['#f4f2ec', '#e8e5dd'], CAB_PASTEL = [['#cfe3f2', '#bdd5e8'], ['#f5e6a8', '#ead893'], ['#cfe8d2', '#bcdcc0'], ['#f4d6cf', '#e8c3ba']];
-const ACCENT = ['#1f5ab0', '#3d8fd1', '#2e8b6a', '#e0b53a', '#d0533f'];
-const ROOF = ['#f8f7f2', '#eceae3'], ROOF_UNDER = '#cfccc4', SOCLE = '#cfcac0', VENT = '#7d7a73', PLATE = '#1f5ab0', HANDLE = '#8a8a8a';
+// cabines de Villers : toutes blanches (murs, toit, portes), blanc cassé ; détails discrets en gris clair
+const CAB_WHITE = ['#f4f2ec', '#e8e5dd'], CAB_DOOR = ['#f4f2ec', '#ece9e2'], CAB_TRIM = '#ffffff';
+const ROOF = ['#f8f7f2', '#eceae3'], ROOF_UNDER = '#cfccc4', SOCLE = '#cfcac0', VENT = '#c9c5bc', PLATE = '#dcd9d1', DIGIT = '#9a968e', JOINT_DOOR = '#cfcbc2', HANDLE = '#a8a59e';
+/** Couleurs des détails des cabines d'origine (src/engine/monde3d.js, vues de loin en vol) remplacées : tout blanc et gris clair. */
+const CAB_ORIG = {'#1f5ab0':PLATE, '#9a978f':VENT, '#8a8a8a':HANDLE};
+/** Part de l'ombre des cabines éclaircie par le ciel (f.sky, fly-render.js) : du blanc à l'ombre plutôt que du gris. */
+export const CAB_SKY = 0.8;
+const skyLit = (m) => { for (const f of m.faces) f.sky = CAB_SKY; };
 
 const hash = (n) => { const s = Math.sin(n * 91.7 + 17.3) * 43758.5453; return s - Math.floor(s); };
 
@@ -258,13 +263,9 @@ function numberRows(n) {
   rows.push('B'.repeat(13));
   return rows; // 13 × 7 cellules, chiffres centrés
 }
-/** Couleurs d'une cabine (n : numéro) : le plus souvent blanche à porte colorée, quelques-unes peintes en pastel. */
+/** Couleurs d'une cabine (n : numéro) : toutes blanches, comme à Villers ; la porte varie à peine (blanc cassé). */
 export function cabinStyle(n) {
-  const h = hash(n), h2 = hash(n + 0.5), h3 = hash(n * 3 + 1);
-  const pastel = h < 0.2 ? CAB_PASTEL[Math.floor(h2 * CAB_PASTEL.length)] : null;
-  const accent = ACCENT[Math.floor(h3 * ACCENT.length)];
-  if (pastel) return {wall:pastel[0], wall2:pastel[1], door:accent, trim:'#ffffff', pastel:true};
-  return {wall:CAB_WHITE[0], wall2:CAB_WHITE[1], door:h2 < 0.35 ? CAB_WHITE[0] : accent, trim:hash(n * 7 + 2) < 0.45 ? accent : '#ffffff', pastel:false};
+  return {wall:CAB_WHITE[0], wall2:CAB_WHITE[1], door:CAB_DOOR[hash(n + 0.5) < 0.5 ? 0 : 1], trim:CAB_TRIM};
 }
 const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
 
@@ -280,7 +281,7 @@ export function cabinMesh(x, n) {
     for (let k = 0; k < 8; k++) {
       const xa = x + k * 0.2, xb = xa + 0.2, c = W[k % 2], from = typeof yFrom === 'function' ? yFrom(k) : yFrom;
       const piece = (ya, yb, cc) => b.face([[xa, ya, z], [xb, ya, z], [xb, Math.min(yb, yg(xb)), z], [xa, Math.min(yb, yg(xa)), z]], cc, ci);
-      if (k === 3 || k === 4) { piece(from, 0.42, c); for (let s = 0; s < 4; s++) piece(0.42 + s * 0.06, 0.48 + s * 0.06, s % 2 ? st.trim === '#ffffff' ? '#d9d6ce' : st.trim : VENT); piece(0.66, 2, c); }
+      if (k === 3 || k === 4) { piece(from, 0.42, c); for (let s = 0; s < 4; s++) piece(0.42 + s * 0.06, 0.48 + s * 0.06, s % 2 ? '#e3e0d8' : VENT); piece(0.66, 2, c); }
       else piece(from, 2, c);
     }
   };
@@ -293,17 +294,17 @@ export function cabinMesh(x, n) {
     [0.4, dt + 0.07, w - 0.4, 0.065, W[0]], [0.4, 0.205, w - 0.4, yw, W[0]], [0.4, 0.065, 0.67, 0.205, W[0]], [w - 0.67, 0.065, w - 0.4, 0.205, W[0]]], ci);
   const leaf = 0.57, pl = leaf / 3;
   for (let k = 0; k < 3; k++) tiles(b, [x + 0.22, 0, z1], [1, 0, 0], U, [[k * pl, db, (k + 1) * pl, dt, k % 2 ? door2 : door], [w - 0.44 - (k + 1) * pl, db, w - 0.44 - k * pl, dt, k % 2 ? door2 : door]], ci);
-  tiles(b, [xm - 0.01, 0, z1], [1, 0, 0], U, [[0, db, 0.02, dt, '#5a5a56']], ci);
+  tiles(b, [xm - 0.01, 0, z1], [1, 0, 0], U, [[0, db, 0.02, dt, JOINT_DOOR]], ci);
   for (const hx of [xm - 0.01 - pl / 2, xm + 0.01 + pl / 2]) box(b, [hx - 0.02, (db + dt) / 2 - 0.07, z1], [hx + 0.02, (db + dt) / 2 + 0.07, z1 + 0.04], HANDLE, [0]);
   const rows = numberRows(n), cell = 0.02, pw = 13 * cell, ph = 7 * cell;
   box(b, [xm - pw / 2, 0.135 - ph / 2, z1], [xm + pw / 2, 0.135 + ph / 2, z1 + 0.02], PLATE, [0, 1]);
   // vu de la mer, la lecture va vers les x décroissants
-  bitmap(b, [xm + pw / 2, 0.135 - ph / 2, z1 + 0.02], [-1, 0, 0], U, cell, rows, {B:PLATE, W:'#ffffff'}, b.pt([xm, 0.135, z1]));
+  bitmap(b, [xm + pw / 2, 0.135 - ph / 2, z1 + 0.02], [-1, 0, 0], U, cell, rows, {B:PLATE, W:DIGIT}, b.pt([xm, 0.135, z1]));
   // côtés : planches verticales et cornières
   for (const sx of [x, x + w]) {
-    const r = [[0, ys, 0.06, yw, st.trim === '#ffffff' ? W[1] : st.trim]];
+    const r = [[0, ys, 0.06, yw, W[1]]];
     for (let k = 0; k < 10; k++) r.push([0.06 + k * 0.208, ys, 0.06 + (k + 1) * 0.208, yw, W[k % 2]]);
-    r.push([2.14, ys, 2.2, yw, st.trim === '#ffffff' ? W[1] : st.trim]);
+    r.push([2.14, ys, 2.2, yw, W[1]]);
     tiles(b, [sx, 0, z0], [0, 0, 1], U, r, ci);
   }
   // toit : pentes en quatre lés, sous-face, bandeaux d'égout, faîtage, rives et épis aux deux pignons
@@ -409,6 +410,7 @@ export function detailDecor(M) {
     const c = singleColor(m); if (!c) return;
     const bb = bounds(m), r = classify(m, bb, c); if (!r) return;
     const [type, key] = r;
+    if (type === 'cabin' || type === 'cabinPart') skyLit(m); // versions d'origine comprises (vol, au loin)
     if (type === 'cabin' && key <= -220) return; // cabines lointaines, déjà simples
     if (!anchors[type]) { parts.push({type, key, bb, m}); return; }
     const id = type + Math.round(key * 100), same = byKey.get(id); // lattes du dossier d'un banc : même clé que celles de l'assise
@@ -437,7 +439,8 @@ export function detailDecor(M) {
     const lodNear = type === 'cabin' ? LOD_NEAR_CABIN : LOD_NEAR;
     Object.assign(mesh, {decor:type, lod:simple ? [simple, ...a.pieces] : a.pieces, lodC, lodRole:'detail', lodSimple:!!simple, lodNear});
     if (simple) Object.assign(simple, {lodC, lodRole:'simple', lodNear});
-    for (const p of a.pieces) { p.lodC = lodC; p.lodRole = 'orig'; removed.add(p); }
+    for (const p of a.pieces) { p.lodC = lodC; p.lodRole = 'orig'; removed.add(p);
+      if (type === 'cabin') for (const f of p.faces) if (CAB_ORIG[f.c]) { f.c = CAB_ORIG[f.c]; f._rgb = undefined; } }
     made.push(mesh);
   };
   for (const a of anchors.wall) put('wall', a, wallMesh(a.key, a.end, nearStair(a.key - 0.2), nearStair(a.end + 0.2)), wallSimple(a.key, a.end));
@@ -446,7 +449,7 @@ export function detailDecor(M) {
   for (const a of anchors.bin) put('bin', a, binMesh(a.key, 8.975), binSimple(a.key, 8.975));
   for (const a of anchors.lamp) { const l = lampMesh(a.key, 0.58); put('lamp', a, T.merge(l.mesh, ...l.glass)); }
   for (const a of anchors.mast) put('mast', a, mastMesh(a.key + 0.04, 9.24));
-  for (const a of anchors.cabin) { const n = Math.round((a.key + 980) / 1.9) + 1; put('cabin', a, cabinMesh(a.key, n), cabinSimple(a.key, n)); }
+  for (const a of anchors.cabin) { const n = Math.round((a.key + 980) / 1.9) + 1, d = cabinMesh(a.key, n), s = cabinSimple(a.key, n); skyLit(d); skyLit(s); put('cabin', a, d, s); }
   if (removed.size) { let j = 0; for (const m of M) if (!removed.has(m)) M[j++] = m; M.length = j; M.push(...made); }
   return M.filter((m) => m.decor);
 }

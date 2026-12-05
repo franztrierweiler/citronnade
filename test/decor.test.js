@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
-import { detailDecor, lodHidden, lampMesh, cabinMesh, LOD_NEAR, LOD_NEAR_CABIN, LOD_FAR } from '../src/render/decor.js';
+import { detailDecor, lodHidden, lampMesh, cabinMesh, LOD_NEAR, LOD_NEAR_CABIN, LOD_FAR, CAB_SKY } from '../src/render/decor.js';
 
 // vrai décor de la digue : moteurs chargés comme dans index.html (scripts classiques), M rendu par une fonction
 const engine = (f) => readFileSync(new URL(`../src/engine/${f}.js`, import.meta.url), 'utf8');
@@ -86,12 +86,17 @@ test('lampadaire : deux lanternes aux vitres blanches (allumées la nuit par la 
   assert.ok(Math.min(...ys) === 0 && Math.max(...ys) > 7.3 && Math.max(...ys) < 7.6);
 });
 
-test('cabine : plaque numérotée côté mer, couleurs variées sur la rangée', () => {
+test('cabine : plaque numérotée côté mer ; toutes blanches (blanc cassé, détails gris clair), de près comme de loin', () => {
   const m = cabinMesh(0, 512), xs = span(m, 0), zs = span(m, 2);
   assert.ok(xs[0] >= -0.2 && xs[1] <= 1.8 && zs[0] >= 10.55 && zs[1] <= 13.2);
-  const white = m.faces.filter((f) => f.c === '#ffffff' && f.i.every((k) => Math.abs(m.verts[k][2] - 12.97) < 1e-6));
-  assert.ok(white.length >= 10, `chiffres : ${white.length} carreaux`);
+  const digits = m.faces.filter((f) => f.i.every((k) => Math.abs(m.verts[k][2] - 12.97) < 1e-6)), cs = new Set(digits.map((f) => f.c));
+  assert.equal(cs.size, 2, 'plaque et chiffres');
+  assert.ok(Math.min(...[...cs].map((c) => digits.filter((f) => f.c === c).length)) >= 10, 'chiffres : au moins 10 carreaux');
+  // blanc ou gris clair : canaux au-dessus de 0x88, écart entre canaux de 20 au plus (pas de bleu, vert, brun…)
+  const pale = (c) => { const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return Math.min(...v) >= 0x88 && Math.max(...v) - Math.min(...v) <= 20; };
   const M = world(), cabins = detailDecor(M).filter((c) => c.decor === 'cabin');
-  const colors = new Set(cabins.map((c) => c.faces.map((f) => f.c).sort().join()));
-  assert.ok(colors.size >= 6, `${colors.size} variantes`);
+  assert.ok(cabins.length > 100);
+  for (const c of cabins) for (const v of [c, ...c.lod]) for (const f of v.faces) { assert.ok(pale(f.c), `couleur de cabine ${f.c}`); assert.equal(f.sky, CAB_SKY, 'ombre éclaircie'); }
+  for (const c of M.filter((q) => !q.decor && !q.lodC && span(q, 2)[0] >= 10.75 && span(q, 2)[1] <= 13.2 && span(q, 1)[0] >= -2.5 && span(q, 1)[1] <= 1.2))
+    for (const f of c.faces) assert.ok(pale(f.c), `cabine lointaine ${f.c}`);
 });
