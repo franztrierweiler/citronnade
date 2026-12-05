@@ -243,6 +243,8 @@ export function planDay(day, state, report, timeline, ctx) {
   const busy = [];
   const reserve = (t, dur) => { for (let k = 0; k < 20; k++) { const c = busy.find(([a, b]) => t < b && t + dur > a); if (!c) break; t = c[1] + 1; } busy.push([t, t + dur]); return t; };
   const visit = (n, kind, t, steps, extra = {}) => { const dur = dialogueDur(steps); return add({n, kind, t:reserve(t, dur), dur, steps, ...extra}); };
+  // camion de M. Ranvel (n° 72, matin et express) : il occupe le devant du stand de sa descente à sa remontée, sans se décaler
+  const truckSlot = (it) => { busy.push([it.t + TRUCK.tIn, it.t + TRUCK.tIn + it.stay]); return it; };
 
   // chaque matin à 9 h, arrivée de Camille (n° 273, skate.js) : en skate, ou à pied s'il pleut ; il déplie le stand, puis ouvre
   const arrival = arrivalOf(state.weather[day - 1]), opening = Math.ceil(arrival.end);
@@ -275,15 +277,15 @@ export function planDay(day, state, report, timeline, ctx) {
     const line = sub ? {say:[TX.sub], reply:TX.subReply} : ranvelLines(state.seed, infos)[day - 1];
     const stay = ranvelStay(line.say.length);
     // il arrive pour parler à Camille une fois le stand déplié (les cagettes sont au stock dès tR : stand fermé jusque-là)
-    const r72 = add({n:72, t:Math.max(tR, opening - TRUCK.tIn - RANVEL_WALK), dur:TRUCK.tIn + stay + TRUCK.tOut, stay, say:line.say, reply:line.reply, crates:orderToday !== 'none',
-      by:sub ? 'grossiste' : 'ranvel'});
+    const r72 = truckSlot(add({n:72, t:Math.max(tR, opening - TRUCK.tIn - RANVEL_WALK), dur:TRUCK.tIn + stay + TRUCK.tOut, stay, say:line.say, reply:line.reply, crates:orderToday !== 'none',
+      by:sub ? 'grossiste' : 'ranvel'}));
     // n° 109 : glace livrée
     if (state.order?.iceKg > 0 && ambient(109)) add({n:109, t:r72.t + TRUCK.tIn + stay - RANVEL_WALK, dur:12});
   }
   // n° 72 bis : livraison express, même trajet ; cagettes posées à la minute où le stock arrive
   const xp = timeline.find((e) => e.type === 'express');
-  if (xp) { const xs = ranvelStay(1); add({n:72, express:true, t:Math.max(0, xp.t - TRUCK.tIn - RANVEL_WALK), dur:TRUCK.tIn + xs + TRUCK.tOut, stay:xs,
-    say:['Livraison express ! Ça fait 10 € de plus.'], reply:'Merci, vous me sauvez !', ice:xp.order.iceKg > 0, crates:true, by:'ranvel'}); }
+  if (xp) { const xs = ranvelStay(1); truckSlot(add({n:72, express:true, t:Math.max(0, xp.t - TRUCK.tIn - RANVEL_WALK), dur:TRUCK.tIn + xs + TRUCK.tOut, stay:xs,
+    say:['Livraison express ! Ça fait 10 € de plus.'], reply:'Merci, vous me sauvez !', ice:xp.order.iceKg > 0, crates:true, by:'ranvel'})); }
 
   // ouverture : cabines (78), pyramide de verres (106)
   const open = opening;
@@ -436,22 +438,48 @@ export function planDay(day, state, report, timeline, ctx) {
 }
 
 // Pendant un tour en skate : un visiteur qui arrive au stand attend le retour de Camille (hold : minutes d'attente sur place) ;
-// les remarques des passants et les petits gestes de Camille au stand sautent.
+// les remarques des passants et les petits gestes de Camille au stand sautent. L'attente allonge la visite : les visiteurs
+// suivants qui la croisent sont décalés après elle (et attendent à leur tour s'ils tombent dans un autre tour).
+// slot : minutes d'un item devant le stand, quand dur couvre aussi une suite ailleurs (journal du n° 246).
 const RIDE_SKIP = new Set([48, 103, 104, 106, 243, 263]);
+const frontSpan = (it) => (it.n === 72 && !it.steps ? [it.t + TRUCK.tIn, it.t + TRUCK.tIn + it.stay] : [it.t, it.t + (it.slot ?? it.dur)]);
 export function rideAdjust(items, rides) {
   if (!rides.length) return items;
   const during = (a, b) => rides.find((r) => a < r.back && b > r.out);
+  const waits = (it) => it.steps && it.kind !== 'lunch' && it.kind !== 'bikers' && it.n !== 72; // motards : jamais pendant un tour (skate.js)
+  const holdAt = (t) => { const ts = t + VISIT, r = rides.find((x) => ts >= x.out && ts < x.back); return r ? Math.ceil(r.back - ts) + 1 : 0; };
+  // camion, repas, passages devant le stand (front : marée basse, tides.js) : ne bougent pas
+  const fixed = items.filter((it) => (it.steps || it.n === 72 || it.front) && !waits(it)).map(frontSpan);
+  const placed = [], moved = []; // créneaux des visiteurs déjà vus ; créneaux allongés ou décalés
+  const hit = (a, b, list) => list.find(([x, y]) => a < y && b > x);
   const out = [];
-  for (const it of items) {
+  for (const it of [...items].sort((x, y) => x.t - y.t)) {
     if (it.kind === 'remark') { const w = it.walker ? (it.dur - 6) / 2 : 0; if (during(it.t + w, it.t + w + 6)) continue; }
     else if (RIDE_SKIP.has(it.n) && during(it.t, it.t + it.dur)) continue;
-    else if (it.steps && it.kind !== 'lunch' && it.n !== 72) {
-      const ts = it.t + VISIT, r = rides.find((x) => ts >= x.out && ts < x.back);
-      if (r) { const hold = Math.ceil(r.back - ts) + 1; out.push({...it, hold, dur:it.dur + hold}); continue; }
+    else if (waits(it)) {
+      let v = it, [a, b] = frontSpan(v);
+      if (hit(a, b, moved)) { // croise une visite allongée : après elle, et après tout ce qui occupe déjà le stand
+        let t = v.t;
+        for (let k = 0; k < 30; k++) {
+          const c = hit(t, t + (b - a) + holdAt(t), [...moved, ...placed, ...fixed]);
+          if (c) { t = c[1] + 1; continue; }
+          const r = rides.find((x) => t + VISIT < x.out && t + v.dur - VISIT > x.out); // pas de départ en pleine conversation :
+          if (r) { t = r.out - VISIT; continue; } // il arrive au départ de Camille et attend son retour
+          break;
+        }
+        v = {...v, t};
+        [a, b] = frontSpan(v);
+      }
+      const hold = holdAt(v.t);
+      if (hold) { v = {...v, hold, dur:v.dur + hold}; b += hold; }
+      if (v !== it) moved.push([a, b]);
+      placed.push([a, b]);
+      out.push(v);
+      continue;
     }
     out.push(it);
   }
-  return out;
+  return out.sort((x, y) => x.t - y.t);
 }
 
 // ---------- lecture dans la scène ----------

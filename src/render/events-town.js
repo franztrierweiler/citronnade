@@ -498,8 +498,8 @@ export function planTown(day, state, ctx) {
     }
   }
   for (const it of items) it.wet = wet; // tranches de pluie : cirés (dessin), enfants des trampolines à l'abri
-  // l'enfant du journal passe plus tard : l'item du passant couvre jusque-là
-  for (const it of items) if (it.kind === 'journal') it.dur = Math.max(it.dur, Math.min(CLOSE - it.t, it.kidT - it.t + 30));
+  // l'enfant du journal passe plus tard : l'item du passant couvre jusque-là (slot : minutes du passant devant le stand)
+  for (const it of items) if (it.kind === 'journal') { it.slot = it.dur; it.dur = Math.max(it.dur, Math.min(CLOSE - it.t, it.kidT - it.t + 30)); }
   return items;
 }
 
