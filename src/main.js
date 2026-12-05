@@ -20,7 +20,7 @@ import { createToastQueue, toastText, toastLines, notifHtml, adviceIntro, primeu
 import { showCarnet } from './ui/carnet.js';
 import { showBI } from './ui/bi.js';
 import { franzEveningNotes } from './ui/franz.js';
-import { eventsOn } from './sim/events.js';
+import { eventsOn, closingMinute } from './sim/events.js';
 import { resolutionQuery } from './render/dpr.js';
 import { createTour, tourDue, slateTourDue } from './ui/tour.js';
 import { flightPath, autoFlightDue, flightKind } from './render/drone-view.js';
@@ -190,7 +190,7 @@ function stepFlight() {
   const asked = today && !flightBlocked() && !phone.isOpen ? flightRegistered(anims.items, clock.minute, game.day) : null; // événement d'un module
   if (asked) { lastFlight = clock.minute; flights++; scene.fly(asked); }
   else if (today && autoFlightDue({ minute: clock.minute, lastFlight, zooming: zoomWait || anims.zooming, panelOpen: panelOpen || phone.isOpen,
-    paused: userPause || portrait.matches, tourActive: tour.active, miniGame: miniBusy(), parcours: parcoursOn, night }))
+    paused: userPause || portrait.matches, tourActive: tour.active, miniGame: miniBusy(), parcours: parcoursOn, night: night || clock.minute >= TIMES.close }))
     startFlight(rideNow() ? 'camille' : flightKind(flights)); // pendant un tour en skate : plan rapproché sur Camille
   else if (rideFlightDue()) startFlight('camille');
 }
@@ -203,6 +203,8 @@ let prevReport = null;    // bilan de la veille (animations)
 let clock = { minute: 180, target: null, speed: 1, paused: false };
 let resolveClock = null, zoomWait = false, panelOpen = false, night = false, parcoursOn = false, hudKey = null;
 let flags = {}, panelSetOrder = null, warned = false;
+/** Fermeture du stand du jour : 21 h, 23 h le 14 juillet (vente pendant la retraite aux flambeaux et le feu d'artifice). */
+const closeMin = () => (game ? closingMinute(game.seed, game.day) : TIMES.close);
 
 // éléments d'interface des modules du registre (registry.js, ui(hooks)) : points d'accroche
 uiRegistered({ root: ui, ctrl, scene, audio, anims, phone, game: () => game, today: () => today, minute: () => clock.minute,
@@ -261,7 +263,7 @@ function refreshHud(force) {
 // l'horloge s'arrête pendant le plan rapproché (frame).
 const slateZoom = slateZoomer(() => { if (today && !parcoursOn) anims.zoom('slate', slateNow()); });
 hud.onPriceStep((delta) => {
-  if (!today || parcoursOn || !slateReady() || clock.minute >= TIMES.close) return;
+  if (!today || parcoursOn || !slateReady() || clock.minute >= closeMin()) return;
   const r = priceStep(today, game, delta, clock.minute, slateZoom);
   if (r.day === today) return;
   today = r.day; game = r.state;
@@ -278,8 +280,9 @@ document.addEventListener('visibilitychange', () => { last = 0; }); // retour d'
 function frame(now) {
   const dt = last ? now - last : 0;
   last = now;
-  const slowNight = night && game ? nightSpeedRegistered(game.day, clock.minute) : null; // 14 juillet : flambeaux et feu d'artifice
-  clock.speed = night ? (slowNight ? slowNight * (fast ? 4 : 1) : 6) : fast && !mini ? 4 : 1; // avance rapide hors mini-jeu
+  // 14 juillet : flambeaux et feu d'artifice ralentis, stand encore ouvert (journée) ou plié (nuit)
+  const slowNight = game && (night || clock.minute >= TIMES.close) ? nightSpeedRegistered(game.day, clock.minute) : null;
+  clock.speed = night ? (slowNight ? slowNight * (fast ? 4 : 1) : 6) : (fast && !mini ? 4 : 1) * (slowNight ?? 1); // avance rapide hors mini-jeu
   clock.paused = userPause || zoomWait || panelOpen || tour.active || portrait.matches || asking || mini?.phase === 'play' || phone.expressOpen;
   const prev = clock.minute;
   clock = step(clock, dt);
@@ -348,7 +351,7 @@ async function offer(inv) {
     session: miniSession(kind, from, { slots: game.weather[game.day - 1].slots, timeline: today.result.timeline }) };
   if (kind === 'morpion') { openGame(); return; }
   mini.closedFrom = Math.floor(from) + 1; // stand fermé dès le départ de Camille, jusqu'à son retour (prévu, puis réel)
-  changeDay({ closed: { from: mini.closedFrom, to: Math.min(TIMES.close, mini.closedFrom + 2 * MINI_WALK + MINI_MINUTES[kind]) } });
+  changeDay({ closed: { from: mini.closedFrom, to: Math.min(closeMin(), mini.closedFrom + 2 * MINI_WALK + MINI_MINUTES[kind]) } });
   anims.mini({ kind, from, back: null });
 }
 
@@ -376,11 +379,11 @@ function endGame(r) {
   if (BIG_GAMES.includes(kind)) {
     if (r.turns > 0) game = { ...game, loyal: [...(game.loyal ?? []), { who: kind, used: false }] }; // clients fidèles au prochain beau jour
     const back = Math.max(now, mini.from + MINI_WALK);
-    changeDay({ closed: { from: mini.closedFrom, to: Math.min(TIMES.close, Math.floor(back) + MINI_WALK + 1) } });
+    changeDay({ closed: { from: mini.closedFrom, to: Math.min(closeMin(), Math.floor(back) + MINI_WALK + 1) } });
     anims.mini({ kind, from: mini.from, back });
     mini.until = back + MINI_WALK;
   } else {
-    if (r.turns > 0 && now < TIMES.close - 3) changeDay({ visits: [{ t: Math.floor(now) + 2, qty: 3, who: 'morpion' }] });
+    if (r.turns > 0 && now < closeMin() - 3) changeDay({ visits: [{ t: Math.floor(now) + 2, qty: 3, who: 'morpion' }] });
     anims.mini({ kind, from: mini.from, to: now, result: r.finished ? r.winner : 'stop' });
     mini.until = now + 6; // l'enfant lève les bras ou dit au revoir, puis Camille réécrit son prix
   }
@@ -549,10 +552,10 @@ async function playDay() {
   if (!final && orderReminderDue(clock.minute, flags.ordered, flags.validated)) { phone.vibrate(); reorder.hidden = false; }
   await runTo(TIMES.orderClose);
   reorder.hidden = true;
-  await runTo(TIMES.close);
-  await closeMini(); // 21 h : le mini-jeu encore ouvert est fermé
+  await runTo(closeMin()); // 21 h ; 23 h le 14 juillet, stand ouvert pendant les flambeaux et le feu d'artifice
+  await closeMini(); // fermeture : le mini-jeu encore ouvert est fermé
   night = true; // n° 100 : Camille plie le stand ; la nuit tombe
-  await runTo(nightEndRegistered(game.day, nightEnd(game.day))); // 14 juillet : jusqu'à 23 h (modules du registre)
+  await runTo(nightEndRegistered(game.day, nightEnd(game.day, closeMin()))); // 14 juillet : jusqu'à 23 h (modules du registre)
   night = false;
   audio.ambience(false);
   soundDay = false; audio.rain(false);
@@ -642,7 +645,7 @@ suggestEl.addEventListener('click', () => {
   suggestion = null; suggestEl.hidden = true;
   if (!s || !today || parcoursOn) return;
   if (s.action.type === 'price') {
-    if (!slateReady() || clock.minute >= TIMES.close) return;
+    if (!slateReady() || clock.minute >= closeMin()) return;
     for (const d of suggestionSteps(s.action.delta)) {
       const r = priceStep(today, game, d, clock.minute, slateZoom);
       if (r.day !== today) { today = r.day; game = r.state; }

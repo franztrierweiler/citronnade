@@ -4,10 +4,10 @@
 // quand personne ne vient, pauses variées ; repas vers midi. Gestes amples et posés : aucun ne dure moins de GMIN minutes
 // de jeu (sauf à la fermeture) ; quand les ventes se suivent de trop près, un seul geste continu « servir » enchaîne
 // verser, tendre le verre et encaisser.
-// Pur : planGestures découpe la journée (0 à 720 min) en segments contigus {t0, t1, pose, ...}.
+// Pur : planGestures découpe la journée (0 à 720 min, opts.close : 840 le 14 juillet) en segments contigus {t0, t1, pose, ...}.
 import { buildClients } from './scene.js';
 
-const STEP = 0.25, N = 720 / STEP, CLOSE = 720;
+const STEP = 0.25, CLOSE = 720, N = CLOSE / STEP;
 export const LUNCH_FROM = 180, LUNCH_TO = 270; // 12 h – 13 h 30
 const LUNCH_EAT = 8;                           // minutes passées à manger
 const PRIO = {serve:4, press:3, fill:2.5, action:2, eat:1};
@@ -73,10 +73,12 @@ function payPoses(pay, eq, rand) {
 /**
  * timeline : chronologie de simulateDay ; opts = {rand, equipment?:{press, tpe} (matériel du stand),
  * actions?:[{t0, t1, pose}] (animations de Camille), lunch?: planLunch(...)}.
- * Renvoie des segments contigus de 0 à 720, aucun de plus de 8 minutes : {t0, t1, pose, food?, item?, qty?, variant?, clientId?}.
+ * opts.close : minute de fermeture (720 par défaut ; 840 le 14 juillet).
+ * Renvoie des segments contigus de 0 à la fermeture, aucun de plus de 8 minutes : {t0, t1, pose, food?, item?, qty?, variant?, clientId?}.
  */
 export function planGestures(timeline, opts = {}) {
   const rand = opts.rand || Math.random, eq = opts.equipment || {};
+  const CLOSE = opts.close ?? 720, N = CLOSE / STEP, cell = (t) => Math.max(0, Math.min(N, Math.round(t / STEP)));
   const pose = new Array(N).fill(null), prio = new Array(N).fill(0), id = new Array(N).fill(0), meta = new Array(N).fill(null);
   let nextId = 1;
   const mark = (c0, c1, p, pr, m) => {
@@ -163,6 +165,7 @@ export function planGestures(timeline, opts = {}) {
   }
   settle(segs, rand);
   const plan = segs.map(({id: _, ...s}) => s);
+  plan.close = CLOSE; // gestureAt : rien après la fermeture
   plan.stand = eq.stand || 0; // niveau du stand : hauteur du plan de travail (camille.js)
   return plan;
 }
@@ -190,7 +193,7 @@ function settle(segs, rand) {
 /** Geste à la minute m : {pose, k (avancement de 0 à 1), food?, item?, qty?, steps?, t0, t1, from (geste précédent, avec sa durée
  *  dur et le geste d'avant, ou null), stand} ; null hors des heures d'ouverture. */
 export function gestureAt(plan, m) {
-  if (!plan.length || m < 0 || m >= CLOSE) return null;
+  if (!plan.length || m < 0 || m >= (plan.close ?? CLOSE)) return null;
   let lo = 0, hi = plan.length - 1;
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (plan[mid].t0 <= m) lo = mid; else hi = mid - 1; }
   const s = plan[lo];

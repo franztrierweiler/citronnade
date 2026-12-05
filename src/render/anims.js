@@ -18,7 +18,7 @@ import { planRides, ridePose, gearAt, alongPath, pathLength, SKATE_POS, HELMET_P
 import { planEast } from './east.js';
 import { planFlowers, bouquetOn } from './flowers.js';
 import { drawEast, drawEastIdle } from './east-art.js';
-import { eventsOn } from '../sim/events.js';
+import { eventsOn, closingMinute } from '../sim/events.js';
 import { isSpecial, specialPrice } from '../sim/special.js';
 import { isGreyDay } from '../sim/grey.js';
 
@@ -29,8 +29,8 @@ const CHANCE = {21:0.6, 36:0.6, 39:0.6, 48:0.5, 61:0.25, 62:0.8, 65:0.35, 78:0.7
 const COOLDOWN = 3, FORCE_GAP = 6, NEVER = -2;
 const BUB = 6;          // durée d'une bulle (minutes de jeu, environ 2,5 s)
 const FOLD = 6;         // n° 100 : temps pour plier le stand
-const CLOSE = 720;      // fermeture du stand (21 h)
-const EVENING_END = 840;
+const CLOSE = 720;      // fermeture du stand (21 h) ; 23 h le 14 juillet (closingMinute)
+const EVENING_END = 840; // fin de la soirée des jours ordinaires ; n° 100 dure EVENING_END - CLOSE après la fermeture
 
 // ---------- textes ----------
 const TX = {
@@ -220,6 +220,7 @@ export function planDay(day, state, report, timeline, ctx) {
   const pr = createRng((state.seed | 0) * 13 + day * 7 + 3), memo = {}, ph = (k) => pickPhrase(k, pr, {memo});
   for (const [n, days] of ctx.last) ctx.last.set(n, days.filter((d) => d < day)); // replanifier un jour efface ses traces
   const slots = state.weather[day - 1].slots, tomorrow = state.weather[day];
+  const close = closingMinute(state.seed, day); // 720, ou 840 le 14 juillet : stand ouvert pendant les flambeaux et le feu
   const rainAt = (t) => slots[slotOf(t)].rain;
   const clients = buildClients(timeline);
   const byId = new Map(clients.map((c) => [c.id, c]));
@@ -320,7 +321,7 @@ export function planDay(day, state, report, timeline, ctx) {
   const sm = sunsetMinute(day);
   if (!slots[2].rain && ambient(80)) add({n:80, t:Math.min(EVENING_END - 40, sm - 30), dur:40});
   if (ambient(81)) add({n:81, t:sm - 4, dur:10});
-  add({n:100, t:CLOSE, dur:EVENING_END - CLOSE});
+  add({n:100, t:close, dur:EVENING_END - CLOSE});
   // indices de la veille d'un mauvais temps réel : goélands (42), vieux pêcheur (66)
   if (badDay(tomorrow)) {
     add({n:42, t:560, dur:40});
@@ -338,9 +339,9 @@ export function planDay(day, state, report, timeline, ctx) {
   ctx.slates.set(day, txt);
   ctx.slateText = txt;
   // Jour spécial : banderole sur le stand ; événement du jour : affiche sur un réverbère ; coupure : espèces seulement
-  if (special) add({n:'banderole', kind:'banner', t:0, dur:CLOSE});
+  if (special) add({n:'banderole', kind:'banner', t:0, dur:close});
   const poster = posterOf(state.seed, day);
-  if (poster) add({n:'affiche', kind:'poster', t:0, dur:CLOSE, text:poster});
+  if (poster) add({n:'affiche', kind:'poster', t:0, dur:close, text:poster});
   const cut = state.equipment?.tpe ? eventsOn(state.seed, day).find((e) => e.cut)?.cut : null;
   if (cut) add({n:243, t:cut.from, dur:BUB, text:TX.cut});
 
@@ -420,9 +421,9 @@ export function planDay(day, state, report, timeline, ctx) {
   items.push(...planRemarks(day, state, clients, new Set(used), rainAt));
   // modules du registre (registry.js, liste dans modules.js) : motards (n° 268)…, chacun avec son générateur
   items.push(...planRegistered(day, state, {report, timeline, clients, rainAt, reserve, visitDur:dialogueDur, items, noEast:ctx.noEast,
-    VISIT, BUB, CLOSE, FOLD}));
+    VISIT, BUB, CLOSE:close, FOLD}));
   const fl = planFlowers(day, state); // n° 274 : la petite fille aux fleurs (flowers.js), un visiteur au stand
-  if (fl) { fl.dur = dialogueDur(fl.steps); fl.t = reserve(fl.t, fl.dur); fl.give = VISIT + BUB; fl.until = CLOSE + BUB + FOLD / 2; items.push(fl); }
+  if (fl) { fl.dur = dialogueDur(fl.steps); fl.t = reserve(fl.t, fl.dur); fl.give = VISIT + BUB; fl.until = close + BUB + FOLD / 2; items.push(fl); }
   if (!ctx.noEast) items.push(...planEast(day, state)); // n° 270 à 272 : bout est de la digue (east.js), générateur propre
   // tours en skate (skate.js), dans les creux de la chronologie ; ctx.rides : tours déjà fixés (main.js), [] : aucun
   const rides = ctx.rides ?? planRides(day, state, clients, items, lunch, {visit:VISIT});
@@ -496,7 +497,7 @@ export function createAnims(scene, rng) {
     scene.setTimeline(r.timeline);
     // gestes de Camille d'après la chronologie, ses animations (103, 104, 106) et son repas
     const POSES = {103:'wipe', 104:'count', 106:'align', 263:'count'};
-    gestures = planGestures(r.timeline, {rand:createRng(d * 7919 + 13), lunch:r.lunch, equipment:state.equipment,
+    gestures = planGestures(r.timeline, {rand:createRng(d * 7919 + 13), lunch:r.lunch, equipment:state.equipment, close:closingMinute(state.seed, d),
       actions:items.filter((it) => POSES[it.n]).map((it) => ({t0:it.t, t1:it.t + it.dur, pose:POSES[it.n]}))});
     slateOn = !!state.slate || d > 1;
     people.clear();
@@ -659,7 +660,7 @@ export function createAnims(scene, rng) {
   }
   // skate et casque posés : visibles hors des tours, après l'arrivée du jour 1, jusqu'au départ du soir
   function gearSprites(minute) {
-    const rides = items.filter((it) => it.kind === 'ride'), off = CLOSE + BUB + FOLD;
+    const rides = items.filter((it) => it.kind === 'ride'), off = (items.find((it) => it.n === 100)?.t ?? CLOSE) + BUB + FOLD;
     const a = items.find((it) => it.n === ARRIVAL_N)?.arrival, foot = !!a?.foot;
     const g = gearAt(rides, minute, {arrive:a ? a.in + HELM / 2 : -Infinity, leave:off + (foot ? HELM / 2 : GEAR), leaveHelmet:foot ? -Infinity : off + GEAR * HELMET_AT});
     if (g.skate) extras.push(A.skateLeaning(foot ? RAIN_SKATE_POS : SKATE_POS));
