@@ -241,7 +241,8 @@ export function planDay(day, state, report, timeline, ctx) {
   };
   // emplacement devant le stand : un visiteur à la fois
   const busy = [];
-  const reserve = (t, dur) => { for (let k = 0; k < 20; k++) { const c = busy.find(([a, b]) => t < b && t + dur > a); if (!c) break; t = c[1] + 1; } busy.push([t, t + dur]); return t; };
+  const peek = (t, dur) => { for (let k = 0; k < 20; k++) { const c = busy.find(([a, b]) => t < b && t + dur > a); if (!c) break; t = c[1] + 1; } return t; };
+  const reserve = (t, dur) => { t = peek(t, dur); busy.push([t, t + dur]); return t; };
   // invitation d'un jour gris (grey.js) : Camille part jouer chez les voisins (aller, partie, retour, avec une marge)
   const inv = invitationFor(state, day);
   const invite = inv ? [inv.at - 10, inv.at + 2 * MINI_WALK + (MINI_MINUTES[inv.game] ?? 120) + 10] : null;
@@ -435,7 +436,7 @@ export function planDay(day, state, report, timeline, ctx) {
   // passé aux modules : ctx.invite)
   if (invite) busy.push(invite);
   // modules du registre (registry.js, liste dans modules.js) : motards (n° 268)…, chacun avec son générateur
-  items.push(...planRegistered(day, state, {report, timeline, clients, rainAt, reserve, visitDur:dialogueDur, items, noEast:ctx.noEast,
+  items.push(...planRegistered(day, state, {report, timeline, clients, rainAt, reserve, peek, visitDur:dialogueDur, items, noEast:ctx.noEast,
     VISIT, BUB, CLOSE:close, FOLD, invite}));
   const fl = planFlowers(day, state); // n° 274 : la petite fille aux fleurs (flowers.js), un visiteur au stand
   if (fl) { fl.dur = dialogueDur(fl.steps); fl.t = reserve(fl.t, fl.dur); fl.give = VISIT + BUB; fl.until = close + BUB + FOLD / 2; items.push(fl); }
