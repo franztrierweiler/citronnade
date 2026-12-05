@@ -1,0 +1,87 @@
+// Galerie des grosses animations (bouton « F » en bas à droite, code 0109) : chaque entrée rejoue une partie à part
+// (profil expert jusqu'au matin du jour, jamais sauvegardée), placée quelques minutes de jeu avant l'animation.
+// Entrée : {id, title, seed, day, module, kind | n, at (minute de début de l'item planifié), from (minute de départ de la scène),
+// shot (minute de la vignette, capturée par tools/galerie-shots.js), overlay ? (image plein écran ajoutée à la vignette :
+// 'photo', 'cockpit', 'closeup')}. Pur : vérifié sous Node (test/galerie.test.js).
+import { initialState } from './sim/game.js';
+import { openDay, closeDay, planState } from './flow.js';
+import { decideEvening } from './sim/strategies.js';
+import { dateOfDay } from './sim/calendar.js';
+
+export const GALLERY_CODE = '0109';
+export const CODE_LEN = 4;
+/** Le code saisi ouvre-t-il la galerie ? */
+export const codeOk = (s) => String(s) === GALLERY_CODE;
+/** Chiffre ajouté au code en cours (au plus CODE_LEN chiffres). */
+export const typeDigit = (s, d) => (s.length < CODE_LEN && /^[0-9]$/.test(String(d)) ? s + d : s);
+
+const LEAD = 4; // minutes de jeu avant l'animation
+const SEED = 7;
+const e = (id, title, day, module, kind, at, o = {}) => ({id, title, seed:SEED, day, module, kind, at, from:Math.max(0, at - LEAD), shot:at + 4, ...o});
+
+/** Grosses animations, dans l'ordre de l'été (graine 7). */
+export const GALLERY = [
+  e('arrivee', 'Camille arrive, jour 1', 1, null, null, 0, {n:273, from:0, shot:9}),
+  e('ranvel', 'Le camion de M. Ranvel', 2, null, null, 0, {n:72, from:0, shot:7}),
+  e('journal', 'Le marchand de journaux', 5, 'newspaper', 'intro', 53, {shot:60}),
+  e('colibri', 'La camionnette Colibri', 20, 'catalog-weather', 'w189', 40, {shot:62}),
+  e('parachute', 'Le parachutiste', 11, 'incidents', 'para', 385, {shot:412}),
+  e('repetition', 'Répétition de la Patrouille', 13, 'paf13', 'repetition', 195, {shot:198}),
+  e('cockpit', 'Dans le cockpit', 13, 'paf13', 'repetition', 195, {from:196, shot:199, overlay:'cockpit'}),
+  e('interview', 'Interview télé de Camille', 13, 'tv13', 'tv-interview', 333, {shot:343}),
+  e('reportage', 'Reportage télé du matin', 14, 'tv13', 'tv-news', 2, {from:0, shot:8}),
+  e('rafale14', '14 juillet : Rafale', 14, 'bastille', 'rafales', 60, {shot:73.5}),
+  e('a400m', '14 juillet : A400M', 14, 'bastille', 'transport', 72, {shot:80}),
+  e('patrouille', 'Patrouille de France', 14, 'bastille', 'patrouille', 250, {shot:256}),
+  e('photo', 'La photo de la Patrouille', 14, 'bastille', 'patrouille', 250, {from:256, shot:260, overlay:'photo'}),
+  e('coeur', 'Le cœur dans le ciel', 14, 'bastille', 'coeur', 290, {shot:300}),
+  e('fanfare', 'La fanfare', 14, 'bastille', 'fanfare', 300, {shot:320}),
+  e('flambeaux', 'Retraite aux flambeaux', 14, 'bastille', 'flambeaux', 765, {shot:780}),
+  e('feu', 'Feu d’artifice', 14, 'bastille', 'feu', 810, {shot:825}),
+  e('motards', 'Les motards', 17, 'bikers', 'bikers', 333, {shot:352}),
+  e('course', 'Course en sac', 18, 'events-beach', 'race', 30, {shot:45}),
+  e('regate', 'La régate', 20, 'events-beach', 'regatta', 82, {shot:220}),
+  e('rallye', 'Rallye de voitures anciennes', 27, 'events-town', 'rallye', 372, {shot:385}),
+  e('drone', 'Drone de livraison', 31, 'delivery-drone', 'delivery', 76, {shot:81}),
+  e('rappeur', 'Le rappeur', 31, 'events-town', 'rappeur', 276, {shot:300}),
+  e('nh90', 'Hélicoptère NH90', 32, 'navy', 'nh90', 39, {shot:60}),
+  e('porte-avions', 'Porte-avions et Rafale', 36, 'navy', 'rafale', 59, {shot:60}),
+  e('appontage', 'Rafale qui appontent', 36, 'navy', 'deck', 165, {shot:172}),
+  e('tournage', 'Tournage d’un film', 38, 'events-town', 'tournage', 170, {shot:200}),
+  e('helico', 'Hélicoptère de secours', 40, 'incidents', 'helico', 334, {shot:350}),
+  e('oncle', 'Visite de l’oncle Franz', 42, 'events-town', 'oncle', 325, {shot:345}),
+  e('concert', 'Concert près du casino', 45, 'events-town', 'concert', 60, {from:596, shot:615}),
+  e('procession', 'Procession du 15 août', 46, 'events-town', 'procession', 102, {shot:124}),
+  e('maree', 'Marée exceptionnelle', 50, 'tides', 'surge', 653, {shot:683}),
+  e('celebre', 'Le client célèbre', 51, 'events-town', 'celebre', 389, {shot:410}),
+  e('cirque', 'La camionnette du cirque', 52, 'events-town', 'cirque', 316, {shot:324}),
+  e('gros-plan', 'Gros plan au stand', 3, 'closeups', 'closeup', 534, {from:530, shot:535, overlay:'closeup'}),
+].sort((a, b) => a.day - b.day); // tri stable : ordre de la journée gardé
+/** Date et heure de l'animation : « 14 juillet, 13 h 10 ». */
+export function whenOf(entry) {
+  const {date, month} = dateOfDay(entry.day), m = Math.round(entry.at);
+  return `${date === 1 ? '1er' : date} ${month === 7 ? 'juillet' : 'août'}, ${9 + Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
+}
+/** Image de la vignette (assets/galerie/, 240×135). */
+export const thumbOf = (entry) => `assets/galerie/${entry.id}.jpg`;
+export const galleryEntry = (id) => GALLERY.find((g) => g.id === id) ?? null;
+
+/** L'item planifié qui porte l'animation d'une entrée (même module et même genre, ou même numéro), ou null. */
+export function itemOf(items, entry) {
+  return items.find((it) => (entry.module ? it.module === entry.module && it.kind === entry.kind : !it.module && it.n === entry.n)
+    && Math.round(it.t) === entry.at) ?? null;
+}
+
+/** Partie à part : état au matin du jour (avant openDay), le joueur expert aux jours précédents ; prime : plan de la veille
+ *  ({day, state, report, timeline} pour planDay), à faire avant celui du jour (achats d'équipement de la veille, n° 189). */
+export function galleryDay(seed, day) {
+  let s = initialState(seed), prime = null;
+  while (s.day < day) {
+    const o = openDay(s);
+    if (o.state.day === day - 1) prime = {day:day - 1, state:planState(o.day, o.state), report:o.state.history[o.state.history.length - 1] ?? null, timeline:o.day.result.timeline};
+    const c = closeDay(decideEvening(o.state, o.day.result, 'expert').state, o.day.result);
+    if (c.bankrupt || c.state.over) break;
+    s = c.state;
+  }
+  return {state:s, prime};
+}

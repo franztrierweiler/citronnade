@@ -1,8 +1,14 @@
 // Banc de mesure du rendu (tools/bench.html, servi à la racine du dépôt), piloté par CDP : vrai moteur de scène et vraies
 // animations d'un jour donné (profil expert jusque-là), sans boucle de jeu ni interface.
-// globalThis.bench : goto(jour, graine), items(), frames(minute, n), fly('survol' | 'est' | 'camille' | index d'item, minute).
+// globalThis.bench : goto(jour, graine), galerie(id) (jour d'une entrée de src/galerie.js, comme la scène de la galerie), items(),
+// frames(minute, n), overlay(id) (image plein écran de l'entrée : photo, cockpit, gros plan), fly('survol' | 'est' | 'camille' | index d'item, minute).
 import { createScene } from '../src/render/scene.js';
-import { createAnims } from '../src/render/anims.js';
+import { createAnims, planDay } from '../src/render/anims.js';
+import { galleryEntry, galleryDay, itemOf } from '../src/galerie.js';
+import { drawPhoto } from '../src/render/fete-art.js';
+import { drawCockpit, SHOT } from '../src/render/paf13-art.js';
+import { drawCloseup } from '../src/render/closeups-art.js';
+import { SHOW } from '../src/render/closeups.js';
 import { initialState } from '../src/sim/game.js';
 import { openDay, closeDay, planState } from '../src/flow.js';
 import { decideEvening } from '../src/sim/strategies.js';
@@ -45,6 +51,30 @@ globalThis.bench = {
     scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day);
     this.replan();
     return {day:game.day, weather:game.weather[game.day - 1].slots.map((s) => s.temp + (s.rain ? 'P' : ''))};
+  },
+  /** Jour d'une entrée de la galerie, planifié comme dans main.js (veille d'abord, mémoire vide, aucun tour en skate) ;
+   *  renvoie l'entrée et l'item de son animation. */
+  galerie(id) {
+    const g = galleryEntry(id), {state, prime} = galleryDay(g.seed, g.day);
+    if (prime) planDay(prime.day, prime.state, prime.report, prime.timeline, {rand:createRng(g.seed * 13 + prime.day), last:new Map(), rides:[]});
+    const o = openDay(state);
+    today = o.day; game = o.state; prev = game.history[game.history.length - 1] ?? null;
+    anims.memo(null); anims.setRides([]);
+    scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day);
+    this.replan();
+    for (const x of anims.items) if (x.zoom && x.zoomAt <= g.shot) x.zoomed = true; // plans rapprochés de l'ardoise déjà passés
+    const it = itemOf(anims.items, g);
+    return {id, day:game.day, shot:g.shot, item:it && {t:it.t, dur:it.dur, kind:it.kind}};
+  },
+  /** Dessine par-dessus la scène l'image plein écran d'une entrée de la galerie (overlay : 'photo', 'cockpit', 'closeup'). */
+  overlay(id) {
+    const g = galleryEntry(id), ctx = canvas.getContext('2d');
+    ctx.save(); ctx.setTransform(canvas.width / 960, 0, 0, canvas.height / 540, 0, 0);
+    if (g.overlay === 'photo') drawPhoto(ctx, 'formation', 1, 960, 540);
+    else if (g.overlay === 'cockpit') drawCockpit(ctx, SHOT * 1.5, 960, 540);
+    else if (g.overlay === 'closeup') { const it = itemOf(anims.items, g); drawCloseup(ctx, it.subject, SHOW / 2, SHOW, it.look, it.env, it.data, 960, 540); }
+    ctx.restore();
+    return !!g.overlay;
   },
   replan() { animRand = createRng(game.seed * 13 + game.day); anims.plan(game.day, planState(today, game), prev, today.result.timeline); return anims.items.length; },
   items() { return anims.items.map((it, i) => ({i, n:it.n, kind:it.kind, module:it.module, t:it.t, dur:it.dur, steps:!!it.steps})); },
