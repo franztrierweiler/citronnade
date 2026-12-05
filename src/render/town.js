@@ -23,10 +23,11 @@
 //   arbres plus rares et moins facettés jusqu'à HOUSE_FAR, puis maisons voisines en rangées et arbres encore plus rares ;
 //   arbres des jardins et des rues écartés au-delà de GARDEN_FAR ; îlots du fond (plain : plus de 300 m de la digue, jamais
 //   vus de près) en version simple dès le maillage de la vue de jeu, puis en rangées.
-// Dalles de la colline marquées grow : agrandies d'un pixel en vol (fly-render.js), sans joint clair.
+// Dalles de la colline marquées grow : agrandies d'un pixel en vol (fly-render.js), sans joint clair ; et under : dessinées
+// avec le sol, avant tout ce qui est posé dessus (relief sans surplomb vu du drone).
 // Les fonctions lisent T (moteur poly3d) seulement à l'appel ; hillY est pure.
 import { LOD_FAR } from './decor.js';
-import { CLIFF, CAP_Z, cliffPoint } from './coast.js';
+import { CLIFF, CAP_Z, cliffPoint, cliffTop, EAST_COAST } from './coast.js';
 import { CASINO, casinoMesh, isOldCasino } from './casino.js';
 import { MANOR, manorMesh } from './manoir.js';
 
@@ -519,13 +520,15 @@ export function colStrips(x0, x1) {
   const m = (x0 + x1) / 2;
   return [[x0, m - LACET_W / 2, false], [m - LACET_W / 2, m + LACET_W / 2, true], [m + LACET_W / 2, x1, false]];
 }
-// dalles d'un îlot : sommets partagés sur la grille xs × ds, une face par dalle (agrandie en vol : grow)
+// dalles d'un îlot : sommets partagés sur la grille xs × ds, une face par dalle (agrandie en vol : grow ; dessinée en vol
+// avec le sol, avant les maisons : under, fly-render.js — sinon, vue d'en haut et de côté, une dalle dont le centre est plus
+// près de la caméra recouvre la maison posée dessus)
 function grid(xs, ds, color) {
   const b = builder(), nx = xs.length;
   for (const d of ds) for (const x of xs) b.v([x, hillY(x, zOf(d)), zOf(d)]);
   for (let j = 0; j < ds.length - 1; j++) for (let c = 0; c < nx - 1; c++) {
     const p = j * nx + c;
-    b.faces.push({i:[p, p + 1, p + nx + 1, p + nx], c:color(c, j), grow:true});
+    b.faces.push({i:[p, p + 1, p + nx + 1, p + nx], c:color(c, j), grow:true, under:true});
   }
   return b.mesh();
 }
@@ -688,6 +691,33 @@ export function buildTown(M) {
   M.push(...made);
   built.set(M, made);
   return made;
+}
+/** Arrière-pays vu du drone (vue à 100 m, drone-view.js) : prés en grandes dalles derrière les terres du décor, qui
+ *  s'arrêtent au bord du plateau des Vaches Noires (z = -300, à l'ouest de TOWN.x0), au sommet de la colline (derrière la
+ *  ville) et au fond de la prairie de la côte est (z = -300) ; chaque colonne garde la hauteur du bord qu'elle prolonge,
+ *  jusqu'à z = BACK_Z. Faces seam : dessinées avec le sol, avant tout le reste (fly-render.js) ; dans le brouillard au loin. */
+export const BACK_Z = -5000;
+export function backLand() {
+  const verts = [], faces = [], E = EAST_COAST, top = TOWN.front - TOWN.depth;
+  const west = (x) => -2.5 + 1.08 * (cliffTop(x) + 2.5); // plateau des falaises (dernier rang du profil de coast.js)
+  const east = (x) => (x < E.trouville[0] ? 0 : 60 * Math.min(1, (x - E.trouville[0]) / 60)); // prairie, coteau de Trouville
+  const xs = [];
+  for (let x = CLIFF.x1; x < -1600; x += 600) xs.push(x);
+  for (let x = -1600; x < TOWN.x0; x += 180) xs.push(x);
+  for (let x = TOWN.x0; x < TOWN.xEnd; x += 100) xs.push(x);
+  for (let x = TOWN.xEnd; x < E.x1 + 2000; x += 400) xs.push(x);
+  xs.push(E.x1 + 2000);
+  for (let i = 0; i < xs.length - 1; i++) {
+    const xa = xs[i], xb = xs[i + 1], xm = (xa + xb) / 2;
+    const [z0, y] = xm < TOWN.x0 ? [-300, west] : xm < TOWN.xEnd ? [top, (x) => hillY(x, top)] : [-300, east];
+    const zs = [z0, z0 - 200, z0 - 600, z0 - 1500, BACK_Z];
+    for (let j = 0; j < zs.length - 1; j++) {
+      const k = verts.length;
+      verts.push([xa, y(xa), zs[j]], [xb, y(xb), zs[j]], [xb, y(xb), zs[j + 1]], [xa, y(xa), zs[j + 1]]);
+      faces.push({i:[k, k + 1, k + 2, k + 3], c:(i + j) % 2 ? '#5b8344' : '#557d40', seam:true});
+    }
+  }
+  return {verts, faces};
 }
 /** Distance (m) à la caméra du drone au-delà de laquelle les villas passent en version simple. */
 export const TOWN_LOD = LOD_FAR;

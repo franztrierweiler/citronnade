@@ -1,7 +1,7 @@
 // Banc de mesure du rendu (tools/bench.html, servi à la racine du dépôt), piloté par CDP : vrai moteur de scène et vraies
 // animations d'un jour donné (profil expert jusque-là), sans boucle de jeu ni interface.
 // globalThis.bench : goto(jour, graine), galerie(id) (jour d'une entrée de src/galerie.js, comme la scène de la galerie), items(),
-// frames(minute, n), overlay(id) (image plein écran de l'entrée : photo, cockpit, gros plan), fly('survol' | 'est' | 'camille' | index d'item, minute).
+// frames(minute, n), overlay(id) (image plein écran de l'entrée : photo, cockpit, gros plan), fly('survol' | 'est' | 'camille' | 'zenith' | index d'item, minute).
 import { createScene } from '../src/render/scene.js';
 import { createAnims, planDay } from '../src/render/anims.js';
 import { galleryEntry, galleryDay, itemOf } from '../src/galerie.js';
@@ -90,7 +90,7 @@ globalThis.bench = {
     if (raw) return up.map((u, i) => u + dr[i]);
     return {update:sum(up), draw:sum(dr), total:sum(up.map((u, i) => u + dr[i])), sprites:scene.stats.sprites ?? null};
   },
-  /** Vol : 'survol', 'est', 'camille', ou index d'un item de module (son vol à la minute donnée) ; le temps de jeu avance. */
+  /** Vol : 'survol', 'est', 'camille', 'zenith', ou index d'un item de module (son vol à la minute donnée) ; le temps de jeu avance. */
   async fly(what, minute, maxSec = Infinity) {
     let path;
     if (typeof what === 'string') path = flightPath(what, game.day);

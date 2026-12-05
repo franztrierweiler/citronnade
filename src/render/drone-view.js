@@ -65,7 +65,7 @@ function shots(keys) {
 export const SURVOL_S = 12, CAMILLE_S = 8; // plan rapproché : le temps de voir Camille servir un client
 export const CAMILLE_AT = [-1.3, 0, 4.3]; // Camille derrière sa table
 /** Trajet de la caméra en secondes réelles : 'survol' (du large, vers l'ouest puis vers l'est, puis le stand et la vue de jeu)
- *  'est' (du large vers la cale et le terrain de pétanque, puis le stand) ou 'camille' (plan rapproché sur Camille au travail). at(duration) rend la caméra de jeu.
+ *  'est' (du large vers la cale et le terrain de pétanque, puis le stand) ou 'camille' (plan rapproché sur Camille au travail) ou 'zenith' (vue à 100 m au-dessus du stand). at(duration) rend la caméra de jeu.
  *  opts.focus() : position de Camille à l'instant (tour en skate) ; le plan rapproché le suit, décalé d'autant ;
  *  opts.bubbles : bulles affichées pendant le vol (discussion du tour en skate). */
 export function flightPath(kind, day, opts = {}) {
@@ -84,6 +84,7 @@ export function flightPath(kind, day, opts = {}) {
       return shots([{t:0, ...g}, {t:1.4, ...shift(close, d)}, {t:CAMILLE_S - 1.6, ...shift(drift, d)}, {t:CAMILLE_S, ...g}]).at(t);
     }};
   }
+  if (kind === 'zenith') return zenithPath();
   if (kind === 'est') // survol de l'est : depuis le large, la cale de mise à l'eau et le terrain de pétanque, puis le stand
     return {kind, ...glide([
       {pos:[240, 48, 150], target:[62, 0, 16], fov:60},
@@ -105,6 +106,38 @@ export function flightPath(kind, day, opts = {}) {
     {pos:[70, 20, 50], target:[40, 8, 28], fov:56},
     g,
   ], SURVOL_S, 2.5)};
+}
+
+// Vue à 100 m (zenith) : montée à l'aplomb du stand, regard qui bascule vers le bas (Camille et son stand au centre, petits)
+// et lente rotation, puis regard relevé vers l'horizon (la ville, les Vaches Noires, la mer) en continuant de tourner, et
+// descente jusqu'à la caméra de jeu : un tour complet du cap (de 45° à 405°), lent pendant la vue d'aplomb.
+export const ZENITH_S = 18, ZENITH_H = 100, ZENITH_AT = [-1, 0, 5]; // durée, altitude, stand (vu d'aplomb)
+export const ZEN = {up:5, look:8, tilt:10.5, down:13, pitch:-89.5, horizon:-18, fov:70};
+const ZEN_TURN = [[0, 0], [5, 0.1], [8, 0.19], [13, 0.62], [18, 1]]; // part du tour faite à l'instant (s)
+const rad = (d) => d * Math.PI / 180, ramp = (t, a, b) => smooth(clamp01((t - a) / (b - a)));
+/** Courbe d'Hermite par des valeurs datées [[t, v]] : pente de chaque point d'après ses voisins, nulle aux deux bouts. */
+function timed(keys, t) {
+  const n = keys.length, slope = (i) => (i === 0 || i === n - 1 ? 0 : (keys[i + 1][1] - keys[i - 1][1]) / (keys[i + 1][0] - keys[i - 1][0]));
+  let i = 0; while (i < n - 2 && t > keys[i + 1][0]) i++;
+  const [ta, a] = keys[i], [tb, b] = keys[i + 1], h = tb - ta, s = clamp01((t - ta) / h), s2 = s * s, s3 = s2 * s;
+  return (2 * s3 - 3 * s2 + 1) * a + (s3 - 2 * s2 + s) * h * slope(i) + (-2 * s3 + 3 * s2) * b + (s3 - s2) * h * slope(i + 1);
+}
+function zenithPath() {
+  const g = GAME(), d0 = sub(g.target, g.pos), R = len(d0), yaw0 = Math.atan2(d0[0], d0[2]) * 180 / Math.PI;
+  const p0 = Math.atan2(d0[1], Math.hypot(d0[0], d0[2])) * 180 / Math.PI, top = [ZENITH_AT[0], ZENITH_H, ZENITH_AT[2]], D = ZENITH_S;
+  return {kind:'zenith', duration:D, at(t) {
+    if (t >= D) return GAME();
+    t = Math.max(0, t);
+    const away = ramp(t, 0, ZEN.up) * (1 - ramp(t, ZEN.down, D)); // 0 : caméra de jeu, 1 : à 100 m
+    const xz = smooth(clamp01(away * 1.25)); // aplomb du stand atteint un peu avant le sommet
+    const pos = [lerp(g.pos[0], top[0], xz), lerp(g.pos[1], top[1], away), lerp(g.pos[2], top[2], xz)];
+    // assiette : vers le bas pendant la montée, relevée vers l'horizon après la pause d'aplomb, de retour à celle du jeu à la descente
+    const pitch = t < ZEN.down ? lerp(lerp(p0, ZEN.pitch, ramp(t, 0.5, ZEN.up)), ZEN.horizon, ramp(t, ZEN.look, ZEN.tilt))
+      : lerp(ZEN.horizon, p0, ramp(t, ZEN.down, D - 0.5));
+    const yaw = yaw0 + 360 * timed(ZEN_TURN, t), fov = lerp(g.fov, ZEN.fov, away);
+    const cp = Math.cos(rad(pitch)), dir = [cp * Math.sin(rad(yaw)), Math.sin(rad(pitch)), cp * Math.cos(rad(yaw))];
+    return {pos, target:pos.map((v, i) => v + dir[i] * R), fov};
+  }};
 }
 
 /** Vol qui cadre un événement (modules du registre) : de la caméra de jeu à une vue de target (depuis from, par défaut
@@ -147,8 +180,9 @@ export function serveFlightDue(ctx) {
 }
 /** Vol automatique en cours à effacer : un vol d'événement veut partir maintenant (eventNow), le vol en cours n'en est pas un. */
 export const yieldToEvent = ({ flying, eventFlight, eventNow }) => !!flying && !eventFlight && !!eventNow;
-/** n-ième vol automatique de la journée (à partir de 0) : survol depuis le large, survol de l'est, puis plan rapproché sur Camille. */
-export const flightKind = (n) => ['survol', 'est', 'camille'][n % 3];
+/** n-ième vol de la journée (à partir de 0, vols d'événement et plans rapprochés compris) : survol depuis le large, survol de
+ *  l'est, plan rapproché sur Camille, puis vue à 100 m (un vol automatique sur quatre). */
+export const flightKind = (n) => ['survol', 'est', 'camille', 'zenith'][n % 4];
 
 // ---------- drapeaux de l'UE ----------
 
