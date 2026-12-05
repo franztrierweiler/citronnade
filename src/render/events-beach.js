@@ -329,14 +329,11 @@ function drawTourists(it, m, api) {
 
 // --- 223 : grands départs ---
 const ROAD = {'-1':-6.4, 1:-10.2};
-// le casino (monde3d.js) occupe la rue de x = 8 à 40 : les véhicules y passent derrière, invisibles
-const behindCasino = (x) => x > 6 && x < 42;
 const BUS_X = -22; // car de la colonie garé devant l'hôtel voisin, à l'ouest du casino
 function drawTraffic(it, m, api) {
   for (const v of it.vehicles) {
     const u = m - v.at; if (u < 0) continue;
     const x = v.dir > 0 ? -90 + 3.5 * u : 90 - 3.5 * u; if (Math.abs(x) > 92) continue;
-    if (behindCasino(x)) continue;
     const pos = [x, 0, ROAD[v.dir]];
     if (inView(api, pos)) api.sprite(B.vehicle(pos, v.kind, v.color, v.dir, v.bikes, u * 3), true);
   }
@@ -552,9 +549,9 @@ function drawCycling(it, m, api) {
   if (api.once(it, `klaxon${pass.k}`)) api.sound('plage_klaxon');
   if (api.flying()) {
     const X = pass.x, roll = m * 9;
-    for (const [d, z] of [[0, -7.6], [6, -8.8]]) { const p = [X - d, 0, z]; if (Math.abs(p[0]) < 140 && !behindCasino(p[0])) api.sprite(api.art.moto(p, '#e8e4da', {jacket:'#1f3a6e', helmet:'#ffffff'}, roll, false), true); }
-    it.riders.forEach((rd, i) => { const p = [X - rd.d, 0, rd.z]; if (Math.abs(p[0]) < 140 && !behindCasino(p[0])) api.sprite(B.cyclist(p, rd.jersey, '#ffffff', 1, m * 4 + i), true); });
-    for (const [d, kind] of [[92, 'suiveuse'], [100, 'auto']]) { const p = [X - d, 0, -8.4]; if (Math.abs(p[0]) < 140 && !behindCasino(p[0])) api.sprite(B.vehicle(p, kind, '#ffffff', 1, kind === 'suiveuse', roll), true); }
+    for (const [d, z] of [[0, -7.6], [6, -8.8]]) { const p = [X - d, 0, z]; if (Math.abs(p[0]) < 140) api.sprite(api.art.moto(p, '#e8e4da', {jacket:'#1f3a6e', helmet:'#ffffff'}, roll, false), true); }
+    it.riders.forEach((rd, i) => { const p = [X - rd.d, 0, rd.z]; if (Math.abs(p[0]) < 140) api.sprite(B.cyclist(p, rd.jersey, '#ffffff', 1, m * 4 + i), true); });
+    for (const [d, kind] of [[92, 'suiveuse'], [100, 'auto']]) { const p = [X - d, 0, -8.4]; if (Math.abs(p[0]) < 140) api.sprite(B.vehicle(p, kind, '#ffffff', 1, kind === 'suiveuse', roll), true); }
   }
   if (pass.x > -40 && pass.x < 0) say(api, crowd[1], TX.cycliste.cheer[0], 'crowd');
   else if (pass.x >= 0 && pass.x < 60) say(api, crowd[4], TX.cycliste.cheer[1], 'crowd2');
