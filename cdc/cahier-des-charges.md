@@ -398,7 +398,7 @@ Rendu du décor :
 
 ## 18. Début de partie et aide
 
-1. Écran titre avec la digue en fond ; « Touche pour commencer » active le son. En petit : « D'après Citronnade, Hebdogiciel 1985 (Exelvision EXL100) », et le numéro de version (« V3.0 ») ; un citron sert d'icône dans l'onglet du navigateur ; une page de crédits (l'oncle Franz, Camille).
+1. Écran titre avec la digue en fond ; « Touche pour commencer » active le son. En petit : « D'après Citronnade, Hebdogiciel 1985 (Exelvision EXL100) », et le numéro de version (« V3.1 ») ; un citron sert d'icône dans l'onglet du navigateur ; une page de crédits (l'oncle Franz, Camille).
 2. Introduction : Camille arrive en skate le 1er juillet ; les grands-parents lui remettent 50 €.
 3. Les cinq premiers jours sont guidés. Assistance dégressive : jours 1-2 explications et quantités proposées ; jours 3-4 conseils ; jour 5 alertes seulement.
    - Explications du jour 1 : d'abord le but du jeu, sur une carte au milieu de l'écran, en phrases courtes pour un enfant de 8 ans : « Ton but : devenir le jeune entrepreneur qui réussit le mieux sur toute la Côte Fleurie ! Avec l'argent gagné, tu pourras investir : un plus beau stand, du matériel, de la publicité… Mais il faudra travailler dur et être rusé ! » ; ensuite une bulle pointe tour à tour chaque élément du bandeau d'état (jour et date, heure, météo de la tranche, température, argent en caisse en jaune) puis de la barre de suivi repliée (pièce = recette du jour, verre = verres vendus aujourd'hui et dans l'heure, citron, sucre, gobelets, glace ; rouge = stock bas ; ▾ = déplier le tableau de bord). Textes courts ; un toucher passe au suivant ; l'horloge est arrêtée pendant les explications. Un bouton « ? » près de la barre les rouvre à tout moment.
