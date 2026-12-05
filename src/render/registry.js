@@ -11,6 +11,8 @@
 // - draw(item, m, api) : une image, m = minutes depuis item.t, appelé seulement pour 0 <= m < item.dur.
 //   api (créé par anims.js) : sprite(s, fixed?), mesh(m), bubble(pos, text, who), overlay((g, project) => …), actor(key, make),
 //   art (anims-art.js), camHead(), project(pt), scene, day(), sound(name), once(item, key), rng(item, salt), flying(), pos (repères),
+//   obstacle(box) : emprise au sol {x0, x1, z0, z1} d'un véhicule garé, que promeneurs et clients contournent (avoidBox de scene.js ;
+//   le camion de M. Ranvel garde la priorité),
 //   lite() : appareil lent (moins de particules : thin(n, particles) de density.js, particles()).
 // - idle(items, minute, api) : à chaque image, avec les items du module (objets garés, décor qui change dans la journée).
 // - decor(T) -> maillages fixes de toute la partie, ajoutés au décor de la scène et du vol (m.lod, m.lodC… comme decor.js).

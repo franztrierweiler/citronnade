@@ -125,14 +125,18 @@ export function moto(pos, color, rider, roll, flip) {
     rrect(g, 9, -23, 7, 1.6, 0.8, '#2a2a2a');                                          // guidon
     ell(g, 16.5, -17.5, 2.4, 2.4, '#3a3d42'); ell(g, 17, -17.5, 1.6, 1.6, '#fff3b0'); // phare
     P(g, -20.5, -13.5, 1.8, 1.2, '#d8312f');                                          // feu arrière
-    if (!rider) return;
-    const pants = '#1f2533';
-    poly(g, [[-9, -16.5], [-2, -17], [3, -13], [1, -11]], pants); rrect(g, 0.6, -13, 2.6, 6.5, 1, pants); rrect(g, -0.2, -7, 4.6, 2, 0.8, '#1a1a1a'); // jambe, botte
-    poly(g, [[-9.5, -16], [-2.5, -16.5], [1.5, -28], [-5, -29]], rider.jacket);       // buste penché
-    poly(g, [[-3, -27], [-0.5, -28], [12.5, -23], [11.5, -21]], rider.jacket); ell(g, 12.5, -22.3, 1.3, 1.3, '#1a1a1a'); // bras, gant
-    P(g, -2.2, -31, 2.2, 2.4, '#e0ac85');                                              // cou
-    ell(g, -1, -34, 4, 3.8, rider.helmet); P(g, 0.6, -35, 3.6, 2, '#26303a');         // casque, visière
+    if (rider) motoRider(g, rider);
   }, rider ? 1.64 : 1.07, 0.2);
+}
+/** Motard en selle, vu de côté, dans le repère du sprite de moto (pixels de 4 cm, sol en 0, avant vers +x) : peint aussi
+ *  dans le plan médian de la moto 3D (moto3d.js). */
+export function motoRider(g, rider) {
+  const pants = '#1f2533';
+  poly(g, [[-9, -16.5], [-2, -17], [3, -13], [1, -11]], pants); rrect(g, 0.6, -13, 2.6, 6.5, 1, pants); rrect(g, -0.2, -7, 4.6, 2, 0.8, '#1a1a1a'); // jambe, botte
+  poly(g, [[-9.5, -16], [-2.5, -16.5], [1.5, -28], [-5, -29]], rider.jacket);       // buste penché
+  poly(g, [[-3, -27], [-0.5, -28], [12.5, -23], [11.5, -21]], rider.jacket); ell(g, 12.5, -22.3, 1.3, 1.3, '#1a1a1a'); // bras, gant
+  P(g, -2.2, -31, 2.2, 2.4, '#e0ac85');                                              // cou
+  ell(g, -1, -34, 4, 3.8, rider.helmet); P(g, 0.6, -35, 3.6, 2, '#26303a');         // casque, visière
 }
 // glacière, vapeur froide qui monte
 export function cooler(pos, m) {

@@ -11,6 +11,7 @@ import { dateOfDay } from '../sim/calendar.js';
 import { registerAnimations } from './registry.js';
 import { PHRASES } from './phrases.js';
 import { colibriPose, colibriMeshes, colibriDecals } from './colibri.js';
+import { marketPose, marketMeshes, marketDecals, marketBox, MARKET } from './market-truck.js';
 import { dropShadow, vgrad, roundRect, heart, lemon, label as labelText, HAND } from './sign-art.js';
 
 export const WEATHER_N = [74, 75, 77, 82, 83, 84, 85, 86, 88, 89, 90, 91, 93, 94, 183, 184, 185, 186, 187, 188, 189, 190, 195, 196, 199,
@@ -517,8 +518,13 @@ D[227] = (it, m, a) => { // coucher de soleil rouge
   const s = person(a, it, 0, {}); place(a, s, 3.2, 9.4, false, 0, true); saySince(a, s, V_SUNSET, 'cw227', [3.2, 9.4], m, 14, 8);
 };
 D[230] = (it, m, a) => { // le camion du marché s'installe derrière la promenade
-  const x = lerp(46, 20, m / 20), open = m > 24;
-  a.sprite(marketTruck([x, 0, 7.6], open), true);
+  const x = lerp(46, 20, 1 - (1 - clamp01(m / 20)) ** 2), open = m > 24, sc = a.scene; // freine en arrivant
+  if (a.mesh && sc && typeof T !== 'undefined') { // camion 3D (market-truck.js)
+    const p = marketPose(x, open);
+    for (const mesh of marketMeshes(p, sc.sunny)) a.mesh(mesh);
+    if (m > 20) a.obstacle?.(marketBox(p));
+    if (sc.project && sc.camPos) for (const s of marketDecals(p, sc.project, sc.camF, sc.camPos, m < 22)) a.sprite(s, true);
+  } else a.sprite(marketTruck([x, 0, MARKET.z], open), true);
   if (win(m, 26, 34)) a.bubble([20, 3.6, 7.6], V_MARKET, 'cw230');
   if (win(m, 40, 48)) { const s = person(a, it, 0, {}); place(a, s, 14.5, LANE, false); say(a, s, V_MARKET2, 'cw230b', 14.5, LANE); }
 };

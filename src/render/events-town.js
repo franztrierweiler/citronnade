@@ -18,6 +18,10 @@ import { frameFlight } from './drone-view.js';
 import { rainGear } from './people.js';
 import { strHash } from './registry.js';
 import * as ART from './events-town-art.js';
+import { oldCarPose, oldCarMeshes, oldCarDecals } from './oldcars.js';
+import { farFrom } from './vehicle-kit.js';
+import { circusPose, circusMeshes, circusDecals } from './circus-van.js';
+import { iceCartPose, iceCartMeshes, iceCartDecals } from './icecart.js';
 
 export const TOWN_N = {glacier:68, rappeur:210, rallye:239, trampolines:214, dickey:267, tournage:240, braderie:171, concert:232, cirque:211,
   procession:181, nettoyage:242, benevoles:242, oncle:71, celebre:92, fans:141, maire:241, reportage:246, journal:246, magazine:200, adieu:201};
@@ -543,9 +547,35 @@ function onScreen(api, s) {
   const h = f * s.h / q[2];
   return q[0] > -2.8 * h - 20 && q[0] < RW + 2.8 * h + 20 && q[1] > -20 && q[1] - 1.2 * h < RH + 20;
 }
+// véhicules en 3D (maillages et peintures dans le plan des faces), dessinés seulement dans le champ
+const inField = (api, pos, r) => onScreen(api, {pos, h:r});
+const VEHICLES_3D = {
+  car(p, api, i) { // voitures anciennes du rallye (oldcars.js)
+    if (!api.mesh || !inField(api, p.pos, 2.4)) return;
+    const pose = oldCarPose(p.style, p.pos[0], p.flip ? -1 : 1, p.pos[2]), sc = api.scene, far = farFrom(sc?.camPos, pose);
+    for (const mesh of oldCarMeshes(p.style, p.color, pose, sc?.sunny, far || api.lite?.())) api.mesh(mesh);
+    if (sc?.project && sc.camPos && !far) for (const s of oldCarDecals(p.style, p.color, pose, sc.project, sc.camF, sc.camPos, i)) api.sprite(s, true);
+  },
+  circusVan(p, api) { // camionnette du cirque Ringer (circus-van.js)
+    if (!api.mesh || !inField(api, p.pos, 3)) return;
+    const pose = circusPose(p.pos[0], p.flip ? -1 : 1, p.pos[2]), sc = api.scene;
+    for (const mesh of circusMeshes(pose, sc?.sunny, farFrom(sc?.camPos, pose) || api.lite?.())) api.mesh(mesh);
+    if (sc?.project && sc.camPos) for (const s of circusDecals(pose, sc.project, sc.camF, sc.camPos)) api.sprite(s, true);
+  },
+  iceCart(p, api) { // chariot du glacier (icecart.js) : guidon vers l'est, côté du marchand (à l'aller comme au retour)
+    if (!api.mesh || !inField(api, p.pos, 2.5)) return;
+    const pose = iceCartPose(p.pos[0], -1, p.pos[2]), sc = api.scene;
+    for (const mesh of iceCartMeshes(pose, sc?.sunny, farFrom(sc?.camPos, pose) || api.lite?.())) api.mesh(mesh);
+    api.obstacle?.({x0:p.pos[0] - 0.9, x1:p.pos[0] + 1.3, z0:p.pos[2] - 0.55, z1:p.pos[2] + 0.55}); // garé ou poussé : contourné par les passants
+    if (sc?.project && sc.camPos) for (const s of iceCartDecals(pose, sc.project, sc.camF, sc.camPos)) api.sprite(s, true);
+  },
+};
 export function drawTown(it, m, api) {
   const f = townPose(it, m), heads = new Map(), day = api.day?.() ?? 0;
-  for (const p of f.props) { const s = ART.prop(p); if (s && onScreen(api, s)) api.sprite(s, true); }
+  f.props.forEach((p, i) => {
+    if (VEHICLES_3D[p.kind]) { VEHICLES_3D[p.kind](p, api, i); return; }
+    const s = ART.prop(p); if (s && onScreen(api, s)) api.sprite(s, true);
+  });
   for (const a of f.actors) {
     const key = `town${day}-${it.kind}-${Math.round(it.t)}-${a.id}${f.wet ? '-w' : ''}`; // sous la pluie : ciré, capuche ou parapluie
     const spr = api.actor(key, () => ART.townPerson(api.art, f.wet && !a.look.kind ? {...a.look, gear:rainGear(strHash(key))} : a.look, key));

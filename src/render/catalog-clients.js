@@ -5,6 +5,8 @@
 // réponse de Camille tombe à la minute de la commande et ne montre que les verres servis. Les autres visites restent de l'ambiance.
 // Une animation d'ambiance ne revient pas avant 3 jours : chacune a une période fixe (4 à 12 jours) et une phase
 // tirée de la graine, donc deux passages sont toujours espacés d'au moins 4 jours.
+import { bikeMeshes, bikePose } from './bike3d.js';
+import { farFrom } from './vehicle-kit.js';
 import { BUB as READ_BUB, readTime } from '../lecture.js';
 import { registerAnimations } from './registry.js';
 import { condOf as simCondOf, fires } from '../sim/groups.js';
@@ -247,8 +249,11 @@ function drawVisit(it, m, api) {
       : !!def.cup && (def.id !== 'part' || !!it.again) && (def.cup.all || i === 0) && (idx >= def.cup.from || m >= T1) && m >= T0;
     api.sprite(spr); heads.push([p.x, spr.h + 0.35, p.z]);
     if (def.bike && (kind === 'cyclist' || i === 0)) {
-      const bp = p.phase === 'wait' ? [p.x - 0.9, 0, p.z + 0.5] : p.phase === 'out' ? [p.x - 0.6, 0, p.z + 0.1] : [p.x + 0.6, 0, p.z + 0.1];
-      api.sprite(CA.bike(bp, BIKE_COLORS[i % BIKE_COLORS.length], p.phase === 'out'));
+      // vélo poussé à côté du cycliste, côté mer, ou posé derrière lui pendant la visite (bike3d.js ; sprite sans le moteur 3D)
+      const bp = p.phase === 'wait' ? [p.x - 0.9, 0, p.z + 0.5] : p.phase === 'out' ? [p.x - 0.5, 0, p.z + 0.35] : [p.x + 0.5, 0, p.z + 0.35];
+      const color = BIKE_COLORS[i % BIKE_COLORS.length], flip = p.phase === 'out';
+      if (api.mesh) { const pose = bikePose(bp[0], flip ? -1 : 1, bp[2]); for (const mesh of bikeMeshes(color, pose, api.scene?.sunny, farFrom(api.scene?.camPos, pose) || api.lite?.())) api.mesh(mesh); }
+      else api.sprite(CA.bike(bp, color, flip));
     }
   });
   const st = idx >= 0 ? it.steps[idx] : null;
