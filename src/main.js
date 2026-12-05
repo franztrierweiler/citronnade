@@ -234,7 +234,7 @@ const closeMin = () => (game ? closingMinute(game.seed, game.day) : TIMES.close)
 // hold(on) : horloge arrêtée pendant un panneau de module (journal du matin, src/ui/journal-view.js)
 uiRegistered({ root: ui, ctrl, scene, audio, anims, phone, game: () => game, today: () => today, minute: () => clock.minute,
   fly: (path) => { if (!today || flightBlocked() || phone.isOpen || scene.flying) return false; startEventFlight(path); return true; },
-  parcours: () => parcoursOn, flying: () => scene.flying, hold: (on) => { modHold = !!on; },
+  parcours: () => parcoursOn, gallery: () => galleryOn, flying: () => scene.flying, hold: (on) => { modHold = !!on; },
   busy: () => !today || flightBlocked() || panelOpen || modHold || zoomWait || anims.zooming || tour.active || userPause || asking || mini?.phase === 'play' || night
     || portrait.matches || phone.isOpen || phone.expressOpen || !!ui.querySelector('.ov:not(.journal)') }); // busy : pas d'image plein écran (une du journal, gros plans de closeups.js)
 
@@ -863,7 +863,9 @@ function playGallery(entry) {
   refreshHud(true);
   sceneBar.show(entry);
   const path = galleryFlight(entry, anims.items, game.day); // vol du drone de l'entrée (voiliers et Le Havre, vue à 100 m) : tout de suite
-  if (path) startEventFlight(path);
+  if (path) { // un vol encore en cours (retour en douceur de la scène précédente) finit d'abord
+    if (scene.flying) scene.fly(path).then(() => { if (run === galleryRun) startEventFlight(path); }); else startEventFlight(path);
+  }
   galleryDayRun(run);
 }
 async function galleryDayRun(run) {

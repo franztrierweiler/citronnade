@@ -112,7 +112,7 @@ export function mountJournal(hooks) {
     const delivered = hooks.minute() >= deliveredAt();
     const day = delivered ? g.day : g.day - 1;
     btn.hidden = day < FIRST_DAY || !!root.querySelector('.bar.open') || (!ov && !!root.querySelector('.ov:not(.journal)'));
-    if (delivered && shown !== g.day && !ov && !hooks.busy()) {
+    if (delivered && shown !== g.day && !ov && !hooks.busy() && !hooks.gallery?.()) { // scène de la galerie : pas de une d'office
       if (hooks.flying()) { hooks.scene.land(); return; } // vol du drone en cours : retour à la vue de jeu, puis la une
       shown = g.day; open(g.day, true);
     }
