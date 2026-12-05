@@ -85,7 +85,7 @@ toastEl.addEventListener('click', () => { toasts.dismiss(); toastEl.hidden = tru
 // Tout message attend la fermeture des panneaux ; téléphone ouvert au moment de l'afficher : bip et geste sans bandeau.
 phone.onMessage((from, lines) => toasts.push({ from, text: toastText(lines), lines: toastLines(lines) }));
 function stepToasts(now) {
-  const s = toasts.step(now, panelOpen || zoomWait || tour.active || userPause || mini?.phase === 'play');
+  const s = toasts.step(now, panelOpen || modHold || zoomWait || tour.active || userPause || mini?.phase === 'play');
   if (s.started) {
     if (!phone.isOpen) {
       toastEl.innerHTML = notifHtml(s.started); // notification de téléphone (messagerie Papote), texte échappé
@@ -114,7 +114,7 @@ helpBtn.addEventListener('click', () => { if (today) { refreshHud(true); tour.st
 // ---------- B2 : carnet et Business Intelligence (barre dépliée), horloge arrêtée pendant ces panneaux ;
 // bruitages de la journée ; messages du soir de l'oncle Franz (défis réussis, commentaire d'un graphe) ----------
 hud.onTool(async (kind) => {
-  if (!game || !today || parcoursOn || panelOpen || tour.active || userPause) return;
+  if (!game || !today || parcoursOn || panelOpen || modHold || tour.active || userPause) return;
   panelOpen = true;
   try {
     if (kind === 'carnet') await showCarnet(ui, liveView(today, game, clock.minute).state);
@@ -180,7 +180,7 @@ ctrl.addEventListener('click', (e) => {
 // vol d'événement (module du registre) : horloge à ×1 pendant le vol (clockSpeed) ; il efface un vol automatique en cours,
 // et aucun vol automatique ne part dans les EVENT_QUIET minutes qui le précèdent
 let lastFlight = 0, flights = 0, served = 0, eventFlight = false, flewBefore = false; // lastFlight : minute du départ, puis de la fin du dernier vol
-const flightBlocked = () => !today || parcoursOn || zoomWait || anims.zooming || panelOpen || userPause || tour.active || portrait.matches || miniBusy();
+const flightBlocked = () => !today || parcoursOn || zoomWait || anims.zooming || panelOpen || modHold || userPause || tour.active || portrait.matches || miniBusy();
 function startFlight(kind) {
   lastFlight = clock.minute; flights++;
   scene.fly(flightPath(kind, game.day, kind === 'camille' ? { focus: rideFocus, bubbles: !!rideNow() } : {})); // plan rapproché : suit Camille (tour en skate)
@@ -217,14 +217,19 @@ let game = null;          // GameState de la partie en cours (ou du parcours rap
 let today = null;         // journée simulée : {morning, deliveryMinute, schedule, result}
 let prevReport = null;    // bilan de la veille (animations)
 let clock = { minute: 180, target: null, speed: 1, paused: false };
-let resolveClock = null, zoomWait = false, panelOpen = false, night = false, parcoursOn = false, hudKey = null;
+let resolveClock = null, zoomWait = false, panelOpen = false, modHold = false, night = false, parcoursOn = false, hudKey = null;
 let flags = {}, panelSetOrder = null, warned = false;
 /** Fermeture du stand du jour : 21 h, 23 h le 14 juillet (vente pendant la retraite aux flambeaux et le feu d'artifice). */
 const closeMin = () => (game ? closingMinute(game.seed, game.day) : TIMES.close);
 
 // éléments d'interface des modules du registre (registry.js, ui(hooks)) : points d'accroche
+// busy() : un panneau, une question, les explications, un plan rapproché, la pause ou la nuit occupent l'écran ;
+// hold(on) : horloge arrêtée pendant un panneau de module (journal du matin, src/ui/journal-view.js)
 uiRegistered({ root: ui, ctrl, scene, audio, anims, phone, game: () => game, today: () => today, minute: () => clock.minute,
-  fly: (path) => { if (!today || flightBlocked() || phone.isOpen || scene.flying) return false; startEventFlight(path); return true; } });
+  fly: (path) => { if (!today || flightBlocked() || phone.isOpen || scene.flying) return false; startEventFlight(path); return true; },
+  parcours: () => parcoursOn, flying: () => scene.flying, hold: (on) => { modHold = !!on; },
+  busy: () => panelOpen || modHold || zoomWait || anims.zooming || tour.active || userPause || asking || mini?.phase === 'play' || night
+    || portrait.matches || phone.isOpen || phone.expressOpen || !!ui.querySelector('.ov:not(.journal)') });
 
 /** Fait tourner l'horloge jusqu'à la minute visée. */
 function runTo(target) {
@@ -259,7 +264,7 @@ const slateReady = () => (slateOn ||= slateOpen(game, anims.items, clock.minute,
 // Jour 1 : explications de l'ardoise dès qu'elle s'ouvre (après le maire), horloge arrêtée pendant la série.
 let slateTourShown = false;
 function stepSlateTour() {
-  if (!today || tour.active || zoomWait || anims.zooming || panelOpen || asking || mini?.phase === 'play' || userPause || night) return;
+  if (!today || tour.active || zoomWait || anims.zooming || panelOpen || modHold || asking || mini?.phase === 'play' || userPause || night) return;
   if (!slateTourDue(game.day, parcoursOn, slateReady(), slateTourShown)) return;
   slateTourShown = true;
   refreshHud(true); // ardoise visible avant la bulle
@@ -301,7 +306,7 @@ function frame(now) {
   // départ du soir (n° 100) : temps normal pendant que Camille range et s'en va avec sa remorque (gestes doux)
   const slowNight = game && (night || clock.minute >= TIMES.close) ? slowest(nightSpeedRegistered(game.day, clock.minute), anims.departSpeed(clock.minute)) : null;
   clock.speed = clockSpeed({ night, slowNight, fast, mini: !!mini, eventFlight: eventFlight && scene.flying }); // ×4 hors mini-jeu et vol d'événement
-  clock.paused = userPause || zoomWait || panelOpen || tour.active || portrait.matches || asking || mini?.phase === 'play' || phone.expressOpen;
+  clock.paused = userPause || zoomWait || panelOpen || modHold || tour.active || portrait.matches || asking || mini?.phase === 'play' || phone.expressOpen;
   const prev = clock.minute;
   clock = step(clock, dt);
   stepMini(dt);
@@ -420,7 +425,7 @@ function stepMini(dt) {
   if (!today || parcoursOn) return;
   // invitation différée pendant une livraison express (formulaire ouvert, camion en route ou à quai)
   if (invite && !invite.sent && !mini && !asking && clock.minute >= invite.at && clock.minute < TIMES.checklist
-    && !panelOpen && !zoomWait && !anims.zooming && !tour.active && !userPause && !night
+    && !panelOpen && !modHold && !zoomWait && !anims.zooming && !tour.active && !userPause && !night
     && !phone.expressOpen && !expressOnRoad(today, clock.minute, EXPRESS_AWAY)) {
     invite.sent = true;
     offer(invite);
