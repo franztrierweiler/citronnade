@@ -5,6 +5,7 @@
 import { createRng } from '../sim/rng.js';
 import { dateOfDay } from '../sim/calendar.js';
 import { fineDay } from './bikers.js';
+import { asDrawn, keepReal } from '../sim/weather.js';
 import { PHRASES } from './phrases.js';
 
 export const FLOWERS_N = 274;
@@ -17,7 +18,8 @@ const MONDAY_SHIFT = (dateOfDay(1).weekday + 6) % 7;
 export const weekOf = (day) => Math.floor((day - 1 + MONDAY_SHIFT) / 7);
 
 /** Jours des fleurs : une à trois fois dans l'été, de beaux jours, jamais deux fois la même semaine. */
-export function flowerDays(seed, weather) {
+export function flowerDays(seed, real) {
+  const weather = asDrawn(real); // météo tirée (14 juillet fixé) : mêmes jours qu'avant ailleurs
   const r = createRng(((seed | 0) * 7919 + 274) >>> 0);
   const fine = [];
   for (let d = FIRST_DAY; d <= weather.length; d++) if (fineDay(weather[d - 1])) fine.push(d);
@@ -26,7 +28,7 @@ export function flowerDays(seed, weather) {
     const d = fine[Math.floor(r() * fine.length)];
     if (!days.some((x) => weekOf(x) === weekOf(d))) days.push(d);
   }
-  return days.sort((a, b) => a - b);
+  return keepReal(days, (d) => fineDay(real[d - 1])).sort((a, b) => a - b);
 }
 
 /** Visite du jour, ou null : {n, kind:'flowers', t (souhaité), steps, parent, dress}. anims.js fixe t, dur et give. */

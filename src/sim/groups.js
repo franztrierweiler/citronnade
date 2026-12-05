@@ -15,7 +15,7 @@ import { createRng } from './rng.js';
 import { dateOfDay, isWeekend } from './calendar.js';
 import { eventsOn, summerEvents, closingMinute } from './events.js';
 import { isGreyDay, invitationFor, MINI_MINUTES } from './grey.js';
-import { truthOf } from './weather.js';
+import { truthOf, asDrawn, keepReal } from './weather.js';
 
 export const GROUP_RATE = 2;   // verres servis par minute au plus (Camille enchaîne le service)
 export const GROUP_WAIT = 20;  // minutes d'attente au plus après la commande
@@ -47,7 +47,8 @@ export const fires = (seed, def, day) => def.period === 1 || (day + phaseOf(seed
 /** Beau jour des motards : sans pluie, pas gris, au moins 24 °C l'après-midi. */
 export const fineDay = (w) => !!w && !isGreyDay(w) && w.slots.every((s) => !s.rain) && w.slots[1].temp >= 24;
 /** Jours des motards : une ou deux fois dans l'été, de beaux jours, à 7 jours d'écart au moins et pas la même semaine. */
-export function bikerDays(seed, weather) {
+export function bikerDays(seed, real) {
+  const weather = asDrawn(real); // météo tirée (14 juillet fixé) : mêmes jours qu'avant ailleurs
   const r = createRng(((seed | 0) * 2654435 + 268) >>> 0);
   const fine = [];
   for (let d = 3; d <= weather.length; d++) if (fineDay(weather[d - 1])) fine.push(d); // pas pendant les premiers jours
@@ -58,7 +59,7 @@ export function bikerDays(seed, weather) {
     const far = fine.filter((d) => Math.abs(d - first) >= 7 && week(d) !== week(first));
     if (far.length) days.push(far[Math.floor(r() * far.length)]);
   }
-  return days.sort((a, b) => a - b);
+  return keepReal(days, (d) => fineDay(real[d - 1])).sort((a, b) => a - b);
 }
 /** Jour de la mascotte Dickey (n° 267) pendant les trampolines ; null sans trampolines. */
 export function mascotDay(seed) {
@@ -131,9 +132,10 @@ export const groupDef = (id) => GROUPS.find((g) => g.id === id);
 
 // jours d'une animation tirée avec une probabilité (catalogue des passants et de la plage), 3 jours d'écart au moins
 const daysMemo = new WeakMap();
-function drawnDays(seed, weather, g) {
-  let m = daysMemo.get(weather);
-  if (!m) daysMemo.set(weather, m = new Map());
+function drawnDays(seed, real, g) {
+  let m = daysMemo.get(real);
+  if (!m) daysMemo.set(real, m = new Map());
+  const weather = asDrawn(real); // météo tirée (14 juillet fixé) : l'écart de 3 jours reste celui d'avant
   const key = `${seed}:${g.id}`;
   if (m.has(key)) return m.get(key);
   const r = rngOf('groups', seed | 0, g.id), out = new Set();
@@ -143,6 +145,7 @@ function drawnDays(seed, weather, g) {
     if (d - last < 3 || !g.when(facts(weather[d - 1], d)) || roll >= g.p) continue;
     out.add(d); last = d;
   }
+  for (const d of [...out]) if (!keepReal([d], (x) => g.when(facts(real[x - 1], x))).length) out.delete(d);
   m.set(key, out);
   return out;
 }

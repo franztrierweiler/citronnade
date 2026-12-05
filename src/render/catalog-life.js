@@ -7,7 +7,7 @@
 // Règles : conditions du catalogue (colonne « Quand »), une même animation ne revient pas avant 3 jours, au plus 4 animations par jour.
 import { BUB } from '../lecture.js';
 import { createRng } from '../sim/rng.js';
-import { truthOf } from '../sim/weather.js';
+import { truthOf, asDrawn, keepReal } from '../sim/weather.js';
 import { dateOfDay, isWeekend } from '../sim/calendar.js';
 import { registerAnimations } from './registry.js';
 import { PHRASES } from './phrases.js';
@@ -72,11 +72,12 @@ export function lifeDays(seed, weather, n) {
   let byN = schedules.get(weather);
   if (!byN || byN.seed !== seed) schedules.set(weather, byN = {seed, days:new Map()});
   if (byN.days.has(n)) return byN.days.get(n);
-  const spec = LIFE[n], out = [];
+  const spec = LIFE[n], drawn = asDrawn(weather), found = []; // météo tirée (14 juillet fixé) : l'écart reste celui d'avant
   for (let d = FIRST_DAY; d <= weather.length; d++) {
-    if (out.length && d - out[out.length - 1] < COOLDOWN) continue;
-    if (spec.when(dayFacts(weather[d - 1], d)) && hashU(seed, n, d) < spec.p) out.push(d);
+    if (found.length && d - found[found.length - 1] < COOLDOWN) continue;
+    if (spec.when(dayFacts(drawn[d - 1], d)) && hashU(seed, n, d) < spec.p) found.push(d);
   }
+  const out = keepReal(found, (d) => spec.when(dayFacts(weather[d - 1], d)));
   byN.days.set(n, out);
   return out;
 }

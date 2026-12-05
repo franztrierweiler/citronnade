@@ -5,7 +5,7 @@
 // Les jours d'une animation sont tirés une fois par graine (schedule), indépendamment de l'état de la partie : pur et rejouable.
 import { BUB, readTime } from '../lecture.js';
 import { createRng } from '../sim/rng.js';
-import { truthOf } from '../sim/weather.js';
+import { truthOf, asDrawn, NEAR_BASTILLE } from '../sim/weather.js';
 import { eventsOn, lateMinute } from '../sim/events.js';
 import { dateOfDay } from '../sim/calendar.js';
 import { registerAnimations } from './registry.js';
@@ -68,10 +68,10 @@ export const SPECS = [
 
 const memo = new Map();
 /** Jours de chaque animation météo : Map(n -> Set(jours)), pour une graine et sa météo. */
-export function schedule(seed, weather) {
+export function schedule(seed, real) {
   const key = `${seed}`;
-  if (memo.has(key) && memo.get(key).weather === weather) return memo.get(key).days;
-  const days = new Map();
+  if (memo.has(key) && memo.get(key).weather === real) return memo.get(key).days;
+  const days = new Map(), weather = asDrawn(real); // météo tirée (14 juillet fixé) : les autres jours restent ceux d'avant
   for (const s of SPECS) {
     const r = createRng(((seed | 0) * 7919 + s.n * 104729 + 31) >>> 0), got = [];
     const taken = (d) => got.some((x) => Math.abs(x - d) < s.gap) || (s.not || []).some((n) => days.get(n)?.has(d));
@@ -83,7 +83,9 @@ export function schedule(seed, weather) {
     } else for (const d of elig) if (!taken(d) && r() < s.p) got.push(d);
     days.set(s.n, new Set(got));
   }
-  memo.clear(); memo.set(key, {weather, days});
+  // autour du 14 juillet, un jour retenu sur la météo tirée n'est gardé que si la vraie météo le permet encore
+  for (const s of SPECS) for (const d of NEAR_BASTILLE) if (days.get(s.n).has(d) && !s.ok(real[d - 1], d, real[d], seed)) days.get(s.n).delete(d);
+  memo.clear(); memo.set(key, {weather:real, days});
   return days;
 }
 

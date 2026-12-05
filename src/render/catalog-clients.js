@@ -15,6 +15,7 @@ import { PRESS_POSES } from './gestures.js';
 import * as CA from './catalog-clients-art.js';
 
 export const BUB = READ_BUB, VISIT = 12, STAG = 0.6, CLOSE = 720, MAX_VISITS = 3;
+const PART_BACK_MAX = 120; // n° 135 : premier passage au plus 2 h avant le retour
 
 // ---------- textes (2 lignes de 42 caractères au plus) ----------
 export const TX = {
@@ -142,7 +143,12 @@ export function planCatalog(day, state, ctx) {
     const steps = stepsFor(g, raw, sale).map((s) => ({who:s[0], text:s[1]}));
     const t = startFor(g, VISIT + STAG * (n - 1), sale, BUB), dur = visitDur(n, steps0);
     if (def.type === 'part') { // d'abord le passage où il repart à cause du prix
-      const d1 = visitDur(1, def.steps), t1 = t - d1 - pickIn(r, def.gap);
+      // place devant le stand réservée (anims.js) : en reculant de 5 en 5 minutes à partir de l'écart tiré, la première
+      // libre (un visiteur déjà planifié, la grand-mère d'un jour de chaleur, garde la sienne)
+      const d1 = visitDur(1, def.steps), g0 = pickIn(r, def.gap);
+      let t1 = -1;
+      for (let k = g0; k <= PART_BACK_MAX && t1 < 0; k += 5) { const u = t - d1 - k; if (u < 30) break; if (!ctx.peek || ctx.peek(u, d1) === u) t1 = u; }
+      if (t1 >= 30 && ctx.reserve) ctx.reserve(t1, d1);
       if (t1 >= 30) out.push({n:def.n, kind:'cat', def:def.id, t:t1, dur:d1, steps:def.steps.map((s) => ({who:s[0], text:s[1]})), people:def.people, press:c.press});
       out.push({n:def.n, kind:'cat', def:def.id, t, dur, steps, people:def.people, press:c.press, again:true, g});
     } else out.push({n:def.n, kind:'cat', def:def.id, t, dur, steps, people:def.people, press:c.press, g});
