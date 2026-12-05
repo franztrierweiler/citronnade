@@ -75,7 +75,7 @@ body { hyphens: manual; -webkit-hyphens: manual; word-break: normal; overflow-wr
 .slate-ctl.open .step { display: block; }
 
 /* ---------- téléphone ---------- */
-.phone-wrap { position: absolute; inset: 0; pointer-events: none; }
+.phone-wrap, #ui > .phone-wrap { position: absolute; inset: 0; pointer-events: none; } /* plein écran transparent : seuls ses enfants captent le toucher (#ui > * les rendait tous actifs) */
 .phone-wrap > * { pointer-events: auto; }
 .phone-btn { position: absolute; right: 0.8em; bottom: 0.8em; width: 3em; height: 3em; border-radius: 50%; border: 2px solid #fff;
   background: var(--panel); display: grid; place-items: center; }
