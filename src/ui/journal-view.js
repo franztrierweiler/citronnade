@@ -2,7 +2,7 @@
 // (src/render/newspaper.js), la une s'affiche en grand pendant 10 s lues (src/lecture.js), horloge du jeu arrêtée ; un toucher
 // la ferme plus tôt. Elle se range alors dans le bouton « journal » en haut à droite, qui rouvre le journal du jour (horloge
 // arrêtée pendant la lecture). Rien avant le jour 6, ni pendant le parcours rapide ; la une attend la fermeture des panneaux,
-// des explications du jour 1 et la fin d'un vol du drone. Navigateur seulement (branché par le hook ui du registre).
+// des explications du jour 1 ; un vol du drone en cours est écourté. Navigateur seulement (branché par le hook ui du registre).
 import { readTime } from '../lecture.js';
 import { journalOf, FIRST_DAY } from './journal.js';
 import { giveMinute } from '../render/newspaper.js';
@@ -44,8 +44,8 @@ export function journalHtml(j) {
   const others = L.others ? `<table class="quotes"><tr><td>Sucre (kg)</td><td>${euro(L.others.sugar)}</td></tr><tr><td>Glace (kg)</td><td>${euro(L.others.ice)}</td></tr>`
     + `<tr><td>Gobelets (100)</td><td>${euro(L.others.cups)}</td></tr></table>` : '';
   const people = (j.tourists[0].match(/\d[\d\s ]*\d/) || [''])[0];
-  return `<header class="mast"><div class="mast-top"><span>N° ${j.number}</span><span>${esc(j.date)}</span><span>Offert par votre marchand de journaux</span></div>`
-    + `<h1>${esc(j.title.toUpperCase())}</h1><div class="mast-sub">Le quotidien de l'économie de la côte · Villers-sur-Mer · Deauville · Houlgate</div></header>`
+  return `<header class="jm"><div class="jm-top"><span>N° ${j.number}</span><span>${esc(j.date)}</span><span>Offert par votre marchand de journaux</span></div>`
+    + `<h1>${esc(j.title.toUpperCase())}</h1><div class="jm-sub">Le quotidien de l'économie de la côte · Villers-sur-Mer · Deauville · Houlgate</div></header>`
     + '<div class="cols">'
     + `<section class="c1"><h3>Cours des citrons</h3><div class="quote"><b>${euro(price)}</b><span class="${cls}">${arrow}</span></div>`
     + `<p class="cap">le kilo ${L.tonight !== null ? 'pour la commande de ce soir' : 'aujourd\'hui'}</p>${spark(L.series)}<p class="cap">7 derniers jours${L.tonight !== null ? ' · ce soir en rouge' : ''}</p>`
@@ -53,7 +53,7 @@ export function journalHtml(j) {
     + `<section class="c2"><div class="kicker">À la une</div><h2>${esc(j.une.title)}</h2><p class="lead">${esc(j.une.lead)}</p>`
     + '<div class="sub"><div><h3>Météo et plage</h3><div class="fc">'
     + j.weather.map((w) => `<div class="fd"><span class="fn">${esc(w.name)}</span>${icon(w.icon)}<b>${w.max}°</b></div>`).join('') + '</div>'
-    + j.weather.map((w) => `<p><b>${esc(w.name)} :</b> ${esc(w.text)}</p>`).join('') + '</div>'
+    + j.weather.map((w) => `<p><b>${esc(w.name)} :</b> ${esc(w.text[0].toLowerCase() + w.text.slice(1))}</p>`).join('') + '</div>'
     + `<div><h3>Arrivées de touristes</h3>${people ? `<div class="big">${esc(people)}<small>vacanciers à Villers</small></div>` : ''}`
     + j.tourists.map((s) => `<p>${esc(s)}</p>`).join('') + '</div></div></section>'
     + `<section class="c3"><h3>Actualité locale</h3>${j.local.map((s) => `<p>${esc(s)}</p>`).join('')}`
@@ -112,6 +112,9 @@ export function mountJournal(hooks) {
     const delivered = hooks.minute() >= deliveredAt();
     const day = delivered ? g.day : g.day - 1;
     btn.hidden = day < FIRST_DAY || !!root.querySelector('.bar.open') || (!ov && !!root.querySelector('.ov:not(.journal)'));
-    if (delivered && shown !== g.day && !ov && !hooks.busy() && !hooks.flying()) { shown = g.day; open(g.day, true); }
+    if (delivered && shown !== g.day && !ov && !hooks.busy()) {
+      if (hooks.flying()) { hooks.scene.land(); return; } // vol du drone en cours : retour à la vue de jeu, puis la une
+      shown = g.day; open(g.day, true);
+    }
   }, 150);
 }

@@ -98,7 +98,7 @@ function drawNews(it, m, api) {
 }
 // journal plié sur la table, de la remise jusqu'au pliage du stand
 function idleNews(items, minute, api) {
-  for (const it of items) if (it.kind === 'news' && minute >= giveMinute(it) + it.bub * 0.1 && minute < CLOSE + it.bub) api.sprite(CA.paper([0.35, api.pos.TABLE_Y, 3.45], PAPER, INK));
+  for (const it of items) if (it.kind === 'news' && minute >= giveMinute(it) + it.bub * 0.1 && minute < CLOSE + it.bub) api.sprite(CA.paper([-0.2, api.pos.TABLE_Y, 3.3], PAPER, INK));
 }
 
 registerAnimations({id:'newspaper', order:-5, plan:planNewspaper, draw:drawNews, idle:idleNews, ui:mountJournal});

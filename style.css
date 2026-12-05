@@ -578,7 +578,7 @@ body { hyphens: manual; -webkit-hyphens: manual; word-break: normal; overflow-wr
 .shop li small.note { display: block; font-size: 0.8em; color: #a0521a; font-weight: 400; }
 
 /* ---------- Les Échos du business normand (src/ui/journal-view.js) : une du matin et bouton du journal ---------- */
-.journal-btn { position: absolute; right: 2.65em; top: 2.75em; width: 1.7em; height: 1.7em; padding: 0.22em; border-radius: 50%;
+.journal-btn { position: absolute; right: 0.6em; top: 4.75em; width: 1.7em; height: 1.7em; padding: 0.22em; border-radius: 50%;
   border: 2px solid var(--gold); background: var(--panel); line-height: 0; }
 .journal-btn svg { width: 100%; height: 100%; }
 .journal-btn[hidden] { display: none; }
@@ -590,11 +590,11 @@ body { hyphens: manual; -webkit-hyphens: manual; word-break: normal; overflow-wr
 .ov.journal.closing { background: transparent; transition: background 0.36s; pointer-events: none; }
 .ov.journal.closing .paper { opacity: 0.2; }
 @keyframes j-in { from { transform: scale(0.6) rotate(-3deg); opacity: 0; } }
-.ov.journal .mast { text-align: center; border-bottom: 3px double #2a2a2a; padding-bottom: 0.25em; margin-bottom: 0.55em; }
-.ov.journal .mast-top { display: flex; justify-content: space-between; font: 600 0.82em var(--font); letter-spacing: 0.04em; text-transform: uppercase;
+.ov.journal .jm { text-align: center; border-bottom: 3px double #2a2a2a; padding-bottom: 0.25em; margin-bottom: 0.55em; }
+.ov.journal .jm-top { display: flex; justify-content: space-between; font: 600 0.82em var(--font); letter-spacing: 0.04em; text-transform: uppercase;
   border-bottom: 1px solid #2a2a2a; padding-bottom: 0.2em; color: #4a443c; }
 .ov.journal h1 { margin: 0.12em 0 0; font: 700 2.7em/1.05 Georgia, "Times New Roman", serif; letter-spacing: 0.03em; color: #141210; }
-.ov.journal .mast-sub { font: italic 0.85em Georgia, serif; color: #5a5248; border-top: 1px solid #2a2a2a; margin-top: 0.2em; padding-top: 0.15em; }
+.ov.journal .jm-sub { font: italic 0.85em Georgia, serif; color: #5a5248; border-top: 1px solid #2a2a2a; margin-top: 0.2em; padding-top: 0.15em; }
 .ov.journal .cols { display: grid; grid-template-columns: 1fr 2.3fr 1.15fr; gap: 0 1em; }
 .ov.journal section { min-width: 0; }
 .ov.journal .c2 { border-left: 1px solid #b8a68e; border-right: 1px solid #b8a68e; padding: 0 1em; }
@@ -628,7 +628,7 @@ body { hyphens: manual; -webkit-hyphens: manual; word-break: normal; overflow-wr
 .ov.journal .adv { font-style: italic; }
 .ov.journal .stand { margin-top: 0.5em; padding: 0.15em 0.55em 0.3em; background: #efdcc0; border: 1px solid #c9b18f; }
 .ov.journal .j-close { position: absolute; right: 0.3em; top: 0.25em; width: 1.6em; height: 1.6em; border: 0; border-radius: 50%; background: transparent;
-  color: #4a443c; font: 700 1.5em/1 var(--font); padding: 0; }
+  color: #4a443c; font: 700 2.2em/1 var(--font); padding: 0; }
 .ov.journal .j-timer { position: sticky; left: 0; bottom: -1em; height: 0.25em; width: 100%; margin-top: 0.4em; background: #8e2f22; transform-origin: left;
   animation: j-timer linear forwards; }
 @keyframes j-timer { to { transform: scaleX(0); } }
