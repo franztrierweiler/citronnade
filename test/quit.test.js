@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { quitFlow, quitResult, QUIT_ASK } from '../src/games/quit.js';
-import { miniOutcome, BIG_GAMES } from '../src/sim/grey.js';
+import { miniOutcome, vignetteInvite, VIGNETTE_GAMES, INVITES, BIG_GAMES } from '../src/sim/grey.js';
 import { newScrooble, passTurn, neighbourTurn } from '../src/games/scrooble.js';
 import { newFamilles } from '../src/games/familles.js';
 import { newMatch, play } from '../src/games/morpion.js';
@@ -80,4 +80,22 @@ test('chaque mini-jeu affiche la croix et n’a plus de bouton « Arrêter »', 
     assert.doesNotMatch(src, />Arrêter</, f);
   }
   assert.deepEqual(BIG_GAMES, ['scrooble', 'familles']);
+});
+
+test('vignette des voisins : invitation prévue du jour d’abord, sinon le jeu du dessin', () => {
+  const planned = { game: 'familles', at: 300, from: 'La cabine voisine', lines: ['a'] };
+  assert.equal(vignetteInvite(260, { day: 5, invite: planned, invites: [] }), planned);
+  assert.equal(vignetteInvite(260, { day: 5, invite: { ...planned, sent: true }, invites: [] }).game, 'scrooble');
+  assert.equal(vignetteInvite(262, { day: 5, invite: null }).game, 'familles');
+  assert.equal(vignetteInvite(261, { day: 5, invite: null }).game, 'morpion');
+  assert.deepEqual(vignetteInvite(260, { day: 5 }).lines, INVITES.scrooble.lines);
+});
+
+test('vignette des voisins : rien hors des fenêtres d’en face, ni après une partie acceptée ce jour-là', () => {
+  assert.equal(vignetteInvite(259, { day: 5 }), null);
+  assert.equal(vignetteInvite('familles', { day: 5 }), null); // Camille déjà dans la cabine
+  assert.equal(vignetteInvite(260, { day: 5, invites: [{ day: 5, game: 'morpion', accepted: true }] }), null);
+  assert.equal(vignetteInvite(260, { day: 5, invites: [{ day: 5, game: 'scrooble', accepted: false }] }).game, 'scrooble');
+  assert.equal(vignetteInvite(260, { day: 6, invites: [{ day: 5, game: 'scrooble', accepted: true }] }).game, 'scrooble');
+  assert.deepEqual(Object.keys(VIGNETTE_GAMES).sort(), ['260', '261', '262']);
 });

@@ -574,6 +574,12 @@ body { hyphens: manual; -webkit-hyphens: manual; word-break: normal; overflow-wr
   box-shadow: 0 0.15em 0.5em #0008; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .mini-x svg { width: 55%; height: 55%; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; pointer-events: none; }
 .mini-x:hover, .mini-x:focus-visible { background: #d0503a; outline: none; }
+.vignette-tap { position: absolute; z-index: 3; box-sizing: border-box; padding: 0; border: 0; border-radius: 10px; background: transparent; cursor: pointer;
+  animation: vignette-halo 1.6s ease-in-out infinite; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.vignette-tap[hidden] { display: none; }
+.vignette-tap span { position: absolute; left: 50%; top: calc(100% + 0.35em); transform: translateX(-50%); padding: 0.15em 0.7em; border-radius: 1em;
+  background: var(--gold, #ffd34e); color: #2a2a2a; font-size: 0.62em; font-weight: 700; white-space: nowrap; box-shadow: 0 0.1em 0.3em #0006; }
+@keyframes vignette-halo { 0%, 100% { box-shadow: 0 0 0.3em 0.1em rgba(255, 211, 78, 0.45); } 50% { box-shadow: 0 0 0.9em 0.3em rgba(255, 211, 78, 0.85); } }
 .mini-ask { position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; border-radius: inherit; background: rgba(0, 0, 0, 0.45); }
 .mini-ask .box { min-width: 14em; padding: 1em 1.4em; border-radius: 0.9em; background: #f6f3ea; color: #2a2a2a; box-shadow: 0 0.5em 2em #000a;
   display: flex; flex-direction: column; align-items: center; gap: 0.8em; text-align: center; font-family: var(--font); }

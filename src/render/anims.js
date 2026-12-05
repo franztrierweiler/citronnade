@@ -994,5 +994,5 @@ export function createAnims(scene, rng) {
   }
 
   return {plan, update, zoom, phone, setEve, mini, setRides, memo, departSpeed:departSpeedAt, set onSound(f) { soundHook = f; }, get items() { return items; },
-    get rides() { return items.filter((it) => it.kind === 'ride'); }, get zooming() { return !!zoomState; }, get gestures() { return gestures; }};
+    get rides() { return items.filter((it) => it.kind === 'ride'); }, get zooming() { return !!zoomState; }, get vignette() { return vignetteNow; }, get gestures() { return gestures; }};
 }

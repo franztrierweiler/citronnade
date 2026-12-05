@@ -146,6 +146,21 @@ export function miniSession(kind, start, { slots = [], timeline = [] } = {}) {
   };
 }
 
+/** Vignettes des fenêtres d'en face (n° 260 à 262) touchables : jeu proposé selon le dessin (Scrooble, jeu de plateau en famille, échecs). */
+export const VIGNETTE_GAMES = { 260: 'scrooble', 262: 'familles', 261: 'morpion' };
+
+/**
+ * Invitation ouverte par un toucher sur la vignette n : celle du jour si elle n'est pas encore arrivée, sinon le jeu du dessin ;
+ * null si la vignette n'est pas touchable ou si une partie a déjà été acceptée ce jour-là (une partie par jour).
+ * invite : invitation prévue du jour ({game, at, from, lines, sent?}) ou null ; invites : GameState.invites.
+ */
+export function vignetteInvite(n, { day, invite = null, invites = [] }) {
+  const kind = VIGNETTE_GAMES[n];
+  if (!kind || invites.some((i) => i.day === day && i.accepted)) return null;
+  if (invite && !invite.sent) return invite;
+  return { game: kind, from: INVITES[kind].from, lines: [...INVITES[kind].lines] };
+}
+
 /**
  * Suite d'une partie, fin normale ou arrêt (croix, client, éclaircie, 21 h) : r = {finished, turns, winner?, camilleWon?}.
  * Bravos seulement à la fin normale (morpion : si Camille gagne) ; clients fidèles (Scrooble, 7 familles) ou
