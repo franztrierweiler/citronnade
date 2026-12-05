@@ -308,8 +308,8 @@ export function planDay(day, state, report, timeline, ctx) {
   if (ambient(78)) add({n:78, t:open, dur:24});
   if (ambient(106)) add({n:106, t:open + 14, dur:20});
   // matin : boulanger (65), joggeur (48)
-  // à partir du jour 5, le marchand de journaux (newspaper.js) passe le premier après le camion : le boulanger vient ensuite
-  if (!rainAt(30) && ambient(65)) visit(65, 'baker', day >= 5 ? pick(170, 260) : pick(30, 150), [{who:'v', text:TX.baker[pick(0, 1)]}]);
+  // à partir du jour 3, le marchand de journaux (newspaper.js) passe le premier après le camion : le boulanger vient ensuite
+  if (!rainAt(30) && ambient(65)) visit(65, 'baker', day >= 3 ? pick(170, 260) : pick(30, 150), [{who:'v', text:TX.baker[pick(0, 1)]}]);
   if (!rainAt(20) && ambient(48)) add({n:48, t:pick(20, 140), dur:22});
   // grand-père : le 1er juillet, puis de temps en temps
   const papi = [{who:'v', text:TX.papi}, {who:'c', text:TX.thxPapi}];
@@ -550,9 +550,10 @@ export function createAnims(scene, rng) {
     clients = buildClients(r.timeline);
     scene.setTimeline(r.timeline);
     // gestes de Camille d'après la chronologie, ses animations (103, 104, 106) et son repas
-    const POSES = {103:'wipe', 104:'count', 106:'align', 263:'count'};
+    // 290 : Camille s'essuie le front, jour du Tour de France (tdf.js) : geste bref, devant le service
+    const POSES = {103:'wipe', 104:'count', 106:'align', 263:'count', 290:'brow'};
     gestures = planGestures(r.timeline, {rand:createRng(d * 7919 + 13), lunch:r.lunch, equipment:state.equipment, close:closingMinute(state.seed, d),
-      actions:items.filter((it) => POSES[it.n]).map((it) => ({t0:it.t, t1:it.t + it.dur, pose:POSES[it.n]}))});
+      actions:items.filter((it) => POSES[it.n] && (it.n !== 290 || it.kind === 'brow')).map((it) => ({t0:it.t, t1:it.t + it.dur, pose:POSES[it.n], top:it.n === 290}))});
     slateOn = !!state.slate || d > 1;
     people.clear();
     return items;

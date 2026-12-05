@@ -9,7 +9,8 @@ import { dateOfDay, isWeekend, DAYS } from './calendar.js';
  * announce : annoncé la veille (from, text : 3 lignes de 42 caractères au plus) ;
  * demand : multiplicateur des clients potentiels (slots : tranches concernées, toutes si absent) ;
  * weekend : tombe un samedi ou un dimanche ; saturday : multiplicateur un samedi ;
- * reputation : bonus le jour même ; reputationNext : bonus le lendemain.
+ * reputation : bonus le jour même ; reputationNext : bonus le lendemain ;
+ * crowd : promeneurs de la digue multipliés ce jour-là, dès la minute crowdFrom (0 si absent) : src/render/density.js.
  * Effets [Hypothèse], inchangés en C1 (calage par la population de base, src/sim/demand.js).
  */
 export const EVENTS = [
@@ -17,8 +18,12 @@ export const EVENTS = [
     from: 'Oncle Franz', text: [] },
   { id: 'departs', n: [223], label: 'Grands départs', day: 3, span: 1, fixed: false, announce: true, demand: 1.1,
     from: 'Radio', text: ['Grands départs du week-end :', 'la plage va être pleine demain !'] },
+  { id: 'independance', n: [289], label: 'Fête de l\'Indépendance américaine', day: 4, span: 1, fixed: true, ambient: true, announce: true, demand: 1.1,
+    from: 'Journal', text: ['Demain, 4 juillet, les touristes', 'américains fêtent l\'Indépendance !'] },
   { id: 'chateaux', n: [255], label: 'Concours de châteaux de sable', day: 4, span: 1, fixed: true, announce: true, demand: 1.15,
     from: 'Radio', text: ['Demain, 4 juillet : grand concours', 'de châteaux de sable sur la plage !'] },
+  { id: 'tour', n: [288], label: 'Tour de France', day: 5, span: 1, fixed: true, announce: true, demand: 5, crowd: 5,
+    from: 'Radio', text: ['Demain, 5 juillet : le Tour de France', 'passe à Villers, devant ton stand !'] },
   { id: 'joggeurs', n: [213], label: 'Groupe de joggeurs', day: 6, span: 1, fixed: false, announce: true, demand: 1.15,
     from: 'Oncle Franz', text: ['Un club de joggeurs passe demain', 'matin sur la digue : ils auront soif !'] },
   { id: 'glacier', n: [68], label: 'Glacier concurrent', day: 8, span: 1, fixed: false, announce: true, demand: 0.8,
@@ -27,7 +32,7 @@ export const EVENTS = [
     from: 'Journal', text: ['Demain, tournoi de beach-volley', 'sur la plage !'] },
   { id: 'colonie', n: [231], label: 'Colonie de vacances', day: 12, span: 1, fixed: false, announce: true, demand: 1.15,
     from: 'Oncle Franz', text: ['Une colonie arrive à l\'hôtel voisin :', 'des enfants sur la plage demain !'] },
-  { id: '14juillet', n: [87, 101, 182, 203], label: 'Fête nationale', day: 14, span: 1, fixed: true, announce: true, demand: 6.3, close: 840,
+  { id: '14juillet', n: [87, 101, 182, 203], label: 'Fête nationale', day: 14, span: 1, fixed: true, announce: true, demand: 6.3, close: 840, crowd: 60, crowdFrom: 120,
     from: 'Radio', text: ['Demain, fête nationale : fanfare,', 'Patrouille de France et feu d\'artifice !'] },
   { id: 'voilier', n: [219], label: 'Voilier échoué', day: 16, span: 1, fixed: false, announce: false, demand: 1.05,
     from: 'Radio', text: [] },
@@ -53,8 +58,8 @@ export const EVENTS = [
     from: 'Club Dickey', text: ['Demain, trampolines sur la plage', 'pour les enfants !'] },
   { id: 'tournage', n: [240], label: 'Tournage d\'un film', day: 35, span: 1, fixed: false, announce: true, demand: 1.1,
     from: 'Journal', text: ['Demain, tournage d\'un film sur la digue :', 'une partie sera fermée une heure.'] },
-  { id: 'porteavions', n: [221, 222, 247], label: 'Porte-avions au large', day: 37, span: 2, fixed: false, announce: true, demand: 1.15,
-    from: 'Journal', text: ['L\'aéronavale s\'entraîne en Normandie,', 'beau spectacle en vue depuis la plage', 'de Villers !'] },
+  { id: 'porteavions', n: [221, 222, 247, 287], label: 'Porte-avions Charles de Gaulle au large', day: 37, span: 4, fixed: false, announce: true, demand: 2, crowd: 3,
+    from: 'Journal', text: ['Le porte-avions Charles de Gaulle', 'reste 4 jours au large de Villers :', 'des Rafale tous les jours !'] },
   { id: 'braderie', n: [171], label: 'Braderie', day: 39, span: 1, fixed: false, announce: true, demand: 1.3,
     from: 'Journal', text: ['Grande braderie demain', 'derrière la promenade !'] },
   { id: 'helico', n: [204], label: 'Hélicoptère de secours', day: 41, span: 1, fixed: false, announce: false, demand: 1.05,

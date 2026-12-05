@@ -572,7 +572,7 @@ function beginDay(state) {
   const o = openDay(state);
   today = o.day; game = o.state;
   prevReport = game.history[game.history.length - 1] ?? null;
-  scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day);
+  scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day, game.seed);
   clock = { ...clock, minute: 0, target: null };
   lastFlight = 0; flights = 0; served = 0; flewBefore = false; eventFlight = false;
   resetDayB1();

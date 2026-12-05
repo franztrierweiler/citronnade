@@ -14,7 +14,7 @@ const stateOf = (seed, day, slots) => {
 };
 const sunny = [{temp:24, rain:false}, {temp:27, rain:false}, {temp:25, rain:false}];
 
-test('marchand de journaux : présentation le jour 5, journal chaque matin à partir du jour 6', () => {
+test('marchand de journaux : présentation le jour 3, journal chaque matin à partir du jour 4', () => {
   for (const seed of [2, 17]) {
     const ctx = {rand:createRng(1), last:new Map(), slateText:null};
     let early = 0;

@@ -18,3 +18,4 @@ import './town-sign.js';
 import './newspaper.js';
 import './closeups.js';
 import './sails.js';
+import './tdf.js';

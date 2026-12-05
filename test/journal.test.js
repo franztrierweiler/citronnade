@@ -40,7 +40,7 @@ test('unes : jamais deux fois la même dans un été, pour plusieurs graines', (
   }
 });
 
-test('journal : rien avant le jour 6, déterministe ensuite, rubriques présentes', () => {
+test('journal : rien avant le jour 4, déterministe ensuite, rubriques présentes', () => {
   const s = played(11);
   for (let d = 1; d < FIRST_DAY; d++) assert.equal(journalOf(s, d), null, `jour ${d}`);
   assert.equal(journalOf(s, DAYS + 1), null);

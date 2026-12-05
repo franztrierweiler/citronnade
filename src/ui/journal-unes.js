@@ -31,7 +31,15 @@ export const UNES = {
     'Veille du 15 août : la côte affiche complet|Les locations sont presque toutes prises. Demain, la digue sera noire de monde.',
   ],
 
+  usa4: [ // 4 juillet : fête de l'Indépendance des touristes américains ; le Tour de France passe demain (jour 5, date fixe)
+    'Les Américains fêtent l\'Indépendance sur la Côte Fleurie|Casquettes, petits drapeaux étoilés et appareils photo sur la digue. Et demain, le Tour de France passe à Villers !',
+  ],
+
   // ---------- événements du jour (annoncés la veille) ----------
+  ev_tour: [
+    'Le Tour de France passe à Villers aujourd\'hui|Caravane en fin de matinée, puis le peloton et le maillot jaune sur la promenade. Cinq fois plus de monde que d\'habitude !',
+    'Jour de Tour de France sur la Côte Fleurie|Toute la ville sera sur la digue pour voir passer les coureurs. Les marchands de boissons fraîches vont être débordés.',
+  ],
   ev_departs: [
     'Grands départs : la côte se remplit|Des milliers de voitures arrivent vers la Normandie. La plage de Villers va être pleine.',
     'Les vacanciers déferlent sur la plage|C\'est le premier grand week-end des départs. Les commerces de la digue se frottent les mains.',
@@ -101,7 +109,7 @@ export const UNES = {
     'Silence, on tourne à Villers !|Caméras et projecteurs sur la digue aujourd\'hui. Les curieux viendront voir les acteurs.',
   ],
   ev_porteavions: [
-    'Le porte-avions au large de la Normandie|L\'aéronavale s\'entraîne pendant deux jours. Beau spectacle en vue depuis la plage.',
+    'Le porte-avions Charles de Gaulle au large de Villers|Il reste quatre jours. Les Rafale passeront plusieurs fois par jour au-dessus de la plage : beaucoup de monde attendu.',
     'Les Rafale au-dessus de la mer|Le Charles de Gaulle croise au large. Les vacanciers ne quittent plus la digue des yeux.',
   ],
   ev_braderie: [

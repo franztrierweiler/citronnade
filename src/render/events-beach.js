@@ -7,7 +7,9 @@
 // - 231 : la veille, la colonie arrive (car dans la rue, enfants sur la promenade) ; le jour, jeux sur la plage et dix verres ;
 // - 170, 234 : course à pied sur la digue, spectateurs, un coureur assoiffé au stand ;
 // - 236 : régates devant la plage ; 237 : festival de cerfs-volants (presque rien sans vent) ;
-// - 238 : concours de pêche en surfcasting, pesée à midi ; 245 : course cycliste dans la rue derrière la promenade.
+// - 238 : concours de pêche en surfcasting, pesée à midi ; 245 : course cycliste dans la rue derrière la promenade ;
+// - 289 : 4 juillet, fête de l'Indépendance : des touristes américains (casquettes, drapeaux étoilés, appareils photo) commandent
+//   six verres (vente réelle, src/sim/groups.js) ; deux drapeaux américains à côté des drapeaux français sur les réverbères.
 // La demande de ces jours est chiffrée dans events.js ; les visiteurs du stand qui commandent (huit verres du club de joggeurs, la colonie
 // et ses dix verres, le coureur) sont des ventes réelles planifiées par la simulation (src/sim/groups.js) : minute et
 // quantité lues dans la chronologie, place au stand réservée d'avance (anims.js), verres servis seulement.
@@ -25,18 +27,18 @@ import { groupsFor, cupsAt, stepsFor, startFor } from './group-sale.js';
 
 // visiteur qui commande (src/sim/groups.js) : la réponse de Camille (réplique 1) tombe à la minute de la vente ;
 // sans visite de groupe ce jour-là (stand fermé, jour gris), il ne vient pas
-function buyerVisit(ctx, id, steps0, item) {
+function buyerVisit(ctx, id, steps0, item, sale = 1) { // sale : indice de la réplique de Camille qui tombe à la minute de la vente
   const g = groupsFor(ctx.timeline, 'events-beach').find((x) => x.id === id);
   if (!g) return null;
-  const steps = stepsFor(g, steps0, 1);
-  return {...item, kind:'visit', t:startFor(g, VISIT, 1, BUB), dur:ctx.visitDur(steps), steps, g};
+  const steps = stepsFor(g, steps0, sale);
+  return {...item, kind:'visit', t:startFor(g, VISIT, sale, BUB), dur:ctx.visitDur(steps), steps, g};
 }
 
 const CLOSE = 720, BUB = READ_BUB, VISIT = 12; // BUB : src/lecture.js
 
 /** Événements animés ici -> numéros du catalogue (ceux de events.js). */
 export const BEACH_IDS = {chateaux:[255], departs:[223], joggeurs:[213], volley:[224], colonie:[231], course:[170, 234],
-  regates:[236], cerfs:[237], peche:[238], cycliste:[245]};
+  regates:[236], cerfs:[237], peche:[238], cycliste:[245], independance:[289]};
 /** Événements annoncés aussi par une animation la veille (section N du catalogue). */
 export const EVE_IDS = new Set(['departs', 'volley', 'colonie']);
 
@@ -59,6 +61,7 @@ export const TX = {
   cerfs:{ok:['Regarde le dragon !', 'Le poisson vole tout seul !', 'Quelle pieuvre géante !'], calm:'Pas de vent… ils ne décollent pas !'},
   peche:{bite:['Ça mord !', 'Encore un petit !', 'Un bar, peut-être !'], weigh:'3,2 kilos ! Le bar l\'emporte !'},
   cycliste:{cheer:['Voilà le peloton !', 'Allez, allez !'], camille:'Ils roulent drôlement vite !'},
+  americains:['Happy Fourth of July!', 'Six lemonades, please!', 'Happy Independence Day ! Six citronnades !', 'Merci beaucoup, young man!'],
 };
 const FAMILIES = ['Miller', 'Martin', 'Johnson', 'Lefèvre', 'Smith', 'Durand'];
 
@@ -128,6 +131,17 @@ function planJoggers(r, ctx) {
   return out;
 }
 const JOGGER = {hat:false, glasses:false, dress:false, pants:'#1a1a1a', extra:'band'};
+
+// --- 289 : touristes américains du 4 juillet : ils commandent six verres (vente réelle), puis drapeaux sur les réverbères ---
+const USA = [{shirt:'#ffffff', pants:'#2b3a6b', extra:'usa'}, {shirt:'#c8202f', pants:'#e8d3a0', extra:'usa', long:true},
+  {shirt:'#1f3a8a', pants:'#e8d3a0', extra:'usa'}, {shirt:'#ffffff', pants:'#c8202f', extra:'usa', h:30}];
+export const USA_STEPS = TX.americains.map((text, i) => ({who:i === 2 ? 'c' : i === 3 ? 1 : 0, text}));
+function planAmericans(ctx) {
+  const out = [{n:289, kind:'usflags', event:'independance', t:0, dur:CLOSE}];
+  const v = buyerVisit(ctx, 'americains', USA_STEPS, {n:289, event:'independance', who:USA}, 2);
+  if (v) out.push(v);
+  return out;
+}
 
 function planPosters(r, eventDay, eve) {
   const date = longDate(eventDay).toUpperCase();
@@ -241,6 +255,7 @@ export function planBeach(day, state, ctx) {
       case 'cerfs': out.push(planKites(r, wind)); break;
       case 'peche': out.push(planFishing(r)); break;
       case 'cycliste': out.push(planCycling(r)); break;
+      case 'independance': out.push(...planAmericans(c)); break;
       default: break;
     }
   }
@@ -541,6 +556,15 @@ function drawFishing(it, m, api) {
   }
 }
 
+// --- 289 : drapeaux américains à côté des drapeaux français, sur deux réverbères de la digue (le 4 juillet) ---
+function drawUsFlags(it, m, api) {
+  const P = api.pos;
+  for (const x of P.LAMPS_X) {
+    const pos = [x + 0.02, 0, P.LAMP_Z];
+    if (inView(api, pos)) api.sprite(B.lampFlags(pos, (it.t + m) * 0.9 + x), true);
+  }
+}
+
 // --- 245 : course cycliste (rue derrière la promenade : vue du drone ; spectateurs sur la promenade) ---
 function drawCycling(it, m, api) {
   const crowd = it.crowd.map((c, i) => person(api, `ccrowd${i}`, {shirt:c.shirt}, [c.x, 0, 0.3], {back:true}));
@@ -560,7 +584,7 @@ function drawCycling(it, m, api) {
 
 const DRAW = {castles:drawCastles, usflag:drawUsFlag, tourists:drawTourists, traffic:drawTraffic, beachfull:drawBeachFull, joggers:drawJoggers,
   visit:drawVisit, posters:drawPosters, volley:drawVolley, colonyEve:drawColonyEve, colonyBeach:drawColonyBeach, race:drawRace,
-  regatta:drawRegatta, kites:drawKites, fishing:drawFishing, cycling:drawCycling};
+  regatta:drawRegatta, kites:drawKites, fishing:drawFishing, cycling:drawCycling, usflags:drawUsFlags};
 /** Une image d'un item du module (m : minutes depuis son début). */
 export function drawBeach(it, m, api) { DRAW[it.kind]?.(it, m, api); }
 

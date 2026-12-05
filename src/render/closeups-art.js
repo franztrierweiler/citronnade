@@ -469,6 +469,19 @@ export const SUBJECTS = {
     if (w > 0.6) for (let i = 0; i < 4; i++) { const f = seg(k, 0.6, 0.95); drop(g, 450 + f * (40 + i * 20), 100 - i * 18 + f * f * 60, 1); }
     onoma(g, 'Ouf !', 140, 80, 48, seg(k, 0.65, 0.78), -0.12, '#ffffff');
   },
+  // jour du Tour de France (n° 290) : Camille essoufflé, joues rouges, il souffle un grand coup, gouttes de sueur, puis sourit : il tient le coup
+  puff(g, k, look, env) {
+    bgStand(g, env);
+    shoulders(g, 300, 320 + Math.sin(k * 26) * 4, 140, CAM.shirt);                        // il respire vite : les épaules montent et descendent
+    const blow = seg(k, 0.15, 0.3) * (1 - seg(k, 0.55, 0.7)), smile = seg(k, 0.7, 0.85);
+    head(g, 300, 200 + Math.sin(k * 26) * 3, 105, CAM, {eyes:blow > 0.5 ? 'closed' : smile > 0.5 ? 'happy' : 'squint', mouth:blow > 0.3 ? 'o' : smile > 0.5 ? 'grin' : 'wavy', blush:true});
+    for (let i = 0; i < 3; i++) if (blow > 0.2) {                                           // souffle : trois traits qui partent de la bouche
+      const d = 30 + blow * 70; line(g, [[330 + d * 0.3, 262 + (i - 1) * 16], [330 + d, 262 + (i - 1) * 26]], 4, 'rgba(40,60,90,0.6)');
+    }
+    for (let i = 0; i < 3; i++) { const f = (k * 3 + i / 3) % 1; drop(g, 210 + i * 90, 110 + f * 70, 0.9); } // gouttes de sueur sur le front
+    onoma(g, 'Pfiou !', 470, 100, 46, seg(k, 0.25, 0.4), 0.12, '#ffffff');
+    bubble(g, 'Je tiens le coup !', 150, 60, [220, 130], seg(k, 0.72, 0.8), 26);
+  },
   // Camille compte sa caisse : il empile les pièces une à une
   count(g, k, look, env) {
     bgStand(g, env); table(g, 260);

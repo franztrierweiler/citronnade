@@ -48,7 +48,7 @@ globalThis.bench = {
     const key = seed + ':' + d;
     let r = cache.get(key); if (!r) cache.set(key, r = stateAt(seed, d));
     today = r.o.day; game = r.o.state; prev = r.report;
-    scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day);
+    scene.setDay(game.weather[game.day - 1], game.equipment.stand, game.day, game.seed);
     this.replan();
     return {day:game.day, weather:game.weather[game.day - 1].slots.map((s) => s.temp + (s.rain ? 'P' : ''))};
   },

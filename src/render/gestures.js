@@ -127,7 +127,8 @@ export function planGestures(timeline, opts = {}) {
     });
     prevEnd = c1 * STEP;
   });
-  for (const a of opts.actions || []) mark(cell(a.t0), cell(Math.min(CLOSE, a.t1)), a.pose, PRIO.action);
+  // top : geste bref qui passe devant le service (Camille s'essuie le front entre deux verres, jour du Tour de France)
+  for (const a of opts.actions || []) mark(cell(a.t0), cell(Math.min(CLOSE, a.t1)), a.pose, a.top ? PRIO.serve + 1 : PRIO.action);
   if (opts.lunch) { // il mange quand personne n'attend ; il pose son repas dès qu'un client arrive
     let left = LUNCH_EAT / STEP, k = nextId++;
     for (let i = cell(opts.lunch.t); i < N && left > 0 && i < cell(opts.lunch.t + 45); i++) {

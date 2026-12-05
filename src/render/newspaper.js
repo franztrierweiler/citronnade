@@ -1,5 +1,5 @@
-// Marchand de journaux (V3, catalogue n° 277) : le jour 5, il passe au stand se présenter (« Un entrepreneur doit lire le
-// journal tous les jours… ») ; à partir du jour 6, chaque matin dans la première demi-heure après l'ouverture (sinon dès que le
+// Marchand de journaux (V3, catalogue n° 277) : le jour 3, il passe au stand se présenter (« Un entrepreneur doit lire le
+// journal tous les jours… ») ; à partir du jour 4, chaque matin dans la première demi-heure après l'ouverture (sinon dès que le
 // devant du stand se libère : camion de M. Ranvel, boulanger…), il apporte « Les Échos du business normand » et Camille lui
 // offre un verre de citronnade (un geste, pas une vente). Il marche vite (sa tournée l'attend) et dit son dernier mot en
 // repartant. Le journal reste plié sur la table jusqu'au soir. La une s'affiche à la remise du journal (src/ui/journal-view.js,
@@ -43,7 +43,7 @@ export const newsDur = (steps, tail) => WALK_IN + (steps.length - (tail ? 1 : 0)
 /** Minute de jeu où le marchand tend le journal (milieu de sa première bulle) ; la une s'affiche alors. */
 export const giveMinute = (it) => it.t + WALK_IN + (it.hold || 0) + it.bub * 0.5;
 
-/** Visite du jour (pur) : [] avant le jour 5 ; jour 5 : présentation ; à partir du jour 6 : journal du matin. */
+/** Visite du jour (pur) : [] avant le jour 3 ; jour 3 : présentation ; à partir du jour 4 : journal du matin. */
 export function planNewspaper(day, state, ctx) {
   if (day < INTRO_DAY || !state.weather?.[day - 1]) return [];
   const intro = day === INTRO_DAY, tail = !intro;
