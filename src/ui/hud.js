@@ -231,7 +231,7 @@ const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls)
 const clock = (minute) => { const m = Math.max(0, Math.round(minute)); return `${String(9 + Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 const pct = (part, total) => `${Math.round(100 * part / total)}${NB}%`;
 
-/** Bandeau d'état, barre de suivi et ardoise. update(state, report, minute) : report = liveDay(...).report ou null. */
+/** Bandeau d'état (prix compris : le toucher ouvre + et −), barre de suivi et réglage du prix. update(state, report, minute) : report = liveDay(...).report ou null. */
 export function createHud(root) {
   const hud = el('div', 'hud');
   const status = el('div', 'status');
@@ -280,6 +280,8 @@ export function createHud(root) {
     dash.hidden = true; bar.classList.remove('open');
     if (t) toolCb?.(t.dataset.tool);
   });
+  // le prix se change en touchant le bandeau d'état (prix à droite) ; l'ardoise sur pied de la scène l'affiche déjà
+  status.addEventListener('click', () => { if (!slate.hidden) slate.classList.toggle('open'); });
   slate.querySelector('.slate').addEventListener('click', () => slate.classList.toggle('open'));
   slate.querySelector('.minus').addEventListener('click', () => priceCb?.(-1));
   slate.querySelector('.plus').addEventListener('click', () => priceCb?.(1));
@@ -297,11 +299,13 @@ export function createHud(root) {
     /** Bouton de la barre dépliée : cb('carnet' | 'bi'). */
     onTool(cb) { toolCb = cb; },
     update(state, report, minute) {
+      const pc = priceControls(state.price, isSpecial(state, state.day));
       const slot = state.weather[state.day - 1]?.slots[slotAt(minute)] ?? { temp: 20, rain: false };
       const wx = slot.rain ? 'rain' : slot.temp < 20 ? 'cloud' : 'sun';
       const [deg, unit] = tempText(slot.temp).split('\u202f');
       const sh = `<span class="day">JOUR ${state.day}<span>${formatDate(state.day)}</span></span><span class="time">${clock(minute)}</span>`
-        + `<span class="wx">${icon(wx)}</span><span class="temp">${deg}<span class="deg">\u202f${unit}</span></span><span class="money">${euros(state.money)}</span>`;
+        + `<span class="wx">${icon(wx)}</span><span class="temp">${deg}<span class="deg">\u202f${unit}</span></span><span class="money">${euros(state.money)}</span>`
+        + (state.slate ? `<span class="price" title="Changer le prix">${pc.was ? `<s>${pc.was}</s> ` : ''}${pc.text}</span>` : ''); // prix : touche le bandeau pour le changer
       if (sh !== statusHtml) { status.innerHTML = sh; statusHtml = sh; } // réécrit seulement s'il change
       const st = state.stock, low = lowStock(st, state.equipment.press, slot.temp);
       const r = report ?? { revenue: 0, glassesSold: 0, lastHour: 0 };
@@ -325,8 +329,8 @@ export function createHud(root) {
       if (key !== fitKey) { fitKey = key; fit(); }
       last = [state, r, low];
       render();
-      const pc = priceControls(state.price, isSpecial(state, state.day));
       slate.hidden = !state.slate;
+      status.classList.toggle('priced', !!state.slate);
       const chalk = slate.querySelector('.chalk');
       if (pc.was) chalk.innerHTML = `<s>${pc.was}</s> ${pc.text}`; // Jour spécial : prix barré, prix bradé
       else chalk.textContent = pc.text;

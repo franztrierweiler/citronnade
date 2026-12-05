@@ -412,7 +412,7 @@ export function createScene(canvas) {
 
   // Camille, stand, promeneurs, clients et sprites des animations à la minute de jeu ; bulles des clients
   function people_(minute, L) {
-    // la plaque SIGN du moteur (coupée au bord bas gauche de l'image) n'est plus dessinée : panneau d'entrée de town-sign.js
+    // la plaque SIGN du moteur (coupée au bord bas gauche de l'image) n'est plus dessinée (plaque du réverbère : town-sign.js)
     const spr = [camille_, ...(standK >= 1 ? standSpr : [])];
     // promeneurs d'ambiance (un tiers sur un appareil lent : density.js)
     const wanted = L.phase === 'day' ? Math.round(L.walkers * crowdAt(minute)) : L.walkers; // affluence de l'heure (crowdAt)

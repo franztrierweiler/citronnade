@@ -323,6 +323,15 @@ export const UNES = {
 
   // ---------- ambiance (aucune donnée ne domine) ----------
   ambiance: [
+    // citron de Menton : vrai produit (IGP), cher, réputé dans le monde entier
+    'Le citron de Menton, star mondiale|Cultivé au pied des Alpes, au bord de la Méditerranée, il est connu dans le monde entier. Les grands chefs se l’arrachent.',
+    'Citron de Menton : cher, mais quel goût !|Peu acide, très parfumé, sa peau se mange. Il coûte plusieurs fois le prix d’un citron ordinaire.',
+    'Qualité : le citron de Menton fait vendre plus cher|Une citronnade « au citron de Menton » se vend plus cher. Les clients paient volontiers pour un produit réputé.',
+    'Fête du Citron à Menton : des chars en agrumes|Chaque hiver, la ville décore ses chars avec des tonnes de citrons et d’oranges. Les touristes viennent du monde entier.',
+    'Le citron de Menton protégé par un label|Seuls les citrons cueillis autour de Menton ont le droit de porter ce nom. Une garantie de qualité pour les acheteurs.',
+    'Citrons de luxe : une affaire de marge|Acheter plus cher pour vendre plus cher : avec un produit de qualité, chaque verre peut rapporter davantage.',
+    'Menton, la ville où il fait doux toute l’année|Ses citronniers donnent des fruits presque toute l’année. Leur parfum fait la fierté de la Côte d’Azur.',
+    'Pourquoi le citron de Menton coûte si cher|Les vergers sont petits et la cueillette se fait à la main. Peu de fruits, beaucoup de soin : le prix suit.',
     'Le tourisme normand en pleine forme|Les hôtels de la côte affichent de bons chiffres cet été.',
     'La Côte Fleurie séduit les familles|Plages de sable, villas fleuries et petites villes : la recette du succès.',
     'Les campings font le plein|Tentes et caravanes se serrent près de la mer.',

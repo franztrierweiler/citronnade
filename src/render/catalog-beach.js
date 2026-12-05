@@ -29,7 +29,7 @@ export const TX = {
   swimmer:['Brrr… Elle est glacée, cette eau !', 'Vite, une citronnade bien fraîche !', 'Tiens, enroule-toi dans ta serviette !'],
   tooth:['Regarde ! Une dent de crocodile fossile !', 'Elle a des millions d\'années, non ?'],
   line:['C\'est quoi, la ligne par terre ?', 'C\'est le méridien de Greenwich !', 'Il passe aussi sous mon lit !'],
-  tourists:['Un sourire devant le panneau !', 'Villers-sur-Mer, on y est enfin !'],
+  tourists:['Un sourire, la mer derrière !', 'Villers-sur-Mer, on y est enfin !'],
   meridian:['Ici, c\'est le méridien zéro, tu sais.', 'Arrête, tu inventes encore !', 'Si, regarde la ligne par terre !',
     'Hop ! Je saute à l\'hémisphère ouest !', 'Et hop, retour à l\'est !'],
   market:['Un panier de tomates, deux melons…', 'Les cerises du marché sont superbes !'],
@@ -398,7 +398,7 @@ DRAW[169] = (it, m, api) => { // cortège de mariage derrière la digue, en klax
   }
   if (api.once(it, 'horn')) api.sound('klaxon');
 };
-DRAW[175] = (it, m, api) => { // touristes qui posent devant le panneau « Villers-sur-Mer »
+DRAW[175] = (it, m, api) => { // touristes qui posent pour une photo, la mer derrière eux
   const [sx, sz] = SIGN_AT, cam = person(api, '175-ph', {h:44, shirt:'#7a8a30'}, sx + 0.4, 0, sz - 4.4, false);
   for (let i = 0; i < 4; i++) person(api, `175-${i}`, i === 3 ? KID : ADULT, sx - 1.3 + i * 0.85, 0, sz - 0.9 + (i % 2) * 0.3);
   if (m > 3 && m < 3 + BUB) say(api, cam, TX.tourists[0], '175p'); else if (m > 15 && m < 15 + BUB) say(api, cam, TX.tourists[1], '175p');
@@ -553,10 +553,9 @@ export function drawCatalog(it, m, api) {
 
 // ---------- repères de Villers : décor fixe ----------
 const col = {white:'#f4f2ec', brass:'#c9a227', blue:'#2a4a7a', red:'#c0392b', stone:'#d8cfb8', slate:'#3a4250', wood:'#8a6a4a', glass:'#4a6a88'};
-/** Maillages fixes : ligne du méridien de Greenwich, kiosque à musique, Paléospace (panneau d'entrée de ville : town-sign.js). */
+/** Maillages fixes : ligne du méridien de Greenwich, kiosque à musique, Paléospace. */
 export function catalogDecor(T) {
   const out = [];
-  // panneau « Villers-sur-Mer » en SIGN_AT : sprite de town-sign.js (vrai texte)
   // méridien de Greenwich : bande en laiton en travers de la promenade, stèle, bornes
   out.push(T.box([MERIDIAN_X - 0.1, 0, -2], [MERIDIAN_X + 0.1, 0.035, 10], col.brass));
   out.push(T.box([MERIDIAN_X - 0.45, 0, 9.0], [MERIDIAN_X + 0.45, 1.1, 9.5], col.stone), T.box([MERIDIAN_X - 0.4, 1.1, 9.05], [MERIDIAN_X + 0.4, 1.2, 9.45], '#b8ad94'), T.box([MERIDIAN_X - 0.05, 1.2, 9.05], [MERIDIAN_X + 0.05, 1.6, 9.45], col.brass));

@@ -310,8 +310,8 @@ hud.onPriceStep((delta) => {
   replan();
   refreshHud(true);
 });
-const slateBtn = hud.el.querySelector('.slate-ctl .slate');
-slateBtn.addEventListener('click', () => { if (!slateBtn.parentElement.classList.contains('open')) slateZoom.flush(); });
+const slateCtl = hud.el.querySelector('.slate-ctl'); // fermeture du réglage du prix : plan rapproché de l'ardoise sans attendre
+for (const b of [slateCtl.querySelector('.slate'), hud.el.querySelector('.status')]) b.addEventListener('click', () => { if (!slateCtl.hidden && !slateCtl.classList.contains('open')) slateZoom.flush(); });
 hud.el.querySelector('.bar').addEventListener('click', () => { flags.checkedStock = true; });
 
 // ---------- image ----------
