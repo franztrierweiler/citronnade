@@ -208,6 +208,10 @@ export function clientPos(cs, c, m) {
 // ---------- obstacle (camion de M. Ranvel) ----------
 
 const FRONT_LANE = [-1.8, 2.4], FRONT_SPAN = 36, FRONT_SHIFT = -4; // couloir des promeneurs devant le stand (côté ville), les jours de foule : 36 m autour du stand
+/** Estran dessiné jusqu'à 125 m au plus (marée basse) : une bande de mer reste toujours visible sur l'horizon, devant
+ *  Le Havre ; le rivage réel (tides.js) garde sa place pour les animations de la marée basse. */
+export const SEA_VIS = 125;
+
 // ---------- vacanciers qui bronzent : serviette et corps allongé (sprites fixes peints dans le décor de jour) ----------
 export const SUNBATHERS = 1100;
 const TOWELS = ['#e23b2e', '#3a7bd5', '#f2b21a', '#2e9d5a', '#e87ab0', '#ffffff', '#8a5ad8', '#f28c28', '#1fb5b5'];
@@ -488,7 +492,7 @@ export function createScene(canvas) {
     if (flight && drawFlight(minute, L, now)) return;
     if (bgKey === null || L.key !== bgKey || bgJob) background(L, 9);
     g.drawImage(bg, 0, 0, RW, RH);
-    seaLayer.draw(g, now, shore); // mer animée, sous le stand et les personnages
+    seaLayer.draw(g, now, Math.min(shore, SEA_VIS)); // mer animée, sous le stand et les personnages ; estran dessiné jusqu'à SEA_VIS
     const {spr, bubbles} = people_(minute, L);
     // jardinières redessinées seulement devant un objet animé qui passe derrière elles (le décor est sous tous les objets
     // animés) ; moteur rapide (fly-render.js) : maillages fixes préparés une fois, sprites hors champ écartés
@@ -741,9 +745,9 @@ export function createScene(canvas) {
     const ts = now / 1000;
     // faces de moins d'un pixel réel écartées
     fr.begin(view, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar * 2.5, minArea:1 / (res * res), seam:1.5 / res, lod:true}); // lod : personnes lointaines en silhouette (fly-render.js) // dalles du sol agrandies : pas de joint clair
-    const fm = flyMeshes(view); flyTide(shore = shoreNow(day, minute)); // marée : sol du vol au rivage du moment
+    const fm = flyMeshes(view); flyTide(Math.min(shore = shoreNow(day, minute), SEA_VIS)); // marée : sol du vol au rivage du moment
     for (const m of fm) fr.add(m, true);
-    const est = estranMeshes(shore); if (est) fr.add(est, true);
+    const est = estranMeshes(Math.min(shore, SEA_VIS)); if (est) fr.add(est, true);
     for (const m of standNow()) fr.add(m, true);
     for (const m of meshes) fr.add(m, true); // préparation en cache sur le maillage (refaite si ses sommets changent)
     if (Math.hypot(view.pos[0] + 79, view.pos[2] - 10) < 330) for (const m of flagMeshes(T, sea.wind, ts)) fr.add(m);
