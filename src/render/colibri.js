@@ -6,13 +6,14 @@
 // Repère local : avant vers +x (de 0 à LEN), flancs en z = 0 et z = WID, côté conducteur en z = WID.
 
 import { builder, box } from './mesh-kit.js';
+import { place, placePt, carWheel, decal as kitDecal, sideTowards, frontTowards, vehiclePose, groundShadow, SANS, fillC as fill, ellipse } from './vehicle-kit.js';
 
 export const COLIBRI = {LEN:5.4, WID:1.96, H:2.5, Z:7.95, rearAxle:1.05, frontAxle:4.45, wheel:0.36, text:'COLIBRI'};
 const {LEN, WID, H} = COLIBRI, RX = COLIBRI.rearAxle, FX = COLIBRI.frontAxle, WR = COLIBRI.wheel;
 const SILL = 0.5, XC = 3.55, XR = 3.95, XW = 4.7, YW = 1.5, BAND = [0.98, 1.22], WIN = [1.5, 2.3];
 const PIVOT = [LEN / 2, 0, WID / 2];
-const WHITE = '#f3f4f1', ROOF = '#f7f8f5', ORANGE = '#e8741a', GLASS = '#2f4a62', DARK = '#23272c', TYRE = '#1b1c20', PLAST = '#3a3f45';
-const RIM = '#d2d6da', HOLE = '#3c4147', LAMP = '#fff6d2', RED = '#c0281e', SHADOW = '#6a3a34';
+const WHITE = '#f3f4f1', ROOF = '#f7f8f5', ORANGE = '#e8741a', GLASS = '#2f4a62', DARK = '#23272c', PLAST = '#3a3f45';
+const LAMP = '#fff6d2', RED = '#c0281e', SHADOW = '#6a3a34';
 
 // lignes du profil : pare-brise (de (XR, H) à (XW, YW)), capot (de (XW, YW) au nez)
 const ws = (y) => XW - (y - YW) * (XW - XR) / (H - YW);
@@ -88,43 +89,21 @@ function build() {
   // roues : bande de roulement et flanc du pneu (fixes), jante à cinq branches (tourne)
   const wheels = [], rims = [];
   for (const wx of [RX, FX]) for (const [zo, zi] of [[-0.02, 0.2], [WID + 0.02, WID - 0.2]]) {
-    const t = builder(), c = t.v([wx, WR, (zo + zi) / 2]), n = 12, ring = (r, k, z) => [wx + r * Math.cos(k / n * 2 * Math.PI), WR + r * Math.sin(k / n * 2 * Math.PI), z];
-    for (let k = 0; k < n; k++) {
-      t.f([ring(WR, k, zo), ring(WR, k + 1, zo), ring(WR, k + 1, zi), ring(WR, k, zi)], TYRE, c);           // roulement
-      t.f([ring(WR, k, zo), ring(WR, k + 1, zo), ring(0.23, k + 1, zo), ring(0.23, k, zo)], '#25262b', c);  // flanc
-    }
-    wheels.push(t.mesh());
-    const r = builder(), rc = r.v([wx, WR, (zo + zi) / 2]), m = 10, pt = (rad, k) => [wx + rad * Math.cos(k / m * 2 * Math.PI), WR + rad * Math.sin(k / m * 2 * Math.PI), zo];
-    for (let k = 0; k < m; k++) {
-      r.f([pt(0.2, k), pt(0.2, k + 1), pt(0.23, k + 1), pt(0.23, k)], RIM, rc);                              // bord de jante
-      r.f([pt(0.08, k), pt(0.08, k + 1), pt(0.2, k + 1), pt(0.2, k)], k % 2 ? HOLE : RIM, rc);              // branches et jours
-    }
-    r.f(Array.from({length:m}, (_, k) => pt(0.08, k)), '#8a9096', rc);                                       // moyeu
-    rims.push({mesh:r.mesh(), cx:wx});
-    parts.wheels++;
+    const w = carWheel(wx, WR, zo, zi);
+    wheels.push(w.tyre); rims.push({mesh:w.rim, cx:wx}); parts.wheels++;
   }
-  const shadow = {verts:[[-0.2, 0.012, -0.15], [LEN + 0.2, 0.012, -0.15], [LEN + 0.2, 0.012, WID + 0.15], [-0.2, 0.012, WID + 0.15]], faces:[{i:[0, 1, 2, 3], c:SHADOW}]};
+  const shadow = groundShadow(-0.2, LEN + 0.2, -0.15, WID + 0.15, SHADOW);
   return {body, wheels, rims, shadow, parts};
 }
 /** Maquette dans son repère local : {body, wheels, rims [{mesh, cx}], shadow, parts (décompte des éléments)}. */
 export function colibriModel() { return cache || (cache = build()); }
 
 /** Pose de la camionnette : centre (x, z), sens de marche dir (+1 vers +x, −1 vers −x), angle des roues. */
-export function colibriPose(x, dir, z = COLIBRI.Z) {
-  return {x, y:0, z, dir: dir < 0 ? -1 : 1, yaw: dir < 0 ? Math.PI : 0, roll: -x * (dir < 0 ? -1 : 1) / WR};
-}
+export function colibriPose(x, dir, z = COLIBRI.Z) { return vehiclePose(x, dir, z, WR); }
 
-// rotation rz (autour de c, dans le plan x-y) puis ry autour du centre, translation : même convention que T.transform
-function xform(m, p, rz = 0, c = null) {
-  const cy = Math.cos(p.yaw), sy = Math.sin(p.yaw), cz = Math.cos(rz), sz = Math.sin(rz);
-  return {faces:m.faces, verts:m.verts.map(([x, y, z]) => {
-    if (rz && c) { const dx = x - c[0], dy = y - c[1]; x = c[0] + dx * cz - dy * sz; y = c[1] + dx * sz + dy * cz; }
-    const a = x - PIVOT[0], bz = z - PIVOT[2];
-    return [p.x + a * cy + bz * sy, p.y + y, p.z - a * sy + bz * cy];
-  })};
-}
+const xform = (m, p, rz = 0, c = null) => place(m, p, PIVOT, rz, c);
 /** Point local → monde à la pose p. */
-export const colibriWorld = (p, pt) => xform({verts:[pt], faces:[]}, p).verts[0];
+export const colibriWorld = (p, pt) => placePt(p, PIVOT, pt);
 
 let last = null;
 /** Maillages de la camionnette à la pose p (ombre si soleil) ; réutilisés tant que la pose ne change pas (garée). */
@@ -138,30 +117,10 @@ export function colibriMeshes(p, sunny) {
 }
 
 /** Côté de la camionnette tourné vers la caméra : 'W' (z = WID, côté conducteur) ou '0'. */
-export const visibleSide = (p, camPos) => (Math.sin(p.yaw) * (camPos[0] - p.x) + Math.cos(p.yaw) * (camPos[2] - p.z) > 0 ? 'W' : '0');
+export const visibleSide = sideTowards;
 
-// peinture dans un plan : origine O (locale), axes U (1 m = 100 unités du dessin) et V (vers le bas du dessin) ;
-// ext : coins de la zone peinte, en unités du dessin
-function decal(p, O, U, V, ext, project, camF, paint) {
-  const at = (u, v) => colibriWorld(p, [O[0] + U[0] * u + V[0] * v, O[1] + U[1] * u + V[1] * v, O[2] + U[2] * u + V[2] * v]);
-  const o = at(0, 0), u1 = at(1, 0), v1 = at(0, 1), dm = project(o);
-  // décalage de tri : la peinture passe devant les carreaux qu'elle recouvre, même au bout le plus proche
-  const ds = ext.map(([u, v]) => project(at(u / 100, v / 100))).filter(Boolean).map((q) => q[2]);
-  const bias = dm && ds.length ? Math.max(0.3, dm[2] - Math.min(...ds) + 0.1) : 0.3;
-  return {pos:o, h:1, px:1, bias, draw:(g) => {
-    const q = project(o), a = q, b = project(u1), c = project(v1);
-    if (!q || !b || !c) return;
-    const k = camF / q[2];
-    g.save(); g.scale(1 / k, 1 / k); g.translate(-q[0], -q[1]);
-    g.transform((b[0] - a[0]) / 100, (b[1] - a[1]) / 100, (c[0] - a[0]) / 100, (c[1] - a[1]) / 100, a[0], a[1]);
-    paint(g);
-    g.restore();
-  }};
-}
-const SANS = '"Segoe UI", "Trebuchet MS", Arial, sans-serif';
-const fill = (g, c) => { g.fillStyle = c; g.fill(); };
-const ellipse = (g, x, y, rx, ry, rot, c) => { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); fill(g, c); };
-
+// peinture dans un plan de la camionnette (vehicle-kit.js)
+const decal = (p, O, U, V, ext, project, camF, paint) => kitDecal((pt) => colibriWorld(p, pt), O, U, V, ext, project, camF, paint);
 // colibri stylisé (bec vers +x), 1 unité = 1 cm
 function bird(g) {
   g.beginPath(); g.moveTo(-16, 4); g.lineTo(-38, 16); g.lineTo(-34, 4); g.lineTo(-40, -2); g.closePath(); fill(g, '#16786c');   // queue
@@ -257,7 +216,7 @@ export function colibriDecals(p, project, camF, camPos, driver = true, logo = nu
     decal(p, [4.1, 1.9, zz], [1, 0, 0], D, [[-60, -60], [90, -60], [-60, 100], [90, 100]], project, camF, cabPaint(driver))];
   out[0].text = COLIBRI.text; out[0].sgn = sgn;
   // pare-brise, si l'avant regarde la caméra
-  const fwd = Math.cos(p.yaw) * (camPos[0] - p.x) - Math.sin(p.yaw) * (camPos[2] - p.z) > 0;
+  const fwd = frontTowards(p, camPos);
   if (fwd) {
     const L = Math.hypot(XW - XR, H - YW), dn = [(XW - XR) / L, (YW - H) / L, 0], nrm = [-dn[1], dn[0], 0];
     const O = [(XR + XW) / 2 + nrm[0] * 0.012, (H + YW) / 2 + nrm[1] * 0.012, WID / 2];
