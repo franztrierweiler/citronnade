@@ -9,12 +9,14 @@
 //   Un item avec steps est un visiteur du stand : pendant un tour en skate, il attend le retour de Camille (hold).
 // - draw(item, m, api) : une image, m = minutes depuis item.t, appelé seulement pour 0 <= m < item.dur.
 //   api (créé par anims.js) : sprite(s, fixed?), mesh(m), bubble(pos, text, who), overlay((g, project) => …), actor(key, make),
-//   art (anims-art.js), camHead(), project(pt), scene, day(), sound(name), once(item, key), rng(item, salt), flying(), pos (repères).
+//   art (anims-art.js), camHead(), project(pt), scene, day(), sound(name), once(item, key), rng(item, salt), flying(), pos (repères),
+//   lite() : appareil lent (moins de particules : thin(n, particles) de density.js, particles()).
 // - idle(items, minute, api) : à chaque image, avec les items du module (objets garés, décor qui change dans la journée).
 // - decor(T) -> maillages fixes de toute la partie, ajoutés au décor de la scène et du vol (m.lod, m.lodC… comme decor.js).
 // - sounds : {nom: (audio) => …} ; joué par api.sound(nom) ; audio.custom donne {ctx, out, noise, tone} (audio.js).
 // - flight(item, m, day) -> trajet {kind, duration, at(t)} ou null : vol du drone qui cadre l'événement (une fois par item,
-//   seulement quand un vol est permis) ; frameFlight(target) de drone-view.js en fait un simple.
+//   seulement quand un vol est permis) ; frameFlight(target) de drone-view.js en fait un simple. Sans effet de bord : il est
+//   aussi appelé à l'avance (flightsAhead) ; un trajet qui suit une cible mobile porte follow: true (pas préparé à l'avance).
 // - nightEnd(day) -> minute | null : fin de la soirée affichée prolongée (14 juillet : 23 h) ; main.js garde la plus tardive.
 // - nightSpeed(day, minute) -> vitesse | null : horloge de la nuit ralentie (6 sinon) ; main.js garde la plus lente.
 // - ui(hooks) : une fois au démarrage (main.js) ; hooks = {root (#ui), ctrl (barre des boutons), scene, audio, anims, phone,
@@ -98,6 +100,20 @@ export function flightRegistered(items, minute, day) {
     if (path) { flown.add(it); return path; }
   }
   return null;
+}
+/** Vols que les items demanderont dans les ahead minutes de jeu à venir (au plus un par item, pas encore filmé) :
+ *  la scène en prépare la liste des maillages à l'avance (scene.prefly). flight doit être sans effet de bord. */
+export function flightsAhead(items, minute, day, ahead = 4) {
+  const out = [];
+  for (const it of items) {
+    const mod = it.module && mods.get(it.module);
+    if (!mod?.flight || flown.has(it) || it.t > minute + ahead || it.t + it.dur <= minute) continue;
+    for (let m = Math.max(minute, it.t), end = Math.min(minute + ahead, it.t + it.dur); m < end; m += 0.5) {
+      const p = mod.flight(it, m - it.t, day);
+      if (p) { if (!p.follow) out.push(p); break; }
+    }
+  }
+  return out;
 }
 /** Éléments d'interface des modules : ui(hooks), une fois au démarrage. */
 export function uiRegistered(hooks) { for (const m of registered()) m.ui?.(hooks); }

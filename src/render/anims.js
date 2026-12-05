@@ -9,7 +9,9 @@ import { drawCamille, setRainCoat, mealAt } from './camille.js';
 import { rainGear } from './people.js';
 import { pickPhrase, langOf } from './phrases.js';
 import { planRemarks, remarkWalker } from './remarks.js';
-import { planRegistered, drawRegistered, idleRegistered } from './registry.js';
+import { planRegistered, drawRegistered, idleRegistered, flightsAhead } from './registry.js';
+import { itemPriority, capFrame, budgetOf } from './density.js';
+import { spriteOff } from './fly-render.js';
 import './modules.js'; // modules d'animation du registre (motards…)
 import { RAMP as TRUCK_RAMP } from './truck.js';
 import { RAMP as SLIPWAY } from './east.js';
@@ -515,7 +517,7 @@ export function createAnims(scene, rng) {
   const onceDone = new WeakMap();
   const modApi = {scene, art:A, actor, camHead, project:(pt) => scene.project(pt), day:() => day, flying:() => scene.flying,
     sprite:(s, keep) => { if (keep) fixed.add(s); extras.push(s); }, mesh:(m) => meshes.push(m), bubble:say, overlay:(f) => modOverlays.push(f),
-    sound:(k) => soundHook?.(k),
+    sound:(k) => soundHook?.(k), lite:() => !!scene.stats?.slow, particles:() => budgetOf(scene.stats?.slow).particles,
     once:(it, key) => { let s = onceDone.get(it); if (!s) onceDone.set(it, s = new Set()); if (s.has(key)) return false; s.add(key); return true; },
     rng:(it, salt = 0) => createRng(((day * 7919) ^ Math.imul(Math.round(it.t * 4) + 1, 2654435761) ^ (it.n | 0) * 97 ^ salt) >>> 0),
     pos:{CAMILLE:CAM_POS, SPOT, LANE, LEFT, SLATE:SLATE_POS, TABLE_Y, QUEUE:{x:QUEUE_X, dx:QUEUE_DX, z:QUEUE_Z}, TRUCK_RAMP, SLIPWAY, LAMPS_X, LAMP_Z, TRUCK_PARK:TRUCK.park}};
@@ -815,6 +817,29 @@ export function createAnims(scene, rng) {
     }
   }
 
+  // plafond des animations dans le champ (density.js) : ambiance écartée au-delà du budget de l'image (événements et
+  // visiteurs d'abord ; moins sur un appareil lent), avec ses sprites, bulles, maillages et calques
+  const capState = new Map();
+  let aheadMinute = -1;
+  function capAnimations(spans) {
+    if (!scene.project || !spans.length) return;
+    const f = scene.camF, W = globalThis.RW || 960, H = globalThis.RH || 540, entries = [];
+    for (const sp of spans) {
+      let inField = 0;
+      for (let k = sp.s0; k < sp.s1; k++) {
+        const s = extras[k], q = s.pos && scene.project(s.pos);
+        if (q && !spriteOff(s, q[0], q[1], f * (s.h / s.px) / q[2], W, H)) inField++;
+      }
+      entries.push({key:sp.it, prio:itemPriority(sp.it), inField, t:sp.it.t, ord:sp.i});
+    }
+    const drop = capFrame(entries, budgetOf(scene.stats?.slow), capState);
+    if (scene.stats) scene.stats.capped = drop.size;
+    if (!drop.size) return;
+    const cut = (arr, a, b) => { for (let k = a; k < b; k++) arr[k] = null; };
+    for (const sp of spans) if (drop.has(sp.it)) { cut(extras, sp.s0, sp.s1); cut(bubbles, sp.b0, sp.b1); cut(meshes, sp.m0, sp.m1); cut(modOverlays, sp.o0, sp.o1); }
+    extras = extras.filter(Boolean); bubbles = bubbles.filter(Boolean); meshes = meshes.filter(Boolean); modOverlays = modOverlays.filter(Boolean);
+  }
+
   function clearSprites() { for (const s of sprites) scene.sprites.remove(s); sprites = []; for (const m of meshes) scene.meshes.remove(m); meshes = []; }
 
   // une image : acteurs et bulles des animations actives à la minute donnée
@@ -837,10 +862,17 @@ export function createAnims(scene, rng) {
     for (const it of items) if (it.zoom && !it.zoomed && minute >= it.zoomAt) { it.zoomed = true; zoom('slate', it.text); }
     drawEastIdle(items, minute, eastApi); // tracteur garé, panneau de la cale, boules au repos
     idleRegistered(items, minute, modApi); // dessins permanents des modules du registre
-    for (const it of items) {
+    const spans = [];
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
       if (minute < it.t || minute >= it.t + it.dur) continue;
+      const s0 = extras.length, b0 = bubbles.length, m0 = meshes.length, o0 = modOverlays.length;
       render(it, minute - it.t);
+      spans.push({it, i, s0, s1:extras.length, b0, b1:bubbles.length, m0, m1:meshes.length, o0, o1:modOverlays.length});
     }
+    capAnimations(spans);
+    // vols prévisibles des modules : liste des maillages préparée par la scène pendant les images de jeu (prefly)
+    if (scene.prefly && !scene.flying && Math.floor(minute) !== aheadMinute) { aheadMinute = Math.floor(minute); for (const p of flightsAhead(items, minute, day)) scene.prefly(p); }
     gearSprites(minute);
     const fl = items.find((it) => it.kind === 'flowers'); if (bouquetOn(fl, minute)) extras.push(A.bouquetCup(BOUQUET_POS)); // n° 274
     const maire = items.find((x) => x.kind === 'maire'); // jour 1 : l'ardoise existe dès que Camille l'a écrite

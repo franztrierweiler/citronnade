@@ -141,8 +141,9 @@ function planShells(r) {
   return out;
 }
 const GOLDEN = Math.PI * (1 + Math.sqrt(5));
-/** État du feu d'artifice à la minute m : fusées qui montent, étincelles (au plus SPARK_CAP), éclairs des bouquets. */
-export function fireworksAt(it, m) {
+/** État du feu d'artifice à la minute m : fusées qui montent, étincelles (au plus cap : SPARK_CAP, moins sur un appareil
+ *  lent), éclairs des bouquets. */
+export function fireworksAt(it, m, cap = SPARK_CAP) {
   const rockets = [], bursts = [], flashes = [], sparks = [];
   for (const sh of it.shells) {
     if (m < sh.t0 || m >= sh.t0 + RISE + BURST) continue;
@@ -151,7 +152,7 @@ export function fireworksAt(it, m) {
       rockets.push({p:[sh.x, y, sh.z], tail:[sh.x, Math.max(-2, y - 7), sh.z]});
     } else bursts.push(sh);
   }
-  const per = bursts.length ? Math.floor(SPARK_CAP / bursts.length) : 0;
+  const per = bursts.length ? Math.floor(cap / bursts.length) : 0;
   for (const sh of bursts) {
     const tau = m - sh.t0 - RISE, a = 1 - tau / BURST;
     if (tau < 1) flashes.push({x:sh.x, z:sh.z, c:sh.c1, a:1 - tau});
@@ -248,7 +249,7 @@ const DRAW = {
     if (glows.length) api.overlay((g, project) => drawGlows(g, project, glows));
   },
   feu(it, m, api) {
-    const heads = spectators(it, api, 'feu'), f = fireworksAt(it, m);
+    const heads = spectators(it, api, 'feu'), f = fireworksAt(it, m, Math.round(SPARK_CAP * (api.particles?.() ?? 1)));
     api.overlay((g, project) => drawFireworks(g, project, f));
     if (m >= 5 && m < 5 + BUB) api.bubble(heads[0], B14_TX.bleue, 'b14-feu0');
     if (m >= 13 && m < 13 + BUB) api.bubble(heads[3], B14_TX.rouge, 'b14-feu3');

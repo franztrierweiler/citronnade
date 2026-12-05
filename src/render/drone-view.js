@@ -79,7 +79,7 @@ export function flightPath(kind, day, opts = {}) {
     if (!opts.focus) return {kind, ...fixed};
     // tour en skate : poses du plan rapproché décalées de l'écart de Camille à sa place derrière la table
     const shift = (k, d) => ({...k, pos:k.pos.map((v, i) => v + d[i]), target:k.target.map((v, i) => v + d[i])});
-    return {kind, bubbles:!!opts.bubbles, duration:CAMILLE_S, at(t) {
+    return {kind, follow:true, bubbles:!!opts.bubbles, duration:CAMILLE_S, at(t) {
       const p = opts.focus() || CAMILLE_AT, d = [p[0] - CAMILLE_AT[0], 0, p[2] - CAMILLE_AT[2]];
       return shots([{t:0, ...g}, {t:1.4, ...shift(close, d)}, {t:3.6, ...shift(drift, d)}, {t:CAMILLE_S, ...g}]).at(t);
     }};

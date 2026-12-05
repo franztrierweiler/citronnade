@@ -11,7 +11,8 @@ import { rainGear, drawPerson } from './people.js';
 import { drawCamille } from './camille.js';
 import { rampMeshes } from './truck.js';
 import { flightPath, landingPath, mastMeshes, flagMeshes, flagMesh, postMeshes, postFlagTop, beachLife, lifeguardFlag, FLAG_COLOR, POST } from './drone-view.js';
-import { replacePlanters } from './planter.js';
+import { replacePlanters, screenBox, plantersOver } from './planter.js';
+import { budgetOf, thin } from './density.js';
 import { eastDecor } from './east.js';
 import { decorRegistered } from './registry.js';
 import './modules.js'; // modules du registre : leur décor fixe (decor) est ajouté ici
@@ -20,7 +21,7 @@ import { buildTown } from './town.js';
 import { phraseAt } from './phrases.js';
 import { replaceCliffs, farCoast } from './coast.js';
 import { createRenderer, prepared } from './fly-render.js';
-import { flyItems, flyCandidates, flySelect, samplePoses } from './fly-list.js';
+import { flyItems, flyCandidates, flySelect, samplePoses, pathKey, candidateJob, stepJob } from './fly-list.js';
 
 import { CAMERA } from './camera.js';
 export { CAMERA };
@@ -242,6 +243,7 @@ export function createScene(canvas) {
   const isPavement = (m) => m.faces.length > 1 && m.verts.every((v) => v[1] === 0) && m.faces.every((f) => PAVE.has(f.c));
   const isGround = (m) => m.verts.every((v) => v[1] <= -2.49) && m.faces.every((f) => GROUND.has(f.c));
   const planters = replacePlanters(M); // jardinières fleuries à la place des caisses grises du décor
+  const planterBox = planters.map((m) => screenBox(m, cam, T.project)); // emprises à l'écran (caméra de jeu fixe)
   detailDecor(M); // bancs, poubelles, lampadaires, mâts, muret, escaliers et cabines détaillés (version simple au loin en vol)
   const ramp = rampMeshes(); // posée à plat sur les grandes dalles du sol : dessinée après le décor
   const east = eastDecor(T); // bout est de la digue : cale de mise à l'eau, terre-plein, terrain de pétanque (east.js)
@@ -285,7 +287,10 @@ export function createScene(canvas) {
     return [T.box([lo[0] + 0.05, 0, lo[2] + 0.05], [hi[0] - 0.05, top, hi[2] - 0.05], '#3f5f7f'),
       T.box([lo[0] + 0.3, top, lo[2]], [lo[0] + 0.36, top + 0.02, hi[2]], '#d8c890'), T.box([hi[0] - 0.36, top, lo[2]], [hi[0] - 0.3, top + 0.02, hi[2]], '#d8c890')];
   }
-  function setStandMode(mode) { standMode = mode === 'folded' ? 'folded' : 'open'; if (standMode === 'folded' && !folded) folded = foldedMeshes(); }
+  function setStandMode(mode) {
+    standMode = mode === 'folded' ? 'folded' : 'open';
+    if (standMode === 'folded' && !folded) folded = foldedMeshes();
+  }
   function setTimeline(events) { clients = buildClients(events || []); people = new Map(); }
 
   // ombres portées au sol (beau temps) : décor proche et stand ; dx = décalage par mètre de hauteur
@@ -324,7 +329,9 @@ export function createScene(canvas) {
 
   // Décor de la lumière L rendu dans nb en plusieurs morceaux (générateur : une étape de quelques millisecondes à la fois),
   // masque de la mer compris, puis échangé avec le décor affiché ; jusque-là, l'ancien décor reste à l'écran.
-  const bgR = createRenderer(RW, RH);
+  const bgR = createRenderer(RW, RH), gr = createRenderer(RW, RH), cached = () => true; // décor ; image de jeu
+  // cached : préparation de chaque maillage gardée sur l'objet (fly-render.js, refaite si ses sommets changent) ; les objets
+  // des animations rebâtis à chaque image ne coûtent pas plus, ceux qui sont gardés d'une image à l'autre coûtent moins
   function* backgroundSteps(L) {
     let t = performance.now(), ms = 0;
     const pause = function* () { ms += performance.now() - t; yield; t = performance.now(); }; // temps de travail seul
@@ -373,11 +380,11 @@ export function createScene(canvas) {
     } finally { if (!sync) stats.bgFrame = Math.max(stats.bgFrame, performance.now() - t0); } // plus long morceau d'une image
   }
 
-  // gouttes de pluie : positions fixes qui défilent avec le temps réel
+  // gouttes de pluie : positions fixes qui défilent avec le temps réel (moins sur un appareil lent)
   const drops = []; { const r = rng(99); for (let i = 0; i < 420; i++) drops.push([r() * RW, r() * RH, 0.7 + r() * 0.6]); }
   function rain(now) {
     g.save(); g.strokeStyle = 'rgba(220,228,236,0.55)'; g.lineWidth = 1.2; g.beginPath();
-    for (const [x0, y0, v] of drops) { const fall = now * 0.6 * v, y = (y0 + fall) % (RH + 12) - 12, x = ((x0 - fall * 0.25) % RW + RW) % RW; g.moveTo(x, y); g.lineTo(x - 3, y + 12); }
+    for (let i = 0, n = thin(drops.length, budgetOf(stats.slow).particles); i < n; i++) { const [x0, y0, v] = drops[i], fall = now * 0.6 * v, y = (y0 + fall) % (RH + 12) - 12, x = ((x0 - fall * 0.25) % RW + RW) % RW; g.moveTo(x, y); g.lineTo(x - 3, y + 12); }
     g.stroke(); g.restore();
   }
   function glows() {
@@ -395,9 +402,9 @@ export function createScene(canvas) {
   // Camille, stand, promeneurs, clients et sprites des animations à la minute de jeu ; bulles des clients
   function people_(minute, L) {
     const spr = [camille_, SIGN, ...(standMode === 'open' ? standSpr : [])];
-    // promeneurs d'ambiance (moitié moins sur un appareil lent)
+    // promeneurs d'ambiance (un tiers sur un appareil lent : density.js)
     const wanted = L.phase === 'day' ? Math.round(L.walkers * crowdAt(minute)) : L.walkers; // affluence de l'heure (crowdAt)
-    const nW = Math.min(walkers.length, stats.slow ? Math.ceil(wanted / 2) : wanted);
+    const nW = Math.min(walkers.length, thin(wanted, budgetOf(stats.slow).walkers));
     for (let i = 0; i < nW; i++) {
       const w = walkers[i], d = w.v * minute, x = ((w.x0 + w.dir * d + 45) % 90 + 90) % 90 - 45;
       w.spr.pos = [x, 0, avoidBox(x, w.lane, obstacle, w.lane < 7 ? -1 : 1)]; w.spr.o.walk = Math.floor(d / 0.6) % 2 === 0; spr.push(w.spr);
@@ -428,8 +435,15 @@ export function createScene(canvas) {
     g.drawImage(bg, 0, 0, RW, RH);
     seaLayer.draw(g, now, shore); // mer animée, sous le stand et les personnages
     const {spr, bubbles} = people_(minute, L);
-    // jardinières redessinées devant le camion qui passe derrière elles (le décor est sous tous les objets animés)
-    T.render(g, (standMode === 'open' ? stand : folded).concat([...meshes], meshes.size ? planters : []), cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:spr});
+    // jardinières redessinées seulement devant un objet animé qui passe derrière elles (le décor est sous tous les objets
+    // animés) ; moteur rapide (fly-render.js) : maillages fixes préparés une fois, sprites hors champ écartés
+    const scn = (standMode === 'open' ? stand : folded).slice();
+    if (meshes.size) {
+      const boxes = []; for (const m of meshes) { scn.push(m); boxes.push(screenBox(m, cam, T.project)); }
+      for (const i of plantersOver(planterBox, boxes)) scn.push(planters[i]);
+    }
+    gr.render(g, scn, cam, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar, sprites:spr, clip:false}, cached);
+    stats.sprites = gr.spriteCount; stats.faces = gr.count - gr.spriteCount;
     finish(minute, L, now);
     // calques externes sous les bulles, puis toutes les bulles (clients et animations) placées ensemble, puis calques du dessus
     const project = (pt) => T.project(pt, view);
@@ -558,17 +572,47 @@ export function createScene(canvas) {
     }
   }
   let prepJob = flyPrep();
+  // vols des modules (et plan rapproché d'un visiteur) : candidats calculés par morceaux (fly-list.js), à l'avance quand le
+  // vol est prévisible (prefly, appelé par anims.js quelques minutes de jeu avant), sinon au départ du vol ; en attendant,
+  // choix image par image parmi tout le décor du vol (pas d'image de 70 à 120 ms au premier vol d'un nouveau type)
+  const pathCands = new Map(), pathJobs = new Map(); // clé du trajet (pathKey) -> candidats ; -> {path, job} à calculer
+  let flyJob = null, flyKey = null; // calcul en cours pendant le vol
+  const PATH_KEEP = 12;
+  function prefly(path) {
+    const key = pathKey(path);
+    if (key && !pathCands.has(key) && !pathJobs.has(key)) pathJobs.set(key, {path, job:null});
+  }
+  const keep = (key, c) => { pathCands.set(key, c); if (pathCands.size > PATH_KEEP) pathCands.delete(pathCands.keys().next().value); };
   function idle(budget) { // travail de préparation tant qu'il reste du temps dans l'image
-    if (!prepJob) return;
     const t0 = performance.now();
-    while (performance.now() - t0 < budget) if (prepJob.next().done) { prepJob = null; return; }
+    if (prepJob) {
+      while (performance.now() - t0 < budget) if (prepJob.next().done) { prepJob = null; break; }
+      if (prepJob) return;
+    }
+    for (const [key, e] of pathJobs) {
+      const left = budget - (performance.now() - t0); if (left <= 0) return;
+      e.job ||= candidateJob(flyStatic, samplePoses(e.path, focal));
+      if (stepJob(e.job, left, () => performance.now())) { keep(key, e.job.out); pathJobs.delete(key); }
+    }
   }
   function flyMeshes(v) {
     if (prepJob) { while (!prepJob.next().done); prepJob = null; }
     const p = flight.path;
     if (candPath !== p) { // vol abrégé : candidats du trajet en cours ; plan rapproché qui suit Camille : calculés pour ce vol
-      candPath = p;
-      if (p.kind !== 'retour' || !cands) cands = candCache.get(p.kind) && !('bubbles' in p) ? candCache.get(p.kind) : flyCandidates(flyStatic, samplePoses(p, focal));
+      candPath = p; flyJob = null; stats.flyJob = 0; stats.flyJobMs = 0; stats.flyItems = flyStatic.length;
+      if (p.kind === 'retour' && cands) { /* mêmes candidats */ }
+      else if (candCache.has(p.kind) && !p.follow && !('bubbles' in p)) cands = candCache.get(p.kind);
+      else {
+        flyKey = pathKey(p);
+        if (flyKey && pathCands.has(flyKey)) cands = pathCands.get(flyKey);
+        else { flyJob = pathJobs.get(flyKey)?.job || candidateJob(flyStatic, samplePoses(p, focal)); pathJobs.delete(flyKey); }
+      }
+    }
+    if (flyJob) { // calcul par morceaux de 3 ms pendant les premières images du vol
+      const t0 = performance.now(), done = stepJob(flyJob, 3, () => performance.now());
+      stats.flyJob = (stats.flyJob || 0) + 1; stats.flyJobMs = (stats.flyJobMs || 0) + performance.now() - t0; // mesures
+      if (!done) return flySelect(flyStatic, v, flySel, lodHidden);
+      cands = flyJob.out; if (flyKey) keep(flyKey, cands); flyJob = null;
     }
     return flySelect(cands, v, flySel, lodHidden);
   }
@@ -620,18 +664,19 @@ export function createScene(canvas) {
     flg.fillStyle = sk; flg.fillRect(0, 0, RW, RH);
     const ts = now / 1000;
     // faces de moins d'un pixel réel écartées
-    fr.begin(view, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar * 2.5, minArea:1 / (res * res), seam:1.5 / res}); // dalles du sol agrandies : pas de joint clair
+    fr.begin(view, {ambient:L.ambient, light:L.light, fog:L.fog, fogFar:L.fogFar * 2.5, minArea:1 / (res * res), seam:1.5 / res, lod:true}); // lod : personnes lointaines en silhouette (fly-render.js) // dalles du sol agrandies : pas de joint clair
     const fm = flyMeshes(view); flyTide(shore = shoreNow(day, minute)); // marée : sol du vol au rivage du moment
     for (const m of fm) fr.add(m, true);
     const est = estranMeshes(shore); if (est) fr.add(est, true);
     for (const m of standMode === 'open' ? stand : folded) fr.add(m, true);
-    for (const m of meshes) fr.add(m);
+    for (const m of meshes) fr.add(m, true); // préparation en cache sur le maillage (refaite si ses sommets changent)
     if (Math.hypot(view.pos[0] + 79, view.pos[2] - 10) < 330) for (const m of flagMeshes(T, sea.wind, ts)) fr.add(m);
     if (Math.hypot(view.pos[0] - POST.x, view.pos[2] - POST.z) < 330) fr.add(flagMesh(T, () => FLAG_COLOR[lifeguardFlag(sea)], ...postFlagTop(), sea.wind, ts, {len:1.1, hgt:0.7, cols:4, rows:2}));
     const {spr} = people_(minute, L), nb = Math.round(L.beach * BEACH_S.length);
     for (let i = 0; i < nb; i++) if (BEACH_S[i].pos[2] < shore - 1.5) spr.push(BEACH_S[i]);
     for (const s of beachSprites(L, sea, ts)) spr.push(s);
     fr.sprites(spr); fr.sort(); fr.draw(flg);
+    stats.flyFaces = fr.count; stats.flyFills = fr.fills; stats.flySprites = fr.spriteCount;
     g.imageSmoothingEnabled = true; g.drawImage(fl, 0, 0, RW, RH);
     finish(minute, L, now);
     const project = (pt) => T.project(pt, view);
@@ -664,7 +709,7 @@ export function createScene(canvas) {
 
   setDay(SUNNY, 0, 1);
   return {setDay, setTimeline, draw, resize, project:(pt) => T.project(pt, view), get camF() { return view.f; }, get camPos() { return view.pos; },
-    fly, land, get flying() { return !!flight; }, get raining() { return rainNow; }, get sunny() { return shadowOn; },
+    fly, land, prefly, get flying() { return !!flight; }, get raining() { return rainNow; }, get sunny() { return shadowOn; },
     meshes:{add:(m) => meshes.add(m), remove:(m) => meshes.delete(m)}, sprites:{add:(s) => extern.add(s), remove:(s) => extern.delete(s)},
     overlays:{add:(f, top) => (top ? tops : overlays).add(f), remove:(f) => { overlays.delete(f); tops.delete(f); }},
     bubbles:{add:(pt, text) => said.push([pt, text])}, setQuiet:(on) => { quiet = !!on; }, setStandMode, setObstacle:(box) => { obstacle = box || null; }, camille:camille_, stats};

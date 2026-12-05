@@ -126,6 +126,8 @@ test('feu d\'artifice : au-dessus de la mer, dans le champ, particules plafonné
     for (const s of f.sparks) assert.ok(s.a > 0 && s.a <= 1);
   }
   assert.ok(maxN <= SPARK_CAP, `${maxN} > ${SPARK_CAP}`);
+  let lite = 0; for (let m = 0; m < it.dur; m += 0.1) lite = Math.max(lite, fireworksAt(it, m, 96).sparks.length); // appareil lent
+  assert.ok(lite <= 96 && lite > 0, `${lite} étincelles sur un appareil lent`);
   assert.ok(finale > early, `bouquet final ${finale} > ${early}`);
   assert.equal(fireworksAt(it, it.dur - 0.01).sparks.length, 0, 'tout est éteint à 23 h');
   for (const sh of it.shells) {
