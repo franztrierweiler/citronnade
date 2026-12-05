@@ -205,6 +205,7 @@ export function clientPos(cs, c, m) {
 
 // ---------- obstacle (camion de M. Ranvel) ----------
 
+const FRONT_LANE = [-1.8, 2.4], FRONT_SPAN = 36, FRONT_SHIFT = -4; // couloir des promeneurs devant le stand (côté ville), les jours de foule : 36 m autour du stand
 const AV_M = 0.45, AV_RAMP = 2, BENCH_Z = [8.3, 9.2], WALL_Z = 9.9, CURB_Z = -2;
 /** Profondeur z d'une personne en x qui contourne la boîte interdite box {x0, x1, z0, z1} (null : aucune) :
  *  par le côté ville (side < 0) ou mer (side > 0 ; derrière les bancs, et côté ville si la boîte touche le muret) ;
@@ -281,8 +282,8 @@ export function createScene(canvas) {
     for (const m of stand) for (const v of m.verts) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); }
     standBox = {lo, hi};
     const r = rng(day * 7 + 1);
-    walkers = [];
-    for (let i = 0, n = walkerPool(day); i < n; i++) walkers.push({x0:-45 + r() * 90, dir:r() < 0.5 ? -1 : 1, lane:4.9 + r() * 3.3, v:SPEED * (0.8 + r() * 0.4), spr:personSprite_(rndPerson(r, {}), day * 100 + i)});
+    walkers = []; // jour de foule (14 juillet) : au-delà des 20 premiers, deux promeneurs sur trois passent devant le stand, côté ville
+    for (let i = 0, n = walkerPool(day); i < n; i++) walkers.push({x0:-45 + r() * 90, dir:r() < 0.5 ? -1 : 1, lane:i >= 20 && i % 3 ? FRONT_LANE[0] + r() * (FRONT_LANE[1] - FRONT_LANE[0]) : 4.9 + r() * 3.3, span:i >= 20 && i % 3 ? FRONT_SPAN : 90, v:SPEED * (0.8 + r() * 0.4), spr:personSprite_(rndPerson(r, {}), day * 100 + i)});
     people = new Map();
   }
   // stand en cours d'installation ou de rangement (setup.js) : 'open' (complet), 'build' (avancement k de 0 à 1), 'empty'
@@ -418,7 +419,7 @@ export function createScene(canvas) {
     const wanted = Math.round((L.phase === 'day' ? L.walkers * crowdAt(minute) : L.walkers) * crowdBoost(day, minute)); // affluence de l'heure (crowdAt), foule du 14 juillet
     const b = budgetOf(stats.slow), nW = Math.min(walkers.length, thin(wanted, b.walkers));
     for (let i = 0; i < nW; i++) {
-      const w = walkers[i], d = w.v * minute, x = ((w.x0 + w.dir * d + 45) % 90 + 90) % 90 - 45;
+      const w = walkers[i], d = w.v * minute, h = w.span / 2, x = ((w.x0 * w.span / 90 + w.dir * d + h) % w.span + w.span) % w.span - h + (w.span < 90 ? FRONT_SHIFT : 0);
       w.spr.pos = [x, 0, avoidBox(x, w.lane, obstacle, w.lane < 7 ? -1 : 1)]; w.spr.o.walk = Math.floor(d / 0.6) % 2 === 0; spr.push(w.spr);
     }
     stats.walkersDrawn = nW;

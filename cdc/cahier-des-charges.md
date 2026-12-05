@@ -187,7 +187,7 @@ Calendrier de référence (numéros du catalogue `animations-passants.md`) :
 | | J8 jeu 8 | Marchand de glaces concurrent (68) |
 | | J10 sam 10 | Tournoi de beach-volley (224) |
 | 3 | J12 lun 12 | Colonie de vacances (231) |
-| | J14 mer 14 | Fête nationale : digue pavoisée, fanfare, Patrouille de France, retraite aux flambeaux, feu d'artifice (date fixe) ; foule : clients potentiels ×1,8 toute la journée, affluence record s'il fait beau ; dix fois plus de promeneurs sur la digue dès 11 h |
+| | J14 mer 14 | Fête nationale : digue pavoisée, fanfare, Patrouille de France, retraite aux flambeaux, feu d'artifice (date fixe) ; foule : clients potentiels ×1,8 toute la journée, affluence record s'il fait beau ; trente fois plus de promeneurs sur la digue dès 11 h, jusque devant le stand, qu’on voit à peine |
 | | J16 ven 16 | Voilier échoué (219, sans annonce) |
 | | J18 dim 18 | Course à pied sur la digue (170, 234) |
 | 4 | J20 mar 20 | Grève du train Paris – Deauville (207) |
