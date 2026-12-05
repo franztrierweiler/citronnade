@@ -101,7 +101,7 @@ export const PHRASES = {
     'Merci, jeune homme, tu es poli !', 'Quel gentil vendeur !', 'Tu es courageux, mon grand !',
     'Bravo, tu travailles bien !', 'Un vendeur avec le sourire !', 'Tu feras un grand commerçant !',
     'Tu es très sérieux, bravo !', 'Ton service est rapide, merci !', 'Quel garçon aimable !',
-    'Tu travailles tout l\'été ?',
+    'Tu travailles tout l\'été ?', 'Ce gamin est un sacré homme d\'affaires !',
   ],
   // remarques d'ambiance : chaleur, vent, nuages
   hot: [

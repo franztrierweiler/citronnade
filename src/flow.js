@@ -197,7 +197,7 @@ export const planState = (day, state) => ({ ...day.morning, price: state.price }
 
 /** Barre de suivi à la minute : {state, report} ; argent du soir (dépenses déjà débitées) + ventes du jour. */
 export function liveView(day, state, minute) {
-  const l = liveDay({ ...day.morning, price: state.price, money: state.money }, day.result.report, day.result.timeline, minute);
+  const l = liveDay({ ...day.morning, price: state.price, money: state.money }, day.result.report, day.result.timeline, minute, day.closed);
   return { state: { ...state, stock: l.stock, money: l.money }, report: l.report };
 }
 

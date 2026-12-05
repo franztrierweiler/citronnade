@@ -2,13 +2,13 @@
 // events.js (eventsOn), et la veille pour ceux qui s'annoncent par une animation (n° 223, 224, 231, section N).
 // - 255 : concours de châteaux de sable du 4 juillet, drapeau américain hissé près du mât français, jury, remise des prix ;
 // - 223 : la veille, camping-cars et voitures chargées de vélos dans la rue derrière la promenade ; le jour, plage pleine ;
-// - 213 : groupe de joggeurs à l'ouverture, deux reviennent en fin de matinée acheter une citronnade ;
+// - 213 : club de huit joggeurs à l'ouverture ; vers 11 h 15, deux reviennent commander huit verres pour tout le club ;
 // - 224 : la veille, affiches du tournoi collées sur un réverbère ; le jour, tournoi de beach-volley sur la plage ;
 // - 231 : la veille, la colonie arrive (car dans la rue, enfants sur la promenade) ; le jour, jeux sur la plage et dix verres ;
 // - 170, 234 : course à pied sur la digue, spectateurs, un coureur assoiffé au stand ;
 // - 236 : régates devant la plage ; 237 : festival de cerfs-volants (presque rien sans vent) ;
 // - 238 : concours de pêche en surfcasting, pesée à midi ; 245 : course cycliste dans la rue derrière la promenade.
-// La demande de ces jours est chiffrée dans events.js ; les visiteurs du stand qui commandent (deux joggeurs, la colonie
+// La demande de ces jours est chiffrée dans events.js ; les visiteurs du stand qui commandent (huit verres du club de joggeurs, la colonie
 // et ses dix verres, le coureur) sont des ventes réelles planifiées par la simulation (src/sim/groups.js) : minute et
 // quantité lues dans la chronologie, place au stand réservée d'avance (anims.js), verres servis seulement.
 // Générateur propre (ctx.rng du registre). Pur et testé sous Node (registry.js).
@@ -47,7 +47,7 @@ export const TX = {
     prize:(name) => `Premier prix : la famille ${name} !`, cheer:'Hourra ! On a gagné !'},
   departs:{eve:'Que de camping-cars ce soir ! Demain, la plage sera pleine.', day:'La plage est pleine, quel monde !'},
   joggers:{coach:['Un, deux ! Un, deux !', 'On garde le rythme !', 'On respire, les amis !'],
-    visit:['Deux citronnades bien fraîches !', 'Voilà ! Bonne fin de course !', 'On repassera demain matin !']},
+    visit:['Huit citronnades, une pour tout le club !', 'Huit ? Je presse ! Bravo pour la course !', 'Après dix kilomètres, ça fait du bien !']},
   volley:{worker:'Un tournoi de beach-volley demain !', camille:'Super, un tournoi demain sur la plage !',
     play:['Point !', 'Bien joué !', 'Quel smash !', 'Allez, on y croit !'], match:'Balle de match !', win:'Victoire !'},
   colonie:{monitor:'On reste groupés, les enfants !', kid:'On va à la plage demain ?', camille:'Une colonie ! Demain, il y aura des enfants.',
@@ -122,7 +122,7 @@ function planJoggers(r, ctx) {
   const group = {n:213, kind:'joggers', event:'joggeurs', t, dur:Math.ceil((JOG_FROM - JOG_TO + count / 2 * 1.2) / JOG_V) + 2, count, shirts, says:TX.joggers.coach.map((text) => ({who:'coach', text}))};
   const out = [group];
   const steps = [{who:0, text:TX.joggers.visit[0]}, {who:'c', text:TX.joggers.visit[1]}, {who:1, text:TX.joggers.visit[2]}];
-  // fin de matinée, entre deux vols automatiques du drone (11 h, 13 h) : fenêtre de src/sim/groups.js
+  // après la course et le vol automatique du drone de 11 h, vers 11 h 15 : fenêtre de src/sim/groups.js
   const v = buyerVisit(ctx, 'joggeurs', steps, {n:213, event:'joggeurs', who:[{...JOGGER, shirt:shirts[0]}, {...JOGGER, shirt:shirts[1], long:true}]});
   if (v) out.push(v);
   return out;

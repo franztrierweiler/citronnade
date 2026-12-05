@@ -112,6 +112,9 @@ test('liveDay : chiffres cumulés jusqu’à la minute, exacts le soir', () => {
   const hour = timeline.filter((e) => e.type === 'buy' && e.t > 240 && e.t <= 300).reduce((s, e) => s + e.qty, 0);
   assert.equal(mid.report.glassesSold, sold);
   assert.equal(mid.report.lastHour, hour);
+  assert.equal(mid.report.perWorkHour, Math.round(sold * 60 / 300));
+  const off = liveDay(state, report, timeline, 300, [{from:0, to:25}, {from:120, to:180}, {from:150, to:200}]); // fermetures chevauchées
+  assert.equal(off.report.perWorkHour, Math.round(sold * 60 / (300 - 25 - 80)));
   assert.equal(liveDay(state, report, timeline, -5).report.glassesSold, 0);
 });
 
@@ -377,4 +380,13 @@ test('barre repliée : gobelets de luxe sans libellé', async () => {
   const { cupsShort } = await import('../src/ui/hud.js');
   assert.deepEqual(cupsShort({ cups: 120, luxe: 49 }), { text: '49', luxe: true });
   assert.deepEqual(cupsShort({ cups: 120, luxe: 0 }), { text: '120', luxe: false });
+});
+
+test('heures de travail : fermetures retirées, moyenne nulle avant un quart d\'heure', async () => {
+  const { workedMinutes, perWorkHour } = await import('../src/ui/hud.js');
+  assert.equal(workedMinutes(60, [{from:0, to:25}]), 35);
+  assert.equal(workedMinutes(60, [{from:0, to:25}, {from:10, to:30}, {from:200, to:260}]), 30);
+  assert.equal(workedMinutes(20, [{from:0, to:25}]), 0);
+  assert.equal(perWorkHour(10, 10), 0);
+  assert.equal(perWorkHour(30, 90), 20);
 });

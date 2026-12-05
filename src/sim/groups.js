@@ -89,7 +89,7 @@ export const GROUPS = [
   {kind:'town', module:'events-town', n:92, id:'celebre', event:'celebre', win:[210, 440], qty:1},
   {kind:'town', module:'events-town', n:141, id:'fans', after:'celebre', qty:6},
   {kind:'town', module:'events-town', n:241, id:'maire', event:'maire', win:[275, 440], qty:1},
-  {kind:'event', module:'events-beach', n:213, id:'joggeurs', event:'joggeurs', win:[152, 166], qty:2},
+  {kind:'event', module:'events-beach', n:213, id:'joggeurs', event:'joggeurs', win:[124, 138], qty:8},
   {kind:'event', module:'events-beach', n:231, id:'colonie', event:'colonie', win:[152, 166], qty:10},
   {kind:'event', module:'events-beach', n:234, id:'coureur', event:'course', win:[72, 88], qty:1},
   // motards (bikers.js) : un sur deux des jours de motards, le dernier du groupe prend une citronnade

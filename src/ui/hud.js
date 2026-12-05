@@ -125,6 +125,17 @@ function replay(state, timeline, minute) {
   return { stock, used, melted };
 }
 
+/** Minutes de travail de 9 h à la minute : stand ouvert, fermetures [{from, to}] retirées (même chevauchées). */
+export function workedMinutes(minute, closed = []) {
+  const spans = closed.map((c) => [Math.max(0, c.from), Math.min(minute, c.to)]).filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]);
+  let off = 0, end = 0;
+  for (const [a, b] of spans) { if (b > end) { off += b - Math.max(a, end); end = b; } }
+  return Math.max(0, minute - off);
+}
+
+/** Verres par heure de travail, arrondis ; 0 avant un quart d'heure d'ouverture (moyenne pas encore parlante). */
+export const perWorkHour = (glasses, worked) => (worked < 15 ? 0 : Math.round(glasses * 60 / worked));
+
 /** Stock à la minute. state = état du matin (stock de la veille, commande à livrer dans state.order). */
 export const stockAt = (state, timeline, minute) => replay(state, timeline, minute).stock;
 
@@ -132,8 +143,9 @@ export const stockAt = (state, timeline, minute) => replay(state, timeline, minu
  * Chiffres de la journée jusqu'à la minute, pour la barre de suivi ; renvoie {report, stock, money}.
  * state = état du MATIN seulement (stock de la veille, commande pas encore remise à zéro), avec le prix affiché (point mort) ;
  * report = rapport complet du jour (seuls day, remarques et pertes en sont repris) ; coûts et point mort calculés en direct.
+ * closed = fermetures du stand [{from, to}] (arrivée du matin, tours en skate, parties) : exclues des heures de travail.
  */
-export function liveDay(state, report, timeline, minute) {
+export function liveDay(state, report, timeline, minute, closed = []) {
   const price = state.price;
   let revenue = 0, glasses = 0, tips = 0, fees = 0, lastHour = 0;
   const lost = { price: 0, stock: 0, wait: 0 }, payments = { cash: 0, card: 0, phone: 0 };
@@ -158,7 +170,7 @@ export function liveDay(state, report, timeline, minute) {
   const total = round2(goods + ads + fees + express + drone);
   return {
     report: { ...report, revenue, glassesSold: glasses, tips, fees, lostReasons: lost,
-      clientsLost: lost.price + lost.stock + lost.wait, lastHour, payments,
+      clientsLost: lost.price + lost.stock + lost.wait, lastHour, perWorkHour: perWorkHour(glasses, workedMinutes(minute, closed)), payments,
       costs: { goods, ads, fees, express, ...(drone ? { drone } : {}), total }, breakEvenGlasses: Math.ceil(total / price - 1e-9),
       droneNow: droneStatus(state, timeline, minute) }, // état du drone à la minute (report.drone : bilan du soir)
     stock,
@@ -310,7 +322,7 @@ export function createHud(root) {
       const st = state.stock, low = lowStock(st, state.equipment.press, slot.temp);
       const r = report ?? { revenue: 0, glassesSold: 0, lastHour: 0 };
       set('ca', euros(r.revenue, 0));
-      set('v', String(r.glassesSold), `· ${r.lastHour ?? 0}/h`);
+      set('v', String(r.glassesSold), `· ${r.perWorkHour ?? 0}/h`); // moyenne par heure de travail
       set('l', String(lemonCount(lemonKg(st))), '', low.lemons); // barre repliée : nombre de citrons
       set('s', kgText(st.sugarKg), '', low.sugar);
       const cs = cupsShort(st), cEl = bar.querySelector('.it-c');
@@ -355,7 +367,7 @@ function dashHtml(state, r, low) {
   const be = breakEven(r.glassesSold, r.breakEvenGlasses ?? 0);
   const rows = [
     ['Recette (chiffre d’affaires)', euros(r.revenue)],
-    ['Verres vendus', `${r.glassesSold} (${r.lastHour ?? 0} dans l’heure)`],
+    ['Verres vendus', `${r.glassesSold} (${r.perWorkHour ?? 0} par heure de travail)`],
     ['Clients perdus', nLost ? `${nLost} (${causes})` : '0'],
     ['Paiements', pay],
     ['Pourboires', euros(r.tips ?? 0)],

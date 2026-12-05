@@ -177,7 +177,7 @@ test('visiteurs du stand : jamais un jour gris (mini-jeux possibles), minute de 
   assert.ok(!isGreyDay(initialState(fine).weather[df - 1]));
   const v = plan(fine, df, {reserve:(t, dur) => { asked.push([t, dur]); return t + 5; }}).find((it) => it.kind === 'visit');
   // vente réelle (src/sim/groups.js) : la réponse de Camille tombe à la minute de la commande, sans décalage par reserve
-  assert.ok(v && v.steps.length === 3 && asked.length === 0 && v.g.id === 'joggeurs' && v.g.qty === 2);
+  assert.ok(v && v.steps.length === 3 && asked.length === 0 && v.g.id === 'joggeurs' && v.g.qty === 8);
   assert.equal(v.t + 12 + BUB, v.g.t);
 });
 

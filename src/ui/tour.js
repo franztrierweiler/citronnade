@@ -24,7 +24,7 @@ export const SERIES = {
     {target:'.status .temp', text:'La température : plus il fait chaud, plus on a soif !'},
     {target:'.status .money', text:'En jaune : tout l\'argent de ta caisse.'},
     {target:'.it-ca', text:'La pièce : l\'argent gagné aujourd\'hui.'},
-    {target:'.it-v', text:'Verres vendus aujourd\'hui · dans l\'heure.'},
+    {target:'.it-v', text:'Verres vendus aujourd\'hui · par heure de travail.'},
     {target:'.it-l', text:'Le nombre de citrons qui te restent.'},
     {target:'.it-s', text:'Le sucre qui te reste, en kilos.'},
     {target:'.it-c', text:'Les gobelets qui te restent.'},
