@@ -27,7 +27,7 @@ export const EVENTS = [
     from: 'Journal', text: ['Demain, tournoi de beach-volley', 'sur la plage !'] },
   { id: 'colonie', n: [231], label: 'Colonie de vacances', day: 12, span: 1, fixed: false, announce: true, demand: 1.15,
     from: 'Oncle Franz', text: ['Une colonie arrive à l\'hôtel voisin :', 'des enfants sur la plage demain !'] },
-  { id: '14juillet', n: [87, 101, 182, 203], label: 'Fête nationale', day: 14, span: 1, fixed: true, announce: true, demand: 1, close: 840,
+  { id: '14juillet', n: [87, 101, 182, 203], label: 'Fête nationale', day: 14, span: 1, fixed: true, announce: true, demand: 1.8, close: 840,
     from: 'Radio', text: ['Demain, fête nationale : fanfare,', 'Patrouille de France et feu d\'artifice !'] },
   { id: 'voilier', n: [219], label: 'Voilier échoué', day: 16, span: 1, fixed: false, announce: false, demand: 1.05,
     from: 'Radio', text: [] },

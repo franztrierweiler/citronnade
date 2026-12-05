@@ -183,11 +183,11 @@ Calendrier de référence (numéros du catalogue `animations-passants.md`) :
 | 1 | J1 jeu 1 juil. | Arrivée de Camille en skate ; le policier rappelle l'affichage des prix, le maire offre l'ardoise (256) (date fixe) |
 | | J3 sam 3 | Grands départs du week-end (223) |
 | | J4 dim 4 | 4 juillet : grand concours de châteaux de sable, drapeau américain hissé (255, date fixe) |
-| 2 | J6 mar 6 | Groupe de joggeurs (213) |
+| 2 | J6 mar 6 | Groupe de joggeurs (213) : demande +15 %, deux joggeurs reviennent vers 11 h 15 commander huit verres pour le club |
 | | J8 jeu 8 | Marchand de glaces concurrent (68) |
 | | J10 sam 10 | Tournoi de beach-volley (224) |
 | 3 | J12 lun 12 | Colonie de vacances (231) |
-| | J14 mer 14 | Fête nationale : digue pavoisée, fanfare, Patrouille de France, retraite aux flambeaux, feu d'artifice (date fixe) |
+| | J14 mer 14 | Fête nationale : digue pavoisée, fanfare, Patrouille de France, retraite aux flambeaux, feu d'artifice (date fixe) ; foule : clients potentiels ×1,8 toute la journée, affluence record s'il fait beau |
 | | J16 ven 16 | Voilier échoué (219, sans annonce) |
 | | J18 dim 18 | Course à pied sur la digue (170, 234) |
 | 4 | J20 mar 20 | Grève du train Paris – Deauville (207) |
