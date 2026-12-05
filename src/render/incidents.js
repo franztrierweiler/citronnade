@@ -13,6 +13,12 @@ import { seaState } from './sea.js';
 import { frameFlight } from './drone-view.js';
 import { firePose as fireTruckPose, fireMeshes, fireDecals, fireBox } from './firetruck.js';
 import { farFrom } from './vehicle-kit.js';
+import { headingOf } from './pose3d.js';
+import { tractorPose as tractor3dPose, tractorMeshes, tractorDecals, tractorHitch } from './tractor3d.js';
+import { sailboatPose, sailboatMeshes, sailboatDecals, liftFor } from './sailboat3d.js';
+import { heliPose3d, heliMeshes, heliDecals, heliHub, heliWinch, rotorDisc, HELI } from './heli3d.js';
+import { planePose, planeMeshes, planeDecals } from './plane3d.js';
+import { buggyPose, buggyMeshes, buggyDecals } from './buggy3d.js';
 import { tideAt, tideLevel, setTideSeed } from './tides.js';
 
 export const INC_N = {voilier:219, helico:204, poubelle:205, para:248, chevaux:249, sauvetage:250};
@@ -178,6 +184,47 @@ export function swimPose(it, m) {
   return {swimmer, wave:m < 16, inWater:m < 20, buggy, guards, blanket, say};
 }
 
+// ---------- poses des véhicules 3D (pures, testées) ----------
+const angLerp = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * Math.max(0, Math.min(1, k)); };
+/** Tracteur du voilier : pose 3D (tractor3d.js) ou null. Arrive en marche avant, recule vers la mer en poussant le bateau
+ *  (attelage côté bateau), repart en marche avant ; s : distance parcourue (roues). */
+export function tractorPath(it, m) {
+  const p = voilierPose(it, m).tractor; if (!p) return null;
+  const tow = it.tow, from = [48, SAND, 28], hitch = [BOAT[0] + 7, SAND, BOAT[2] - 3], sea = [hitch[0] + 3, SAND, hitch[2] + 9];
+  const L1 = Math.hypot(hitch[0] - from[0], hitch[2] - from[2]), L2 = Math.hypot(sea[0] - hitch[0], sea[2] - hitch[2]);
+  const h1 = headingOf(hitch[0] - from[0], hitch[2] - from[2]), hBack = headingOf(hitch[0] - sea[0], hitch[2] - sea[2]), h3 = headingOf(from[0] - sea[0], from[2] - sea[2]);
+  let yaw, s;
+  if (m < tow) { const k = Math.min(1, (m - (tow - 25)) / 15); s = L1 * k; yaw = angLerp(h1, hBack, (k - 0.8) / 0.2); }
+  else if (m < tow + 14) { const k = Math.min(1, (m - tow) / 12); s = L1 - L2 * k; yaw = hBack; }
+  else { const k = Math.max(0, Math.min(1, (m - tow - 14) / 16)); s = L1 - L2 + Math.hypot(from[0] - sea[0], from[2] - sea[2]) * k; yaw = angLerp(hBack, h3, k / 0.15); }
+  return tractor3dPose(p[0], p[1], p[2], yaw, s);
+}
+/** Voilier : pose 3D (sailboat3d.js), échoué gîté (couché plus franchement que le dessin à plat) puis à flot, l'étrave
+ *  tournée vers le large une fois remorqué. */
+export function boatPath(it, m) {
+  const p = voilierPose(it, m), heel = p.heel * 1.6, off = Math.max(0, Math.min(1, (m - it.tow - 12) / 8));
+  const yaw = angLerp(0, headingOf(40, 120), off * off * (3 - 2 * off));
+  const q = sailboatPose(p.boat, yaw, heel);
+  if (!p.float) q.y += liftFor(heel) * Math.min(1, heel / (0.38 * 1.6));
+  return {pose:q, afloat:p.float};
+}
+/** Buggy des sauveteurs : {pose 3D (buggy3d.js), driving (conducteur à bord)} ou null. */
+export function buggyPath(it, m) {
+  if (m < 3 || m >= 40) return null;
+  const sx = Math.round(it.sz * 0.6), park = [sx - 3, it.sz - 13 - 3], a = [-30, POST[2]], z = [-40, POST[2]];
+  const L1 = Math.hypot(park[0] - a[0], park[1] - a[1]), h1 = headingOf(park[0] - a[0], park[1] - a[1]), h3 = headingOf(z[0] - park[0], z[1] - park[1]);
+  const b = swimPose(it, m).buggy;
+  if (m < 9) { const k = ease((m - 3) / 6); return {pose:buggyPose(b[0], SAND, b[1], h1, L1 * k), driving:true}; }
+  if (m < 32) return {pose:buggyPose(park[0], SAND, park[1], h1, L1), driving:false};
+  const k = Math.hypot(b[0] - park[0], b[1] - park[1]);
+  return {pose:buggyPose(b[0], SAND, b[1], angLerp(h1, h3, (m - 32) / 1.2), L1 + k), driving:true};
+}
+/** Hélicoptère : pose 3D (heli3d.js), cap vers l'est, nez baissé en accélération, relevé à l'arrivée en vol stationnaire. */
+export function heliPath(it, m) {
+  const p = heliPose(it, m), pitch = m < 8 ? 0.1 * Math.sin(Math.PI * m / 8) : m >= 30 ? -0.12 * Math.sin(Math.PI * Math.min(1, (m - 30) / 12)) : 0;
+  return heliPose3d(p.heli, 0, pitch, 0);
+}
+
 // ---------- dessins (sprites vus de côté, repère : pieds en 0, y vers le haut négatif) ----------
 const vspr = (pos, h, px, draw, bias) => ({pos, h, px, draw, bias});
 const circ = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
@@ -326,19 +373,38 @@ function drawIncident(it, m, api) {
   const A = api.art, t = performance.now() / 1000, add = (s) => api.sprite(s, true);
   if (it.kind === 'voilier') {
     const p = voilierPose(it, m);
-    add(boatSprite(p.boat, p.heel, p.float, t));
+    const sc = api.scene, solid = api.mesh && sc?.project;
+    if (solid) { // voilier en 3D (sailboat3d.js)
+      const b = boatPath(it, m);
+      if (b.afloat) b.pose.y += Math.sin(t * 2) * 0.05;
+      const far = !sc.camPos || Math.hypot(b.pose.x - sc.camPos[0], b.pose.z - sc.camPos[2]) > 45; // filières et balcon : de près seulement
+      for (const mesh of sailboatMeshes(b.pose, b.afloat, far || api.lite?.())) api.mesh(mesh);
+      for (const s of sailboatDecals(b.pose, sc.project, sc.camF, sc.camPos)) add(s);
+    } else add(boatSprite(p.boat, p.heel, p.float, t));
     if (p.tape) tapeSprites(add);
     if (p.police) { const s = api.actor('police', () => A.personSprite(A.POLICE, 'police219')); s.pos = [BOAT[0] - 9, SAND, BOAT[2] - 7]; add(s); }
-    if (p.tractor) add(tractorSprite(p.tractor, m < it.tow ? -1 : m < it.tow + 12 ? 1 : 1, m * 3));
-    if (p.tractor && m >= it.tow && m < it.tow + 12) api.overlay((g, project) => { const a = project([p.tractor[0] - 1.2, SAND + 0.8, p.tractor[2]]), b = project([p.boat[0] + 3, p.boat[1] + 0.5, p.boat[2]]); if (a && b) line(g, [a, b], '#333', 1); });
+    const tp = solid && tractorPath(it, m);
+    if (tp) { // tracteur en 3D (tractor3d.js) ; pas d'ombre sur la plage (sable mouillé, mer montante)
+      for (const mesh of tractorMeshes(tp, false, farFrom(sc.camPos, tp) || api.lite?.())) api.mesh(mesh);
+      for (const s of tractorDecals(tp, sc.project, sc.camF, sc.camPos)) add(s);
+    } else if (p.tractor) add(tractorSprite(p.tractor, m < it.tow ? -1 : m < it.tow + 12 ? 1 : 1, m * 3));
+    if (p.tractor && m >= it.tow - 2 && m < it.tow + 12) api.overlay((g, project) => {
+      const a = project(tp ? tractorHitch(tp) : [p.tractor[0] - 1.2, SAND + 0.8, p.tractor[2]]), b = project([p.boat[0] + 3, p.boat[1] + 0.5, p.boat[2]]); if (a && b) line(g, [a, b], '#333', 1); });
     crowd(api, it, 5, p.say, p.cheer);
     if (p.cheer && api.once(it, 'cheer')) api.sound('cheer');
   } else if (it.kind === 'helico') {
     const p = heliPose(it, m);
-    add(heliSprite(p.heli, t));
+    const sc = api.scene, T = globalThis.CAM?.P3;
+    let winch = p.heli;
+    if (api.mesh && sc?.project && T) { // hélicoptère de la gendarmerie en 3D (heli3d.js), rotors qui tournent
+      const hp = heliPath(it, m); winch = heliWinch(hp);
+      for (const mesh of heliMeshes(T, hp, t)) api.mesh(mesh);
+      for (const s of heliDecals(hp, sc.project, sc.camF, sc.camPos)) add(s);
+      const hub = heliHub(hp); api.overlay((g, project) => rotorDisc(g, project, [hub[0], hub[1] + 0.05, hub[2]], HELI.radius, 0.14));
+    } else add(heliSprite(p.heli, t));
     if (p.surfer) add(surferSprite(p.W, t));
-    if (p.cable > 0) api.overlay((g, project) => { const a = project(p.heli), b = project([p.heli[0], p.heli[1] - p.cable, p.heli[2]]); if (a && b) line(g, [a, b], '#e8e8e8', 1); });
-    if (p.person) { const s = api.actor('rescued', () => A.personSprite({shirt:'#111111', pants:'#111111'}, 'rescued204')); s.pos = p.person; add(s); }
+    if (p.cable > 0) api.overlay((g, project) => { const a = project(winch), b = project([winch[0], p.heli[1] - p.cable, winch[2]]); if (a && b) line(g, [a, b], '#e8e8e8', 1); });
+    if (p.person) { const s = api.actor('rescued', () => A.personSprite({shirt:'#111111', pants:'#111111'}, 'rescued204')); s.pos = [winch[0], p.person[1], winch[2]]; add(s); }
     crowd(api, it, 6, p.say, m >= 28 && m < 40);
     if (api.once(it, 'rotor')) api.sound('rotor');
     if (m >= 30 && api.once(it, 'cheer')) api.sound('cheer');
@@ -363,7 +429,12 @@ function drawIncident(it, m, api) {
     if (p.siren && api.once(it, 'siren')) api.sound('siren');
   } else if (it.kind === 'para') {
     const p = paraPose(it, m);
-    if (p.plane) add(planeSprite(p.plane));
+    const sc = api.scene;
+    if (p.plane && api.mesh && sc?.project) { // avion des parachutistes en 3D (plane3d.js), porte de largage ouverte, hélice qui tourne
+      const pp = planePose(p.plane[0], p.plane[1], p.plane[2], 0);
+      for (const mesh of planeMeshes(pp, t, {door:true})) api.mesh(mesh);
+      for (const s of planeDecals(pp, sc.project, sc.camF, sc.camPos, 'F-HPAR')) add(s);
+    } else if (p.plane) add(planeSprite(p.plane));
     if (p.jumper) add(paraSprite(p.jumper, p.open, p.folded, t));
     crowd(api, it, 4, p.say, m >= 27 && m < 36);
     if (api.once(it, 'plane')) api.sound('plane');
@@ -379,7 +450,11 @@ function drawIncident(it, m, api) {
     if (p.inWater) add(swimmerSprite(p.swimmer, p.wave, t));
     else { const s = api.actor('swimmer', () => A.personSprite({shirt:'#d8312f', pants:'#d8312f'}, 'swim250')); s.pos = p.swimmer; add(s);
       if (p.blanket) add(vspr([p.swimmer[0], SAND, p.swimmer[2] - 0.05], 1.2, 24, (g) => { poly(g, [[-6, -20], [6, -20], [7, -6], [-7, -6]], '#e2b44a'); rect(g, -6, -20, 12, 1.4, '#f4d27a'); })); }
-    if (p.buggy) add(buggySprite([p.buggy[0], SAND, p.buggy[1]], m < 32 ? 1 : -1));
+    const sc = api.scene, bq = api.mesh && sc?.project ? buggyPath(it, m) : null;
+    if (bq) { // buggy des sauveteurs en 3D (buggy3d.js), garé sur le sable (pas d'emprise sur la digue)
+      for (const mesh of buggyMeshes(bq.pose, false, farFrom(sc.camPos, bq.pose) || api.lite?.())) api.mesh(mesh);
+      for (const s of buggyDecals(bq.pose, sc.project, sc.camF, sc.camPos, bq.driving)) add(s);
+    } else if (p.buggy) add(buggySprite([p.buggy[0], SAND, p.buggy[1]], m < 32 ? 1 : -1));
     p.guards.forEach((q, i) => { const s = api.actor(`guard${i}`, () => A.personSprite({hat:false, glasses:false, long:false, dress:false, shirt:'#d8312f', pants:'#f2c81a'}, `guard${i}`)); s.pos = q; s.o.walk = Math.floor(m * 3 + i) % 2 === 0; add(s); });
     if (p.say === INC_TX.swim1) api.bubble([p.swimmer[0], SEA + 1.2, p.swimmer[2]], p.say, 'swimmer');
     else crowd(api, it, 4, p.say, m >= 24 && m < 34);

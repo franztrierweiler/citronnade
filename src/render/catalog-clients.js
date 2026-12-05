@@ -282,7 +282,8 @@ function drawVisit(it, m, api) {
       break;
     }
     case 'tract': if (idx >= 0 || m >= T1) api.sprite(idx < 1 && m < T0 + BUB ? CA.paper(hand(p0, h0), '#fff7c2') : CA.paper([-0.3, TB, 3.35], '#fff7c2')); break;
-    case 'avion': { const u = Math.min(1, m / it.dur); api.sprite(CA.plane([-30 + 80 * u, 11, 30], 'CITRONNADE')); break; }
+    case 'avion': { const u = Math.min(1, m / it.dur), pos = [-30 + 80 * u, 11, 30]; // avion en 3D (plane3d.js), dessin à plat en repli
+      if (api.mesh && api.scene?.project) CA.drawAdPlane(api, pos, performance.now() / 1000); else api.sprite(CA.plane(pos, 'CITRONNADE')); break; }
     case 'paille': if (after(1)) api.sprite(CA.strawGlass([-0.3, TB, 3.4])); break;
     case 'piece': if (idx === 0 || idx === 1) { const a = [p0.x + 0.3, 0.05, p0.z + 0.3], b = [p0.x - 3, 0.05, 9.9], u = idx === 0 ? k * 0.5 : 0.5 + k * 0.5;
       api.sprite(CA.rollingCoin(a.map((v, j) => v + (b[j] - v) * u), m)); } break;
