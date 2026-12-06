@@ -58,7 +58,7 @@ const mixV = (a, b, k) => a.map((v, i) => mixN(v, b[i], k));
 function sunKeys(day) {
   const noon = ['#3f8fd8', '#6aaee4', '#a8d4f0', '#d4eaf5'];
   return [
-    {h:9, sky:['#6f9fd2', '#a9c6e0', '#f3d9b4', '#f7c98a'], amb:0.45, L:[0.85, 0.35, 0.3], sh:-1.4},
+    {h:9, sky:['#6f9fd2', '#a9c6e0', '#dde6ec', '#e9e6dc'], amb:0.45, L:[0.85, 0.35, 0.3], sh:-1.4},
     {h:11, sky:['#4b90d6', '#8fc0e8', '#d8e8ef', '#e6e2cf'], amb:0.6, L:[0.4, 0.85, 0.1], sh:-0.5},
     {h:13, sky:noon, amb:0.68, L:[-0.1, 1, -0.1], sh:-0.15},
     {h:16, sky:noon, amb:0.66, L:[-0.35, 0.95, -0.15], sh:0.35},
