@@ -125,7 +125,7 @@ test('véhicules en 3D : chars de la caravane, voitures d\'équipe avec vélos s
 });
 
 test('répliques exactes : bulles de 2 lignes de 42 caractères au plus, reprises dans cdc/repliques.md', () => {
-  assert.equal(TDF_TX.cheer, 'Allez, allez !'); assert.equal(TDF_TX.yellow, 'Le maillot jaune !'); assert.equal(TDF_TX.camille, 'Le Tour de France juste derrière mon stand !');
+  assert.equal(TDF_TX.cheer, 'Allez, allez !'); assert.equal(TDF_TX.yellow, 'Le maillot jaune !'); assert.equal(TDF_TX.camille, 'Le Tour de France devant mon stand !');
   assert.deepEqual(TDF_TX.busy, ['Ouf, quelle foule !', 'Je n\'ai plus que deux mains !', 'Courage, Camille, tu tiens le coup !']);
   assert.equal(TDF_TX.evening, 'Quelle journée… mais j\'ai tenu !');
   assert.deepEqual(BEACH_TX.americains, ['Happy Fourth of July!', 'Six lemonades, please!', 'Happy Independence Day ! Six citronnades !', 'Merci beaucoup, young man!']);

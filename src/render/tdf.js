@@ -4,7 +4,7 @@
 //   en klaxonnant et lance casquettes et bonbons ; vers 13 h, le peloton passe : motos de la gendarmerie, voiture rouge de la
 //   direction de course, moto de la télévision, maillot jaune en tête, une quarantaine de coureurs aux maillots colorés, voitures
 //   d'équipe avec les vélos sur le toit, voiture-balai ; l'hélicoptère de la télévision suit au-dessus de la rue.
-//   Répliques : « Allez, allez ! », « Le maillot jaune ! », Camille : « Le Tour de France juste derrière mon stand ! ».
+//   Répliques : « Allez, allez ! », « Le maillot jaune ! », Camille : « Le Tour de France devant mon stand ! ».
 // - n° 290 : Camille est un peu dépassé par la foule, mais il tient le coup : il s'essuie le front entre deux verres (geste
 //   'brow', camille.js), quelques répliques dans la journée, et le soir « Quelle journée… mais j'ai tenu ! » ; un gros plan
 //   de Camille essoufflé (closeups.js, sujet 'puff').
@@ -19,7 +19,7 @@ import { FLOATS, floatModel, teamCarModel, directorModel, broomModel, motoModel,
 
 export const TDF_N = 288, CAMILLE_N = 290, TDF_EVENT = 'tour';
 export const TDF_TX = {
-  cheer:'Allez, allez !', yellow:'Le maillot jaune !', camille:'Le Tour de France juste derrière mon stand !',
+  cheer:'Allez, allez !', yellow:'Le maillot jaune !', camille:'Le Tour de France devant mon stand !',
   busy:['Ouf, quelle foule !', 'Je n\'ai plus que deux mains !', 'Courage, Camille, tu tiens le coup !'],
   evening:'Quelle journée… mais j\'ai tenu !',
 };
@@ -224,8 +224,8 @@ export function drawTdf(it, m, api) {
 // ---------- vols du drone ----------
 /** Vol qui cadre la caravane (premiers chars devant le stand) ou le peloton (tête de course qui approche du stand), ou null. */
 export function tdfFlight(it, m) {
-  if (it.kind === 'caravan') { const h = headX(it, m); return h < 30 && h > 18 ? frameFlight([6, 1.6, ROAD_Z], {from:[-8, 10, 8], fov:60, hold:6, kind:'caravane'}) : null; }
-  if (it.kind === 'peloton') { const h = headX(it, m); return h < 60 && h > 48 ? frameFlight([8, 1.2, ROAD_Z], {from:[-10, 8, 6], fov:62, hold:7, kind:'peloton'}) : null; }
+  if (it.kind === 'caravan') { const h = headX(it, m); return h < 30 && h > 18 ? frameFlight([4, 1.2, ROAD_Z + 2], {from:[-1, 6.5, 14], fov:62, hold:7, kind:'caravane'}) : null; }
+  if (it.kind === 'peloton') { const h = headX(it, m); return h < 60 && h > 48 ? frameFlight([5, 1, ROAD_Z + 2], {from:[-1, 6, 14], fov:64, hold:8, kind:'peloton'}) : null; }
   return null;
 }
 
