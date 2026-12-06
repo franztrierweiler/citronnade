@@ -61,8 +61,9 @@ export const GALLERY = [
   e('cirque', 'La camionnette du cirque', 52, 'events-town', 'cirque', 316, {shot:324}),
   e('americains', 'Américains du 4 juillet', 4, 'events-beach', 'visit', 212, {shot:225}),
   e('voiles', 'Voiliers de la baie, Le Havre', 4, 'sails', 'decor', 231, {n:'voiles-vol', from:231, shot:231, fly:'item', flyAt:5}),
-  e('caravane', 'Tour de France : la caravane', 5, 'tdf', 'caravan', 158, {shot:186}),
-  e('peloton', 'Tour de France : le peloton', 5, 'tdf', 'peloton', 261, {shot:275}),
+  e('teurgoule', 'Teurgoule TV et son drone', 5, 'tdf', 'crowd', 120, {from:147, shot:153}),
+  e('caravane', 'Tour de France : la caravane', 5, 'tdf', 'caravan', 158, {from:160, shot:160, fly:'item', flyMin:160, flyAt:9}),
+  e('peloton', 'Tour de France : le peloton', 5, 'tdf', 'peloton', 261, {from:263, shot:263, fly:'item', flyMin:263, flyAt:6}),
   e('essouffle', 'Camille essoufflé, 5 juillet', 5, 'tdf', 'brow', 318, {from:316, shot:319}),
   e('zenith', 'Drone à 100 m sur le stand', 6, null, null, 150, {from:150, shot:150, fly:'zenith', flyAt:7}),
   e('rues', 'Rues de Villers vues du drone', 6, null, null, 151, {from:151, shot:151, fly:'zenith', flyAt:11.5}),
@@ -90,7 +91,7 @@ export function galleryFlight(entry, items, day) {
   if (!entry.fly) return null;
   if (entry.fly !== 'item') return flightPath(entry.fly, day);
   const it = itemOf(items, entry);
-  return it ? flightRegistered([it], Math.max(entry.from, it.t), day) : null;
+  return it ? flightRegistered([it], entry.flyMin ?? Math.max(entry.from, it.t), day) : null; // flyMin : minute du vol (course sur l’avenue, hors de la vue de jeu)
 }
 
 /** Partie à part : état au matin du jour (avant openDay), le joueur expert aux jours précédents ; prime : plan de la veille
