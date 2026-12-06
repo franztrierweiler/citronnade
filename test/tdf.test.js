@@ -40,7 +40,7 @@ function fakeScene(flying = false) {
 
 test('calendrier : Tour de France le 5 juillet (jour 5, fixe, annoncé la veille), aucun autre grand événement ce jour-là', () => {
   const e = EVENTS.find((x) => x.id === 'tour');
-  assert.ok(e.fixed && e.day === 5 && e.span === 1 && e.announce && e.demand === 5 && e.crowd === 5);
+  assert.ok(e.fixed && e.day === 5 && e.span === 1 && e.announce && e.demand === 5 && e.crowd === 15);
   assert.equal(e.label, 'Tour de France');
   assert.deepEqual(e.text, ['Demain, 5 juillet : le Tour de France', 'passe à Villers, devant ton stand !']);
   for (const l of e.text) assert.ok(l.length <= 42, l);
@@ -59,8 +59,8 @@ test('calendrier : Tour de France le 5 juillet (jour 5, fixe, annoncé la veille
 });
 
 test('foule de la digue : promeneurs ×5 le 5 juillet, ×60 le 14 juillet dès 11 h, ×1 sinon', () => {
-  assert.equal(crowdBoost(5, 0), 5); assert.equal(crowdBoost(5, 600), 5); assert.equal(walkerPool(5), 100);
-  assert.equal(crowdBoost(5, 300, 7), 5); assert.equal(walkerPool(5, 7), 100);
+  assert.equal(crowdBoost(5, 0), 15); assert.equal(crowdBoost(5, 600), 15); assert.equal(walkerPool(5), 300);
+  assert.equal(crowdBoost(5, 300, 7), 15); assert.equal(walkerPool(5, 7), 300);
   assert.equal(crowdBoost(14, 119), 1); assert.equal(crowdBoost(14, 120), 60); assert.equal(walkerPool(14), 1000);
   assert.equal(crowdBoost(4, 300), 1); assert.equal(crowdBoost(6, 300), 1); assert.equal(walkerPool(6), 20);
 });

@@ -1,4 +1,4 @@
-// Tour de France à Villers (V3, catalogue n° 288 et 290 ; 5 juillet, jour fixe de events.js, demande ×5, promeneurs ×5) :
+// Tour de France à Villers (V3, catalogue n° 288 et 290 ; 5 juillet, jour fixe de events.js, demande ×5, promeneurs ×15) :
 // - n° 288 : dès 11 h, les spectateurs se massent sur les trottoirs de l’avenue du front de mer, derrière la digue, et au bord de la digue côté rue (drapeaux français, jaunes,
 //   à pois, normands) ; vers 11 h 30, la caravane publicitaire (chars aux marques inventées, objet géant sur le toit) défile au pas
 //   en klaxonnant et lance casquettes et bonbons ; vers 13 h, le peloton passe : motos de la gendarmerie, voiture rouge de la
@@ -55,8 +55,10 @@ function planCrowd(r) {
   const range = (a, b, step, skip) => { const out = []; for (let x = a; x <= b; x += step) if (!skip || !skip(x)) out.push(x); return out; };
   // trottoir côté digue : deux rangs ; trottoir côté ville : un rang ; bord de la digue côté rue : un rang tourné vers l'avenue
   // (face à la caméra de jeu), hors de l'emprise du stand
-  return [...side(SIDE_SEA, range(-40, 70, 1.05), true), ...side(SIDE_SEA + 0.45, range(-39.5, 70, 1.4), true),
-    ...side(SIDE_TOWN, range(-40, 70, 1.15), false), ...side(DIGUE_EDGE, range(-40, 70, 1.3, (x) => x > -8.5 && x < 8.5), false)];
+  // foule dense : trois rangs serrés côté digue, deux côté ville, deux au bord de la digue
+  return [...side(SIDE_SEA, range(-60, 90, 0.7), true), ...side(SIDE_SEA + 0.45, range(-59.6, 90, 0.75), true), ...side(SIDE_SEA + 0.9, range(-59.3, 90, 0.85), true),
+    ...side(SIDE_TOWN, range(-60, 90, 0.7), false), ...side(SIDE_TOWN - 0.45, range(-59.6, 90, 0.8), false),
+    ...side(DIGUE_EDGE, range(-40, 70, 0.8, (x) => x > -8.5 && x < 8.5), false), ...side(DIGUE_EDGE - 0.5, range(-39.6, 70, 0.9, (x) => x > -8.5 && x < 8.5), false)];
 }
 function planCaravan(r, t) {
   const floats = [...FLOATS].sort(() => r() - 0.5), list = [...floats, floats[0], floats[1]];

@@ -30,7 +30,7 @@ export const budgetOf = (slow) => (slow ? DENSITY.slow : DENSITY.normal);
 
 /** Foule des grands jours : promeneurs de la digue multipliés selon les événements du jour (crowd et crowdFrom de
  *  src/sim/events.js) : 14 juillet ×60 dès 11 h (minute 120), au point de cacher le stand, jusqu'au feu d'artifice ;
- *  Tour de France (5 juillet) ×5 ; porte-avions Charles de Gaulle ×3 pendant ses 4 jours (jours placés selon la graine).
+ *  Tour de France (5 juillet) ×15 ; porte-avions Charles de Gaulle ×3 pendant ses 4 jours (jours placés selon la graine).
  *  Sans graine, seuls les événements à date fixe comptent. */
 export const CROWD_DAY = 14, CROWD_FROM = 120, CROWD_X = 60;
 const crowdEvents = (day, seed) => (Number.isFinite(seed) ? eventsOn(seed, day) : EVENTS.filter((e) => e.fixed && day >= e.day && day < e.day + e.span)).filter((e) => e.crowd);
@@ -41,7 +41,7 @@ export function crowdBoost(day, minute, seed) {
 }
 /** Vacanciers sur la plage le soir du 14 juillet, pour le feu d'artifice (peints une fois dans le décor de la nuit). */
 export const FEST_BEACH = 2000;
-/** Promeneurs préparés pour la journée : 20, et 20 × la foule du jour (Tour : 100, porte-avions : 60) ; 1000 le 14 juillet
+/** Promeneurs préparés pour la journée : 20, et 20 × la foule du jour (Tour : 300, porte-avions : 60) ; 1000 le 14 juillet
  *  (base 12 × 1,2 à 14 h × 60 ; plafonné à la pointe de 17 h). */
 export function walkerPool(day, seed) {
   const x = Math.max(1, ...crowdEvents(day, seed).map((e) => e.crowd));

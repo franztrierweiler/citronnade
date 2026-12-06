@@ -22,7 +22,7 @@ export const EVENTS = [
     from: 'Journal', text: ['Demain, 4 juillet, les touristes', 'américains fêtent l\'Indépendance !'] },
   { id: 'chateaux', n: [255], label: 'Concours de châteaux de sable', day: 4, span: 1, fixed: true, announce: true, demand: 1.15,
     from: 'Radio', text: ['Demain, 4 juillet : grand concours', 'de châteaux de sable sur la plage !'] },
-  { id: 'tour', n: [288], label: 'Tour de France', day: 5, span: 1, fixed: true, announce: true, demand: 5, crowd: 5,
+  { id: 'tour', n: [288], label: 'Tour de France', day: 5, span: 1, fixed: true, announce: true, demand: 5, crowd: 15,
     from: 'Radio', text: ['Demain, 5 juillet : le Tour de France', 'passe à Villers, devant ton stand !'] },
   { id: 'joggeurs', n: [213], label: 'Groupe de joggeurs', day: 6, span: 1, fixed: false, announce: true, demand: 1.15,
     from: 'Oncle Franz', text: ['Un club de joggeurs passe demain', 'matin sur la digue : ils auront soif !'] },
