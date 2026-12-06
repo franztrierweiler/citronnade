@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { createAnims, bubbleLines, BUBBLE_MAX } from '../src/render/anims.js';
 import { moduleRng } from '../src/render/registry.js';
-import { planTdf, drawTdf, tdfFlight, headX, along, heliPos, giftPose, tdfTexts, TDF_TX, TDF_N, CAMILLE_N, X_FROM, PEL_V, CAR_V, SAY_AT, EVENING_AT, BROW_AT } from '../src/render/tdf.js';
+import { planTdf, drawTdf, tdfFlight, headX, along, heliPos, ROAD_Z, giftPose, tdfTexts, TDF_TX, TDF_N, CAMILLE_N, X_FROM, PEL_V, CAR_V, SAY_AT, EVENING_AT, BROW_AT } from '../src/render/tdf.js';
 import { FLOATS, floatModel, teamCarModel, directorModel, broomModel, motoModel, heliModel, carModel } from '../src/render/tdf-art.js';
 import { planBeach, USA_STEPS, TX as BEACH_TX } from '../src/render/events-beach.js';
 import { planGestures } from '../src/render/gestures.js';
@@ -78,9 +78,10 @@ test('Tour de France : animations le 5 juillet seulement ; caravane vers 11 h 30
     assert.ok(pl.t >= cv.t + cv.dur, 'le peloton après la caravane');
     assert.ok(cr.t <= cv.t && cr.t + cr.dur >= pl.t + pl.dur, 'spectateurs en place avant et pendant');
     // spectateurs des deux côtés, beaucoup de drapeaux
-    assert.ok(cr.people.filter((p) => p.z > 8).length >= 100 && cr.people.filter((p) => p.z < 6).length >= 60);
+    assert.ok(cr.people.filter((p) => p.z > -8 && p.z < -2.4).length >= 100 && cr.people.filter((p) => p.z < -14).length >= 60, 'deux trottoirs de l’avenue');
     assert.ok(cr.people.filter((p) => p.flag).length >= cr.people.length * 0.4);
-    assert.ok(cr.people.filter((p) => p.z < 6).every((p) => p.x <= -6 || p.x >= 4.5), 'personne devant Camille');
+    assert.ok(cr.people.every((p) => p.z < -1), 'personne sur la promenade');
+    assert.ok(cr.people.filter((p) => p.z > -2.4).every((p) => p.x <= -8 || p.x >= 8), 'personne devant le stand');
     // peloton : maillot jaune en tête, une quarantaine de coureurs, motos, voiture de direction, voitures d'équipe, voiture-balai, hélicoptère
     assert.equal(pl.riders[0].d, 0); assert.ok(pl.riders[0].yellow && pl.riders[0].jersey === '#f6d12a');
     assert.ok(pl.riders.length >= 40 && pl.riders.slice(1).every((r) => r.d > 0 && !r.yellow));
@@ -94,14 +95,15 @@ test('Tour de France : animations le 5 juillet seulement ; caravane vers 11 h 30
   }
 });
 
-test('positions : tête de course, éléments sur la promenade, hélicoptère au-dessus de la plage, cadeaux lancés vers la foule', () => {
+test('positions : tête de course, course sur l’avenue, hélicoptère au-dessus de la rue, cadeaux lancés vers la foule', () => {
   const pl = plan(1, 5).find((it) => it.kind === 'peloton'), cv = plan(1, 5).find((it) => it.kind === 'caravan');
   assert.equal(headX(pl, 0), X_FROM); assert.ok(headX(pl, 10) < headX(pl, 0));
+  assert.ok(ROAD_Z > -14 && ROAD_Z < -8, 'sur la chaussée de l’avenue');
   assert.equal(along(pl, 0, 30), null, 'pas encore entré');
   assert.equal(along(pl, pl.dur, Math.max(...pl.vehicles.map((v) => v.d))), null, 'toute la course est passée à la fin');
-  for (let m = 0; m < pl.dur; m += 2) { const h = heliPos(pl, m); assert.ok(h[1] > 8 && h[2] > 20, 'au-dessus de la plage'); }
+  for (let m = 0; m < pl.dur; m += 2) { const h = heliPos(pl, m); assert.ok(h[1] > 8 && h[2] > -8 && h[2] < 4, 'au-dessus du bord de la digue'); }
   let gifts = 0;
-  for (let m = 0; m < cv.dur; m += 0.25) for (const c of cv.cars) for (const th of c.throws) { const g = giftPose(cv, m, c, th); if (g) { gifts++; assert.ok(g.pos[1] > 0.5); } }
+  for (let m = 0; m < cv.dur; m += 0.25) for (const c of cv.cars) for (const th of c.throws) { const g = giftPose(cv, m, c, th); if (g) { gifts++; assert.ok(g.pos[1] > 0.5 && g.pos[2] < -6); } }
   assert.ok(gifts > 50, `${gifts} positions de cadeaux`);
 });
 
@@ -123,7 +125,7 @@ test('véhicules en 3D : chars de la caravane, voitures d\'équipe avec vélos s
 });
 
 test('répliques exactes : bulles de 2 lignes de 42 caractères au plus, reprises dans cdc/repliques.md', () => {
-  assert.equal(TDF_TX.cheer, 'Allez, allez !'); assert.equal(TDF_TX.yellow, 'Le maillot jaune !'); assert.equal(TDF_TX.camille, 'Le Tour de France devant mon stand !');
+  assert.equal(TDF_TX.cheer, 'Allez, allez !'); assert.equal(TDF_TX.yellow, 'Le maillot jaune !'); assert.equal(TDF_TX.camille, 'Le Tour de France juste derrière mon stand !');
   assert.deepEqual(TDF_TX.busy, ['Ouf, quelle foule !', 'Je n\'ai plus que deux mains !', 'Courage, Camille, tu tiens le coup !']);
   assert.equal(TDF_TX.evening, 'Quelle journée… mais j\'ai tenu !');
   assert.deepEqual(BEACH_TX.americains, ['Happy Fourth of July!', 'Six lemonades, please!', 'Happy Independence Day ! Six citronnades !', 'Merci beaucoup, young man!']);

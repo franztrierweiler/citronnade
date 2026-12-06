@@ -1,10 +1,10 @@
 // Tour de France à Villers (V3, catalogue n° 288 et 290 ; 5 juillet, jour fixe de events.js, demande ×5, promeneurs ×5) :
-// - n° 288 : dès 11 h, les spectateurs se massent des deux côtés de la promenade, derrière le stand (drapeaux français, jaunes,
+// - n° 288 : dès 11 h, les spectateurs se massent sur les trottoirs de l’avenue du front de mer, derrière la digue, et au bord de la digue côté rue (drapeaux français, jaunes,
 //   à pois, normands) ; vers 11 h 30, la caravane publicitaire (chars aux marques inventées, objet géant sur le toit) défile au pas
 //   en klaxonnant et lance casquettes et bonbons ; vers 13 h, le peloton passe : motos de la gendarmerie, voiture rouge de la
 //   direction de course, moto de la télévision, maillot jaune en tête, une quarantaine de coureurs aux maillots colorés, voitures
-//   d'équipe avec les vélos sur le toit, voiture-balai ; l'hélicoptère de la télévision suit au-dessus de la plage.
-//   Répliques : « Allez, allez ! », « Le maillot jaune ! », Camille : « Le Tour de France devant mon stand ! ».
+//   d'équipe avec les vélos sur le toit, voiture-balai ; l'hélicoptère de la télévision suit au-dessus de la rue.
+//   Répliques : « Allez, allez ! », « Le maillot jaune ! », Camille : « Le Tour de France juste derrière mon stand ! ».
 // - n° 290 : Camille est un peu dépassé par la foule, mais il tient le coup : il s'essuie le front entre deux verres (geste
 //   'brow', camille.js), quelques répliques dans la journée, et le soir « Quelle journée… mais j'ai tenu ! » ; un gros plan
 //   de Camille essoufflé (closeups.js, sujet 'puff').
@@ -19,14 +19,15 @@ import { FLOATS, floatModel, teamCarModel, directorModel, broomModel, motoModel,
 
 export const TDF_N = 288, CAMILLE_N = 290, TDF_EVENT = 'tour';
 export const TDF_TX = {
-  cheer:'Allez, allez !', yellow:'Le maillot jaune !', camille:'Le Tour de France devant mon stand !',
+  cheer:'Allez, allez !', yellow:'Le maillot jaune !', camille:'Le Tour de France juste derrière mon stand !',
   busy:['Ouf, quelle foule !', 'Je n\'ai plus que deux mains !', 'Courage, Camille, tu tiens le coup !'],
   evening:'Quelle journée… mais j\'ai tenu !',
 };
 export const tdfTexts = () => [TDF_TX.cheer, TDF_TX.yellow, TDF_TX.camille, ...TDF_TX.busy, TDF_TX.evening];
 
 // ---------- repères ----------
-export const ROAD_Z = 6.8;                    // axe de la course : promenade derrière le stand (Camille en z = 4,3, parapet en 9,3)
+export const ROAD_Z = -11;                     // axe de la course : avenue du front de mer, derrière la digue (chaussée de z −14 à −8, streets.js AVENUE)
+export const SIDE_SEA = -7.4, SIDE_TOWN = -14.5, DIGUE_EDGE = -1.6; // trottoirs de l'avenue, bord de la digue côté rue
 export const X_FROM = 85, X_TO = -55;          // de l'est (au loin à droite) vers l'ouest
 export const CAR_V = 3, PEL_V = 6;             // mètres par minute de jeu : caravane au pas, peloton (une minute = 0,42 s)
 export const CROWD_FROM = 120;
@@ -49,9 +50,10 @@ function planCrowd(r) {
   const side = (z0, xs, back) => xs.map((x) => ({x:Math.round((x + (r() - 0.5) * 0.4) * 100) / 100, z:z0 + (r() - 0.5) * 0.25, back, shirt:pick(r, SHIRTS),
     kid:r() < 0.2, flag:r() < 0.55 ? pick(r, ['fr', 'fr', 'jaune', 'pois', 'normandie']) : null, ph:r() * 6}));
   const range = (a, b, step, skip) => { const out = []; for (let x = a; x <= b; x += step) if (!skip || !skip(x)) out.push(x); return out; };
-  // côté mer : deux rangs le long du parapet, face à la caméra ; côté stand : un rang de dos, hors de l'emprise du stand
-  return [...side(8.75, range(-40, 70, 1.05), false), ...side(9.12, range(-39.5, 70, 1.4), false),
-    ...side(5.25, range(-40, 70, 1.15, (x) => x > -6 && x < 4.5), true)];
+  // trottoir côté digue : deux rangs ; trottoir côté ville : un rang ; bord de la digue côté rue : un rang tourné vers l'avenue
+  // (face à la caméra de jeu), hors de l'emprise du stand
+  return [...side(SIDE_SEA, range(-40, 70, 1.05), true), ...side(SIDE_SEA + 0.45, range(-39.5, 70, 1.4), true),
+    ...side(SIDE_TOWN, range(-40, 70, 1.15), false), ...side(DIGUE_EDGE, range(-40, 70, 1.3, (x) => x > -8.5 && x < 8.5), false)];
 }
 function planCaravan(r, t) {
   const floats = [...FLOATS].sort(() => r() - 0.5), list = [...floats, floats[0], floats[1]];
@@ -93,22 +95,22 @@ export function planTdf(day, state, r) {
 // ---------- positions ----------
 /** Tête de la course (x) à la minute m de l'item ; un véhicule ou un coureur est à x + d (derrière la tête, vers l'est). */
 export const headX = (it, m) => X_FROM - (it.kind === 'caravan' ? CAR_V : PEL_V) * m;
-/** Position d'un élément à distance d derrière la tête, ou null s'il n'est pas encore entré ou déjà sorti de la promenade. */
+/** Position d'un élément à distance d derrière la tête, ou null s'il n'est pas encore entré ou déjà sorti de l’avenue. */
 export function along(it, m, d) {
   const x = headX(it, m) + d;
   return x > X_FROM + 1 || x < X_TO - 1 ? null : x;
 }
-/** Hélicoptère de la télévision : en avant du peloton, au-dessus de la plage ; il arrive du large à l'est, puis repart. */
+/** Hélicoptère de la télévision : en avant du peloton, au-dessus du bord de la digue, visible de la vue de jeu ; il arrive de l’est, puis repart. */
 export function heliPos(it, m) {
   const h = headX(it, m), x = Math.max(X_TO - 60, h + 16), k = clamp01(m / 6), out = clamp01((m - it.dur + 6) / 6);
-  return [lerp(x + 120, x, k) - out * 80, 10 + Math.sin(m * 0.7) * 0.4 + out * 20, 34 + Math.cos(m * 0.5) * 0.6];
+  return [lerp(x + 120, x, k) - out * 80, 11 + Math.sin(m * 0.7) * 0.4 + out * 20, 2 + Math.cos(m * 0.5) * 0.6];
 }
 /** Objet lancé par le char c à la minute m : {pos, kind, color, spin} ou null (vol de 1,6 minute vers un spectateur). */
 export function giftPose(it, m, c, th) {
   const x0 = along(it, m, c.d); if (x0 === null) return null;
   const tThrow = (X_FROM + c.d - th.x) / CAR_V, u = (m - tThrow) / 1.6; // minute où le char passe en th.x
   if (u < 0 || u > 1) return null;
-  const from = [th.x, 2.2, ROAD_Z], to = [th.x - 1.5, 1.0, th.side > 0 ? 8.75 : 5.25];
+  const from = [th.x, 2.2, ROAD_Z], to = [th.x - 1.5, 1.0, th.side > 0 ? SIDE_SEA : SIDE_TOWN];
   return {pos:[lerp(from[0], to[0], u), from[1] + (to[1] - from[1]) * u + 2.4 * Math.sin(Math.PI * u), lerp(from[2], to[2], u)], spin:u * 9, color:th.color};
 }
 
@@ -222,8 +224,8 @@ export function drawTdf(it, m, api) {
 // ---------- vols du drone ----------
 /** Vol qui cadre la caravane (premiers chars devant le stand) ou le peloton (tête de course qui approche du stand), ou null. */
 export function tdfFlight(it, m) {
-  if (it.kind === 'caravan') { const h = headX(it, m); return h < 30 && h > 18 ? frameFlight([6, 1.6, ROAD_Z], {from:[-10, 9, 20], fov:60, hold:6, kind:'caravane'}) : null; }
-  if (it.kind === 'peloton') { const h = headX(it, m); return h < 60 && h > 48 ? frameFlight([8, 1.2, ROAD_Z], {from:[-12, 7, 18], fov:62, hold:7, kind:'peloton'}) : null; }
+  if (it.kind === 'caravan') { const h = headX(it, m); return h < 30 && h > 18 ? frameFlight([6, 1.6, ROAD_Z], {from:[-8, 10, 8], fov:60, hold:6, kind:'caravane'}) : null; }
+  if (it.kind === 'peloton') { const h = headX(it, m); return h < 60 && h > 48 ? frameFlight([8, 1.2, ROAD_Z], {from:[-10, 8, 6], fov:62, hold:7, kind:'peloton'}) : null; }
   return null;
 }
 

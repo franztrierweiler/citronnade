@@ -73,7 +73,7 @@ test('chaque animation est planifiée au jour et à la minute de son entrée (co
     const items = planDay(d, planState(o.day, o.state), o.state.history[o.state.history.length - 1] ?? null, o.day.result.timeline, fresh(d)).items;
     const it = itemOf(items, g);
     if (g.fly) { // vol du drone lancé dès le début de la scène (13 et 14 juillet : aucun drone)
-      assert.ok(g.day !== 13 && g.day !== 14 && g.from === g.at && g.flyAt > 0, g.id);
+      assert.ok(g.day !== 13 && g.day !== 14 && g.from === (g.flyMin ?? g.at) && g.flyAt > 0, g.id);
       const path = galleryFlight(g, items, d);
       assert.ok(path && path.duration > g.flyAt, `${g.id} : vol de ${path?.duration} s`);
       if (g.fly === 'item') assert.equal(galleryFlight(g, items, d), null, `${g.id} : vol de l'item marqué filmé`);

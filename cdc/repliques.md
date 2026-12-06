@@ -519,7 +519,7 @@ Les répliques déjà listées plus haut (Dickey, cirque Ringer, journaliste, on
 | Enfant aux jumelles | Regarde, encore des Rafale ! | après chaque patrouille de Rafale (n° 287), pendant les 4 jours du porte-avions |
 | Passant aux jumelles | On voit le Charles de Gaulle avec des jumelles ! | deux fois par jour pendant les 4 jours du porte-avions |
 | Spectateurs | Allez, allez ! · Le maillot jaune ! | passage du peloton, 5 juillet (n° 288) |
-| Camille | Le Tour de France devant mon stand ! | passage du peloton, 5 juillet (n° 288) |
+| Camille | Le Tour de France juste derrière mon stand ! | passage du peloton, 5 juillet (n° 288) |
 | Camille | Ouf, quelle foule ! · Je n'ai plus que deux mains ! · Courage, Camille, tu tiens le coup ! | dans la journée du 5 juillet (n° 290) |
 | Camille | Quelle journée… mais j'ai tenu ! | le soir du 5 juillet (n° 290) |
 | Touriste américain | Happy Fourth of July! · Six lemonades, please! | 4 juillet, au stand (n° 289) |
