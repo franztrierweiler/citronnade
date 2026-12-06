@@ -22,7 +22,7 @@ export const EVENTS = [
     from: 'Journal', text: ['Demain, 4 juillet, les touristes', 'américains fêtent l\'Indépendance !'] },
   { id: 'chateaux', n: [255], label: 'Concours de châteaux de sable', day: 4, span: 1, fixed: true, announce: true, demand: 1.15,
     from: 'Radio', text: ['Demain, 4 juillet : grand concours', 'de châteaux de sable sur la plage !'] },
-  { id: 'tour', n: [288], label: 'Tour de France', day: 5, span: 1, fixed: true, announce: true, demand: 5, crowd: 15,
+  { id: 'tour', n: [288], label: 'Tour de France', day: 5, span: 1, fixed: true, announce: true, demand: 8, minClass: 2, crowd: 15,
     from: 'Radio', text: ['Demain, 5 juillet : le Tour de France', 'passe à Villers, devant ton stand !'] },
   { id: 'joggeurs', n: [213], label: 'Groupe de joggeurs', day: 6, span: 1, fixed: false, announce: true, demand: 1.15,
     from: 'Oncle Franz', text: ['Un club de joggeurs passe demain', 'matin sur la digue : ils auront soif !'] },
@@ -201,6 +201,11 @@ export function eventFactor(seed, day, slotIndex) {
     f *= e.saturday !== undefined && dateOfDay(day).weekday === 6 ? e.saturday : e.demand;
   }
   return f;
+}
+
+/** Classe de demande minimale du jour (0 sans événement) : le jour du Tour, la foule achète même par temps frais ou pluvieux. */
+export function eventMinClass(seed, day) {
+  return Math.max(0, ...eventsOn(seed, day).map((e) => e.minClass ?? 0));
 }
 
 /** Retard tiré du camion de M. Ranvel : 5 % des jours, entre 10 h et 12 h (minutes après 9 h). */

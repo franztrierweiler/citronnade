@@ -12,7 +12,7 @@ import { planBeach, USA_STEPS, TX as BEACH_TX } from '../src/render/events-beach
 import { planGestures } from '../src/render/gestures.js';
 import { planCloseups } from '../src/render/closeups.js';
 import { crowdBoost, walkerPool } from '../src/render/density.js';
-import { EVENTS, RANDOM_EVENTS, summerEvents, eventsOn, eventFactor, announcementsFor } from '../src/sim/events.js';
+import { EVENTS, RANDOM_EVENTS, summerEvents, eventsOn, eventFactor, eventMinClass, announcementsFor } from '../src/sim/events.js';
 import { groupPlan } from '../src/sim/groups.js';
 import { uneThemes, journalOf } from '../src/ui/journal.js';
 import { initialState } from '../src/sim/game.js';
@@ -40,7 +40,7 @@ function fakeScene(flying = false) {
 
 test('calendrier : Tour de France le 5 juillet (jour 5, fixe, annoncé la veille), aucun autre grand événement ce jour-là', () => {
   const e = EVENTS.find((x) => x.id === 'tour');
-  assert.ok(e.fixed && e.day === 5 && e.span === 1 && e.announce && e.demand === 5 && e.crowd === 15);
+  assert.ok(e.fixed && e.day === 5 && e.span === 1 && e.announce && e.demand === 8 && e.minClass === 2 && e.crowd === 15);
   assert.equal(e.label, 'Tour de France');
   assert.deepEqual(e.text, ['Demain, 5 juillet : le Tour de France', 'passe à Villers, devant ton stand !']);
   for (const l of e.text) assert.ok(l.length <= 42, l);
@@ -54,7 +54,7 @@ test('calendrier : Tour de France le 5 juillet (jour 5, fixe, annoncé la veille
     assert.ok(on4.filter((id) => !['chateaux', 'independance'].includes(id)).every((id) => !RANDOM_EVENTS.some((r) => r.id === id)), 'pas d\'événement tiré le 4');
     assert.ok(summerEvents(seed).filter((x) => !x.fixed && !x.ambient).every((x) => x.day > 5 || x.day + x.span - 1 < 4), `graine ${seed} : rien de mobile le 4 ni le 5`);
     assert.ok(announcementsFor(seed, 4).some((m) => m.lines.join(' ') === e.text.join(' ')), 'annonce la veille');
-    assert.equal(eventFactor(seed, 5, 1), 5);
+    assert.equal(eventFactor(seed, 5, 1), 8); assert.equal(eventMinClass(seed, 5), 2); assert.equal(eventMinClass(seed, 6), 0);
   }
 });
 
@@ -224,7 +224,7 @@ test('journal : une du 4 juillet (Américains, Tour le lendemain) et une du 5 ju
   }
 });
 
-test('ventes simulées du 5 juillet : environ cinq fois un jour ordinaire (mardi 6 juillet sans événement), par beau temps, stock suffisant', () => {
+test('ventes simulées du 5 juillet : elles explosent, environ dix fois un jour ordinaire (mardi 6 juillet sans événement), par beau temps, stock suffisant', () => {
   unregisterDayEffect('groups');
   try {
     let tour = 0, plain = 0;
@@ -240,6 +240,6 @@ test('ventes simulées du 5 juillet : environ cinq fois un jour ordinaire (mardi
       }
     }
     const k = tour / plain;
-    assert.ok(k > 4.4 && k < 5.6, `rapport ${k.toFixed(2)}`);
+    assert.ok(k > 8.5 && k < 12, `rapport ${k.toFixed(2)}`);
   } finally { registerDayEffect(GROUPS_EFFECT); }
 });

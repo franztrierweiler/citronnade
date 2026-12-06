@@ -1,4 +1,4 @@
-// Tour de France à Villers (V3, catalogue n° 288 et 290 ; 5 juillet, jour fixe de events.js, demande ×5, promeneurs ×15) :
+// Tour de France à Villers (V3, catalogue n° 288 et 290 ; 5 juillet, jour fixe de events.js, demande ×8 même par temps frais (minClass), promeneurs ×15) :
 // - n° 288 : dès 11 h, les spectateurs se massent sur les trottoirs de l’avenue du front de mer, derrière la digue, et au bord de la digue côté rue (drapeaux français, jaunes,
 //   à pois, normands) ; vers 11 h 30, la caravane publicitaire (chars aux marques inventées, objet géant sur le toit) défile au pas
 //   en klaxonnant et lance casquettes et bonbons ; vers 13 h, le peloton passe : motos de la gendarmerie, voiture rouge de la
