@@ -13,17 +13,18 @@
 import { BUB } from '../lecture.js';
 import { registerAnimations } from './registry.js';
 import { eventsOn } from '../sim/events.js';
-import { frameFlight } from './drone-view.js';
+import { CAMERA } from './camera.js';
 import { FLOATS, floatModel, teamCarModel, directorModel, broomModel, motoModel, carPose, modelMeshes, heliMeshes, sideText,
   riderSprite, giftSprite, flagSprite } from './tdf-art.js';
 
 export const TDF_N = 288, CAMILLE_N = 290, TDF_EVENT = 'tour';
 export const TDF_TX = {
+  press:'Des vues exceptionnelles en drone pour le média Teurgoule TV !',
   cheer:'Allez, allez !', yellow:'Le maillot jaune !', camille:'Le Tour de France devant mon stand !',
   busy:['Ouf, quelle foule !', 'Je n\'ai plus que deux mains !', 'Courage, Camille, tu tiens le coup !'],
   evening:'Quelle journée… mais j\'ai tenu !',
 };
-export const tdfTexts = () => [TDF_TX.cheer, TDF_TX.yellow, TDF_TX.camille, ...TDF_TX.busy, TDF_TX.evening];
+export const tdfTexts = () => [TDF_TX.press, TDF_TX.cheer, TDF_TX.yellow, TDF_TX.camille, ...TDF_TX.busy, TDF_TX.evening];
 
 // ---------- repères ----------
 export const ROAD_Z = -11;                     // axe de la course : avenue du front de mer, derrière la digue (chaussée de z −14 à −8, streets.js AVENUE)
@@ -31,6 +32,8 @@ export const SIDE_SEA = -7.4, SIDE_TOWN = -14.5, DIGUE_EDGE = -1.6; // trottoirs
 export const X_FROM = 85, X_TO = -55;          // de l'est (au loin à droite) vers l'ouest
 export const CAR_V = 3, PEL_V = 6;             // mètres par minute de jeu : caravane au pas, peloton (une minute = 0,42 s)
 export const CROWD_FROM = 120;
+export const JOURNALIST = [10, 0, 1.2];          // journaliste de Teurgoule TV, au bord de la digue côté rue, à droite du stand
+export const PRESS_LEAD = BUB + 1;               // sa réplique finit une minute avant l'entrée de la course (décollage du drone)
 export const CHEER_X = 45;                     // la foule crie quand la tête de course entre dans la vue de jeu                 // spectateurs en place dès 11 h
 export const CARAVAN_GAP = 15;                 // mètres entre deux chars
 export const SAY_AT = [95, 330, 450];          // répliques de Camille dans la journée (minutes depuis 9 h)
@@ -84,7 +87,8 @@ export function planTdf(day, state, r) {
   if (!eventsOn(state.seed, day).some((e) => e.id === TDF_EVENT)) return [];
   const caravan = planCaravan(r, 150 + Math.floor(r() * 10));
   const peloton = planPeloton(r, caravan.t + caravan.dur + 18 + Math.floor(r() * 8));
-  const crowd = {n:TDF_N, kind:'crowd', event:TDF_EVENT, t:CROWD_FROM, dur:peloton.t + peloton.dur + 15 - CROWD_FROM, people:planCrowd(r)};
+  const crowd = {n:TDF_N, kind:'crowd', event:TDF_EVENT, t:CROWD_FROM, dur:peloton.t + peloton.dur + 15 - CROWD_FROM, people:planCrowd(r),
+    press:[caravan.t - PRESS_LEAD, peloton.t - PRESS_LEAD]}; // le journaliste annonce le drone avant la caravane et avant le peloton
   const out = [crowd, caravan, peloton];
   SAY_AT.forEach((t, i) => out.push({n:CAMILLE_N, kind:'say', t, dur:BUB, text:TDF_TX.busy[i]}));
   out.push({n:CAMILLE_N, kind:'say', t:EVENING_AT, dur:BUB, text:TDF_TX.evening});
@@ -151,7 +155,21 @@ function drawSpectator(api, s, i, excite, m) {
 }
 // course en cours (tête de course x) pour l'enthousiasme des spectateurs ; mémorisée au dessin des items du jour
 const race = {head:null, len:0};
+// journaliste de Teurgoule TV : micro à la main ; il annonce le drone juste avant la caravane et avant le peloton
+const drawMic = (g, o) => { const y = -o.h * 0.6; g.strokeStyle = '#2b2d33'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(5, y + 2); g.lineTo(11, y - 4); g.stroke();
+  g.fillStyle = '#62646b'; g.beginPath(); g.ellipse(12, y - 6, 2.6, 3, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#e8a33a'; g.fillRect(9.6, y - 3.6, 2.6, 2.6); };
+/** Réplique du journaliste à la minute du jour, ou null. */
+export const pressSay = (it, minute) => (it.press ?? []).some((t) => minute >= t && minute < t + BUB) ? TDF_TX.press : null;
+function drawJournalist(it, m, api) {
+  const spr = api.actor('tdf-journ', () => { const s = api.art.personSprite({shirt:'#e8a33a', pants:'#2a2f3a', h:41}, 'tdf-journ'), base = s.draw; s.draw = (g) => { base(g); drawMic(g, s.o); }; return s; });
+  spr.pos = [...JOURNALIST]; spr.o.walk = false;
+  if (!inView(api, spr.pos)) return;
+  api.sprite(spr, true);
+  const text = pressSay(it, it.t + m);
+  if (text) api.bubble([spr.pos[0], spr.h + 0.35, spr.pos[2]], text, 'tdf-press');
+}
 function drawCrowd(it, m, api) {
+  drawJournalist(it, m, api);
   const minute = it.t + m, heads = [];
   it.people.forEach((s, i) => {
     let ex = 0;
@@ -215,6 +233,7 @@ function drawSay(it, m, api) { if (m < BUB) camSay(api, it.text); }
 
 /** Une image d'un item du module. */
 export function drawTdf(it, m, api) {
+  if (it.kind === 'caravan' || it.kind === 'peloton') live.set(it, m);
   if (it.kind === 'crowd') { crowdItem = it; crowdHeads = drawCrowd(it, m, api); }
   else if (it.kind === 'caravan') drawCaravan(it, m, api);
   else if (it.kind === 'peloton') drawPeloton(it, m, api);
@@ -222,11 +241,44 @@ export function drawTdf(it, m, api) {
 }
 
 // ---------- vols du drone ----------
-/** Vol qui cadre la caravane (premiers chars devant le stand) ou le peloton (tête de course qui approche du stand), ou null. */
+// Le drone décolle dès l'entrée de la course (après l'annonce du journaliste), se poste au-dessus de la digue, Camille et son
+// stand au premier plan, et suit la caravane puis le peloton le long de l'avenue ; il revient quand la course est passée.
+// La minute de la course est lue au dessin de l'item (juste en avance rapide aussi), le temps écoulé à l'horloge réelle.
+export const FOLLOW = {
+  caravan:{from:2, to:4, lead:14, endHead:-30},  // regard sur les premiers chars (14 m derrière la tête)
+  peloton:{from:2, to:4, lead:10, endHead:-35},  // regard sur le gros des coureurs
+};
+export const FOLLOW_IN = 2.5, FOLLOW_OUT = 2.5, FOLLOW_MAX = 18, FOLLOW_UP = 7.5, FOLLOW_BACK = 15;
+const live = new WeakMap();
+/** Dernière minute dessinée d'un item de la course (vol qui la suit). */
+export const liveMinute = (it) => live.get(it) ?? 0;
+const smooth = (u) => { const k = clamp01(u); return k * k * (3 - 2 * k); };
+const lerpV = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+/** Pose du drone qui suit la course : point regardé x sur l'avenue, drone au-dessus de la digue, un peu à l'est. */
+export const followPose = (x) => ({pos:[x + 6, FOLLOW_UP, ROAD_Z + FOLLOW_BACK], target:[x - 3, 1, ROAD_Z], fov:60});
+/** Vol qui suit la course, ou null hors de la fenêtre de décollage. */
+export function followFlight(it, clock = () => (globalThis.performance?.now() ?? Date.now()) / 1000, minute = () => liveMinute(it)) {
+  const f = FOLLOW[it.kind], G = {pos:[...CAMERA.pos], target:[...CAMERA.target], fov:CAMERA.fov}, start = clock();
+  let endT = null;
+  const aim = () => Math.max(X_TO, Math.min(X_FROM, headX(it, minute()) + f.lead));
+  const pose = (t) => {
+    const P = followPose(aim());
+    if (t < FOLLOW_IN) { const k = smooth(t / FOLLOW_IN); return {pos:lerpV(G.pos, P.pos, k), target:lerpV(G.target, P.target, k), fov:G.fov + (P.fov - G.fov) * k}; }
+    if (endT === null || t < endT) return P;
+    const k = smooth((t - endT) / FOLLOW_OUT);
+    return {pos:lerpV(P.pos, G.pos, k), target:lerpV(P.target, G.target, k), fov:P.fov + (G.fov - P.fov) * k};
+  };
+  return {kind:it.kind === 'caravan' ? 'caravane' : 'peloton', follow:true, live:true, at:pose,
+    get duration() {
+      const el = clock() - start;
+      if (endT === null && el >= FOLLOW_IN && (headX(it, minute()) <= f.endHead || el >= FOLLOW_MAX)) endT = el;
+      return endT === null ? FOLLOW_MAX + FOLLOW_IN + FOLLOW_OUT : endT + FOLLOW_OUT;
+    }};
+}
+/** Vol qui suit la caravane ou le peloton dès leur entrée, ou null. */
 export function tdfFlight(it, m) {
-  if (it.kind === 'caravan') { const h = headX(it, m); return h < 30 && h > 18 ? frameFlight([4, 1.2, ROAD_Z + 2], {from:[-1, 6.5, 14], fov:62, hold:7, kind:'caravane'}) : null; }
-  if (it.kind === 'peloton') { const h = headX(it, m); return h < 60 && h > 48 ? frameFlight([5, 1, ROAD_Z + 2], {from:[-1, 6, 14], fov:64, hold:8, kind:'peloton'}) : null; }
-  return null;
+  const f = FOLLOW[it.kind];
+  return f && m >= f.from && m < f.to ? followFlight(it) : null;
 }
 
 // ---------- sons ----------

@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { createAnims, bubbleLines, BUBBLE_MAX } from '../src/render/anims.js';
 import { moduleRng } from '../src/render/registry.js';
-import { planTdf, drawTdf, tdfFlight, headX, along, heliPos, ROAD_Z, giftPose, tdfTexts, TDF_TX, TDF_N, CAMILLE_N, X_FROM, PEL_V, CAR_V, SAY_AT, EVENING_AT, BROW_AT } from '../src/render/tdf.js';
+import { planTdf, drawTdf, tdfFlight, followFlight, pressSay, headX, along, heliPos, ROAD_Z, giftPose, tdfTexts, TDF_TX, TDF_N, CAMILLE_N, X_FROM, PEL_V, CAR_V, SAY_AT, EVENING_AT, BROW_AT } from '../src/render/tdf.js';
 import { FLOATS, floatModel, teamCarModel, directorModel, broomModel, motoModel, heliModel, carModel } from '../src/render/tdf-art.js';
 import { planBeach, USA_STEPS, TX as BEACH_TX } from '../src/render/events-beach.js';
 import { planGestures } from '../src/render/gestures.js';
@@ -161,6 +161,16 @@ test('dessin : chaque item du 5 juillet se dessine sans erreur, véhicules en ma
   for (let m = 0; m < pl.dur; m++) if (tdfFlight(pl, m)) fp++;
   assert.ok(fc > 0 && fp > 0, 'un vol du drone pour la caravane et un pour le peloton');
   assert.equal(tdfFlight(its.find((it) => it.kind === 'crowd'), 10), null);
+  // le journaliste de Teurgoule TV annonce le drone juste avant la caravane et le peloton ; le drone suit la course
+  const cr = its.find((it) => it.kind === 'crowd');
+  assert.equal(pressSay(cr, cv.t - 2), TDF_TX.press); assert.equal(pressSay(cr, pl.t - 2), TDF_TX.press);
+  assert.equal(pressSay(cr, cv.t + 1), null);
+  const fl = tdfFlight(cv, 3);
+  assert.ok(fl.follow && fl.live && fl.duration > 10);
+  let mm = 3; const ff = followFlight(cv, undefined, () => mm);
+  const x0 = ff.at(5).target[0]; mm = 30; const x1 = ff.at(5).target[0];
+  assert.ok(x1 < x0 - 30, `le drone suit la caravane (${x0} -> ${x1})`);
+  assert.ok(Math.abs(fl.at(5).target[2] - ROAD_Z) < 0.01 && fl.at(5).pos[2] > 0, 'au-dessus de la digue, regard sur l’avenue');
 });
 
 test('Camille débordé : il s\'essuie le front même en plein service (geste brow), le 5 juillet seulement ; gros plan essoufflé', () => {
