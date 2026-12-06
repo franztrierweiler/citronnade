@@ -3,7 +3,7 @@ import { gauss } from './rng.js';
 import { calendarFactor, seasonFactor } from './calendar.js';
 import { demandClass } from './weather.js';
 import { equipmentBonus, refBonus, adMultiplier } from './catalog.js';
-import { eventFactor } from './events.js';
+import { eventFactor, eventMinClass } from './events.js';
 
 export const CLASS_FACTOR = [0, 1, 2, 3];
 // Affluence selon l'heure (9 h à 21 h, moyenne 1) : peu de monde le matin, de plus en plus vers midi, digue chargée
@@ -21,7 +21,7 @@ export const BASE_POTENTIAL_PER_HOUR = 2.25; // Calée en V2 (tools/simulate-sum
 export function potentialPerHour(slot, day, slotIndex, state) {
   const eq = state.equipment;
   const awning = eq.stand >= 2 && slot.temp > 26 ? 0.10 : 0;
-  return BASE_POTENTIAL_PER_HOUR * CLASS_FACTOR[demandClass(slot)]
+  return BASE_POTENTIAL_PER_HOUR * CLASS_FACTOR[Math.max(demandClass(slot), eventMinClass(state.seed, day))] // Tour : foule même par temps frais
     * calendarFactor(day) * seasonFactor(day)
     * (1 + equipmentBonus(eq) + awning)
     * adMultiplier(state.ads ?? [], day, slotIndex)

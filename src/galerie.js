@@ -27,7 +27,7 @@ export const GALLERY = [
   e('arrivee', 'Camille arrive, jour 1', 1, null, null, 0, {n:273, from:0, shot:9}),
   e('ranvel', 'Le camion de M. Ranvel', 2, null, null, 0, {n:72, from:0, shot:7}),
   e('journal', 'Le marchand de journaux', 3, 'newspaper', 'intro', 53, {shot:60}),
-  e('colibri', 'La camionnette Colibri', 23, 'catalog-weather', 'w189', 40, {shot:62}),
+  e('colibri', 'La camionnette Colibri', 24, 'catalog-weather', 'w189', 40, {shot:62}),
   e('parachute', 'Le parachutiste', 12, 'incidents', 'para', 317, {shot:344}),
   e('repetition', 'Répétition de la Patrouille', 13, 'paf13', 'repetition', 195, {shot:198}),
   e('cockpit', 'Dans le cockpit', 13, 'paf13', 'repetition', 195, {from:196, shot:199, overlay:'cockpit'}),
